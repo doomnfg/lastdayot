@@ -1,0 +1,21 @@
+import type { Slot } from './inventory.ts';
+
+/** 套裝加成；全部為比例 */
+export interface Bonus { speed: number; needs: number; stealth: number; ranged: number; melee: number; heal: number; regen: number; guard: number }
+export const NO_BONUS: Bonus = { speed: 0, needs: 0, stealth: 0, ranged: 0, melee: 0, heal: 0, regen: 0, guard: 0 };
+export interface SetDef { name: string; /** 頭、身體、手、腳 */ parts: [string, string, string, string]; two: Partial<Bonus>; four: Partial<Bonus>; text: [string, string] }
+/** 穿 2 件與 4 件各有一段效果，4 件時兩段都生效 */
+export const SETS: Record<string, SetDef> = {
+  scav: { name: '拾荒套裝', parts: ['cloth_cap', 'cloth_shirt', 'cloth_gloves', 'sandals'], two: { speed: 0.05 }, four: { needs: 0.2 }, text: ['移動速度 +5%', '食物與水分消耗 −20%'] },
+  hunter: { name: '獵人套裝', parts: ['leather_cap', 'leather_vest', 'leather_gloves', 'boots'], two: { stealth: 0.2 }, four: { ranged: 0.15 }, text: ['潛行時被發現的距離 −20%', '弓與槍械傷害 +15%'] },
+  medic: { name: '醫護套裝', parts: ['medic_cap', 'medic_coat', 'medic_gloves', 'medic_shoes'], two: { heal: 0.5 }, four: { heal: 0.5, regen: 1 }, text: ['醫療品效果 +50%', '醫療品效果加倍，自然恢復加倍'] },
+  riot: { name: '鎮暴套裝', parts: ['helmet', 'plate_vest', 'combat_gloves', 'steel_boots'], two: { guard: 0.08 }, four: { melee: 0.2, guard: 0.07 }, text: ['受到的傷害再 −8%', '近戰傷害 +20%，受到的傷害再 −15%'] },
+};
+export const setOf = (id: string) => Object.values(SETS).find((x) => x.parts.includes(id));
+export const setCount = (equip: Slot[], d: SetDef) => d.parts.filter((id) => equip.some((e) => e?.id === id)).length;
+export const activeSets = (equip: Slot[]) => Object.values(SETS).map((d) => ({ d, n: setCount(equip, d) })).filter((x) => x.n >= 2);
+export function setBonus(equip: Slot[]): Bonus {
+  const out = { ...NO_BONUS };
+  for (const { d, n } of activeSets(equip)) for (const b of n >= 4 ? [d.two, d.four] : [d.two]) for (const [k, v] of Object.entries(b)) out[k as keyof Bonus] += v;
+  return out;
+}

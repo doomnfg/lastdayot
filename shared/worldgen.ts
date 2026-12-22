@@ -1,3 +1,4 @@
+import { canAffix, rollAffix } from './affix.ts';
 import { addStack, newStack } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { DAY } from './rules.ts';
@@ -191,6 +192,8 @@ export function generate(zone: ZoneId, seed: number): World {
   return w;
 }
 
+/** 箱中武器帶有詞綴的機率 */
+const RARE_LOOT = 0.6;
 export function rollLoot(t: BoxType, seed: number, always = true): Slot[] {
   const R = rng(seed), def = LOOT[t], out: Slot[] = Array(10).fill(null);
   if (always && def.always) addStack(out, newStack(def.always));
@@ -198,7 +201,9 @@ export function rollLoot(t: BoxType, seed: number, always = true): Slot[] {
   for (let i = irand(R, ...def.rolls); i > 0; i--) {
     let k = R() * total;
     const row = def.table.find((x) => (k -= x[1]) < 0) ?? def.table[0];
-    addStack(out, newStack(row[0], irand(R, row[2], row[3])));
+    const st = newStack(row[0], irand(R, row[2], row[3]));
+    if (canAffix(st.id) && R() < RARE_LOOT) st.a = rollAffix(st.id, R);
+    addStack(out, st);
   }
   return out;
 }

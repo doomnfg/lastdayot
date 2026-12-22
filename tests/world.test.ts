@@ -41,10 +41,10 @@ describe('有隔間的區域', () => {
       expect(Math.hypot(e.x - start.x, e.z - start.z), `${zone} ${seed}`).toBeLessThan(1.6);
     }
   });
-  it('技能書寶箱必有一本書；藥櫃只開出醫療物資與代幣', () => {
+  it('技能書寶箱必有一本書；藥櫃只開出醫療物資、醫護服與代幣', () => {
     for (let i = 0; i < 50; i++) {
       expect(count(rollLoot('skillchest', i), 'skill_book')).toBe(1);
-      for (const s of rollLoot('medcab', i)) if (s) expect(['醫療', '材料', '貨幣']).toContain(item(s.id).cat);
+      for (const s of rollLoot('medcab', i)) if (s) expect(['醫療', '材料', '貨幣', '防具']).toContain(item(s.id).cat);
     }
   });
 });

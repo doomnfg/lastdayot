@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hourOf } from '../../shared/rules.ts';
-import type { World } from '../../shared/worldgen.ts';
+import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
@@ -80,6 +80,13 @@ export class View {
 
   /** 村莊的房屋，倒塌時壓扁 */
   houses = new Map<string, THREE.Object3D>();
+  /** 各店鋪的投資等級，決定房屋外觀 */
+  shopLv: Partial<Record<string, number>> = {};
+  drawHouse(h: House) {
+    this.houses.get(h.id)?.removeFromParent();
+    const o = mesh(houseGeo(h.id, h.w, h.d, this.shopLv[h.id] ?? 0));
+    o.position.set(h.x, 0, h.z); this.world.add(o); this.houses.set(h.id, o);
+  }
   buildZone(zone: ZoneId, w: World) {
     this.houses.clear();
     for (const o of this.owned) o.dispose();
@@ -145,7 +152,7 @@ export class View {
       const pg = new THREE.CircleGeometry(5, 20).rotateX(-Math.PI / 2), pm = new THREE.MeshLambertMaterial({ color: '#a59272' }), plaza = new THREE.Mesh(pg, pm);
       plaza.position.y = 0.035; plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
       for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
-      for (const h of w.houses ?? []) { const o = mesh(houseGeo(h.id, h.w, h.d)); o.position.set(h.x, 0, h.z); this.world.add(o); this.houses.set(h.id, o); }
+      for (const h of w.houses ?? []) this.drawHouse(h);
     } else if (w.walls.length) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color });

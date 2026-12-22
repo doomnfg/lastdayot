@@ -6,6 +6,7 @@ import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType, Recipe } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
+import { setBonus } from './sets.ts';
 import { bonus } from './skills.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
 import { MODS } from './mods.ts';
@@ -43,14 +44,16 @@ const clamp = (v: number, hi = 100) => Math.max(0, Math.min(hi, v));
 /** 推進生存數值（遊戲分鐘） */
 export function tickNeeds(s: SaveData, min: number) {
   const p = s.player;
-  const eat = min * (1 - bonus(s, 'stomach'));
+  const eat = min * (1 - bonus(s, 'stomach')) * (1 - setBonus(s.equip).needs);
   p.food = clamp(p.food - eat * FOOD_PER_MIN);
   p.water = clamp(p.water - eat * WATER_PER_MIN);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
-  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12, maxHp(s));
+  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen), maxHp(s));
 }
 
+/** 使用後實際恢復的生命；醫療品受套裝加成 */
+export const healOf = (s: SaveData, id: string) => Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal : 1));
 export function useItem(s: SaveData, i: number): string | null {
   const st = s.inv[i];
   const u = st && item(st.id).use;
@@ -59,7 +62,7 @@ export function useItem(s: SaveData, i: number): string | null {
   const useful = u.points || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99);
   if (!useful) return '現在不需要';
   if (u.hp && u.hp < 0 && p.hp + u.hp <= 0) return '你太虛弱了，這會要你的命';
-  p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + (u.hp ?? 0), mhp);
+  p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + healOf(s, st.id), mhp);
   s.books += u.points ?? 0;
   if (--st.n <= 0) s.inv[i] = null;
   if (u.returns) addItem(s.inv, u.returns);
@@ -71,7 +74,7 @@ export function healSlot(s: SaveData): number {
   const miss = maxHp(s) - s.player.hp;
   let best = -1, score = -Infinity;
   s.inv.forEach((st, i) => {
-    const d = st && item(st.id), hp = d?.use?.hp ?? 0;
+    const d = st && item(st.id), hp = st ? healOf(s, st.id) : 0;
     if (!d || hp < 8 || miss <= 0) return;
     const v = (d.cat === '醫療' ? 1000 : 0) + (hp <= miss ? hp : -hp);
     if (v > score) { best = i; score = v; }
@@ -87,7 +90,7 @@ export const gripOf = (equip: Slot[]) => (equip[HANDS] ? item(equip[HANDS].id).g
 export function hurtPlayer(s: SaveData, dmg: number, roll = Math.random()): number {
   const off = offhand(s.equip);
   if (off && roll < blockVal(off)) { wear(s.equip, LEFT); return 0; }
-  const real = Math.max(1, Math.round(dmg * (1 - guardOf(s.equip))));
+  const real = Math.max(1, Math.round(dmg * (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard)));
   s.player.hp = Math.max(0, s.player.hp - real);
   for (const i of [0, 1, 2, HANDS]) wear(s.equip, i);
   return real;

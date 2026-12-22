@@ -17,8 +17,15 @@ import { turretAmmo } from './crew.ts';
 import * as TD from '../../shared/td.ts';
 import type { Diff } from '../../shared/td.ts';
 import { armorVal, blockVal, gearName } from '../../shared/forge.ts';
+import type { ShopId } from '../../shared/village.ts';
 import { shopOpen, storyOf, storyReady, storyText } from '../../shared/village.ts';
 import { villageAct, villagePanel } from './village.ts';
+import { raidNow } from '../../shared/siege.ts';
+import { achReady, count1, titleOf } from '../../shared/codex.ts';
+import { activeSets, setBonus, setCount, setOf } from '../../shared/sets.ts';
+import { affix, canAffix } from '../../shared/affix.ts';
+import { claimAch, codexHtml, wearTitle } from './codex.ts';
+import type { CodexTab } from './codex.ts';
 import { gardensOf } from '../../shared/robot.ts';
 import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
 import type { Prize, Spin } from '../../shared/slots.ts';
@@ -53,6 +60,8 @@ export class UI implements Hooks {
   open = false;
   mapOpen = false;
   skillsOpen = false;
+  codexOpen = false;
+  private cxTab: CodexTab = 'ach';
   private sel: Ref | null = null;
   /** 等待再次確認請離的倖存者 */
   private ask = 0;
@@ -142,7 +151,7 @@ export class UI implements Hooks {
     const lines = ZONE_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
     const spots = ZONE_IDS.map((z) => {
       const d = ZONES[z], body = g.s.bags.some((b) => b.zone === z && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
-      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${d.name}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
+      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${d.name}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
     const m = modal(`<div class="card wide"><h2>世界地圖</h2><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="stay">留在這裡</button></div></div>`);
     let pick: ZoneId | null = null, diff: Diff | null = null;
@@ -188,6 +197,24 @@ export class UI implements Hooks {
     };
     draw();
   }
+  openCodex() {
+    const g = this.g, s = g.s;
+    this.codexOpen = true; g.paused = true; g.checkCodex();
+    const draw = (top = 0) => {
+      const m = modal(codexHtml(s, this.cxTab)), body = m.querySelector<HTMLElement>('.body')!;
+      body.scrollTop = top;
+      m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.onclick = () => { this.cxTab = b.dataset.tab as CodexTab; draw(); }; });
+      m.querySelectorAll<HTMLElement>('[data-ach]').forEach((b) => { b.onclick = () => {
+        const a = claimAch(s, b.dataset.ach!);
+        if (typeof a === 'string') { sfx.error(); m.querySelector('.err')!.textContent = a; return; }
+        sfx.level(); this.toast(`領取「${a.name}」：代幣 ×${a.token}${a.item ? `、${item(a.item[0]).name} ×${a.item[1]}` : ''}`, 'good'); g.checkCodex(); this.save(); draw(body.scrollTop);
+      }; });
+      m.querySelectorAll<HTMLElement>('[data-title]').forEach((b) => { b.onclick = () => { wearTitle(s, b.dataset.title!); sfx.pick(); this.save(); draw(body.scrollTop); }; });
+      $('cxdone').onclick = () => this.closeCodex();
+    };
+    draw();
+  }
+  closeCodex() { this.codexOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   closeSkills() { this.skillsOpen = false; closeModal(); this.g.paused = false; this.stale = true; this.save(); }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
@@ -243,6 +270,7 @@ export class UI implements Hooks {
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
     const out = villageAct(this.g.s, act, v);
     if (out) {
+      if (act === 'vinvest' && !out.err) this.g.redrawHouse(v as ShopId);
       if (out.err) { sfx.error(); this.toast(out.err, 'bad'); }
       else { if (out.big) sfx.level(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
       this.stale = true; return;
@@ -339,7 +367,7 @@ export class UI implements Hooks {
   // ---------- 繪製 ----------
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
-    return `<div class="slot ${on ? 'sel' : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${s.n}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+    return `<div class="slot ${on ? 'sel' : ''} ${s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${s.n}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -355,6 +383,7 @@ export class UI implements Hooks {
     const d = item(st.id), t: string[] = [], u = d.use;
     const wp = weaponOf(st), one = (n: number) => Math.round(n * 10) / 10;
     if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
+    if (wp) t.push(`間隔 ${Math.round(wp.cd * 100) / 100} 秒`);
     if (st.m) t.push(`配件：${st.m.map((m) => MODS[m as ModId].short).join('、')}`);
     if (d.weapon?.ammo) t.push(`使用${item(d.weapon.ammo).name}`);
     if (d.twoHanded) t.push('雙手武器');
@@ -362,11 +391,13 @@ export class UI implements Hooks {
     if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`);
     if (d.grip) t.push(`攻擊與採集加快 ${Math.round(d.grip * 100)}%`);
     if (st.d !== undefined) t.push(`耐久 ${st.d}/${d.dur}`);
-    if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', u.hp], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
+    if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', R.healOf(this.g.s, st.id)], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
     const c = this.sel!.c, verb = c === 'equip' ? '卸下' : c === 'box' ? '取出' : d.use ? '使用' : d.equip ? '裝備' : d.weapon ? '拿在右手' : '';
     const b = (a: string, l: string) => `<button data-act="${a}">${l}</button>`;
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
-    return `<b>${gearName(st)}</b><p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c === 'inv' ? b('drop', '丟棄') : ''}${mods}`;
+    const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
+    const extra = [...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
+    return `<b class="${st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c === 'inv' ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
   private jobRoom(b: Building, r: Recipe) {
@@ -481,7 +512,8 @@ export class UI implements Hooks {
     const r = this.roll?.r;
     if (!r) return;
     this.roll = null; this.lastSpin = r;
-    if (r.id) { this.g.give(r.id, r.n); if (r.kind === 'jackpot') { sfx.level(); this.toast(`大獎！獲得${item(r.id).name}`, 'good'); } else sfx.craft(); }
+    if (r.kind === 'jackpot') count1(this.g.s, 'jackpot');
+    if (r.id) { if (canAffix(r.id)) this.g.giveRare(undefined, r.id); else this.g.give(r.id, r.n); if (r.kind === 'jackpot') { sfx.level(); this.toast(`大獎！獲得${item(r.id).name}`, 'good'); } else sfx.craft(); }
     this.stale = true; this.save();
   }
   private render() {
@@ -492,7 +524,7 @@ export class UI implements Hooks {
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0;
       const used = g.s.inv.filter(Boolean).length;
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardOf(g.s.equip) * 100)}%</span></div><div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round((1 - (1 - R.guardOf(g.s.equip)) * (1 - setBonus(g.s.equip).guard)) * 100)}%</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}<div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
     }
@@ -537,7 +569,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.panel?.shop && shopOpen(g.panel.shop, g.s.time) !== this.shopOpen) this.stale = true;
     const mhp = R.maxHp(g.s), need = R.xpNeed(p.level);
     const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
-    $('vitals').innerHTML = bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '');
+    const title = titleOf(g.s);
+    $('vitals').innerHTML = (title ? `<small class="title">「${title}」</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '');
     $('clock').innerHTML = `<b>${g.def.name}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
@@ -548,6 +581,10 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('skillbtn').hidden = this.open || !!g.buildTool;
     $('skillbtn').textContent = pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
     $('skillbtn').classList.toggle('main', pts > 0);
+    const prize = achReady(g.s).length;
+    $('codexbtn').hidden = this.open || !!g.buildTool;
+    $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';
+    $('codexbtn').classList.toggle('main', prize > 0);
     $('autobtn').hidden = this.open || !!g.buildTool;
     $('autobtn').textContent = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : '⛏️ 自動採集（Q）';
     $('autobtn').classList.toggle('main', g.auto.on);
@@ -559,10 +596,11 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   /** 畫面上方的屍潮與商人動態 */
   private news() {
     const s = this.g.s, h = s.horde, d = h.next - R.dayOf(s.time), sg = this.g.siege;
-    if (sg) return `<div class="alarm">村莊防衛 第 ${sg.wave + 1}/${sg.waves} 波・${sg.rest ? `${sg.rest} 秒後來襲` : `剩餘 ${sg.left}`}・評分 ${sg.grade}</div><div class="parts">${[sg.gate, ...sg.houses].map((x) => `<span class="${x.hp <= 0 ? 'down' : x.hp < x.max / 2 ? 'low' : ''}">${x.name}<i style="width:${x.hp / x.max * 100}%"></i></span>`).join('')}</div>`;
+    if (sg) return `<div class="alarm">${sg.raid ? '支援村莊' : '村莊防衛'} 第 ${sg.wave + 1}/${sg.waves} 波・${sg.rest ? `${sg.rest} 秒後來襲` : `剩餘 ${sg.left}`}・評分 ${sg.grade}</div><div class="parts">${[sg.gate, ...sg.houses].map((x) => `<span class="${x.hp <= 0 ? 'down' : x.hp < x.max / 2 ? 'low' : ''}">${x.name}<i style="width:${x.hp / x.max * 100}%"></i></span>`).join('')}</div>`;
     if (h.wave) return `<div class="alarm">屍潮 第 ${h.wave}/${EV.HORDE_WAVES} 波・剩餘 ${h.left}</div>`;
+    const raid = raidNow(s), warn = raid ? `<div class="alarm">🚨 河谷村遇襲・剩 ${Math.floor(raid.left / 60)} 小時 ${raid.left % 60} 分（路程 ${ZONES.village.travel.minutes} 分）</div>` : '';
     const k = EV.traderIn(s.time), v = EV.gamblerIn(s.time);
-    return `<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
+    return `${warn}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
   }
   private minimap() {
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
@@ -580,6 +618,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
+      if (e.seen < 0.3) continue; // 隱身中的潛伏者
       if (isAnimal(e.t) ? d < 18 : g.siege || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
     }
     for (const b of g.s.bags) if (b.zone === g.p.zone) dot(b.x, b.z, 3, b.corpse ? '#ff9ad0' : '#d8b878');

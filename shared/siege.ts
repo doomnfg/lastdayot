@@ -1,11 +1,13 @@
 import { addItem, newStack } from './inventory.ts';
 import type { Slot } from './inventory.ts';
+import { count1 } from './codex.ts';
+import { irand, rng } from './worldgen.ts';
 import type { ItemId } from './items.ts';
 import type { Cost } from './recipes.ts';
 import type { SaveData } from './save.ts';
 import { pay } from './stock.ts';
 import type { Grade } from './td.ts';
-import { gainRep, STORY, usedToday, useToday } from './village.ts';
+import { gainRep, shopLv, STORY, usedToday, useToday, villageDay } from './village.ts';
 import type { ShopId } from './village.ts';
 import type { EnemyType } from './zones.ts';
 
@@ -20,6 +22,9 @@ export const SIEGE: SiegeDef[] = [
 /** 完成幾個村長任務後開放 */
 export const SIEGE_AFTER = 2;
 export const HOUSE_HP: Record<ShopId, number> = { chief: 500, store: 300, clinic: 300, smith: 300, tavern: 300 };
+/** 每投資一級，房屋耐久 +25% */
+export const houseHp = (s: SaveData, id: ShopId) => Math.round(HOUSE_HP[id] * (1 + shopLv(s, id) * 0.25));
+export const archers = (s: SaveData) => ARCHERS + usedToday(s, 'siege:bow') + (shopLv(s, 'chief') >= 2 ? 1 : 0);
 export const GATE_HP = 250, GATE_PLUS = 350, ARCHERS = 2;
 /** 開戰前可加強的防禦，當天有效 */
 export const PREP: Record<'gate' | 'bow', { name: string; max: number; cost: Cost }> = {
@@ -37,8 +42,10 @@ export function prepare(s: SaveData, k: keyof typeof PREP): string | null {
 
 /** 每波的敵人與出場順序（wave 從 0 起算）；最後一波在困難以上會有巨屍 */
 export function siegeWave(diff: number, wave: number): EnemyType[] {
+  // 特殊喪屍取代同數量的遊蕩者
+  const special: [EnemyType, number][] = [['screamer', wave >= 2 ? 1 : 0], ['breaker', diff && wave ? diff : 0], ['stalker', diff >= 2 && wave >= 2 ? 2 : 0]];
   const last = wave === SIEGE[diff].waves - 1;
-  const n: [EnemyType, number][] = [['walker', 5 + diff + wave], ['runner', wave + diff * 2], ['bloater', Math.floor((wave + diff) / 2)], ['brute', last ? diff : 0]];
+  const n: [EnemyType, number][] = [...special, ['walker', 5 + diff + wave - special.reduce((a, x) => a + x[1], 0)], ['runner', wave + diff * 2], ['bloater', Math.floor((wave + diff) / 2)], ['brute', last ? diff : 0]];
   // 各類敵人平均穿插，巨屍壓軸
   return n.flatMap(([t, k]) => Array.from({ length: k }, (_, i) => ({ t, at: t === 'brute' ? 2 + i : (i + 0.5) / k }))).sort((a, b) => a.at - b.at).map((x) => x.t);
 }
@@ -72,4 +79,32 @@ export function claimSiege(s: SaveData, diff: number, g: Win): SiegeReward {
   s.village.best = best;
   for (const [id, v] of items) { const over = addItem(s.inv, id, v); if (over) left.push(newStack(id, over)); }
   return { rep: n(d.rep), xp: n(d.xp), items, left, first, up: gainRep(s, n(d.rep)) };
+}
+
+// ---------- 村莊遇襲 ----------
+/** 村莊遇襲：不定期發生，限時趕到就能支援；不影響每天一場的防衛戰 */
+export const RAID_WAVES = 3, RAID_LAST = 360;
+const RAID_CHANCE = 0.34;
+export const RAID: { rep: number; token: number; xp: number; items: [ItemId, number][] }[] = [
+  { rep: 35, token: 12, xp: 130, items: [['medkit', 1], ['canned', 3]] },
+  { rep: 50, token: 20, xp: 240, items: [['medkit', 1], ['ammo_9mm', 25], ['parts', 2]] },
+  { rep: 70, token: 32, xp: 400, items: [['adrenaline', 1], ['ammo_9mm', 40], ['parts', 4]] },
+];
+/** 這一天遇襲的時刻（遊戲分鐘）；平安的日子沒有 */
+export function raidAt(day: number): number | null {
+  const R = rng(day * 9277 + 31);
+  return R() < RAID_CHANCE ? (day - 1) * 1440 + irand(R, 9, 14) * 60 : null;
+}
+/** 進行中、尚未支援的襲擊；left 為剩餘的遊戲分鐘 */
+export function raidNow(s: SaveData): { day: number; left: number; diff: number } | null {
+  const day = villageDay(s), at = raidAt(day);
+  if (s.village.story < SIEGE_AFTER || at === null || s.time < at || s.time >= at + RAID_LAST || usedToday(s, 'raid')) return null;
+  return { day, left: Math.ceil(at + RAID_LAST - s.time), diff: s.player.level >= 16 ? 2 : s.player.level >= 11 ? 1 : 0 };
+}
+export function claimRaid(s: SaveData, diff: number, g: Win): SiegeReward {
+  const d = RAID[diff], n = (v: number) => Math.max(1, Math.round(v * MUL[g])), left: Slot[] = [];
+  const items: [ItemId, number][] = [['token', n(d.token)], ...d.items.map(([id, v]): [ItemId, number] => [id, n(v)])];
+  for (const [id, v] of items) { const over = addItem(s.inv, id, v); if (over) left.push(newStack(id, over)); }
+  count1(s, 'raid');
+  return { rep: n(d.rep), xp: n(d.xp), items, left, first: false, up: gainRep(s, n(d.rep)) };
 }

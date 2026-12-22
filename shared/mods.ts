@@ -1,3 +1,4 @@
+import { affix } from './affix.ts';
 import { FORGE_DMG } from './forge.ts';
 import { item } from './items.ts';
 import type { ItemDef, ItemId } from './items.ts';
@@ -15,10 +16,10 @@ export const MODS: Record<ModId, ModDef> = {
 };
 export const MOD_IDS = Object.keys(MODS) as (ModId & ItemId)[];
 export const modsFor = (id: string) => MOD_IDS.filter((m) => MODS[m].fits(id));
-/** 套用配件與強化後的武器數值 */
-export const weaponOf = (st: { id: string; m?: string[]; u?: number }): Weapon | undefined => {
+/** 套用詞綴、配件與強化後的武器數值 */
+export const weaponOf = (st: { id: string; m?: string[]; u?: number; a?: string[] }): Weapon | undefined => {
   const base = item(st.id).weapon, w = base && st.u ? { ...base, dmg: base.dmg * (1 + st.u * FORGE_DMG) } : base;
-  return w && (st.m ?? []).reduce((a, m) => MODS[m as ModId].apply(a), w);
+  return w && (st.a ?? []).reduce((x, k) => affix(k).apply?.(x) ?? x, (st.m ?? []).reduce((a, m) => MODS[m as ModId].apply(a), w));
 };
 export const validMods = (id: string, m: unknown) => m === undefined
   || (Array.isArray(m) && m.length > 0 && new Set(m).size === m.length && m.every((x) => typeof x === 'string' && Object.hasOwn(MODS, x) && MODS[x as ModId].fits(id)));

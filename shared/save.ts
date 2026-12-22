@@ -10,9 +10,11 @@ import type { Horde, Pet } from './events.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
-import { newVillage, STORY } from './village.ts';
+import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { isSkill, SKILLS } from './skills.ts';
+import { newCodex, validCodex } from './codex.ts';
+import type { Codex } from './codex.ts';
 
 export const SAVE_VERSION = 1;
 export const SAVE_SLOTS = 3;
@@ -58,6 +60,8 @@ export interface SaveData {
   crew: Worker[];
   /** 防衛戰的最高分與領獎日 */
   td: TdRecord;
+  /** 圖鑑與成就 */
+  codex: Codex;
   /** 河谷村的聲望、任務與今日交易 */
   village: Village;
   trade: { day: number; used: number[]; total: number };
@@ -71,7 +75,7 @@ export function newSave(): SaveData {
     version: SAVE_VERSION, time: 8 * 60, nextId: 1,
     player: { zone: 'home', x: 0, z: 3, hp: 100, food: 85, water: 80, xp: 0, level: 1 },
     inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0,
-    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), trade: { day: 0, used: [], total: 0 },
+    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), trade: { day: 0, used: [], total: 0 },
     stats: { kills: 0, deaths: 0, crafted: {}, built: {}, visited: { home: 1 } },
   };
 }
@@ -97,6 +101,7 @@ export function upgradeSave(d: SaveData): SaveData {
   d.crew ??= [];
   d.td ??= base.td;
   d.village ??= base.village;
+  d.codex ??= newCodex(d);
   for (const b of d.builds) {
     const cap = BUILDS.robot.slots!;
     if (b.t !== 'robot' || !b.box || b.box.length <= cap) continue;
@@ -193,9 +198,11 @@ export function validateSave(d: unknown): string | null {
     if (!obj(v) || !int(v.rep, 0, 1e7) || !int(v.day, 0, 1e7) || !obj(v.used) || Object.keys(v.used).length > 60 || !Object.values(v.used).every((n) => int(n, 0, 99))
       || !int(v.story, 0, STORY.length) || typeof v.on !== 'boolean' || !int(v.prog, 0, 1000)
       || (v.best !== undefined && !(Array.isArray(v.best) && v.best.length === 3 && v.best.every((n) => int(n, 0, 4))))
+      || (v.lv !== undefined && !(obj(v.lv) && Object.entries(v.lv).every(([k, n]) => isShop(k) && int(n, 0, INVEST.length))))
       || (v.tip !== undefined && !(obj(v.tip) && zone(v.tip.z) && int(v.tip.id, 0, 1e9) && typeof v.tip.open === 'boolean'))
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
+  if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
   const s = d.stats;
   if (!obj(s) || !num(s.kills, 0) || !num(s.deaths, 0) || !counts(s.crafted) || !counts(s.built) || !counts(s.visited)) return 'stats 錯誤';
   return null;

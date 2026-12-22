@@ -1,4 +1,4 @@
-import { prepared, ARCHERS, climbers, GATE_HP, GATE_PLUS, HOUSE_HP, SIEGE, siegeGrade, siegeWave } from '../../shared/siege.ts';
+import { archers, prepared, climbers, GATE_HP, GATE_PLUS, houseHp, RAID_WAVES, SIEGE, siegeGrade, siegeWave } from '../../shared/siege.ts';
 import { SHOPS } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import type { EnemyType } from '../../shared/zones.ts';
@@ -13,7 +13,7 @@ import type { Collider } from './physics.ts';
 /** 大門或房屋；喪屍會攻擊最近的一個 */
 export interface Part { id: ShopId | 'gate'; name: string; x: number; z: number; w: number; d: number; hp: number; max: number }
 export const GATE = { x: 0, z: 16, w: 6.5, d: 0.5 };
-const POSTS = [[-2.2, 12.5], [2.2, 12.5], [-7, 4], [7, 4]];
+const POSTS = [[-2.2, 12.5], [2.2, 12.5], [-7, 4], [7, 4], [0, 8.5]];
 /** 同時在場的敵人上限，避免畫面卡頓 */
 const ALIVE = 14, BOW_RANGE = 12, BOW_DMG = 12, NOTICE = 6.5;
 /** 房屋比大門耐打，讓玩家來得及趕過去 */
@@ -46,6 +46,8 @@ class Archer {
 /** 進行中的村莊防衛戰；不寫入存檔，中途離開遊戲即結束 */
 export class Siege {
   diff: number;
+  /** 村莊遇襲：波數較少，獎勵另計 */
+  raid: boolean;
   wave = 0;
   gate: Part;
   houses: Part[];
@@ -55,15 +57,15 @@ export class Siege {
   private wait = 10;
   private seq = 0;
   private navs = new Map<string, Nav>();
-  constructor(g: Game, diff: number) {
-    this.g = g; this.diff = diff;
+  constructor(g: Game, diff: number, raid = false) {
+    this.g = g; this.diff = diff; this.raid = raid;
     const hp = GATE_HP + prepared(g.s, 'gate') * GATE_PLUS;
     this.gate = { id: 'gate', name: '大門', ...GATE, hp, max: hp };
-    this.houses = g.world.houses!.map((h) => ({ ...h, name: SHOPS[h.id].name, hp: HOUSE_HP[h.id], max: HOUSE_HP[h.id] }));
+    this.houses = g.world.houses!.map((h) => ({ ...h, name: SHOPS[h.id].name, hp: houseHp(g.s, h.id), max: houseHp(g.s, h.id) }));
     this.queue = siegeWave(diff, 0);
-    this.archers = Array.from({ length: ARCHERS + prepared(g.s, 'bow') }, (_, i) => new Archer(g, i));
+    this.archers = Array.from({ length: archers(g.s) }, (_, i) => new Archer(g, i));
   }
-  get waves() { return SIEGE[this.diff].waves; }
+  get waves() { return this.raid ? RAID_WAVES : SIEGE[this.diff].waves; }
   get left() { return this.queue.length + this.g.enemies.length; }
   /** 距離這一波開始的秒數，0 代表交戰中 */
   get rest() { return this.wait > 0 && !this.g.enemies.length ? Math.ceil(this.wait) : 0; }
@@ -109,7 +111,7 @@ export class Siege {
     }
     if ((this.wait -= dt) > 0 || !this.queue.length || g.enemies.length >= ALIVE) return;
     this.wait = 0.8;
-    const t = this.queue.shift()!, climb = t !== 'brute' && t !== 'bloater' && Math.random() < climbers(this.diff, this.wave);
+    const t = this.queue.shift()!, climb = t !== 'brute' && t !== 'bloater' && t !== 'breaker' && Math.random() < climbers(this.diff, this.wave);
     const at = climb ? { x: (Math.random() < 0.5 ? -1 : 1) * 19.2, z: Math.random() * 14 - 4 } : { x: Math.random() * 16 - 8, z: 21.5 };
     const q = resolve(g.cs, at.x, at.z, 0.5);
     g.spawnFoe(t, q.x, q.z, `siege${this.seq++}`);

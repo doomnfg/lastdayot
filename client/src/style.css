@@ -60,8 +60,8 @@ button.danger { color: #ffb3a6; }
 #buildbar .note { position: sticky; bottom: -8px; margin: 8px -10px -8px; padding: 1px 10px 8px; background: #1b1915; border-top: 1px solid var(--line); }
 #buildbar .no { color: var(--bad); font-weight: 700; } #buildbar p span { white-space: nowrap; }
 #buildbar .tip { margin-top: 2px; color: var(--dim); }
-#buildbtn, #skillbtn, #autobtn { position: absolute; left: 18px; bottom: 38px; pointer-events: auto; background: var(--bg); }
-#skillbtn { bottom: 82px; } #autobtn { bottom: 126px; } #autobtn.main { background: var(--accent); color: #1c130a; } #skillbtn.main { background: var(--accent); }
+#buildbtn, #skillbtn, #autobtn, #codexbtn { position: absolute; left: 18px; bottom: 38px; pointer-events: auto; background: var(--bg); }
+#skillbtn { bottom: 82px; } #autobtn { bottom: 126px; } #codexbtn { bottom: 170px; } #codexbtn.main { background: var(--accent); color: #1c130a; } #autobtn.main { background: var(--accent); color: #1c130a; } #skillbtn.main { background: var(--accent); }
 .skills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .skills section { display: grid; gap: 8px; align-content: start; }
 .skills h3 { margin: 0; font-size: 15px; color: var(--accent); }
 .skill { text-align: left; padding: 9px 11px; display: grid; gap: 2px; } .skill.on { border-color: #8d6a43; background: #43372a; }
@@ -180,10 +180,26 @@ button.danger { color: #ffb3a6; }
   #mini { width: 90px; height: 90px; } #clock { top: 124px; left: 10px; transform: none; text-align: left; font-size: 13px; }
   .quests { display: none; }
   #goal { font-size: 13px; padding: 6px 8px; } #toasts { top: 200px; padding-right: 10px; } #hotbar { gap: 3px; bottom: 14px; } #hotbar .slot { width: 42px; height: 42px; font-size: 22px; } .held.gap { margin-right: 6px; }
-  .skills { grid-template-columns: 1fr 1fr; } #skillbtn { left: 10px; bottom: 118px; } #autobtn { left: 10px; bottom: 160px; } #buildbtn { left: 10px; bottom: 76px; } #prompt { bottom: 204px; white-space: nowrap; }
+  .skills { grid-template-columns: 1fr 1fr; } #skillbtn { left: 10px; bottom: 118px; } #autobtn { left: 10px; bottom: 160px; } #codexbtn { left: 10px; bottom: 202px; } #buildbtn { left: 10px; bottom: 76px; } #prompt { bottom: 204px; white-space: nowrap; }
   /* 窄視窗改為底部橫向捲動，避免遮住角色 */
   #buildbar { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; }
   #buildbar .groups { display: flex; gap: 12px; overflow-x: auto; } #buildbar .group { flex: none; }
   #buildbar .list { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar.low { animation: none; box-shadow: 0 0 0 2px var(--bad); } }
+
+/* 稀有武器、套裝與圖鑑 */
+.slot.rare1 { border-color: #5aa2e8; box-shadow: inset 0 0 10px #5aa2e855; } .slot.rare2 { border-color: #c07cf0; box-shadow: inset 0 0 12px #c07cf077; }
+.rn1 { color: #7cc0ff; } .rn2 { color: #d9a3ff; }
+.info .fx { display: block; margin-top: 4px; font-size: 14px; color: #9fd0ff; } .info .fx.set { color: #cfc5b4; } .info .fx i { font-style: normal; opacity: .65; } .info .fx i.ok { opacity: 1; color: var(--good); }
+.setline { margin: 6px 0 0; font-size: 13px; color: var(--good); }
+#vitals .title { display: block; margin-bottom: 4px; color: #ffe07a; font-size: 14px; text-shadow: 0 1px 2px #000; }
+.upbox .pips { margin-left: 8px; }
+.codex h2 small { margin-left: 12px; font-size: 14px; color: #ffe07a; } .codex h3 { margin: 14px 0 6px; font-size: 15px; color: var(--accent); }
+.codex .body { max-height: calc(100vh - 270px); min-height: 200px; overflow-y: auto; margin: 10px 0; padding-right: 6px; } .codex .body > :first-child { margin-top: 0; } .codex .err { margin: 0; } .codex .err:empty { display: none; } .codex .ok { color: var(--good); }
+.codex .tabs { display: flex; flex-wrap: wrap; gap: 6px; } .codex .tabs .on { background: var(--accent); color: #1c130a; }
+.achs { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; } .ach { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 9px 11px; background: var(--cell); border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+.ach .ic { font-size: 26px; text-align: center; } .ach small { display: block; font-size: 13px; color: var(--dim); } .ach.got { border-color: #5f7a45; } .ach button { white-space: nowrap; padding: 6px 10px; font-size: 14px; } .ach > span:last-child { text-align: right; white-space: nowrap; } .ach.unknown, .dex .unknown { opacity: .45; }
+.dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; } .dex span { display: grid; justify-items: center; gap: 3px; padding: 7px 3px; font-size: 24px; background: var(--cell); border: 1px solid var(--line); border-radius: 5px; } .dex small { font-size: 12px; text-align: center; color: #cfc5b4; } .dex svg { width: 28px; height: 28px; }
+@media (max-width: 700px) { .achs { grid-template-columns: 1fr; } }
+.upbox button { white-space: nowrap; flex: none; }

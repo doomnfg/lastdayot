@@ -86,6 +86,10 @@ export const hordeTonight = (s: SaveData) => s.horde.wave > 0 || hordeDue(s) || 
 export const hordeSize = (n: number, wave: number) => Math.min(16, 2 + n * 2 + wave * 2);
 export function hordeType(n: number, wave: number, r: number): EnemyType {
   if (n >= 2 && r < 0.12 + n * 0.01) return 'bloater';
+  // 尖叫者、破牆者、潛伏者依序在後面幾次屍潮加入
+  if (n >= 1 && r >= 0.3 && r < 0.36) return 'screamer';
+  if (n >= 2 && r >= 0.36 && r < 0.43) return 'breaker';
+  if (n >= 3 && r >= 0.43 && r < 0.5) return 'stalker';
   if (r > 0.8 - Math.min(0.35, n * 0.06 + wave * 0.04)) return 'runner';
   return 'walker';
 }

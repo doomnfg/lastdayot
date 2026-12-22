@@ -131,6 +131,12 @@ export const ITEMS = {
   plate_vest: { name: '鐵片護甲', icon: '🦺', stack: 1, cat: '防具', dur: 200, equip: 'body', armor: 25 },
   sandals: { name: '草鞋', icon: '👡', stack: 1, cat: '防具', dur: 60, equip: 'feet', armor: 2 },
   boots: { name: '皮靴', icon: '🥾', stack: 1, cat: '防具', dur: 140, equip: 'feet', armor: 7 },
+  leather_cap: { name: '皮帽', icon: '🤠', stack: 1, cat: '防具', dur: 110, equip: 'head', armor: 8 },
+  steel_boots: { name: '鐵頭靴', icon: '👢', stack: 1, cat: '防具', dur: 200, equip: 'feet', armor: 11 },
+  medic_cap: { name: '醫護帽', icon: '👒', stack: 1, cat: '防具', dur: 90, equip: 'head', armor: 5, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
+  medic_coat: { name: '醫護袍', icon: '🥼', stack: 1, cat: '防具', dur: 130, equip: 'body', armor: 12, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
+  medic_gloves: { name: '醫護手套', icon: '🧤', stack: 1, cat: '防具', dur: 90, equip: 'hands', armor: 2, grip: 0.08, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
+  medic_shoes: { name: '醫護鞋', icon: '👟', stack: 1, cat: '防具', dur: 90, equip: 'feet', armor: 4, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   small_bag: { name: '小背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 5, desc: '增加 5 格。' },
   large_bag: { name: '登山背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
 } satisfies Record<string, ItemDef>;

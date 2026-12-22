@@ -118,6 +118,7 @@ async function start(player: number, slot: number, fresh: boolean) {
   $('hud').hidden = false;
   $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
   $('autobtn').onclick = () => { if (!game!.paused) game!.auto.toggle(); };
+  $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
   $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
   if (note) ui.toast(note);
   sy.save(game.s);
@@ -178,12 +179,14 @@ addEventListener('keydown', (e) => {
     if (menuOpen) return closeMenu();
     if (ui.mapOpen) return ui.closeMap();
     if (ui.skillsOpen) return ui.closeSkills();
+    if (ui.codexOpen) return ui.closeCodex();
     if (game.paused) return;
     if (ui.open) return ui.closePanel();
     if (game.buildTool) return ui.toggleBuild();
     return menu();
   }
   if (e.code === 'KeyK' && ui.skillsOpen && !e.repeat) return ui.closeSkills();
+  if (e.code === 'KeyJ' && ui.codexOpen && !e.repeat) return ui.closeCodex();
   if (e.code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
   if (game.paused) return;
   if (e.repeat) { game.keys.add(e.code); return; }
@@ -192,6 +195,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyB') ui.toggleBuild();
   else if (e.code === 'KeyM') { game.keys.clear(); ui.openMap(false); }
   else if (e.code === 'KeyK') { game.keys.clear(); ui.openSkills(); }
+  else if (e.code === 'KeyJ') { game.keys.clear(); ui.openCodex(); }
   else if (e.code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
   else if (e.code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
   else if (e.code === 'KeyR') game.fillBottles();

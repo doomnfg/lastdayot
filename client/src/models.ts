@@ -162,15 +162,26 @@ const SIGN: Record<ShopId, Part[]> = {
   clinic: [box(0.5, 0.15, 0.1, [0, 0, 0.1], '#d23c36'), box(0.15, 0.5, 0.1, [0, 0, 0.11], '#d23c36')],
   tavern: [box(0.32, 0.38, 0.12, [-0.05, 0, 0.1], '#e0a83a'), box(0.36, 0.12, 0.14, [-0.05, 0.22, 0.1], '#f4f0e0'), box(0.08, 0.26, 0.08, [0.18, 0, 0.1], '#b8842a')],
 };
-export const houseGeo = (id: ShopId, w: number, d: number) => geo(`house:${id}`, () => {
+export const houseGeo = (id: ShopId, w: number, d: number, lv = 0) => geo(`house:${id}:${lv}`, () => {
   const [roof, wall] = ROOF[id], a = Math.atan2(1.2, d / 2 + 0.4), len = Math.hypot(1.2, d / 2 + 0.4), z = d / 2;
   const glass = (x: number) => [box(1.05, 0.85, 0.05, [x, 1.25, z + 0.02], '#5f4a34'), box(0.85, 0.65, 0.06, [x, 1.25, z + 0.03], '#ffdf8a')];
   return [box(w, 2.1, d, [0, 1.05, 0], wall), box(w + 0.1, 0.35, d + 0.1, [0, 0.18, 0], '#7d776b'), ...[-1, 1].map((k) => box(0.2, 2.1, 0.2, [k * (w / 2 - 0.05), 1.05, z], '#5f4a34')),
     box(w * 0.94, 0.7, d * 0.4, [0, 2.35, 0], wall), ...[-1, 1].map((k) => box(w + 0.8, 0.16, len, [0, 2.65, k * (d / 4 + 0.2)], roof, [k * a, 0, 0])),
     box(1.2, 1.75, 0.08, [0, 0.88, z + 0.03], '#5a3c24'), box(0.09, 0.09, 0.06, [0.4, 0.85, z + 0.09], '#e0b84a'), ...glass(-w / 2 + 1.4), ...glass(w / 2 - 1.4),
     box(1.7, 0.75, 0.1, [0, 2.35, z + 0.5], '#3f2f20'), ...SIGN[id].map((p) => ({ ...p, at: [p.at[0], p.at[1] + 2.35, p.at[2] + z + 0.5] as V3 })),
-    ...(id === 'smith' ? [box(0.8, 1.6, 0.8, [w / 2 - 1, 3.1, -0.6], '#6f6a62'), box(0.9, 0.5, 0.45, [-w / 2 - 0.1, 0.25, z + 1.3], '#5f4223'), box(0.8, 0.22, 0.34, [-w / 2 - 0.1, 0.6, z + 1.3], '#2f353a')] : [])];
+    ...(id === 'smith' ? [box(0.8, 1.6, 0.8, [w / 2 - 1, 3.1, -0.6], '#6f6a62'), box(0.9, 0.5, 0.45, [-w / 2 - 0.1, 0.25, z + 1.3], '#5f4223'), box(0.8, 0.22, 0.34, [-w / 2 - 0.1, 0.6, z + 1.3], '#2f353a')] : []), ...(lv ? better(roof, w, z, len, d) : []), ...(lv > 1 ? best(roof, wall, w, z) : [])];
 });
+/** 投資一次：石砌牆腳、遮雨棚、花台與門燈 */
+const better = (roof: string, w: number, z: number, len: number, d: number): Part[] => [
+  box(w + 0.2, 0.7, d + 0.2, [0, 0.35, 0], '#8d8880'), box(2.1, 0.1, 1.1, [0, 1.95, z + 0.55], roof, [0.22, 0, 0]), ...[-1, 1].flatMap((k) => [
+    cyl(0.06, 0.06, 1.85, [k * 0.95, 0.92, z + 1], '#5f4a34', 6), box(0.2, 0.28, 0.2, [k * 0.78, 1.5, z + 0.18], '#ffcf6a'), box(0.26, 0.06, 0.26, [k * 0.78, 1.67, z + 0.18], '#33302c'),
+    box(1.15, 0.2, 0.28, [k * (w / 2 - 1.4), 0.78, z + 0.2], '#6b4526'), ...[-0.4, -0.13, 0.13, 0.4].map((x, i) => ico(0.13, [k * (w / 2 - 1.4) + x, 0.95, z + 0.22], ['#e06a5a', '#f0c050', '#e88ab0', '#f4f0e0'][i])),
+    box(w + 0.9, 0.12, 0.2, [0, 2.12, k * (d / 2 + 0.36)], '#5f4a34')])];
+/** 投資兩次：老虎窗、煙囪、金色屋脊與旗幟 */
+const best = (roof: string, wall: string, w: number, z: number): Part[] => [
+  box(w + 1, 0.16, 0.34, [0, 3.3, 0], '#e0b84a'), box(0.6, 1.5, 0.6, [-w / 2 + 0.8, 3.3, -0.7], '#8a5a48'), box(0.74, 0.16, 0.74, [-w / 2 + 0.8, 4.08, -0.7], '#5f5a54'),
+  ...[-1, 1].flatMap((k) => [box(0.9, 0.8, 0.9, [k * (w / 4 + 0.25), 2.95, z * 0.5], wall), box(0.55, 0.45, 0.06, [k * (w / 4 + 0.25), 2.98, z * 0.5 + 0.46], '#ffdf8a'), box(1.1, 0.14, 1.1, [k * (w / 4 + 0.25), 3.42, z * 0.5], roof),
+    cyl(0.05, 0.05, 3.4, [k * (w / 2 + 0.45), 1.7, z + 0.6], '#d8d8d0', 6), box(0.7, 0.9, 0.05, [k * (w / 2 + 0.45) - k * 0.38, 2.85, z + 0.6], roof), box(0.24, 0.24, 0.07, [k * (w / 2 + 0.45) - k * 0.38, 2.9, z + 0.6], '#e0b84a')])];
 /** 村莊大門：防衛戰時關上的兩扇門板 */
 export const gateGeo = () => geo('gate', () => [-1, 1].flatMap((k) => [
   box(3.1, 1.5, 0.22, [k * 1.6, 0.8, 0], '#a8763f'), ...[0.35, 1.2].map((y) => box(3.1, 0.16, 0.3, [k * 1.6, y, 0], '#4a4d50')),
@@ -223,6 +234,9 @@ export const LOOKS: Record<Exclude<EnemyType, 'deer' | 'boar'>, Look> = {
   nurse: { skin: '#a8b394', shirt: '#dfe8e6', pants: '#c4d0ce', hair: '#4a2f24' },
   crawler: { skin: '#b9a8b4', shirt: '#6e5a68', pants: '#5a4854', hair: '#b9a8b4' },
   boss: { skin: '#6f5a80', shirt: '#4b3c58', pants: '#352a40', hair: '#4fe0c8', fat: 1.5 },
+  screamer: { skin: '#c9b8a8', shirt: '#a8842e', pants: '#4a4238', hair: '#e8e0d0' },
+  stalker: { skin: '#4a5568', shirt: '#2a3140', pants: '#20242e', hair: '#141820' },
+  breaker: { skin: '#a08068', shirt: '#6a5a3a', pants: '#3a342c', hair: '#8d9296', fat: 1.35 },
 };
 export const GAMBLER_LOOK: Look = { skin: '#d9a97e', shirt: '#6a3a78', pants: '#2b2838', hair: '#2a2320' };
 export const GIVER_LOOK: Look = { skin: '#d9a97e', shirt: '#2f6f6a', pants: '#3a3f4a', hair: '#7a4a24' };
@@ -239,6 +253,16 @@ const SHOP_TORSO: Record<ShopId, Part[]> = {
 const SHOP_HEAD: Record<ShopId, Part[]> = {
   chief: [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#4a3626', 10), cyl(0.2, 0.23, 0.22, [0, 0.55, 0], '#4a3626', 9), box(0.24, 0.16, 0.06, [0, 0.06, 0.19], '#c9c5ba')], store: [box(0.42, 0.12, 0.42, [0, 0.46, 0], '#355f36'), box(0.32, 0.04, 0.2, [0, 0.42, 0.26], '#2a4c2c')],
   smith: [box(0.4, 0.08, 0.4, [0, 0.33, 0], '#a33a2c')], clinic: [box(0.3, 0.14, 0.08, [0, 0.47, 0.15], '#f4f6f2'), box(0.1, 0.05, 0.02, [0, 0.47, 0.2], '#d23c36')], tavern: [box(0.26, 0.06, 0.05, [0, 0.12, 0.19], '#8a4a24')],
+};
+/** 特殊喪屍的外型特徵 */
+const FOE_HEAD: Record<string, Part[]> = {
+  screamer: [box(0.24, 0.26, 0.06, [0, 0.02, 0.18], '#5a1414'), box(0.3, 0.1, 0.3, [0, -0.1, 0.04], '#c9b8a8'), cyl(0, 0.05, 0.3, [-0.12, 0.55, 0], '#e8e0d0', 4, [0, 0, 0.3]), cyl(0, 0.05, 0.36, [0, 0.58, 0], '#e8e0d0', 4), cyl(0, 0.05, 0.3, [0.12, 0.55, 0], '#e8e0d0', 4, [0, 0, -0.3])],
+  stalker: [box(0.46, 0.3, 0.46, [0, 0.34, -0.04], '#1c2230'), box(0.46, 0.4, 0.12, [0, 0.16, -0.2], '#1c2230')],
+  breaker: [box(0.48, 0.24, 0.48, [0, 0.36, 0], '#8d9296'), box(0.12, 0.12, 0.5, [0, 0.5, 0.06], '#d8b84e'), box(0.4, 0.12, 0.1, [0, 0.3, 0.26], '#6b7074')],
+};
+const FOE_TORSO: Record<string, Part[]> = {
+  breaker: [box(0.34, 0.3, 0.5, [0.48, 0.24, 0], '#8d9296'), box(0.34, 0.3, 0.5, [-0.48, 0.24, 0], '#8d9296'), box(0.6, 0.4, 0.1, [0, 0, 0.24], '#6b7074')],
+  stalker: [box(0.62, 0.8, 0.08, [0, -0.12, -0.2], '#1c2230')],
 };
 /** 有任務可接或可領獎時，浮在頭上的驚嘆號 */
 const tags = new Map<string, THREE.SpriteMaterial>();
@@ -316,8 +340,8 @@ export class Actor {
       return;
     }
     const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
-    add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant ? [] : [box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
-    add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : []), box(0.06, 0.06, 0.02, [-0.09, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222'), box(0.06, 0.06, 0.02, [0.09, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')], [0, 1.4, 0]);
+    add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant ? [] : [...(FOE_TORSO[kind] ?? []), box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
+    add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), box(0.06, 0.06, 0.02, [-0.09, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222'), box(0.06, 0.06, 0.02, [0.09, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')], [0, 1.4, 0]);
     for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);
     for (const [n, x] of [['legL', 0.15], ['legR', -0.15]] as const) add(n, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], k.pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], '#2a2320')], [x * f, 0.77, 0]);
   }
@@ -342,6 +366,8 @@ export class Actor {
   }
   hit() { this.flash = 0.14; }
   attack() { this.swing = 0.3; }
+  /** 潛伏者的隱身程度，1 為完全可見 */
+  fade(v: number) { if (!this.mat.transparent) { this.mat.transparent = true; this.mat.needsUpdate = true; } this.mat.opacity = v; }
   update(dt: number, speed: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean } = {}) {
     this.phase += dt * (speed > 0.1 ? 3.2 + speed * 1.7 : 1.4);
     this.flash = Math.max(0, this.flash - dt);

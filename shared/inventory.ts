@@ -2,10 +2,11 @@ import { item, EQUIP_ORDER, isItem, ITEMS, LEFT, RIGHT } from './items.ts';
 import type { ItemDef } from './items.ts';
 import { validForge } from './forge.ts';
 import { validMods } from './mods.ts';
+import { validAffix } from './affix.ts';
 import type { Cost } from './recipes.ts';
 
-/** d：剩餘耐久；m：已加裝的武器配件；u：強化等級 */
-export interface Stack { id: string; n: number; d?: number; m?: string[]; u?: number }
+/** d：剩餘耐久；m：已加裝的武器配件；u：強化等級；a：稀有武器的詞綴 */
+export interface Stack { id: string; n: number; d?: number; m?: string[]; u?: number; a?: string[] }
 export type Slot = Stack | null;
 export const BASE_SLOTS = 15;
 export const HOTBAR = 6;
@@ -146,7 +147,7 @@ const ITEM_ORDER = new Map(Object.keys(ITEMS).map((id, i) => [id, i]));
 /** 整理：合併同類物品，依種類排序，空格集中到最後。直接修改原陣列 */
 export function sortSlots(slots: Slot[], mul = 1) {
   const rank = (s: Stack) => CAT_ORDER.indexOf(item(s.id).cat) * 1000 + ITEM_ORDER.get(s.id)!;
-  const list = slots.filter((s) => s !== null).sort((a, b) => rank(a) - rank(b) || (b.u ?? 0) - (a.u ?? 0) || (b.d ?? 0) - (a.d ?? 0));
+  const list = slots.filter((s) => s !== null).sort((a, b) => rank(a) - rank(b) || (b.u ?? 0) - (a.u ?? 0) || (b.a?.length ?? 0) - (a.a?.length ?? 0) || (b.d ?? 0) - (a.d ?? 0));
   const out: Slot[] = slots.map(() => null);
   for (const s of list) addStack(out, s, mul);
   slots.splice(0, slots.length, ...out);
@@ -167,6 +168,6 @@ export function validSlot(s: unknown, mul = 1): s is Slot {
   const x = s as Stack;
   if (typeof x !== 'object' || !isItem(x.id) || !Number.isInteger(x.n) || x.n < 1) return false;
   const def = item(x.id);
-  if (x.n > maxStack(x.id, mul) || !validMods(x.id, x.m) || !validForge(x.id, x.u)) return false;
+  if (x.n > maxStack(x.id, mul) || !validMods(x.id, x.m) || !validForge(x.id, x.u) || !validAffix(x.id, x.a)) return false;
   return def.dur ? typeof x.d === 'number' && x.d > 0 && x.d <= def.dur : x.d === undefined;
 }

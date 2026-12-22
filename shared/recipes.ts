@@ -44,6 +44,8 @@ export const RECIPES: Recipe[] = [
   r('workbench', 4, 'iron_pickaxe', 1, 2.5, { iron_bar: 4, plank: 2 }),
   r('workbench', 4, 'leather_vest', 1, 3, { leather: 5, rope: 2 }),
   r('workbench', 4, 'boots', 1, 2.5, { leather: 3, rope: 2 }),
+  r('workbench', 4, 'leather_cap', 1, 2.5, { leather: 2, rope: 1 }),
+  r('workbench', 7, 'steel_boots', 1, 3, { leather: 3, iron_bar: 5 }),
   r('workbench', 4, 'leather_gloves', 1, 2.5, { leather: 3, rope: 1 }),
   r('workbench', 5, 'machete', 1, 3, { iron_bar: 6, leather: 1, tape: 1 }),
   r('workbench', 5, 'large_bag', 1, 3, { leather: 6, cloth: 6, rope: 4 }),
