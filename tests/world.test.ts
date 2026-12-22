@@ -11,20 +11,21 @@ import { demolish, placeBuild, startJob, useItem } from '../shared/rules.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import { learn, skillPoints } from '../shared/skills.ts';
 import { MACHINES, spin } from '../shared/slots.ts';
-import { BOX_SIZE, generate, rollLoot } from '../shared/worldgen.ts';
-import { NODES, ZONES } from '../shared/zones.ts';
+import { arrival, b2Open, BOX_SIZE, callLift, DECOR_SIZE, enterZone, generate, LIFT_FLOORS, rollLoot } from '../shared/worldgen.ts';
+import { MAP_IDS, NODES, ZONES } from '../shared/zones.ts';
 
 const colliders = (w: ReturnType<typeof generate>): Collider[] => [
   ...w.walls.map((r) => ({ ...r, tall: true })),
   ...w.nodes.filter((n) => NODES[n.t].solid).map((n) => ({ x: n.x, z: n.z, r: NODES[n.t].r * n.s, tall: true })),
   ...w.boxes.map((b) => { const [bw, bd] = BOX_SIZE[b.t], t = Math.abs(Math.sin(b.rot)) > 0.5; return { x: b.x, z: b.z, w: t ? bd : bw, d: t ? bw : bd, tall: false }; }),
+  ...(w.lift ? [{ ...w.lift, tall: true }, ...w.decor.flatMap((d) => { const q = DECOR_SIZE[d.t]; return q ? [{ x: d.x, z: d.z, w: q[0], d: q[1], tall: false }] : []; })] : []),
 ];
 
 describe('有隔間的區域', () => {
-  it.each(['hospital', 'cave'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
+  it.each(['hospital', 'cave', 'base', 'base_b1', 'base_b2'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
     for (let seed = 1; seed <= 25; seed++) {
-      const w = generate(zone, seed), cs = colliders(w), half = ZONES[zone].half, nav = new Nav(half, cs), start = { x: 0, z: half - 5 };
-      expect(w.boxes.filter((b) => b.t === 'skillchest')).toHaveLength(1);
+      const w = generate(zone, seed), cs = colliders(w), half = ZONES[zone].half, nav = new Nav(half, cs), start = arrival(zone);
+      expect(w.boxes.filter((b) => b.t === 'skillchest')).toHaveLength(ZONES[zone].boxes.skillchest ?? 0);
       expect(w.boxes).toHaveLength(Object.values(ZONES[zone].boxes).reduce((a, b) => a + b, 0));
       nav.update(start.x, start.z);
       for (const t of [...w.boxes, ...w.enemies, ...w.nodes]) {
@@ -46,6 +47,25 @@ describe('有隔間的區域', () => {
       expect(count(rollLoot('skillchest', i), 'skill_book')).toBe(1);
       for (const s of rollLoot('medcab', i)) if (s) expect(['醫療', '材料', '貨幣', '防具']).toContain(item(s.id).cat);
     }
+  });
+});
+
+describe('軍事基地', () => {
+  it('只有 1F 在世界地圖上，三層都有電梯', () => {
+    expect(MAP_IDS).toContain('base'); expect(MAP_IDS).not.toContain('base_b1'); expect(MAP_IDS).not.toContain('base_b2');
+    for (const z of LIFT_FLOORS) for (let i = 1; i < 30; i++) {
+      const w = generate(z, i); expect(w.lift).toBeTruthy();
+      for (const e of w.enemies) expect(Math.hypot(e.x - arrival(z).x, e.z - arrival(z).z)).toBeGreaterThan(z === 'base_b2' && e.t === 'titan' ? 30 : 14);
+    }
+  });
+  it('保險箱必有門禁卡；刷卡後 B2 開放到 B1 重生為止', () => {
+    for (let i = 0; i < 50; i++) expect(count(rollLoot('safe', i), 'keycard')).toBe(1);
+    const s = newSave(); expect(callLift(s, 'base_b1')).toBe('這裡沒有電梯');
+    s.player.zone = 'base'; expect(callLift(s, 'base')).toBe('已經在這一層'); expect(callLift(s, 'base_b1')).toBeNull(); expect(callLift(s, 'base_b2')).toMatch('門禁卡');
+    s.player.zone = 'base_b1'; enterZone(s, 'base_b1', 5); addItem(s.inv, 'keycard', 2);
+    expect(callLift(s, 'base_b2')).toBeNull(); expect(count(s.inv, 'keycard')).toBe(1); expect(b2Open(s)).toBe(true);
+    expect(callLift(s, 'base_b2')).toBeNull(); expect(count(s.inv, 'keycard')).toBe(1); expect(validateSave(s)).toBeNull();
+    s.time += 1441; expect(b2Open(s)).toBe(false); s.player.zone = 'base_b2'; expect(callLift(s, 'base')).toBeNull();
   });
 });
 

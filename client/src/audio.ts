@@ -39,6 +39,7 @@ export const sfx = {
   snort: () => { noise(0.18, 0.25, 700); tone('sawtooth', 130, 75, 0.22, 0.12); },
   roar: () => { tone('sawtooth', 120, 45, 1.1, 0.2); noise(0.7, 0.35, 500); },
   scream: () => { tone('sawtooth', 700, 1500, 0.9, 0.14); tone('square', 930, 1750, 0.8, 0.05, 0.05); noise(0.6, 0.15, 5000); },
+  lift: () => { tone('sine', 880, 880, 0.25, 0.12); tone('sawtooth', 70, 95, 1, 0.1, 0.2); tone('sine', 660, 660, 0.3, 0.1, 1.1); },
   reel: () => tone('square', 620, 560, 0.03, 0.03),
   bark: () => { tone('sawtooth', 420, 180, 0.09, 0.12); noise(0.06, 0.12, 1600); },
   horn: () => { tone('sawtooth', 110, 105, 1.6, 0.14); tone('sawtooth', 165, 158, 1.6, 0.08, 0.1); },

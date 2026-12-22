@@ -4,7 +4,7 @@ import { isItem, ITEMS } from './items.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
 import { setCount, SETS } from './sets.ts';
-import { ENEMIES, ZONE_IDS } from './zones.ts';
+import { ENEMIES, MAP_IDS } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 事件次數；沒有其他存檔欄位可推算的成就用 */
@@ -31,11 +31,12 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, deer: 15, boar: 10 };
+export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, deer: 15, boar: 10 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
   screamer: '停下來吸氣時打中牠就能中斷尖叫，否則會引來同伴。', stalker: '離你遠時幾乎看不見，留意地上的影子；第一擊特別痛。', breaker: '低頭蓄力後會直線衝撞，往旁邊閃，撞牆會暈眩。對牆與大門的破壞力很強。',
+  soldier: '戴著鋼盔，比一般喪屍耐打，常掉彈藥。', titan: '會低頭衝撞，引牠撞上柱子就能趁暈眩時輸出。',
   deer: '聽到聲音就跑，潛行靠近或用弓。', boar: '受傷會反擊，先瞄準再出手。',
 };
 export const killsOf = (s: SaveData, t: EnemyType) => s.codex.kills[t] ?? 0;
@@ -58,6 +59,7 @@ export const ACHS: Ach[] = [
   { id: 'silence', group: '戰鬥', icon: '🤫', name: '請安靜', desc: '打斷尖叫者 5 次', n: 5, val: (s) => s.codex.tally.silence ?? 0, token: 15, item: ['ammo_9mm', 30] },
   { id: 'brute', group: '戰鬥', icon: '👊', name: '以小搏大', desc: '擊倒 3 隻巨屍', n: 3, val: (s) => killsOf(s, 'brute'), token: 20, item: ['parts', 5] },
   { id: 'boss', group: '戰鬥', icon: '👹', name: '洞穴征服者', desc: '擊倒洞穴巨怪', n: 1, val: (s) => killsOf(s, 'boss'), token: 30, item: ['skill_book', 1], title: '洞穴征服者' },
+  { id: 'titan', group: '戰鬥', icon: '☣️', name: '零號終結者', desc: '擊倒軍事基地 B2 的零號實驗體', n: 1, val: (s) => killsOf(s, 'titan'), token: 40, item: ['skill_book', 1], title: '零號終結者' },
   { id: 'study', group: '戰鬥', icon: '🔬', name: '喪屍學者', desc: '完成 6 種喪屍的研究', n: 6, val: (s) => ZOMBIES.filter((t) => studied(s, t)).length, token: 30, item: ['skill_book', 1], title: '喪屍學者' },
   { id: 'lv10', group: '生存', icon: '⭐', name: '老練', desc: '達到等級 10', n: 10, val: (s) => s.player.level, token: 20 },
   { id: 'lv20', group: '生存', icon: '🌟', name: '傳奇', desc: '達到等級 20', n: 20, val: (s) => s.player.level, token: 50, item: ['skill_book', 1], title: '傳奇' },
@@ -66,7 +68,7 @@ export const ACHS: Ach[] = [
   { id: 'crew', group: '生存', icon: '🏠', name: '新的家園', desc: '避難所同時住 3 位倖存者', n: 3, val: (s) => s.crew.length, token: 20 },
   { id: 'build', group: '生存', icon: '🔨', name: '建築師', desc: '建造 100 個建築或家具', n: 100, val: (s) => sum(s.stats.built), token: 20, item: ['iron_bar', 10], title: '建築師' },
   { id: 'fish', group: '生存', icon: '🎣', name: '釣魚達人', desc: '釣到 30 條魚', n: 30, val: (s) => s.stats.crafted.raw_fish ?? 0, token: 15, title: '釣魚達人' },
-  { id: 'travel', group: '生存', icon: '🗺️', name: '踏遍四方', desc: '造訪所有地區', n: ZONE_IDS.length, val: (s) => ZONE_IDS.filter((z) => s.stats.visited[z]).length, token: 20 },
+  { id: 'travel', group: '生存', icon: '🗺️', name: '踏遍四方', desc: '造訪所有地區', n: MAP_IDS.length, val: (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, token: 20 },
   { id: 'item1', group: '收藏', icon: '📦', name: '收藏家', desc: '圖鑑登錄 40 種物品', n: 40, val: (s) => s.codex.items.length, token: 15 },
   { id: 'item2', group: '收藏', icon: '🏺', name: '博物館長', desc: '圖鑑登錄 80 種物品', n: 80, val: (s) => s.codex.items.length, token: 40, item: ['skill_book', 1], title: '博物館長' },
   { id: 'rare', group: '收藏', icon: '💠', name: '稀世珍品', desc: '取得一把有詞綴的武器', n: 1, val: (s) => s.codex.tally.rare ?? 0, token: 10, item: ['repair_kit', 1] },

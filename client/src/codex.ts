@@ -8,7 +8,7 @@ import type { EnemyType } from '../../shared/zones.ts';
 
 export type CodexTab = 'ach' | 'foe' | 'item' | 'set';
 const TABS: Record<CodexTab, string> = { ach: '成就', foe: '敵人', item: '物品', set: '套裝' };
-const FACE: Record<EnemyType, string> = { walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', deer: '🦌', boar: '🐗' };
+const FACE: Record<EnemyType, string> = { walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', deer: '🦌', boar: '🐗' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
 /** 只在屍潮或村莊防衛戰出現的補充說明不列，僅列野外地區 */
 const where = (t: EnemyType) => ZONE_IDS.filter((z) => ZONES[z].enemies[t]).map((z) => ZONES[z].name).join('、') || '屍潮';

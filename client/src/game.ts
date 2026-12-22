@@ -23,8 +23,8 @@ import { pay, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
-import { BOX_SIZE, boxGone, enterZone, generate, irand, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
-import type { Decor, GBox, GNode, World } from '../../shared/worldgen.ts';
+import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, irand, LIFT, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
+import type { GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
@@ -57,7 +57,7 @@ export interface Enemy {
 }
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; mesh: THREE.Mesh }
 export type Target =
-  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
+  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
@@ -76,6 +76,7 @@ export interface Hooks {
   openPanel(p: Panel): void;
   closePanel(): void;
   openMap(leaving: boolean): void;
+  openLift(): void;
   died(): void;
   save(): void;
 }
@@ -191,10 +192,21 @@ export class Game {
     const t = ZONES[z].travel;
     this.p.food = Math.max(0, this.p.food - t.food); this.p.water = Math.max(0, this.p.water - t.water);
     this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
-    Object.assign(this.p, { zone: z, x: 0, z: ZONES[z].half - 5 });
+    Object.assign(this.p, { zone: z }, arrival(z));
     this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
     this.load(); this.goals(); this.ui.save();
     this.ui.toast(`抵達${ZONES[z].name}`);
+  }
+  /** 搭電梯到同一座基地的其他樓層；回傳原因表示不能搭 */
+  ride(z: ZoneId): string | null {
+    const locked = z === 'base_b2' && !b2Open(this.s), err = callLift(this.s, z);
+    if (err) return err;
+    Object.assign(this.p, { zone: z }, arrival(z), { z: LIFT.z + 2.8 });
+    this.s.time += ZONES.base_b1.travel.minutes;
+    this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
+    this.load(); this.goals(); this.ui.save();
+    this.ui.toast(locked ? '門禁卡已授權，B2 開放' : `抵達${ZONES[z].name}`, locked ? 'good' : 'info');
+    return null;
   }
   private syncNpc() {
     const s = this.s, z = this.p.zone;
@@ -408,8 +420,12 @@ export class Game {
       this.cs.push({ x: b.x, z: b.z, w: turn ? bd : bw, d: turn ? bw : bd, tall: false });
     }
     for (const r of w.walls) this.cs.push({ ...r, tall: true });
-    const size: Partial<Record<Decor['t'], [number, number]>> = { desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6] };
-    for (const p of w.decor) { const q = size[p.t]; if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: false }); else if (p.t === 'well') this.cs.push({ x: p.x, z: p.z, r: 1.3, tall: false }); }
+    for (const p of w.decor) {
+      const q = DECOR_SIZE[p.t];
+      if (p.t === 'well') this.cs.push({ x: p.x, z: p.z, r: 1.3, tall: false });
+      else if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: p.t === 'tank' });
+    }
+    if (w.lift) this.cs.push({ ...w.lift, tall: true });
     for (const h of w.houses ?? []) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
     if (this.siege && this.siege.gate.hp > 0) this.cs.push({ ...GATE, tall: false });
     for (const m of this.visitor?.machines ?? []) this.cs.push({ x: m.x, z: m.z, w: 0.95, d: 0.75, tall: false });
@@ -420,7 +436,7 @@ export class Game {
       if (c) this.cs.push(c);
     }
     const lay = this.def.layout;
-    this.nav = lay === 'hospital' || lay === 'cave' || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
+    this.nav = lay === 'hospital' || lay === 'cave' || w.lift || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
     this.siege?.renav(this.cs);
     this.updateLamps();
   }
@@ -428,7 +444,7 @@ export class Game {
   private updateLamps() {
     if (this.p.zone !== 'home') {
       const far = (d: { x: number; z: number }) => Math.hypot(d.x - this.p.x, d.z - this.p.z);
-      const near = this.world.decor.filter((d) => d.t === 'torch').sort((a, b) => far(a) - far(b));
+      const near = this.world.decor.filter((d) => d.t === 'torch' || d.t === 'light').sort((a, b) => far(a) - far(b));
       this.view.lamps.forEach((l, i) => { const d = near[i]; l.intensity = d && (this.view.dark || R.isNight(this.s.time)) ? 18 : 0; if (d) l.position.set(d.x, 1.9, d.z); });
       return;
     }
@@ -678,7 +694,7 @@ export class Game {
     if (e.mode === 'chase' || e.mode === 'windup' || e.mode === 'charge' || e.mode === 'flee') return;
     e.mode = e.t === 'deer' ? 'flee' : 'chase';
     e.timer = 4; e.lost = 0;
-    if (e.t === 'boar') sfx.snort(); else if (e.t === 'boss') sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker') sfx.groan();
+    if (e.t === 'boar') sfx.snort(); else if (e.t === 'boss' || e.t === 'titan') sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker') sfx.groan();
   }
   shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak, me?: string[]) {
     const m = mesh(projGeo(kind)); m.position.set(x, 1.1, z); m.rotation.y = a;
@@ -702,10 +718,10 @@ export class Game {
     if (e.hp > 0) {
       this.alert(e);
       if (e.t === 'boss') this.summon(e, was);
-      if (me?.includes('knock') && e.t !== 'boss') {
+      if (me?.includes('knock') && e.t !== 'boss' && e.t !== 'titan') {
         const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1, k = FX.knock * (e.t === 'brute' || e.t === 'breaker' ? 0.5 : 1), q = resolve(this.cs, e.x + (e.x - this.p.x) / d * k, e.z + (e.z - this.p.z) / d * k, 0.4);
         e.x = q.x; e.z = q.z;
-      } else if (e.t !== 'brute' && e.t !== 'boss' && e.t !== 'breaker' && !byPet) { const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1; e.x += (e.x - this.p.x) / d * 0.25; e.z += (e.z - this.p.z) / d * 0.25; }
+      } else if (e.t !== 'brute' && e.t !== 'boss' && e.t !== 'titan' && e.t !== 'breaker' && !byPet) { const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1; e.x += (e.x - this.p.x) / d * 0.25; e.z += (e.z - this.p.z) / d * 0.25; }
       for (const o of this.enemies) if (o !== e && !isAnimal(o.t) && !isAnimal(e.t) && Math.hypot(o.x - e.x, o.z - e.z) < 5) this.alert(o);
       return;
     }
@@ -720,9 +736,9 @@ export class Game {
     if (!isAnimal(e.t)) this.s.stats.kills++;
     this.quest({ k: 'kill', t: e.t });
     if (storyKill(this.s, e.t)) { const full = storyReady(this.s); this.ui.toast(full ? '村長的任務達成，回河谷村回報' : storyText(this.s, storyOf(this.s)!), full ? 'good' : 'info'); if (full) sfx.craft(); }
-    if (e.t === 'boss') { sfx.level(); this.ui.toast('洞穴巨怪倒下了！', 'good'); }
+    if (e.t === 'boss' || e.t === 'titan') { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
-    if (def.rare && Math.random() < def.rare) this.giveRare(e.t === 'boss' ? 2 : undefined);
+    if (def.rare && Math.random() < def.rare) this.giveRare(e.t === 'boss' || e.t === 'titan' ? 2 : undefined);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     this.xp(def.xp); this.goals();
@@ -829,9 +845,9 @@ export class Game {
       else if (wall && !onPet) dir = this.nav?.dir(e.x, e.z) ?? dir;
       e.lost = dist > def.sight * 1.9 && !e.id.startsWith('horde') && !this.siege ? e.lost + dt : 0;
       if (e.lost > 3) { e.mode = 'idle'; e.timer = 1; e.tx = e.x; e.tz = e.z; }
-      if (!goal && !wall && e.t === 'breaker' && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
+      if (!goal && !wall && (e.t === 'breaker' || e.t === 'titan') && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
       else if (e.t === 'screamer' && e.skillCd <= 0 && e.screams < 2 && dist < 12 && (goal || !wall)) { e.mode = 'windup'; e.skill = 'scream'; e.timer = 1.5; this.ui.float('吸氣…', e.x, e.z, 'crit'); }
-      else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = e.t === 'boss' ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
+      else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = e.t === 'boss' || e.t === 'titan' ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
       else speed = def.speed;
     }
     if (speed) {
@@ -979,6 +995,8 @@ export class Game {
     if (!this.siege) for (const n of this.npcs) test(Math.hypot(n.x - x, n.z - z) - 0.7, { k: 'npc', o: n }, 1);
     for (const u of this.defense.units) test(Math.hypot(u.x - x, u.z - z) - 0.5, { k: 'crew', o: u });
     v?.machines.forEach((m, i) => test(Math.hypot(m.x - x, m.z - z) - 0.7, { k: 'slot', i }, 1));
+    const lift = this.world.lift;
+    if (lift) test(Math.hypot(lift.x - x, lift.z + lift.d / 2 + 0.3 - z) - 1.2, { k: 'lift' }, 1);
     const w = this.world.pond;
     if (w) test(Math.hypot(w.x - x, w.z - z) - w.r - 0.2, { k: 'pond' });
     return best;
@@ -1001,6 +1019,7 @@ export class Game {
     if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
+    if (t.k === 'lift') return 'E 搭電梯（1F／B1／B2）';
     if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
     if (t.k === 'pond') {
       const n = count(this.s.inv, 'empty_bottle'), fill = n ? `裝髒水（空瓶 ${n} 個）` : '裝髒水（需空瓶）';
@@ -1050,6 +1069,7 @@ export class Game {
       else this.ui.toast(`流浪狗吃得很開心（${this.s.tame}/${EV.TAME_NEED}）`);
       this.ui.dirty(); this.ui.save();
     }
+    else if (t.k === 'lift') { this.keys.clear(); this.ui.openLift(); }
     else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });
     else if (t.k === 'pond' && this.handItem?.id === 'fishing_rod') this.cast();
     else if (t.k === 'pond') this.fillBottles();
@@ -1253,7 +1273,7 @@ export class Game {
     const edge = Math.max(Math.abs(p.x), Math.abs(p.z)) > this.def.half - 1.6;
     if (edge && !this.edgeLock && this.s.horde.wave) { this.edgeLock = true; this.ui.toast('屍潮包圍了避難所，無法離開', 'bad'); }
     else if (edge && !this.edgeLock && this.siege) { this.edgeLock = true; this.ui.toast('防衛戰進行中，不能離開村莊', 'bad'); }
-    else if (edge && !this.edgeLock) { this.edgeLock = true; this.keys.clear(); this.ui.openMap(true); }
+    else if (edge && !this.edgeLock && !this.def.up) { this.edgeLock = true; this.keys.clear(); this.ui.openMap(true); }
     else if (!edge) this.edgeLock = false;
 
     this.target = this.buildTool ? null : this.findTarget();

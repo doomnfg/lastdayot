@@ -4,7 +4,7 @@ import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
-import { caveGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { bunkerWall, caveGeo, liftGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -92,7 +92,9 @@ export class View {
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.world.clear();
-    this.dark = ZONES[zone].layout === 'cave';
+    this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up;
+    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8' } as Record<string, string>;
+    for (const l of this.lamps) l.color.set(glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
@@ -124,6 +126,7 @@ export class View {
       trees.setMatrixAt(i, m);
     }
     trees.castShadow = true;
+    trees.visible = !def.up;
     this.world.add(trees);
     this.owned.push(trees);
 
@@ -153,6 +156,22 @@ export class View {
       plaza.position.y = 0.035; plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
       for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       for (const h of w.houses ?? []) this.drawHouse(h);
+    } else if (w.lift) {
+      const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
+      };
+      const lab = def.layout === 'lab';
+      if (def.layout === 'base') {
+        slab(0, 17, 10, 38, '#4b4c49', 0.02); slab(0, 6, 50, 15, '#54564f', 0.025); slab(0, -15.6, 48, 27.2, '#7c7f74', 0.03); slab(0, -15.6, 5.6, 27, '#696c62', 0.04);
+        for (let z = 2; z < 36; z += 4) slab(0, z, 0.3, 2, '#d8b84e', 0.035);
+      } else {
+        slab(0, 0, 58, 58, lab ? '#717f86' : '#73766c', 0.02); slab(0, lab ? -13 : 0, 5.6, lab ? 32 : 58, lab ? '#5d6b73' : '#62655b', 0.03); slab(0, 0, 58, 5.6, lab ? '#5d6b73' : '#62655b', 0.035);
+        for (const s of [-1, 1]) slab(s * 2.5, lab ? -13 : 0, 0.14, lab ? 32 : 58, lab ? '#5fd0b8' : '#d8b84e', 0.045);
+        if (lab) { slab(0, 16, 33.6, 25.6, '#59565f', 0.04); slab(0, 16, 12, 12, '#7a4a42', 0.05); slab(0, 16, 10.6, 10.6, '#59565f', 0.055); }
+      }
+      for (const r of w.walls) { const o = mesh(bunkerWall(r.w, r.d, lab)); o.position.set(r.x, 0, r.z); this.world.add(o); }
+      const o = mesh(liftGeo()); o.position.set(w.lift.x, 0, w.lift.z); this.world.add(o);
     } else if (w.walls.length) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color });

@@ -26,10 +26,11 @@ import { activeSets, setBonus, setCount, setOf } from '../../shared/sets.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
+import { b2Open, LIFT_FLOORS } from '../../shared/worldgen.ts';
 import { gardensOf } from '../../shared/robot.ts';
 import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
 import type { Prize, Spin } from '../../shared/slots.ts';
-import { ENEMIES, isAnimal, SALVAGE, ZONE_IDS, ZONES } from '../../shared/zones.ts';
+import { ENEMIES, isAnimal, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
@@ -146,12 +147,12 @@ export class UI implements Hooks {
     m.querySelector('button')!.focus();
   }
   openMap(leaving: boolean) {
-    const g = this.g, here = g.p.zone;
+    const g = this.g, here = g.def.up ?? g.p.zone;
     this.mapOpen = true; g.paused = true;
-    const lines = ZONE_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
-    const spots = ZONE_IDS.map((z) => {
-      const d = ZONES[z], body = g.s.bags.some((b) => b.zone === z && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
-      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${d.name}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
+    const lines = MAP_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
+    const spots = MAP_IDS.map((z) => {
+      const d = ZONES[z], body = g.s.bags.some((b) => (b.zone === z || ZONES[b.zone].up === z) && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
+      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${d.name.replace(' 1F', '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
     const m = modal(`<div class="card wide"><h2>世界地圖</h2><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="stay">留在這裡</button></div></div>`);
     let pick: ZoneId | null = null, diff: Diff | null = null;
@@ -171,7 +172,7 @@ export class UI implements Hooks {
     const show = (z: ZoneId) => {
       const d = ZONES[z], t = d.travel, st = g.s.zones[z];
       const lock = g.p.level < (d.lv ?? 1), refresh = z !== 'home' && z !== 'village' && st ? (st.resetAt > g.s.time + t.minutes ? `資源約 ${Math.ceil((st.resetAt - g.s.time) / 60)} 小時後重生。` : '資源已重生。') : '';
-      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${d.desc}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : '（走到區域邊緣才能出發）'}`;
+      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${d.desc}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : g.def.up ? '（先搭電梯回 1F，再走到區域邊緣才能出發）' : '（走到區域邊緣才能出發）'}`;
       pick = z; special.classList.remove('on');
       ($('go') as HTMLButtonElement).disabled = !leaving || z === here || lock;
       m.querySelectorAll('[data-z]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.z === z));
@@ -216,6 +217,26 @@ export class UI implements Hooks {
   }
   closeCodex() { this.codexOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   closeSkills() { this.skillsOpen = false; closeModal(); this.g.paused = false; this.stale = true; this.save(); }
+  /** 電梯樓層選單 */
+  openLift() {
+    const g = this.g, here = g.p.zone, NOTE: Record<string, string> = { base: '營區與主樓', base_b1: '兵營、醫務室與軍械庫', base_b2: '地下實驗室' };
+    this.mapOpen = true; g.paused = true;
+    const open = b2Open(g.s), card = count(g.s.inv, 'keycard');
+    const m = modal(`<div class="card lift"><h2>電梯</h2><div class="stack">${LIFT_FLOORS.map((z) => {
+      const lock = z === 'base_b2' && !open, note = z === here ? '目前樓層' : lock ? (card ? `刷門禁卡開放（持有 ${card} 張）` : '需要門禁卡，在 B1 指揮官保險箱') : NOTE[z];
+      return `<button data-floor="${z}" ${z === here || (lock && !card) ? 'disabled' : ''}><b>${ZONES[z].name.split(' ')[1]}</b><span>${note}</span></button>`;
+    }).join('')}</div><div class="row"><button id="stay">離開電梯</button></div></div>`);
+    $('stay').onclick = () => this.closeMap();
+    m.querySelectorAll<HTMLElement>('[data-floor]').forEach((b) => { b.onclick = () => {
+      const z = b.dataset.floor as ZoneId, fade = document.createElement('div');
+      closeModal(); sfx.lift();
+      fade.id = 'fade'; fade.innerHTML = `<b>${ZONES[z].name.split(' ')[1]}</b>`;
+      document.body.append(fade);
+      // 期間維持暫停；mapOpen 先關閉，避免按 Esc 提早恢復
+      this.mapOpen = false;
+      setTimeout(() => { const err = g.ride(z); g.paused = false; if (err) this.toast(err, 'bad'); fade.classList.add('out'); setTimeout(() => fade.remove(), 400); }, 1100);
+    }; });
+  }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
     const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['離線：進度暫存於瀏覽器', 'var(--bad)'], conflict: ['存檔衝突', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
@@ -610,12 +631,13 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const n of g.world.nodes) if (n.t === 'tree' || n.t === 'rock' || n.t === 'iron') dot(n.x, n.z, 1.5, n.t === 'tree' ? '#24402a' : n.t === 'iron' ? '#e08a42' : '#a8a8a2');
     c.fillStyle = '#d8d0bc';
     for (const r of g.world.walls) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, Math.max(1.5, r.w * k), Math.max(1.5, r.d * k));
+    if (g.world.lift) { const r = g.world.lift; c.fillStyle = '#6fd0ff'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.strokeText('電梯', 75 + 3 * k, 75 + r.z * k); c.fillText('電梯', 75 + 3 * k, 75 + r.z * k); }
     c.fillStyle = '#b98f5a';
     for (const r of g.world.houses ?? []) { const hp = g.siege?.houses.find((x) => x.id === r.id); c.fillStyle = !hp || hp.hp >= hp.max / 2 ? '#b98f5a' : hp.hp ? '#d2463c' : '#3d342c'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
     if (g.siege && g.siege.gate.hp > 0) { const r = g.siege.gate; c.fillStyle = '#e0b84a'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + r.z * k - 1, r.w * k, 2.5); }
     c.fillStyle = '#c9a06a';
     if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
-    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
+    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' ? '#6fe08a' : b.t === 'armory' ? '#ff8a5c' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3) continue; // 隱身中的潛伏者

@@ -1,5 +1,5 @@
 import { canAffix, rollAffix } from './affix.ts';
-import { addStack, newStack } from './inventory.ts';
+import { addStack, count, newStack, removeItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { DAY } from './rules.ts';
 import type { SaveData, ZoneState } from './save.ts';
@@ -22,14 +22,19 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number }
-export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; houses?: House[] }
+export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; houses?: House[] }
 /** 村莊的房屋；大門朝南 */
 export interface House extends Rect { id: ShopId }
-export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart'; x: number; z: number; rot: number }
+export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube'; x: number; z: number; rot: number }
+/** 裝飾的碰撞尺寸；沒有列出的可以穿過 */
+export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5] };
+/** 電梯位置與出電梯時的位置；三層相同 */
+export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
+export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up ? LIFT.z + 2.8 : ZONES[z].half - 5 });
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -52,6 +57,65 @@ function hospital(w: World, used: { x: number; z: number; r: number }[]) {
   ];
   inside.forEach(([t, x, z, q], i) => w.boxes.push({ id: `s${i}`, t, x, z, rot: q * quarter }));
   w.decor.push({ t: 'desk', x: -10, z: -4.5, rot: 0 }, { t: 'desk', x: 12, z: -3.4, rot: 0 }, { t: 'cross', x: -8, z: 0.3, rot: 0 }, { t: 'cross', x: 8, z: 0.3, rot: 0 });
+}
+
+/** 軍事基地：1F 是營區與主樓，B1 是兵營，B2 是實驗室；隔間固定，敵人位置隨機 */
+function base(w: World, used: { x: number; z: number; r: number }[], floor: 'base' | 'bunker' | 'lab') {
+  const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
+  const deco = (t: Decor['t'], x: number, z: number, rot = 0) => w.decor.push({ t, x, z, rot });
+  const boxes = (list: [BoxType, number, number, number][]) => list.forEach(([t, x, z, q], i) => w.boxes.push({ id: `s${i}`, t, x, z, rot: q * quarter }));
+  w.lift = { ...LIFT };
+  deco('light', -2.6, -24.8); deco('light', 2.6, -24.8);
+  if (floor === 'base') {
+    wall(0, -29.2, 48.4, 0.4);
+    for (const s of [-1, 1]) {
+      wall(s * 24, -15.6, 0.4, 27.2); wall(s * 7.45, -2, 10.5, 0.4); wall(s * 19.65, -2, 8.7, 0.4); wall(s * 13.5, -15.5, 21, 0.4); wall(s * 18, 17, 24, 0.4);
+      for (const [z, d] of [[-26.15, 5.7], [-15.5, 10.4], [-4.85, 5.7]]) wall(s * 3, z, 0.4, d);
+      deco('sandbag', s * 6, 7); deco('sandbag', s * 9, 7); deco('light', s * 3.4, -1.2); deco('light', s * 5.6, 17.8); deco('light', s * 2.6, -13);
+      for (let x = 6; x <= 30; x += 4) used.push({ x: s * x, z: 17, r: 2 });
+      used.push({ x: s * 7.5, z: 7, r: 3 });
+      deco('light', s * 22.8, -16.4); deco('light', s * 22.8, -3);
+    }
+    for (let x = -24; x <= 24; x += 6) for (let z = -28; z <= -2; z += 6) used.push({ x, z, r: 5 });
+    used.push({ x: 0, z: 0, r: 5 }, { x: 0, z: 12, r: 4 }, { x: 0, z: 22, r: 5 }, { x: -16, z: 8, r: 4.5 });
+    deco('tank', -16, 8); deco('desk', 13, -22); deco('desk', 12, -8); deco('console', -12, -14.7); deco('barrel', 22.8, -14); deco('barrel', -4.2, -27.8);
+    for (const x of [-20, -17, -14, -11]) deco('bunk', x, -27.6);
+    boxes([['cabinet', -23.4, -19, 1], ['cabinet', 23.4, -20, 3], ['cabinet', 23.4, -25, 3], ['cabinet', -23.4, -6, 1], ['cabinet', -23.4, -11, 1],
+      ['military', -7, -28.4, 0], ['military', -6, -14.7, 0], ['military', 19, -14.7, 0], ['medcab', 8, -28.7, 0], ['medcab', 12, -28.7, 0]]);
+    return;
+  }
+  wall(0, -29.2, 58.8, 0.4); wall(0, 29.2, 58.8, 0.4); wall(-29.2, 0, 0.4, 58); wall(29.2, 0, 0.4, 58);
+  for (const s of [-1, 1]) {
+    // 兩層相同的北半部：中央走廊，兩側各兩間，另有側門通往橫向走廊
+    for (const [z, d] of [[-5.6, 5.2], [-16, 10.4], [-26.4, 5.2]]) wall(s * 3, z, 0.4, d);
+    wall(s * 11.85, -3, 17.7, 0.4); wall(s * 26.15, -3, 5.7, 0.4); wall(s * 16, -16, 26, 0.4);
+    deco('light', s * 2.6, -13); deco('light', s * 15, -2.4); deco('light', s * 27.8, -17); deco('light', s * 27.8, -4); deco('light', s * 4.2, -17);
+    deco('barrel', s * 28.2, 1.8); deco('barrel', s * 27.2, 2.2);
+  }
+  if (floor === 'bunker') {
+    for (const s of [-1, 1]) {
+      for (const [z, d] of [[5.6, 5.2], [16, 10.4], [26.4, 5.2]]) wall(s * 3, z, 0.4, d);
+      wall(s * 11.85, 3, 17.7, 0.4); wall(s * 26.15, 3, 5.7, 0.4); wall(s * 16, 16, 26, 0.4);
+      for (const x of [8, 12, 16, 20]) deco('bunk', s * x, -27.6);
+      deco('light', s * 2.6, 13); deco('light', s * 27.8, 17); deco('light', s * 27.8, 4); deco('light', s * 4.2, 28);
+    }
+    deco('light', 0, 28.4); deco('desk', 16, -9.5); deco('desk', 16, 22); deco('console', 10, 4); deco('console', 14, 4); deco('sandbag', -1.6, 12); deco('sandbag', 1.6, -6);
+    boxes([['cabinet', -28.5, -20, 1], ['cabinet', -28.5, -25, 1], ['cabinet', 28.5, -20, 3], ['cabinet', 28.5, -7, 3], ['cabinet', 28.5, -12, 3],
+      ['medcab', -20, -15.45, 0], ['medcab', -16, -15.45, 0], ['medcab', -12, -15.45, 0], ['medcab', -28.6, -9, 1],
+      ['armory', -28.5, 8, 1], ['armory', -28.5, 12, 1], ['military', -8, 15.2, 2], ['military', -14, 15.2, 2], ['military', -20, 28.3, 2], ['military', -26, 28.3, 2],
+      ['crate', -10, 28.2, 2], ['crate', -14, 28.2, 2], ['crate', -28, 20, 1], ['crate', -8, 16.9, 0], ['safe', 16, 28.4, 2]]);
+    return;
+  }
+  for (const s of [-1, 1]) {
+    // 南半部：中央大廳，兩側是庫房；大廳的柱子可以誘使首領撞上
+    wall(s * 16, 3, 26, 0.4); wall(s * 17, 12.1, 0.4, 18.2); wall(s * 17, 26.4, 0.4, 5.2); wall(s * 8, 11, 1.8, 1.8); wall(s * 8, 21, 1.8, 1.8);
+    for (const x of [8, 12, 16, 20]) deco('tube', s * x, -27.4);
+    deco('console', s * 14, -21); deco('desk', s * 14, -9); deco('light', s * 16, 4); deco('light', s * 16, 28); deco('light', s * 28, 28); deco('light', s * 18, 4); deco('light', s * 6.6, 16);
+  }
+  deco('tube', -4, 27.6); deco('tube', 4, 27.6); deco('console', 0, 27.9);
+  boxes([['cabinet', -28.5, -20, 1], ['cabinet', -28.5, -25, 1], ['cabinet', 28.5, -20, 3], ['cabinet', 28.5, -25, 3],
+    ['medcab', -20, -15.45, 0], ['medcab', -14, -15.45, 0], ['medcab', 20, -15.45, 0], ['medcab', 14, -15.45, 0], ['medcab', 28.6, -9, 3],
+    ['armory', -28.5, 14, 1], ['armory', -28.5, 19, 1], ['military', 28.4, 10, 3], ['military', 28.4, 15, 3], ['military', -23, 28.4, 2], ['military', -22, 3.9, 0], ['skillchest', 23, 28.3, 2]]);
 }
 
 /** 村莊：固定佈局，木牆圍住，南側是大門 */
@@ -137,13 +201,14 @@ export function generate(zone: ZoneId, seed: number): World {
   if (def.layout === 'cave') return cave(w, R, zone);
   if (def.layout === 'village') return village(w);
   const used: { x: number; z: number; r: number }[] = [];
-  const spawn = { x: 0, z: zone === 'home' ? 3 : h - 5 };
+  const spawn = arrival(zone);
   used.push({ ...spawn, r: zone === 'home' ? 6 : 5 });
   if (def.pond) {
     w.pond = { x: -14 + R() * 6, z: -10 + R() * 6, r: 6 };
     used.push(w.pond);
   }
   if (def.layout === 'hospital') hospital(w, used);
+  if (def.layout === 'base' || def.layout === 'bunker' || def.layout === 'lab') base(w, used, def.layout);
   if (def.layout === 'station') {
     // 商店建築：南側留出入口，東側留後門
     const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
@@ -180,11 +245,13 @@ export function generate(zone: ZoneId, seed: number): World {
   for (const [t, n] of Object.entries(def.enemies) as [EnemyType, number][]) {
     for (let i = 0; i < n; i++) {
       if (t === 'brute') { w.enemies.push({ id: `${t}${i}`, t, x: 6.5, z: -11 }); continue; }
+      if (t === 'titan') { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: 19 }); continue; }
       for (let k = 0; k < 40; k++) {
         const x = (R() * 2 - 1) * (h - 5), z = (R() * 2 - 1) * (h - 5);
         const clear = w.boxes.every((b) => Math.hypot(b.x - x, b.z - z) > 3)
           && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + 1 || Math.abs(q.z - z) > q.d / 2 + 1)
-          && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1);
+          && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1)
+          && (!w.lift || Math.hypot(w.lift.x - x, w.lift.z - z) > 4 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > (d.t === 'tank' ? 4 : 2)));
         if (clear && Math.hypot(x - spawn.x, z - spawn.z) > 15) { w.enemies.push({ id: `${t}${i}`, t, x, z }); break; }
       }
     }
@@ -221,6 +288,21 @@ export function enterZone(s: SaveData, z: ZoneId, seed = Math.floor(Math.random(
   };
   s.zones[z] = next;
   return next;
+}
+// ---- 軍事基地電梯 ----
+export const LIFT_FLOORS: ZoneId[] = ['base', 'base_b1', 'base_b2'];
+/** B2 授權記在 B1 的狀態裡，B1 重生時一併失效 */
+const B2_OPEN = 'npc:b2';
+export const b2Open = (s: SaveData) => { const st = s.zones.base_b1; return !!st && s.time < st.resetAt && st.gone.includes(B2_OPEN); };
+/** 搭電梯前的檢查；第一次前往 B2 會用掉一張門禁卡 */
+export function callLift(s: SaveData, to: ZoneId): string | null {
+  if (!LIFT_FLOORS.includes(s.player.zone) || !LIFT_FLOORS.includes(to)) return '這裡沒有電梯';
+  if (to === s.player.zone) return '已經在這一層';
+  if (to !== 'base_b2' || b2Open(s)) return null;
+  if (!count(s.inv, 'keycard')) return '需要門禁卡，在 B1 指揮官保險箱';
+  removeItem(s.inv, 'keycard', 1);
+  enterZone(s, 'base_b1').gone.push(B2_OPEN);
+  return null;
 }
 /** 已拆箱子記在 gone 時的前綴，避免與資源編號混淆 */
 const BOX_GONE = 'box:';

@@ -1,11 +1,11 @@
 import type { ItemId } from './items.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village';
-export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'deer' | 'boar';
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2';
+export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'deer' | 'boar';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'sickbed' | 'skillchest' | 'stash';
+export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -15,7 +15,8 @@ export interface ZoneDef {
   nodes: Partial<Record<NodeType, number>>;
   boxes: Partial<Record<BoxType, number>>;
   enemies: Partial<Record<EnemyType, number>>;
-  pond?: boolean; layout?: 'station' | 'hospital' | 'cave' | 'village';
+  pond?: boolean; layout?: 'station' | 'hospital' | 'cave' | 'village' | 'base' | 'bunker' | 'lab';
+  /** 地下樓層：只能從這個區域搭電梯進出，不列在世界地圖 */ up?: ZoneId;
   /** 需要的玩家等級 */ lv?: number;
 }
 export const ZONES: Record<ZoneId, ZoneDef> = {
@@ -59,8 +60,28 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 60, food: 4, water: 5 }, ground: ['#66743f', '#748049'],
     nodes: {}, boxes: {}, enemies: {}, layout: 'village',
   },
+  base: {
+    name: '軍事基地 1F', danger: 5, desc: '淪陷的軍營，共有 1F、B1、B2 三層，以電梯上下。電梯在主樓最深處；B1 的指揮官保險箱有前往 B2 的門禁卡。', half: 36, map: [85, 50],
+    travel: { minutes: 110, food: 9, water: 11 }, ground: ['#5b5d49', '#676953'],
+    nodes: { tree: 14, grass: 10, pebble: 8, bush: 3 }, boxes: { cabinet: 5, military: 3, medcab: 2, car: 3, crate: 4 },
+    enemies: { soldier: 8, walker: 7, runner: 3, breaker: 1, screamer: 1 }, layout: 'base',
+  },
+  base_b1: {
+    name: '軍事基地 B1', danger: 5, desc: '兵營、醫務室與軍械庫。', half: 32, map: [85, 50], up: 'base',
+    travel: { minutes: 2, food: 0, water: 0 }, ground: ['#4a4d4c', '#505453'],
+    nodes: {}, boxes: { cabinet: 5, medcab: 4, armory: 2, military: 4, crate: 4, safe: 1 },
+    enemies: { soldier: 11, runner: 4, bloater: 2, stalker: 3, screamer: 1 }, layout: 'bunker',
+  },
+  base_b2: {
+    name: '軍事基地 B2', danger: 5, desc: '地下實驗室，零號實驗體被關在最深處。', half: 32, map: [85, 50], up: 'base',
+    travel: { minutes: 2, food: 0, water: 0 }, ground: ['#434a50', '#495259'],
+    nodes: {}, boxes: { cabinet: 4, medcab: 5, armory: 2, military: 4, skillchest: 1 },
+    enemies: { soldier: 8, crawler: 5, stalker: 4, breaker: 2, titan: 1 }, layout: 'lab',
+  },
 };
 export const ZONE_IDS = Object.keys(ZONES) as ZoneId[];
+/** 世界地圖上的區域，不含地下樓層 */
+export const MAP_IDS = ZONE_IDS.filter((z) => !ZONES[z].up);
 
 export interface NodeDef { name: string; hp: number; tool?: 'axe' | 'pick'; r: number; solid: boolean; xp: number; drops: [ItemId, number, number, number?][] }
 /** drops: [物品, 最少, 最多, 機率]；有工具需求的每次敲擊都掉落 */
@@ -87,6 +108,8 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   screamer: { name: '尖叫者', hp: 50, dmg: 7, speed: 2.4, sight: 12, range: 1.3, cd: 1.2, scale: 1, xp: 22, drops: [['token', 1, 3, 0.6], ['cloth', 1, 2, 0.5], ['painkiller', 1, 1, 0.3], ['tape', 1, 2, 0.4]], rare: 0.05 },
   stalker: { name: '潛伏者', hp: 60, dmg: 13, speed: 3.1, sight: 11, range: 1.3, cd: 1.1, scale: 1, xp: 26, drops: [['token', 2, 4, 0.6], ['leather', 1, 2, 0.4], ['bandage', 1, 2, 0.3], ['parts', 1, 1, 0.25]], rare: 0.1 },
   breaker: { name: '破牆者', hp: 170, dmg: 16, speed: 1.9, sight: 11, range: 1.6, cd: 1.7, scale: 1.35, xp: 45, drops: [['token', 3, 6, 1], ['scrap', 3, 6, 0.8], ['iron_bar', 1, 3, 0.5], ['parts', 1, 2, 0.5]], smash: 3, rare: 0.15 },
+  soldier: { name: '感染士兵', hp: 85, dmg: 13, speed: 2.7, sight: 11, range: 1.4, cd: 1.1, scale: 1.05, xp: 24, drops: [['token', 1, 3, 0.45], ['ammo_9mm', 3, 8, 0.35], ['ammo_rifle', 2, 4, 0.15], ['gunpowder', 1, 2, 0.2], ['bandage', 1, 1, 0.2], ['helmet', 1, 1, 0.03]], rare: 0.03 },
+  titan: { name: '零號實驗體', hp: 1700, dmg: 30, speed: 2.5, sight: 13, range: 2.4, cd: 1.8, scale: 2.1, xp: 360, drops: [['token', 25, 40, 1], ['parts', 6, 10, 1], ['ammo_rifle', 12, 20, 1], ['adrenaline', 1, 3, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1 },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
@@ -101,6 +124,8 @@ export const LOOT: Record<BoxType, LootTable> = {
   sickbed: { name: '病床', rolls: [1, 2], table: [['cloth', 11, 2, 4], ['bandage', 9, 1, 2], ['painkiller', 5, 1, 1], ['water', 5, 1, 1], ['alcohol', 3, 1, 1]] },
   skillchest: { name: '技能書寶箱', rolls: [2, 3], always: 'skill_book', table: [['token', 9, 8, 15], ['parts', 8, 2, 4], ['medkit', 5, 1, 1], ['adrenaline', 4, 1, 1], ['ammo_9mm', 7, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 4, 8]] },
   stash: { name: '藏匿箱', rolls: [4, 5], table: [['token', 9, 6, 12], ['parts', 9, 2, 4], ['iron_bar', 8, 4, 8], ['medkit', 7, 1, 2], ['ammo_9mm', 8, 12, 24], ['ammo_rifle', 5, 5, 10], ['whetstone', 3, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['machete', 4, 1, 1], ['pistol', 3, 1, 1], ['bow', 2, 1, 1], ['rifle', 1, 1, 1]] },
+  armory: { name: '武器櫃', rolls: [2, 3], table: [['ammo_9mm', 9, 12, 24], ['ammo_rifle', 8, 6, 12], ['shell', 7, 6, 12], ['pistol', 4, 1, 1], ['shotgun', 3, 1, 1], ['smg', 3, 1, 1], ['rifle', 2, 1, 1], ['machete', 2, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1]] },
+  safe: { name: '指揮官保險箱', rolls: [2, 3], always: 'keycard', table: [['token', 9, 10, 20], ['parts', 7, 3, 5], ['medkit', 5, 1, 2], ['adrenaline', 4, 1, 1], ['whetstone', 4, 1, 1], ['ammo_rifle', 5, 6, 12]] },
   military: { name: '軍用箱', rolls: [3, 5], table: [['token', 6, 4, 9], ['ammo_9mm', 12, 8, 18], ['shell', 6, 4, 8], ['parts', 9, 2, 4], ['medkit', 6, 1, 1], ['gunpowder', 7, 2, 4], ['ammo_rifle', 4, 3, 7], ['pistol', 3, 1, 1], ['smg', 1, 1, 1], ['shotgun', 1, 1, 1], ['rifle', 1, 1, 1], ['machete', 2, 1, 1], ['helmet', 2, 1, 1], ['iron_bar', 7, 2, 5]] },
 };
 
@@ -113,5 +138,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   stash: [['plank', 2, 4], ['nails', 4, 8]],
   medcab: [['scrap', 2, 3], ['nails', 1, 3]],
   sickbed: [['scrap', 2, 4], ['cloth', 2, 4]],
+  armory: [['scrap', 4, 6], ['iron_bar', 1, 3]],
+  safe: [['iron_bar', 3, 5], ['parts', 1, 2]],
   skillchest: [['plank', 2, 4], ['iron_bar', 1, 3]],
 };

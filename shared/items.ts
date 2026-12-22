@@ -87,6 +87,7 @@ export const ITEMS = {
   adrenaline: { name: '強心針', icon: '💉', stack: 5, cat: '醫療', desc: '危急時的救命藥。', use: { hp: 130, food: 5, water: 5 } },
   // 貨幣與書籍
   token: { name: '代幣', icon: '🪙', stack: 99, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
+  keycard: { name: '門禁卡', icon: '💳', stack: 5, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止。' },
   skill_book: { name: '技能書', icon: '📘', stack: 5, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },

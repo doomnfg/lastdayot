@@ -355,6 +355,7 @@ export const GOALS: { text: string; done: (s: SaveData) => boolean }[] = [
   { text: '從外地救回一位倖存者', done: (s) => s.crew.length > 0 },
   { text: '前往河谷村，完成村長的第一個任務', done: (s) => s.village.story > 0 },
   { text: '在河谷村守住一次防衛戰', done: (s) => !!s.village.best?.some(Boolean) },
+  { text: '在軍事基地找到門禁卡，搭電梯抵達 B2', done: (s) => !!s.stats.visited.base_b2 },
 ];
 export function advanceGoal(s: SaveData): boolean {
   let moved = false;
