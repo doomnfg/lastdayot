@@ -223,3 +223,8 @@ button.danger { color: #ffb3a6; }
 .talent.gS, .talent.gSS, .talent.gSSS { box-shadow: 0 0 22px color-mix(in srgb, var(--g) 45%, transparent); } .talent.gSSS .grade { background: linear-gradient(#ffe07a, #ff5a4a); background-clip: text; color: transparent; }
 .talents table { width: 100%; text-align: center; border-collapse: collapse; } .talents th { font-size: 17px; } .talents td { color: var(--dim); font-size: 14px; } .talents .err:empty { display: none; }
 .tlrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .tlrow div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .tlrow small { color: var(--dim); } .tlrow button { white-space: nowrap; }
+
+/* 迷宮祝福 */
+.boons .pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; } .boons button.talent { min-height: 210px; font-size: 15px; border-color: #8a74c8; } .boons button.talent:hover { border-color: #c5b4ff; box-shadow: 0 0 20px #b7a6ff55; }
+.boonbar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .boonbar span { padding: 1px 7px; font-size: 13px; background: #2b2440d9; border: 1px solid #6a5a9c; border-radius: 4px; white-space: nowrap; } .boonbar .used { opacity: .4; text-decoration: line-through; }
+@media (max-width: 700px) { .boons .pair { grid-template-columns: 1fr; } .boons button.talent { min-height: 0; } }

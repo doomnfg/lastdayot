@@ -14,6 +14,7 @@ import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
 import type { Maze } from './maze.ts';
+import { validRun } from './boon.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { isSkill, SKILLS } from './skills.ts';
@@ -215,7 +216,7 @@ export function validateSave(d: unknown): string | null {
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
     if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)
-      || !obj(m.floors) || Object.keys(m.floors).length > 60 || !Object.entries(m.floors).every(([k, z]) => /^[1-9]\d{0,3}$/.test(k) && area(z))) return 'maze 錯誤';
+      || !obj(m.floors) || Object.keys(m.floors).length > 60 || !Object.entries(m.floors).every(([k, z]) => /^[1-9]\d{0,3}$/.test(k) && area(z)) || (m.run !== undefined && !validRun(m.run))) return 'maze 錯誤';
   }
   const s = d.stats;
   if (!obj(s) || !num(s.kills, 0) || !num(s.deaths, 0) || !counts(s.crafted) || !counts(s.built) || !counts(s.visited)) return 'stats 錯誤';

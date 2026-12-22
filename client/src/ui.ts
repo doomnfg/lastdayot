@@ -28,6 +28,8 @@ import { activeSets, setCount, setOf } from '../../shared/sets.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
+import { BOONS, boonRank, boonText, takeBoon } from '../../shared/boon.ts';
+import type { BoonId } from '../../shared/boon.ts';
 import { bagHere, gatesOf, isGate } from '../../shared/maze.ts';
 import { b2Open, LIFT_FLOORS } from '../../shared/worldgen.ts';
 import { gardensOf } from '../../shared/robot.ts';
@@ -295,12 +297,23 @@ export class UI implements Hooks {
     if (k !== 'portal') { const to = d + (k === 'up' ? -1 : 1); sfx.chop(); return this.fade(`第 ${to} 層${isGate(to) ? '<small>傳送門樓層</small>' : ''}`, 550, () => { g.climb(k); }); }
     this.mapOpen = true; g.paused = true;
     const others = gatesOf(g.s).filter((x) => x !== d).slice(0, 6);
-    const m = modal(`<div class="card lift"><h2>傳送門</h2><p>最深到過第 ${g.s.maze.best} 層。回家後，可以從世界地圖直接回到已啟動的傳送門。</p><div class="stack"><button class="main" data-to="0"><span>回避難所（不消耗食物與水分）</span></button>${others.map((x) => `<button data-to="${x}"><b>${x}</b><span>前往第 ${x} 層的傳送門</span></button>`).join('')}</div><div class="row"><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card lift"><h2>傳送門</h2><p>最深到過第 ${g.s.maze.best} 層。回家後，可以從世界地圖直接回到已啟動的傳送門。${Object.keys(g.s.maze.run?.boons ?? {}).length ? '離開迷宮後，目前的祝福會消失。' : ''}</p><div class="stack"><button class="main" data-to="0"><span>回避難所（不消耗食物與水分）</span></button>${others.map((x) => `<button data-to="${x}"><b>${x}</b><span>前往第 ${x} 層的傳送門</span></button>`).join('')}</div><div class="row"><button id="stay">留在這裡</button></div></div>`);
     $('stay').onclick = () => this.closeMap();
     m.querySelectorAll<HTMLElement>('[data-to]').forEach((b) => { b.onclick = () => {
       const to = Number(b.dataset.to);
       closeModal(); this.mapOpen = false; sfx.level();
       this.fade(to ? `第 ${to} 層` : '避難所', 700, () => { if (to) g.enterFloor(to, 'portal'); else g.portalHome(); });
+    }; });
+  }
+  /** 傳送門祝福：三選一，選完才能繼續 */
+  openBoon() {
+    const g = this.g, s = g.s, offer = s.maze.run!.offer!;
+    g.paused = true;
+    const m = modal(`<div class="card wide boons"><h2>選擇一個祝福</h2><p>效果持續到離開迷宮或倒下為止，同一種可以疊加。</p><div class="pair">${offer.map((id) => { const r = boonRank(s, id); return `<button class="talent" data-boon="${id}"><b class="grade">${BOONS[id].icon}</b><strong>${BOONS[id].name}</strong><span>${boonText(id, r + 1)}</span><small>${r ? `目前：${boonText(id, r)}` : '新祝福'}・${r + 1}/${BOONS[id].max} 級</small></button>`; }).join('')}</div></div>`);
+    m.querySelectorAll<HTMLElement>('[data-boon]').forEach((b) => { b.onclick = () => {
+      const id = b.dataset.boon as BoonId;
+      if (!takeBoon(s, id)) return;
+      closeModal(); g.paused = false; sfx.level(); this.toast(`獲得祝福「${BOONS[id].name}」`, 'good'); this.stale = true; this.save();
     }; });
   }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
@@ -658,7 +671,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
     const title = titleOf(g.s);
     const tl = g.s.talent.has;
-    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '');
+    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
     $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
@@ -681,6 +694,11 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('prompt').textContent = this.open || g.buildTool ? '' : g.prompt();
     $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
     this.minimap();
+  }
+  /** 左上角：這趟迷宮已取得的祝福 */
+  private boons() {
+    const s = this.g.s, own = Object.entries(s.maze.run?.boons ?? {}) as [BoonId, number][];
+    return own.length ? `<div class="boonbar">${own.map(([id, n]) => `<span class="${id === 'phoenix' && s.maze.run!.used ? 'used' : ''}">${BOONS[id].icon}${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '';
   }
   /** 畫面上方的屍潮與商人動態 */
   private news() {

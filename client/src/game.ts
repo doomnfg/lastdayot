@@ -30,7 +30,7 @@ import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/siege.ts';
-import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES } from '../../shared/maze.ts';
+import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
 import { setBonus } from '../../shared/sets.ts';
@@ -38,6 +38,7 @@ import { useToday } from '../../shared/village.ts';
 import { sfx } from './audio.ts';
 import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
+import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
 import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, markGeo, bobGeo, nameTag, gateGeo } from './models.ts';
 import { Drones } from './drone.ts';
 import { Nav } from './nav.ts';
@@ -79,6 +80,7 @@ export interface Hooks {
   openMap(leaving: boolean): void;
   openLift(): void;
   openStair(k: 'up' | 'down' | 'portal'): void;
+  openBoon(): void;
   died(): void;
   save(): void;
 }
@@ -155,6 +157,7 @@ export class Game {
   load() {
     this.auto.stop();
     const z = this.p.zone;
+    if (z !== 'maze') endRun(this.s);
     this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
     if (z === 'home') runRobots(this.s); // 補算離家期間的收成
     this.world = z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : generate(z, this.zone.seed);
@@ -205,7 +208,9 @@ export class Game {
   }
   /** 進入迷宮某一層，站在指定的樓梯或傳送門旁 */
   enterFloor(d: number, beside: Stair['k'], fresh = false) {
+    if (fresh) startRun(this.s);
     const prize = gotoFloor(this.s, d);
+    if (isGate(this.s.maze.d)) reachGate(this.s, this.s.maze.d, beside !== 'portal');
     if (fresh) this.s.stats.visited.maze = (this.s.stats.visited.maze ?? 0) + 1;
     this.load();
     const st = this.world.stairs!, at = st.find((x) => x.k === beside) ?? st[0], q = resolve(this.cs, at.x, at.z + 0.9, 0.4);
@@ -738,8 +743,10 @@ export class Game {
   /** me：玩家親手造成的傷害才有，內容為武器詞綴 */
   damage(e: Enemy, dmg: number, sneaky: boolean, byPet = false, me?: string[]) {
     if (e.hp <= 0) return;
-    const stab = sneaky && e.mode === 'idle', crit = !!me?.includes('crit') && Math.random() < FX.crit;
+    const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly');
     const real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1));
+    if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
+    if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
     if (me?.includes('leech') && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + real * FX.leech);
     if (me?.includes('burn')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
@@ -773,6 +780,8 @@ export class Game {
     if (e.t === 'boss' || e.t === 'titan') { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
     if (def.rare && Math.random() < def.rare) this.giveRare(e.t === 'boss' || e.t === 'titan' ? 2 : undefined);
+    if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain'));
+    if (me && Math.random() < boon(this.s, 'greed')) this.give('token', 1, e.x, e.z);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     this.xp(Math.round(def.xp * e.max / def.hp)); this.goals();
@@ -792,7 +801,8 @@ export class Game {
     e.actor.dispose(); e.bar.removeFromParent();
     this.enemies.splice(this.enemies.indexOf(e), 1);
   }
-  private hurt(dmg: number) {
+  /** from：近身攻擊的敵人，用來反彈傷害 */
+  private hurt(dmg: number, from?: Enemy) {
     if (this.p.hp <= 0) return;
     const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1));
     if (!real) {
@@ -804,10 +814,16 @@ export class Game {
     this.ui.float(`-${real}`, this.p.x, this.p.z, 'hurt');
     this.interruptCraft();
     this.ui.dirty();
+    if (from && boon(this.s, 'thorns')) this.damage(from, real * boon(this.s, 'thorns'), false);
     if (this.p.hp <= 0) this.kill();
   }
   private kill() {
     if (this.paused) return;
+    if (useRevive(this.s, R.maxHp(this.s))) {
+      sfx.level(); this.view.shake = 1; this.ui.toast('不屈的祝福讓你重新站了起來！', 'good');
+      for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = 3;
+      this.ui.save(); return;
+    }
     this.paused = true;
     this.ui.closePanel();
     R.die(this.s);
@@ -855,7 +871,7 @@ export class Game {
     } else if (e.mode === 'charge') {
       speed = 9;
       const [hx, hz] = onPet ? [pet.x, pet.z] : [this.p.x, this.p.z];
-      if (Math.hypot(hx - e.x, hz - e.z) < 1.4) { if (onPet) pet.hurt(def.dmg * 1.5); else this.hurt(def.dmg * 1.5); e.timer = 0; if (this.paused) return; }
+      if (Math.hypot(hx - e.x, hz - e.z) < 1.4) { if (onPet) pet.hurt(def.dmg * 1.5); else this.hurt(def.dmg * 1.5, e); e.timer = 0; if (this.paused) return; }
       if (e.timer <= 0) { e.mode = 'chase'; e.cd = 1; e.skillCd = 6; speed = 0; }
     } else if (e.mode === 'windup' && e.skill) {
       if (e.skill === 'charge') dir = Math.atan2(dx, dz);
@@ -870,7 +886,7 @@ export class Game {
         e.mode = 'chase'; e.cd = def.cd; e.actor.attack();
         if (goal) { if (dist < range + 0.45) this.siege!.hit(goal.part, def.dmg * (def.smash ?? 1), p.x, p.z); }
         else if (e.t === 'bloater') this.shoot(e.x, e.z, dir, 9, 1.2, def.dmg, false, 'spit');
-        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = e.t === 'stalker' && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n); }
+        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = e.t === 'stalker' && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n, e); }
       }
     } else {
       const wall = !goal && !!blocked(this.cs, e.x, e.z, p.x, p.z);
@@ -884,6 +900,7 @@ export class Game {
       else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = e.t === 'boss' || e.t === 'titan' ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
       else speed = def.speed;
     }
+    if (e.hp <= 0) return; // 被反彈的傷害擊倒
     if (speed) {
       const rush = e.mode === 'charge', a = dir + (e.sideT > 0 && !rush ? e.side * 1.3 : 0), want = speed * (e.slow > 0 ? 1 - FX.slow : 1) * dt;
       const q = resolve(this.cs, e.x + Math.sin(a) * want, e.z + Math.cos(a) * want, 0.4 * Math.min(1.3, def.scale));
@@ -1284,6 +1301,7 @@ export class Game {
   // ---------- 主迴圈 ----------
   update(dt: number) {
     if (this.paused) return; // 暫停時保留最後一格畫面，不耗效能
+    if (this.s.maze.run?.offer) { this.keys.clear(); this.ui.openBoon(); return; }
     const p = this.p, min = dt * R.MINUTES_PER_SEC;
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
