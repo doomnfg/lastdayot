@@ -3,6 +3,10 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.18.2', date: '2026-12-22', title: '肉類堆疊修正',
+    items: ['修正生肉、烤肉一格只能放 10 塊的問題，現在一格可以放 20 塊；生魚與烤魚也一樣。'],
+  },
+  {
     version: '0.18.1', date: '2026-12-22', title: '中背包與大背包',
     items: ['新增大背包：增加 20 格，等級 8 在工作台製作，第 10 天起也可能向行動商人換到。', '原本的登山背包改名為中背包，格數不變。小、中、大背包分別增加 5、10、20 格。'],
   },
