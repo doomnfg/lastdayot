@@ -300,7 +300,7 @@ export class View {
   }
 }
 /** 各季的地面色調與濃度：春、夏、秋、冬 */
-const SEASON_TINT: [string, number][] = [['#ffffff', 0], ['#a39a45', 0.16], ['#9a5f2a', 0.3], ['#e4ebf0', 0.62]];
+const SEASON_TINT: [string, number][] = [['#ffffff', 0], ['#a39a45', 0.16], ['#9a5f2a', 0.3], ['#c2ccd4', 0.6]];
 /** 迷宮每 3 層換一種外觀：岩窟、苔原、冰窖、熔岩、深淵 */
 export const MAZE_LOOKS = [
   { ground: ['#4a433c', '#574f46'], rock: '#ffe6c8', lamp: '#ffb060' }, { ground: ['#35462f', '#425638'], rock: '#a8e08a', lamp: '#c8ff7a' },

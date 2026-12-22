@@ -88,7 +88,7 @@ export class Powers {
     for (const s of [...this.put]) {
       if ((s.t -= dt) <= 0) { this.remove(s); continue; }
       if (s.k === 'trap') {
-        const e = g.enemies.find((e) => Math.hypot(e.x - s.x, e.z - s.z) < 0.9);
+        const e = g.enemies.find((e) => Math.hypot(e.x - s.x, e.z - s.z) < 1.5); // 比敵人的攻擊距離略大，站在陷阱上也抓得到
         if (e) { this.remove(s); e.stun = Math.max(e.stun, stunOf(e, TRAP.stun)); sfx.break(); g.damage(e, DMG.trap(lv), false, false, []); }
       } else if (s.k === 'field') {
         if (Math.hypot(p.x - s.x, p.z - s.z) < FIELD.r && p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + maxHp(g.s) * FIELD.heal * dt);

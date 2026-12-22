@@ -81,7 +81,7 @@ export function warmRate(s: SaveData, at: Around): number {
   if (at.fire) return 3;
   if (!seasonOf(s.time).cold || !outdoor(zone) || zone === 'village') return 0.8;
   const h = (s.time % DAY) / 60, night = h >= 20 || h < 5.5;
-  return -0.4 * Math.max(0, 1 - warmth(s.equip) / WARM_FULL) * (night ? 1.4 : 1) * (weatherAt(s.time) === 'snow' ? 1.5 : 1) * (at.roof ? 0.4 : 1) * (at.torch ? 0.6 : 1);
+  return -0.25 * Math.max(0, 1 - warmth(s.equip) / WARM_FULL) * (night ? 1.4 : 1) * (weatherAt(s.time) === 'snow' ? 1.5 : 1) * (at.roof ? 0.4 : 1) * (at.torch ? 0.6 : 1);
 }
 /** 推進體溫；歸零時扣血 */
 export function tickWarm(s: SaveData, min: number, at: Around) {

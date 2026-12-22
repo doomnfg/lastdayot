@@ -241,3 +241,6 @@ kbd { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px;
 
 /* 天氣與季節 */
 #clock .sky { font-size: 14px; } .outlook { font-size: 14px; color: #d9cfbd; } .outlook b { margin-right: 8px; color: var(--accent); } .outlook span { margin-left: 12px; color: var(--dim); }
+#clock .sky { display: table; margin: 2px auto 3px; padding: 0 12px; border-radius: 5px; background: #000a; }
+/* 雪地很亮，加深文字陰影 */
+#clock, #keys, #sync, .held small, #vitals .title { text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000; }
