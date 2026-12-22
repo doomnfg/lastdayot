@@ -247,3 +247,4 @@ kbd { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px;
 
 /* 大背包格數多，改排 7 欄才不會太高 */
 @media (min-width: 861px) { .grid.big { grid-template-columns: repeat(7, 56px); } #window .left:has(.big) { width: 430px; } }
+@media (min-width: 1200px) { .grid.huge { grid-template-columns: repeat(9, 56px); } #window .left:has(.huge) { width: 554px; } }

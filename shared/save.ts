@@ -151,7 +151,7 @@ export function validateSave(d: unknown): string | null {
     || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
-  if (!slots(d.inv, 40) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';
+  if (!slots(d.inv, 60) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';
   if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
   for (const b of d.builds) {
     if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
