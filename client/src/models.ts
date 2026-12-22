@@ -4,7 +4,7 @@ import type { BuildType } from '../../shared/recipes.ts';
 import type { BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
 import { isShop } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
-import type { Decor } from '../../shared/worldgen.ts';
+import type { Decor, Stair } from '../../shared/worldgen.ts';
 
 type V3 = [number, number, number];
 type Part = { g: THREE.BufferGeometry; at: V3; c: string; rot?: V3 };
@@ -206,6 +206,11 @@ const BASE_DECOR: Partial<Record<Decor['t'], () => Part[]>> = {
 };
 /** 電梯：門朝南，門縫與樓層燈在正面 */
 export const liftGeo = () => geo('lift', () => [box(4, 2.3, 2.7, [0, 1.15, -0.15], '#59616a'), box(4.1, 0.16, 3, [0, 2.32, 0], '#3f464d'), box(2.5, 1.95, 0.08, [0, 0.98, 1.24], '#2b3035'), box(1.12, 1.85, 0.06, [-0.58, 0.93, 1.3], '#a9b2ba'), box(1.12, 1.85, 0.06, [0.58, 0.93, 1.3], '#a9b2ba'), box(2.7, 0.14, 0.12, [0, 2.02, 1.3], '#e0b84a'), box(0.7, 0.22, 0.08, [0, 2.2, 1.36], '#ff8a3c'), box(0.26, 0.4, 0.08, [1.62, 1.1, 1.24], '#20262a'), box(0.12, 0.12, 0.04, [1.62, 1.18, 1.3], '#6fe08a'), ...[-1.6, -0.8, 0, 0.8, 1.6].map((x, i) => box(0.8, 0.03, 0.4, [x, 0.03, 1.7], i % 2 ? '#2b2b2b' : '#e0b84a'))]);
+/** 迷宮的樓梯與傳送門；up 為向上的梯子，down 為向下的階梯 */
+export const stairGeo = (k: Stair['k']) => geo(`stair:${k}`, () => k === 'up'
+  ? [box(2, 0.06, 2, [0, 0.03, 0], '#8a8070'), ...[-0.4, 0.4].map((x) => box(0.12, 3, 0.12, [x, 1.5, -0.7], '#a87a45', [-0.12, 0, 0])), ...[0.4, 0.9, 1.4, 1.9, 2.4].map((y) => box(0.8, 0.1, 0.1, [0, y, -0.52 - y * 0.12], '#c08c50')), cyl(0, 0.34, 0.5, [0, 0.32, 0.55], '#6fe08a', 4)]
+  : k === 'down' ? [box(2.7, 0.24, 0.3, [0, 0.12, -1.2], '#7a7268'), ...[-1.2, 1.2].map((x) => box(0.3, 0.24, 2.4, [x, 0.12, 0], '#7a7268')), box(2.1, 0.04, 2.1, [0, 0.03, 0], '#050506'), ...[0, 1, 2, 3].map((i) => box(2.1, 0.05, 0.42, [0, 0.16 - i * 0.03, 0.9 - i * 0.46], ['#a39a8c', '#736c62', '#48443f', '#26241f'][i])), cyl(0.34, 0, 0.5, [0, 0.5, -1.2], '#ff9a48', 4)]
+  : [cyl(1.5, 1.6, 0.2, [0, 0.1, 0], '#4a4456', 14), cyl(1.15, 1.15, 0.05, [0, 0.22, 0], '#8f7bff', 14), ...[-1.25, 1.25].flatMap((x) => [box(0.36, 2.6, 0.4, [x, 1.4, -0.5], '#5a5368'), box(0.18, 0.3, 0.44, [x, 1.7, -0.48], '#c4b5ff')]), box(3, 0.4, 0.5, [0, 2.8, -0.5], '#5a5368'), box(2.14, 2.4, 0.06, [0, 1.4, -0.5], '#7a64ff'), box(1.5, 1.7, 0.08, [0, 1.4, -0.49], '#b7a6ff'), box(0.8, 0.9, 0.1, [0, 1.4, -0.48], '#efeaff')]);
 export const bunkerWall = (w: number, d: number, lab: boolean) => geo(`bw:${w}:${d}:${lab}`, () => [box(w, 1.8, d, [0, 0.9, 0], lab ? '#9fb0b6' : '#8a8f84'), box(w + 0.08, 0.12, d + 0.08, [0, 1.82, 0], lab ? '#4f8f8a' : '#5a6048'), box(w + 0.03, 0.22, d + 0.03, [0, 0.5, 0], lab ? '#5fb0a8' : '#c2a640')]);
 export const decorGeo = (t: Decor['t']) => geo(`decor:${t}`, () => BASE_DECOR[t] ? BASE_DECOR[t]() : VILLAGE_DECOR[t] ? VILLAGE_DECOR[t]() : t === 'desk' ? [box(3, 0.85, 0.8, [0, 0.43, 0], '#8fa8a6'), box(3.1, 0.08, 0.9, [0, 0.89, 0], '#e4e0d4'), box(0.45, 0.34, 0.06, [-0.7, 1.12, 0], '#2c3438'), box(0.5, 0.04, 0.3, [0.5, 0.95, 0], '#f4f0e0')]
   : t === 'cross' ? [box(1.3, 0.42, 0.08, [0, 1.1, 0], '#d23c36'), box(0.42, 1.2, 0.08, [0, 1.1, 0.01], '#d23c36')]

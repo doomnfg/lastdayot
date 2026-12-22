@@ -4,7 +4,7 @@ import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
-import { bunkerWall, caveGeo, liftGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { bunkerWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -92,13 +92,14 @@ export class View {
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.world.clear();
-    this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up;
+    this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up || zone === 'maze';
+    const theme = zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null;
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8' } as Record<string, string>;
-    for (const l of this.lamps) l.color.set(glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
+    for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
-    const a = new THREE.Color(def.ground[0]), b = new THREE.Color(def.ground[1]), c = new THREE.Color();
+    const a = new THREE.Color(theme?.ground[0] ?? def.ground[0]), b = new THREE.Color(theme?.ground[1] ?? def.ground[1]), c = new THREE.Color();
     for (let i = 0; i < pos.count; i += 3) {
       const x = pos.getX(i), z = pos.getZ(i);
       const n = Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + Math.sin(x * 0.07 + z * 0.11) * 0.4 + ((i * 7919) % 97) / 97 * 0.35;
@@ -126,7 +127,7 @@ export class View {
       trees.setMatrixAt(i, m);
     }
     trees.castShadow = true;
-    trees.visible = !def.up;
+    trees.visible = !def.up && !theme;
     this.world.add(trees);
     this.owned.push(trees);
 
@@ -140,10 +141,12 @@ export class View {
       this.owned.push(pg, pm, sg, sm);
     }
     for (const p of w.decor) { const o = mesh(decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
-    if (def.layout === 'cave') {
+    for (const p of w.stairs ?? []) { const o = mesh(stairGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
+    if (def.layout === 'cave' || theme) {
       const at = w.walls.flatMap((r) => Array.from({ length: r.w / CAVE_CELL }, (_, i) => [r.x - r.w / 2 + (i + 0.5) * CAVE_CELL, r.z]));
       const rocks = new THREE.InstancedMesh(caveGeo(), gmTree, at.length);
       at.forEach(([x, z], i) => rocks.setMatrixAt(i, m.makeRotationY((i * 7 % 4) * Math.PI / 2).setPosition(x, 0, z)));
+      if (theme) { const c = new THREE.Color(theme.rock); at.forEach((_, i) => rocks.setColorAt(i, c)); }
       rocks.castShadow = rocks.receiveShadow = true;
       this.world.add(rocks); this.owned.push(rocks);
     } else if (def.layout === 'village') {
@@ -259,4 +262,9 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 }
+/** 迷宮每 3 層換一種外觀：岩窟、苔原、冰窖、熔岩、深淵 */
+export const MAZE_LOOKS = [
+  { ground: ['#4a433c', '#574f46'], rock: '#ffe6c8', lamp: '#ffb060' }, { ground: ['#35462f', '#425638'], rock: '#a8e08a', lamp: '#c8ff7a' },
+  { ground: ['#3d5566', '#4c687a'], rock: '#a8dcff', lamp: '#9fe0ff' }, { ground: ['#4a2a22', '#5c3226'], rock: '#ff9a7a', lamp: '#ff6a30' }, { ground: ['#2e2742', '#3a3154'], rock: '#b49cff', lamp: '#b07aff' },
+];
 const gmTree = new THREE.MeshLambertMaterial({ vertexColors: true });

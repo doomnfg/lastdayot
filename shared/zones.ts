@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2';
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze';
 export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'deer' | 'boar';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
@@ -15,7 +15,7 @@ export interface ZoneDef {
   nodes: Partial<Record<NodeType, number>>;
   boxes: Partial<Record<BoxType, number>>;
   enemies: Partial<Record<EnemyType, number>>;
-  pond?: boolean; layout?: 'station' | 'hospital' | 'cave' | 'village' | 'base' | 'bunker' | 'lab';
+  pond?: boolean; layout?: 'station' | 'hospital' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze';
   /** 地下樓層：只能從這個區域搭電梯進出，不列在世界地圖 */ up?: ZoneId;
   /** 需要的玩家等級 */ lv?: number;
 }
@@ -77,6 +77,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 2, food: 0, water: 0 }, ground: ['#434a50', '#495259'],
     nodes: {}, boxes: { cabinet: 4, medcab: 5, armory: 2, military: 4, skillchest: 1 },
     enemies: { soldier: 8, crawler: 5, stalker: 4, breaker: 2, titan: 1 }, layout: 'lab',
+  },
+  // 內容依樓層產生，見 shared/maze.ts
+  maze: {
+    name: '無盡地下迷宮', danger: 5, desc: '沒有盡頭的迷宮，愈往下敵人愈強、物資愈多。每 3 層有一座傳送門，可以直接回家，下次也能從那裡出發。', half: 30, map: [20, 13], lv: 5,
+    travel: { minutes: 90, food: 7, water: 9 }, ground: ['#3a3634', '#45403c'],
+    nodes: {}, boxes: {}, enemies: {}, layout: 'maze',
   },
 };
 export const ZONE_IDS = Object.keys(ZONES) as ZoneId[];

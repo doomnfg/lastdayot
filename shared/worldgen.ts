@@ -22,7 +22,8 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number }
-export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; houses?: House[] }
+export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[] }
+export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
 /** 村莊的房屋；大門朝南 */
 export interface House extends Rect { id: ShopId }
 export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube'; x: number; z: number; rot: number }

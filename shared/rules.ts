@@ -320,7 +320,7 @@ export function demolish(s: SaveData, b: Building): string | null {
 export function die(s: SaveData) {
   const items = [...s.inv, ...s.equip].filter((x) => x !== null);
   const p = s.player;
-  if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true });
+  if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : {}) });
   s.equip = EQUIP_ORDER.map(() => null);
   s.inv = Array(15).fill(null);
   if (s.horde.wave) endHorde(s, false);
@@ -356,6 +356,7 @@ export const GOALS: { text: string; done: (s: SaveData) => boolean }[] = [
   { text: '前往河谷村，完成村長的第一個任務', done: (s) => s.village.story > 0 },
   { text: '在河谷村守住一次防衛戰', done: (s) => !!s.village.best?.some(Boolean) },
   { text: '在軍事基地找到門禁卡，搭電梯抵達 B2', done: (s) => !!s.stats.visited.base_b2 },
+  { text: '在無盡地下迷宮啟動第 3 層的傳送門', done: (s) => s.maze.gate >= 3 },
 ];
 export function advanceGoal(s: SaveData): boolean {
   let moved = false;

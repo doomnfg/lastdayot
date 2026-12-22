@@ -10,6 +10,8 @@ import type { Horde, Pet } from './events.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
+import { GATE_EVERY, newMaze } from './maze.ts';
+import type { Maze } from './maze.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { isSkill, SKILLS } from './skills.ts';
@@ -36,7 +38,7 @@ export interface Building {
   last?: number;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]> }
-export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean }
+export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層 */ d?: number }
 export interface SaveData {
   version: number;
   /** 遊戲開始後經過的遊戲分鐘 */
@@ -62,6 +64,8 @@ export interface SaveData {
   td: TdRecord;
   /** 圖鑑與成就 */
   codex: Codex;
+  /** 無盡地下迷宮的進度 */
+  maze: Maze;
   /** 河谷村的聲望、任務與今日交易 */
   village: Village;
   trade: { day: number; used: number[]; total: number };
@@ -75,7 +79,7 @@ export function newSave(): SaveData {
     version: SAVE_VERSION, time: 8 * 60, nextId: 1,
     player: { zone: 'home', x: 0, z: 3, hp: 100, food: 85, water: 80, xp: 0, level: 1 },
     inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0,
-    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), trade: { day: 0, used: [], total: 0 },
+    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), maze: newMaze(), trade: { day: 0, used: [], total: 0 },
     stats: { kills: 0, deaths: 0, crafted: {}, built: {}, visited: { home: 1 } },
   };
 }
@@ -102,6 +106,7 @@ export function upgradeSave(d: SaveData): SaveData {
   d.td ??= base.td;
   d.village ??= base.village;
   d.codex ??= newCodex(d);
+  d.maze ??= newMaze();
   for (const b of d.builds) {
     const cap = BUILDS.robot.slots!;
     if (b.t !== 'robot' || !b.box || b.box.length <= cap) continue;
@@ -154,12 +159,10 @@ export function validateSave(d: unknown): string | null {
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
-  for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200)) return 'bags 內容錯誤';
+  for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200) || (b.d !== undefined && !num(b.d, 1, 9999))) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
-  for (const [k, z] of Object.entries(d.zones)) {
-    if (!zone(k) || !obj(z) || !num(z.seed) || !num(z.resetAt) || !strings(z.gone) || !strings(z.killed)
-      || !obj(z.loot) || !Object.values(z.loot).every((s) => slots(s, 40))) return 'zones 內容錯誤';
-  }
+  const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40));
+  for (const [k, z] of Object.entries(d.zones)) if (!zone(k) || !area(z)) return 'zones 內容錯誤';
   // 以下為後來新增的欄位，舊存檔可以沒有
   if (d.books !== undefined && !(Number.isInteger(d.books) && num(d.books, 0, 9999))) return 'books 錯誤';
   if (d.skills !== undefined) {
@@ -203,6 +206,11 @@ export function validateSave(d: unknown): string | null {
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (d.maze !== undefined) {
+    const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
+    if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)
+      || !obj(m.floors) || Object.keys(m.floors).length > 60 || !Object.entries(m.floors).every(([k, z]) => /^[1-9]\d{0,3}$/.test(k) && area(z))) return 'maze 錯誤';
+  }
   const s = d.stats;
   if (!obj(s) || !num(s.kills, 0) || !num(s.deaths, 0) || !counts(s.crafted) || !counts(s.built) || !counts(s.visited)) return 'stats 錯誤';
   return null;

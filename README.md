@@ -48,6 +48,7 @@ npm run typecheck
 - **村莊投資與遇襲**：各店鋪可投資兩次（`INVEST`，在 `shared/village.ts`），外觀由 `houseGeo` 依等級產生。遇襲日期由日期決定（`raidAt`，在 `shared/siege.ts`），9:00 到 14:00 之間開始，持續 6 小時。
 - **特殊喪屍**：尖叫者、潛伏者、破牆者；數值在 `shared/zones.ts`，行為在 `client/src/game.ts`。
 - **軍事基地**：1F、B1、B2 是三個區域（`base`、`base_b1`、`base_b2`），地下樓層以 `up` 標示，只能搭電梯進出。佈局與門禁規則在 `shared/worldgen.ts` 的 `base`、`callLift`。
+- **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
 - **套裝與詞綴**：套裝在 `shared/sets.ts`，武器詞綴在 `shared/affix.ts`（存在物品的 `a` 欄位）。
 - **成就與圖鑑**：規則在 `shared/codex.ts`，介面在 `client/src/codex.ts`。
 - **寵物**：松樹林水塘邊有流浪狗，餵 3 次肉或罐頭即可馴服。牠會協助戰鬥並有 6 格馱袋，重傷時回家休養，不會死亡。

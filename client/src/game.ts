@@ -24,12 +24,13 @@ import { claimQuest, mailHere, questEvent, questName, questOf, questReady, refre
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
 import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, irand, LIFT, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
-import type { GBox, GNode, World } from '../../shared/worldgen.ts';
+import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/siege.ts';
+import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES } from '../../shared/maze.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
 import { setBonus } from '../../shared/sets.ts';
@@ -49,7 +50,7 @@ import type { View } from './view.ts';
 type Mode = 'idle' | 'chase' | 'flee' | 'windup' | 'charge';
 export interface Enemy {
   id: string; t: EnemyType; x: number; z: number; hp: number; dir: number; mode: Mode; timer: number; cd: number;
-  tx: number; tz: number; stuck: number; side: number; sideT: number; lost: number; actor: Actor; bar: THREE.Group;
+  tx: number; tz: number; stuck: number; side: number; sideT: number; lost: number; /** 生命上限與傷害倍率；迷宮深處會提高 */ max: number; pow: number; actor: Actor; bar: THREE.Group;
   /** 特殊動作：蓄力中的招式、招式冷卻與已尖叫次數；seen 為潛伏者的可見程度 */
   skill: '' | 'scream' | 'charge'; skillCd: number; screams: number; seen: number; struck: boolean;
   /** 詞綴造成的狀態：剩餘秒數；burnD 為每次燃燒傷害 */
@@ -57,7 +58,7 @@ export interface Enemy {
 }
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; mesh: THREE.Mesh }
 export type Target =
-  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
+  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
@@ -77,6 +78,7 @@ export interface Hooks {
   closePanel(): void;
   openMap(leaving: boolean): void;
   openLift(): void;
+  openStair(k: 'up' | 'down' | 'portal'): void;
   died(): void;
   save(): void;
 }
@@ -153,9 +155,9 @@ export class Game {
   load() {
     this.auto.stop();
     const z = this.p.zone;
-    this.zone = enterZone(this.s, z);
+    this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
     if (z === 'home') runRobots(this.s); // 補算離家期間的收成
-    this.world = generate(z, this.zone.seed);
+    this.world = z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : generate(z, this.zone.seed);
     for (const e of this.enemies) e.actor.dispose();
     this.pet?.actor.dispose(); this.pet = null;
     this.visitor?.actor.dispose(); this.visitor = null; this.nav = null;
@@ -177,10 +179,12 @@ export class Game {
     for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
     for (const b of this.world.boxes) this.drawBox(b);
     if (z === 'home') for (const b of this.s.builds) this.drawBuild(b);
-    for (const b of this.s.bags) if (b.zone === z) this.drawBag(b);
     const killed = new Set(this.zone.killed);
     for (const e of this.world.enemies) if (!killed.has(e.id)) this.spawn(e.t, e.x, e.z, e.id);
     this.rebuild();
+    const start = this.world.start, stuck = (o: { x: number; z: number }) => !!blocked(this.cs, o.x, o.z, o.x + 0.01, o.z);
+    if (start && stuck(this.p)) Object.assign(this.p, start); // 迷宮重新排列後，原位置可能變成岩壁
+    for (const b of this.s.bags) if (bagHere(this.s, b)) { if (start && stuck(b)) Object.assign(b, { x: start.x, z: start.z + 1.2 }); this.drawBag(b); }
     const q = resolve(this.cs, this.p.x, this.p.z, 0.4);
     this.p.x = q.x; this.p.z = q.z;
     this.edgeLock = true;
@@ -188,14 +192,43 @@ export class Game {
     this.view.follow(this.p.x, this.p.z, 0, true);
     this.ui.dirty();
   }
-  travel(z: ZoneId) {
+  get place() { return this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name; }
+  travel(z: ZoneId, floor = 1) {
     const t = ZONES[z].travel;
     this.p.food = Math.max(0, this.p.food - t.food); this.p.water = Math.max(0, this.p.water - t.water);
     this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
     Object.assign(this.p, { zone: z }, arrival(z));
+    if (z === 'maze') return this.enterFloor(floor, 'up', true);
     this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
     this.load(); this.goals(); this.ui.save();
     this.ui.toast(`抵達${ZONES[z].name}`);
+  }
+  /** 進入迷宮某一層，站在指定的樓梯或傳送門旁 */
+  enterFloor(d: number, beside: Stair['k'], fresh = false) {
+    const prize = gotoFloor(this.s, d);
+    if (fresh) this.s.stats.visited.maze = (this.s.stats.visited.maze ?? 0) + 1;
+    this.load();
+    const st = this.world.stairs!, at = st.find((x) => x.k === beside) ?? st[0], q = resolve(this.cs, at.x, at.z + 0.9, 0.4);
+    this.p.x = q.x; this.p.z = q.z; this.view.follow(q.x, q.z, 0, true);
+    this.ui.toast(this.place);
+    if (prize) {
+      sfx.level(); this.ui.toast(`第 ${this.s.maze.d} 層的傳送門已啟動！獎勵：代幣 ×${prize.token}、${prize.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}`, 'good');
+      for (const [id, n] of givePrize(this.s, prize)) this.dropItem({ ...newStack(id), n });
+    }
+    this.goals(); this.ui.dirty(); this.ui.save();
+  }
+  /** 用樓梯換層；回傳 false 表示已在第 1 層，要離開迷宮 */
+  climb(k: 'up' | 'down'): boolean {
+    const d = this.s.maze.d;
+    if (k === 'up' && d === 1) return false;
+    this.s.time += 1; this.enterFloor(d + (k === 'up' ? -1 : 1), k === 'up' ? 'down' : 'up');
+    return true;
+  }
+  /** 傳送門直接回避難所，不消耗食物與水分 */
+  portalHome() {
+    this.s.time += 5; Object.assign(this.p, { zone: 'home' }, arrival('home'));
+    this.s.stats.visited.home = (this.s.stats.visited.home ?? 0) + 1;
+    this.load(); this.goals(); this.ui.save(); this.ui.toast('回到避難所');
   }
   /** 搭電梯到同一座基地的其他樓層；回傳原因表示不能搭 */
   ride(z: ZoneId): string | null {
@@ -363,7 +396,8 @@ export class Game {
     const loot = this.zone.loot[b.id];
     return !loot ? 'closed' : loot.some(Boolean) ? 'opened' : 'empty';
   }
-  private drawBag(b: Bag) { this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
+  private drawBag(b: Bag) {
+    if (b.zone === 'maze') b.d ??= this.s.maze.d; this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
   private drawBuild(b: Building) {
     const o = mesh(buildGeo(b.t, b.tier, b.lv)), kind = BUILDS[b.t].kind;
     if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
@@ -436,7 +470,7 @@ export class Game {
       if (c) this.cs.push(c);
     }
     const lay = this.def.layout;
-    this.nav = lay === 'hospital' || lay === 'cave' || w.lift || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
+    this.nav = lay === 'hospital' || lay === 'cave' || lay === 'maze' || w.lift || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
     this.siege?.renav(this.cs);
     this.updateLamps();
   }
@@ -475,7 +509,7 @@ export class Game {
     discover(this.s); this.ui.dirty();
   }
   dropItem(st: Stack) {
-    let bag = this.s.bags.find((b) => b.zone === this.p.zone && !b.corpse && Math.hypot(b.x - this.p.x, b.z - this.p.z) < 2 && b.items.includes(null));
+    let bag = this.s.bags.find((b) => bagHere(this.s, b) && !b.corpse && Math.hypot(b.x - this.p.x, b.z - this.p.z) < 2 && b.items.includes(null));
     if (!bag) {
       bag = { id: this.s.nextId++, zone: this.p.zone, x: this.p.x, z: this.p.z, items: Array(10).fill(null), corpse: false };
       this.s.bags.push(bag);
@@ -615,14 +649,14 @@ export class Game {
     this.ui.openPanel({ title: g.raid ? '支援結果' : '防衛戰結果', html, x: this.p.x, z: this.p.z });
   }
   private spawn(t: EnemyType, x: number, z: number, id: string) {
-    const def = ENEMIES[t], actor = new Actor(t), bar = new THREE.Group();
+    const def = ENEMIES[t], pw = this.p.zone === 'maze' ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 }, max = Math.round(def.hp * pw.hp), actor = new Actor(t), bar = new THREE.Group();
     actor.root.scale.setScalar(def.scale);
     const bg = new THREE.Mesh(barGeo, barBg), fg = new THREE.Mesh(barGeo, barFg);
     bg.renderOrder = 5; fg.renderOrder = 6; bar.add(bg, fg); bar.visible = false;
     bar.rotation.x = -0.9;
     this.view.world.add(actor.root, bar);
     if (t === 'stalker') actor.fade(0.1);
-    this.enemies.push({ skill: '', skillCd: 0, screams: 0, seen: t === 'stalker' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, id, t, x, z, hp: def.hp, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
+    this.enemies.push({ skill: '', skillCd: 0, screams: 0, seen: t === 'stalker' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, id, t, x, z, hp: max, max, pow: pw.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
   }
   private aim(range: number): [number, number, Enemy | null] {
     const m = this.view.pick(this.mouse.x, this.mouse.y, 0.9);
@@ -741,7 +775,7 @@ export class Game {
     if (def.rare && Math.random() < def.rare) this.giveRare(e.t === 'boss' || e.t === 'titan' ? 2 : undefined);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
-    this.xp(def.xp); this.goals();
+    this.xp(Math.round(def.xp * e.max / def.hp)); this.goals();
   }
   /** 首領在血量剩 2/3 與 1/3 時召喚爬行者 */
   private summon(e: Enemy, was: number) {
@@ -784,7 +818,7 @@ export class Game {
 
   // ---------- 敵人 ----------
   private updateEnemy(e: Enemy, dt: number) {
-    const def = ENEMIES[e.t], pet = this.pet;
+    const base = ENEMIES[e.t], def = e.pow === 1 ? base : { ...base, dmg: Math.round(base.dmg * e.pow) }, pet = this.pet;
     if (e.burn > 0) {
       const was = Math.ceil(e.burn);
       e.burn -= dt;
@@ -880,9 +914,9 @@ export class Game {
       e.seen = near ? Math.min(1, e.seen + dt * 3) : Math.max(0, e.seen - dt * 0.5);
       e.actor.fade(0.1 + e.seen * 0.9);
     }
-    e.bar.visible = e.seen > 0.3 && (e.hp < def.hp || e.mode !== 'idle' && e.mode !== 'flee');
+    e.bar.visible = e.seen > 0.3 && (e.hp < e.max || e.mode !== 'idle' && e.mode !== 'flee');
     e.bar.position.set(e.x, 2.25 * def.scale, e.z);
-    const f = Math.max(0.001, e.hp / def.hp); e.bar.children[1].scale.x = f; e.bar.children[1].position.x = (f - 1) / 2;
+    const f = Math.max(0.001, e.hp / e.max); e.bar.children[1].scale.x = f; e.bar.children[1].position.x = (f - 1) / 2;
   }
   /** 尖叫：驚動四周的喪屍，並引來兩隻遊蕩者 */
   private scream(e: Enemy) {
@@ -983,7 +1017,7 @@ export class Game {
       const [w, d] = BOX_SIZE[b.t], turn = Math.abs(Math.sin(b.rot)) > 0.5, hw = (turn ? d : w) / 2, hd = (turn ? w : d) / 2;
       test(Math.hypot(Math.max(0, Math.abs(b.x - x) - hw), Math.max(0, Math.abs(b.z - z) - hd)) - 0.1, { k: 'box', o: b });
     }
-    for (const b of this.s.bags) if (b.zone === this.p.zone) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
+    for (const b of this.s.bags) if (bagHere(this.s, b)) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
     if (this.p.zone === 'home') for (const b of this.s.builds) {
       if (b.t === 'floor' || b.t === 'wall' || b.t === 'spikes' || BUILDS[b.t].decor) continue;
       const edge = BUILDS[b.t].kind === 'edge';
@@ -995,6 +1029,7 @@ export class Game {
     if (!this.siege) for (const n of this.npcs) test(Math.hypot(n.x - x, n.z - z) - 0.7, { k: 'npc', o: n }, 1);
     for (const u of this.defense.units) test(Math.hypot(u.x - x, u.z - z) - 0.5, { k: 'crew', o: u });
     v?.machines.forEach((m, i) => test(Math.hypot(m.x - x, m.z - z) - 0.7, { k: 'slot', i }, 1));
+    for (const o of this.world.stairs ?? []) test(Math.hypot(o.x - x, o.z - z) - 1.3, { k: 'stair', o }, 1);
     const lift = this.world.lift;
     if (lift) test(Math.hypot(lift.x - x, lift.z + lift.d / 2 + 0.3 - z) - 1.2, { k: 'lift' }, 1);
     const w = this.world.pond;
@@ -1019,6 +1054,7 @@ export class Game {
     if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
+    if (t.k === 'stair') return t.o.k === 'portal' ? 'E 使用傳送門' : t.o.k === 'down' ? `E 往下到第 ${this.s.maze.d + 1} 層` : this.s.maze.d === 1 ? 'E 離開迷宮' : `E 往上到第 ${this.s.maze.d - 1} 層`;
     if (t.k === 'lift') return 'E 搭電梯（1F／B1／B2）';
     if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
     if (t.k === 'pond') {
@@ -1069,6 +1105,7 @@ export class Game {
       else this.ui.toast(`流浪狗吃得很開心（${this.s.tame}/${EV.TAME_NEED}）`);
       this.ui.dirty(); this.ui.save();
     }
+    else if (t.k === 'stair') { this.keys.clear(); this.ui.openStair(t.o.k); }
     else if (t.k === 'lift') { this.keys.clear(); this.ui.openLift(); }
     else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });
     else if (t.k === 'pond' && this.handItem?.id === 'fishing_rod') this.cast();
