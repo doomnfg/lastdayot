@@ -86,7 +86,7 @@ export const ITEMS = {
   painkiller: { name: '止痛藥', icon: '💊', stack: 20, cat: '醫療', use: { hp: 40 } },
   adrenaline: { name: '強心針', icon: '💉', stack: 20, cat: '醫療', desc: '危急時的救命藥。', use: { hp: 130, food: 5, water: 5 } },
   // 貨幣與書籍
-  token: { name: '代幣', icon: '🪙', stack: 99, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
+  token: { name: '代幣', icon: '🪙', stack: 999, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
   keycard: { name: '門禁卡', icon: '💳', stack: 20, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止。' },
   skill_book: { name: '技能書', icon: '📘', stack: 20, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
@@ -100,11 +100,11 @@ export const ITEMS = {
   smg: { name: '衝鋒槍', twoHanded: true, icon: ICON.smg, stack: 1, cat: '武器', dur: 260, desc: '按住連射，適合對付屍潮，但很耗子彈。', weapon: { dmg: 17, range: 13, cd: 0.12, ammo: 'ammo_9mm', noise: 20, spread: 0.12 } },
   rifle: { name: '步槍', twoHanded: true, icon: ICON.rifle, stack: 1, cat: '武器', dur: 90, desc: '射程最遠、單發傷害最高。', weapon: { dmg: 90, range: 20, cd: 1.15, ammo: 'ammo_rifle', noise: 28 } },
   // 彈藥
-  scrap_shot: { name: '鐵屑彈', icon: '🔹', stack: 50, cat: '彈藥' },
-  ammo_rifle: { name: '步槍彈', icon: '🔶', stack: 30, cat: '彈藥' },
-  arrow: { name: '箭矢', icon: '➶', stack: 30, cat: '彈藥' },
-  ammo_9mm: { name: '9mm 子彈', icon: '🔸', stack: 50, cat: '彈藥' },
-  shell: { name: '霰彈', icon: '🟥', stack: 30, cat: '彈藥' },
+  scrap_shot: { name: '鐵屑彈', icon: '🔹', stack: 99, cat: '彈藥' },
+  ammo_rifle: { name: '步槍彈', icon: '🔶', stack: 99, cat: '彈藥' },
+  arrow: { name: '箭矢', icon: '➶', stack: 99, cat: '彈藥' },
+  ammo_9mm: { name: '9mm 子彈', icon: '🔸', stack: 99, cat: '彈藥' },
+  shell: { name: '霰彈', icon: '🟥', stack: 99, cat: '彈藥' },
   // 工具（也能勉強當武器）
   hatchet: { name: '石斧', icon: '🪓', stack: 1, cat: '工具', dur: 50, tool: { kind: 'axe', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.75 } },
   pickaxe: { name: '石鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 50, tool: { kind: 'pick', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.85 } },
