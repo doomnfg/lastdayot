@@ -22,7 +22,9 @@ import { shopOpen, storyOf, storyReady, storyText } from '../../shared/village.t
 import { villageAct, villagePanel } from './village.ts';
 import { raidNow } from '../../shared/siege.ts';
 import { achReady, count1, titleOf } from '../../shared/codex.ts';
-import { activeSets, setBonus, setCount, setOf } from '../../shared/sets.ts';
+import { GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
+import type { Talent } from '../../shared/talent.ts';
+import { activeSets, setCount, setOf } from '../../shared/sets.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
@@ -63,6 +65,7 @@ export class UI implements Hooks {
   mapOpen = false;
   skillsOpen = false;
   codexOpen = false;
+  talentOpen = false;
   private cxTab: CodexTab = 'ach';
   private sel: Ref | null = null;
   /** 等待再次確認請離的倖存者 */
@@ -201,13 +204,48 @@ export class UI implements Hooks {
         const d = SKILLS[i], r = rank(s, i), full = r >= d.max;
         return `<button class="skill ${r ? 'on' : ''}" data-s="${i}" ${full || pts < 1 ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><span class="pips">${'●'.repeat(r)}${'○'.repeat(d.max - r)}</span><small>${r ? `目前：${d.desc(r)}` : '尚未學習'}</small><small class="next">${full ? '已達最高級' : `下一級：${d.desc(r + 1)}`}</small></button>`;
       }).join('')}</section>`).join('');
-      const m = modal(`<div class="card wide"><h2>技能</h2><p>可用技能點 <b class="pts">${pts}</b>，每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。</p><div class="skills">${col}</div><div class="row" style="margin-top:16px"><button class="main" id="skdone">完成</button><button id="skreset" ${Object.keys(s.skills).length ? '' : 'disabled'}>重新分配</button></div></div>`);
+      const m = modal(`<div class="card wide"><h2>技能</h2><p>可用技能點 <b class="pts">${pts}</b>，每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。</p><div class="job tlrow"><div><b>天賦</b>${s.talent.has ? `<b class="g${s.talent.has.g}">${s.talent.has.g}</b>${TALENTS[s.talent.has.id].name}<small>${talentText(s.talent.has)}</small>` : '<small>尚未抽取</small>'}</div><button id="sktalent">${s.talent.has ? '查看與重抽（T）' : '免費抽取（T）'}</button></div><div class="skills">${col}</div><div class="row" style="margin-top:16px"><button class="main" id="skdone">完成</button><button id="skreset" ${Object.keys(s.skills).length ? '' : 'disabled'}>重新分配</button></div></div>`);
       m.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => { b.onclick = () => { const err = learn(s, b.dataset.s as SkillId); if (err) this.toast(err, 'bad'); else sfx.level(); draw(); }; });
+      $('sktalent').onclick = () => { this.closeSkills(); this.openTalent(); };
       $('skdone').onclick = () => this.closeSkills();
       $('skreset').onclick = () => { s.skills = {}; g.p.hp = Math.min(g.p.hp, R.maxHp(s)); draw(); };
     };
     draw();
   }
+  /** 天賦：第一次免費抽取，之後用代幣重抽並決定是否更換 */
+  openTalent() {
+    const g = this.g, s = g.s, t = s.talent;
+    this.talentOpen = true; g.paused = true;
+    const card = (x: Talent, note: string) => `<div class="talent g${x.g}"><small>${note}</small><b class="grade">${x.g}</b><strong>${TALENTS[x.id].icon} ${TALENTS[x.id].name}</strong><span>${talentText(x)}</span></div>`;
+    const draw = (err = '') => {
+      const cost = rollCost(s), own = count(s.inv, 'token');
+      const body = t.next ? `${card(t.has!, '目前')}${card(t.next, '新抽到')}` : t.has ? card(t.has, '目前的天賦') : '<div class="talent none"><b class="grade">？</b><span>尚未覺醒天賦</span></div>';
+      const acts = t.next ? '<button class="main" id="tltake">換成新天賦</button><button id="tlkeep">保留原本的</button>'
+        : `<button class="main" id="tlroll" ${own < cost ? 'disabled' : ''}>${cost ? `重抽（代幣 ${own}/${cost}）` : '免費抽取天賦'}</button><button id="tldone">關閉（T）</button>`;
+      const m = modal(`<div class="card talents"><h2>角色天賦</h2><div class="pair">${body}</div><table><tr>${[...GRADES].reverse().map((x) => `<th class="g${x}">${x}</th>`).join('')}</tr><tr>${[...GRADES].reverse().map((x) => `<td>${ODDS[x]}%</td>`).join('')}</tr></table><p>共 ${Object.keys(TALENTS).length} 種天賦，同時只能擁有一種。再抽 ${PITY - t.miss} 次內必得 S 級以上。</p><p class="err" role="alert">${err}</p><div class="row">${acts}</div></div>`);
+      const on = (id: string, f: () => void) => { const b = m.querySelector<HTMLElement>(`#${id}`); if (b) b.onclick = f; };
+      const settle = (take: boolean) => { settleTalent(s, take); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); g.checkCodex(); sfx.pick(); this.save(); draw(); };
+      on('tltake', () => settle(true)); on('tlkeep', () => settle(false)); on('tldone', () => this.closeTalent());
+      on('tlroll', () => {
+        const got = rollTalent(s);
+        if (typeof got === 'string') { sfx.error(); return draw(got); }
+        this.save(); // 先存結果，重新整理也不會改變
+        const box = m.querySelector<HTMLElement>('.pair')!; let i = 0;
+        m.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        box.innerHTML = '<div class="talent spin"><b class="grade"></b><span>抽取中…</span></div>';
+        const timer = setInterval(() => {
+          if (!this.talentOpen) return clearInterval(timer);
+          const x = GRADES[i % GRADES.length]; box.firstElementChild!.className = `talent spin g${x}`; box.querySelector('b')!.textContent = x; sfx.reel();
+          if (++i < 16) return;
+          clearInterval(timer);
+          if (GRADES.indexOf(got.g) >= 3) sfx.level(); else sfx.craft();
+          g.checkCodex(); draw();
+        }, 85);
+      });
+    };
+    draw();
+  }
+  closeTalent() { this.talentOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   openCodex() {
     const g = this.g, s = g.s;
     this.codexOpen = true; g.paused = true; g.checkCodex();
@@ -573,7 +611,7 @@ export class UI implements Hooks {
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0;
       const used = g.s.inv.filter(Boolean).length;
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round((1 - (1 - R.guardOf(g.s.equip)) * (1 - setBonus(g.s.equip).guard)) * 100)}%</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}<div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}<div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
     }
@@ -619,7 +657,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const mhp = R.maxHp(g.s), need = R.xpNeed(p.level);
     const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
     const title = titleOf(g.s);
-    $('vitals').innerHTML = (title ? `<small class="title">「${title}」</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '');
+    const tl = g.s.talent.has;
+    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '');
     $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
@@ -630,6 +669,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('skillbtn').hidden = this.open || !!g.buildTool;
     $('skillbtn').textContent = pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
     $('skillbtn').classList.toggle('main', pts > 0);
+    $('talentbtn').hidden = this.open || !!g.buildTool || !!g.s.talent.has;
     const prize = achReady(g.s).length;
     $('codexbtn').hidden = this.open || !!g.buildTool;
     $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';

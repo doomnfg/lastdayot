@@ -7,6 +7,7 @@ import type { BuildType, Recipe } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
 import { setBonus } from './sets.ts';
+import { talentBonus } from './talent.ts';
 import { bonus } from './skills.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
 import { MODS } from './mods.ts';
@@ -31,9 +32,11 @@ export const clock = (t: number) => {
 export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality');
 export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
 /** 增加經驗，回傳升了幾級 */
+/** 裝備、套裝與天賦合計的減傷比例 */
+export const guardAll = (s: SaveData) => 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - talentBonus(s, 'guard'));
 export function gainXp(s: SaveData, n: number): number {
   const p = s.player;
-  p.xp += n;
+  p.xp += Math.round(n * (1 + talentBonus(s, 'xp')));
   let up = 0;
   while (p.xp >= xpNeed(p.level)) { p.xp -= xpNeed(p.level); p.level++; up++; }
   if (up) p.hp = Math.min(maxHp(s), p.hp + 25 * up);
@@ -49,11 +52,11 @@ export function tickNeeds(s: SaveData, min: number) {
   p.water = clamp(p.water - eat * WATER_PER_MIN);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
-  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen), maxHp(s));
+  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + talentBonus(s, 'regen')), maxHp(s));
 }
 
 /** 使用後實際恢復的生命；醫療品受套裝加成 */
-export const healOf = (s: SaveData, id: string) => Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal : 1));
+export const healOf = (s: SaveData, id: string) => Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal + talentBonus(s, 'heal') : 1));
 export function useItem(s: SaveData, i: number): string | null {
   const st = s.inv[i];
   const u = st && item(st.id).use;
@@ -90,7 +93,7 @@ export const gripOf = (equip: Slot[]) => (equip[HANDS] ? item(equip[HANDS].id).g
 export function hurtPlayer(s: SaveData, dmg: number, roll = Math.random()): number {
   const off = offhand(s.equip);
   if (off && roll < blockVal(off)) { wear(s.equip, LEFT); return 0; }
-  const real = Math.max(1, Math.round(dmg * (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard)));
+  const real = Math.max(1, Math.round(dmg * (1 - guardAll(s))));
   s.player.hp = Math.max(0, s.player.hp - real);
   for (const i of [0, 1, 2, HANDS]) wear(s.equip, i);
   return real;

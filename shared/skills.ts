@@ -1,4 +1,5 @@
 import type { SaveData } from './save.ts';
+import { talentBonus } from './talent.ts';
 
 export interface SkillDef { name: string; icon: string; group: '戰鬥' | '採集' | '生存' | '製作'; max: number; desc: (rank: number) => string }
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -22,8 +23,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 export const isSkill = (id: string): id is SkillId => Object.hasOwn(SKILLS, id);
 export const rank = (s: SaveData, id: SkillId) => s.skills[id] ?? 0;
-/** 技能目前的總加成；未學為 0 */
-export const bonus = (s: SaveData, id: SkillId) => PER[id] * rank(s, id);
+/** 技能加上天賦的總加成；都沒有為 0 */
+export const bonus = (s: SaveData, id: SkillId) => PER[id] * rank(s, id) + talentBonus(s, id);
 export const skillPoints = (s: SaveData) => s.player.level - 1 + s.books - Object.values(s.skills).reduce((a, b) => a + b, 0);
 export function learn(s: SaveData, id: SkillId): string | null {
   if (rank(s, id) >= SKILLS[id].max) return '已達最高級';

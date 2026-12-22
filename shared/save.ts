@@ -10,6 +10,8 @@ import type { Horde, Pet } from './events.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
+import { newTalent, validTalent } from './talent.ts';
+import type { TalentState } from './talent.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
 import type { Maze } from './maze.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
@@ -64,6 +66,8 @@ export interface SaveData {
   td: TdRecord;
   /** 圖鑑與成就 */
   codex: Codex;
+  /** 角色天賦 */
+  talent: TalentState;
   /** 無盡地下迷宮的進度 */
   maze: Maze;
   /** 河谷村的聲望、任務與今日交易 */
@@ -79,7 +83,7 @@ export function newSave(): SaveData {
     version: SAVE_VERSION, time: 8 * 60, nextId: 1,
     player: { zone: 'home', x: 0, z: 3, hp: 100, food: 85, water: 80, xp: 0, level: 1 },
     inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0,
-    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), maze: newMaze(), trade: { day: 0, used: [], total: 0 },
+    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), maze: newMaze(), talent: newTalent(), trade: { day: 0, used: [], total: 0 },
     stats: { kills: 0, deaths: 0, crafted: {}, built: {}, visited: { home: 1 } },
   };
 }
@@ -107,6 +111,7 @@ export function upgradeSave(d: SaveData): SaveData {
   d.village ??= base.village;
   d.codex ??= newCodex(d);
   d.maze ??= newMaze();
+  d.talent ??= newTalent();
   for (const b of d.builds) {
     const cap = BUILDS.robot.slots!;
     if (b.t !== 'robot' || !b.box || b.box.length <= cap) continue;
@@ -206,6 +211,7 @@ export function validateSave(d: unknown): string | null {
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
     if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)
