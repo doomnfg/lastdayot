@@ -1,0 +1,78 @@
+import { hourOf } from './rules.ts';
+import { recipeById } from './recipes.ts';
+import type { Cost } from './recipes.ts';
+import type { SaveData, ZoneState } from './save.ts';
+import { pay, payStores, putStores, stores } from './stock.ts';
+import { count } from './inventory.ts';
+import { item } from './items.ts';
+import type { ItemId } from './items.ts';
+import { irand, rng } from './worldgen.ts';
+import type { ZoneId } from './zones.ts';
+
+export const JOBS = {
+  guard: { name: '守衛', icon: '🏹', desc: '在避難所巡邏，射擊附近的喪屍' },
+  gather: { name: '採集', icon: '🪓', desc: '白天採集原木、石塊、纖維與莓果' },
+  cook: { name: '烹飪', icon: '🍳', desc: '白天用營火或廚房烤肉、烤魚、煮沸髒水' },
+  rest: { name: '休息', icon: '💤', desc: '不工作，食量減半' },
+} as const;
+export type Job = keyof typeof JOBS;
+/** who：姓名編號；last：上次結算的遊戲時間 */
+export interface Worker { id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest'> }
+export const CREW_MAX = 4;
+export const CREW_NAMES = ['阿哲', '小雨', '老周', '美玲', '建宏', '怡君', '阿土', '淑芬', '志明', '雅婷', '大頭', '小安'];
+export const RECRUIT_COST: Cost = { bandage: 2, water: 1 };
+const DONE = 'npc:crew', ZONES_WITH: ZoneId[] = ['forest', 'quarry', 'gas', 'hospital'];
+export const GUARD_DMG = 14, GUARD_RANGE = 10;
+
+/** 這個區域是否有受困的倖存者；回傳姓名編號 */
+export function stranded(s: SaveData, z: ZoneId, st: ZoneState): number | null {
+  if (!ZONES_WITH.includes(z) || s.crew.length >= CREW_MAX || st.gone.includes(DONE)) return null;
+  const R = rng(st.seed + 977);
+  if (R() > 0.45) return null;
+  const free = CREW_NAMES.map((_, i) => i).filter((i) => !s.crew.some((w) => w.who === i));
+  return free[Math.floor(R() * free.length)];
+}
+export function recruit(s: SaveData, who: number, st: ZoneState): string | null {
+  if (s.crew.length >= CREW_MAX) return `避難所最多住 ${CREW_MAX} 位倖存者`;
+  if (s.builds.filter((b) => b.t === 'bed').length < s.crew.length + 2) return '避難所的床不夠：你與每位倖存者各需要一張';
+  if (!pay(s, RECRUIT_COST)) return '需要繃帶 ×2 與乾淨的水 ×1';
+  st.gone.push(DONE);
+  s.crew.push({ id: s.nextId++, who, job: 'gather', food: 70, last: s.time });
+  return null;
+}
+/** 倖存者會自己拿的食物，由上而下優先 */
+export const CREW_FOOD: ItemId[] = ['cooked_meat', 'cooked_fish', 'jerky', 'canned', 'carrot', 'berries'];
+const COOK = ['campfire:cooked_meat', 'campfire:cooked_fish', 'campfire:water'].map((id) => recipeById.get(id)!);
+const GATHER: [ItemId, number, number, number][] = [['wood', 45, 1, 3], ['stone', 25, 1, 2], ['fiber', 20, 1, 3], ['berries', 10, 1, 2]];
+export const hasFire = (s: SaveData) => s.builds.some((b) => b.t === 'campfire' || b.t === 'kitchen');
+
+/** 每小時結算一次，離家期間會補算；有變動時回傳 true */
+export function runCrew(s: SaveData, roll = Math.random): boolean {
+  let moved = false;
+  for (const w of s.crew) {
+    while (w.last + 60 <= s.time) {
+      w.last += 60; moved = true;
+      w.food = Math.max(0, w.food - (w.job === 'rest' ? 1 : 2));
+      while (w.food < 60) {
+        const f = CREW_FOOD.find((id) => stores(s).some((x) => count(x.slots, id)));
+        if (!f) break;
+        payStores(s, { [f]: 1 });
+        w.food = Math.min(100, w.food + item(f).use!.food!);
+      }
+      const h = hourOf(w.last);
+      if (w.food <= 0 || h < 7 || h >= 19) continue;
+      if (w.job === 'gather') {
+        let r = roll() * 100;
+        const g = GATHER.find((x) => (r -= x[1]) < 0) ?? GATHER[0];
+        putStores(s, g[0], irand(roll, g[2], g[3]) * (w.sp === 'gather' ? 2 : 1));
+      } else if (w.job === 'cook' && hasFire(s)) {
+        for (let k = 0; k < (w.sp === 'cook' ? 4 : 2); k++) {
+          const c = COOK.find((x) => payStores(s, x.cost));
+          if (!c) break;
+          if (putStores(s, c.out, c.n)) break;
+        }
+      }
+    }
+  }
+  return moved;
+}

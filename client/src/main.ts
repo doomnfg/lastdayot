@@ -1,0 +1,235 @@
+import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
+import { clock, dayOf } from '../../shared/rules.ts';
+import { generate } from '../../shared/worldgen.ts';
+import { ZONES } from '../../shared/zones.ts';
+import type { ZoneId } from '../../shared/zones.ts';
+import { isMuted, setMuted, unlockAudio } from './audio.ts';
+import { CHANGELOG } from './changelog.ts';
+import { Game } from './game.ts';
+import { mesh, nodeGeo } from './models.ts';
+import { api, SaveSync } from './net.ts';
+import type { Summary } from './net.ts';
+import { $, closeModal, modal, UI } from './ui.ts';
+import { View } from './view.ts';
+import { TdGame } from './td.ts';
+import * as TD from '../../shared/td.ts';
+import { item } from '../../shared/items.ts';
+
+const view = new View($<HTMLCanvasElement>('view'));
+const ui = new UI();
+let game: Game | null = null;
+let sync: SaveSync | null = null;
+let menuOpen = false;
+const VERSION = `版本 v${CHANGELOG[0].version}（${new Date(__BUILD_TIME__).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })}${import.meta.env.DEV ? '・開發模式' : ''}）`;
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** 各版變化說明；back 為按下返回時要開的畫面 */
+function releaseNotes(back: () => void, cls = '') {
+  const list = CHANGELOG.map((r, i) => `<section><h3>v${r.version}　${r.title}${i ? '' : '<span class="now">目前版本</span>'}</h3><small>${r.date}</small><ul>${r.items.map((t) => `<li>${t}</li>`).join('')}</ul></section>`).join('');
+  modal(`<div class="card notes"><h2>版本說明</h2><div class="list" tabindex="0">${list}</div><button class="main" id="notesback">返回</button></div>`, cls);
+  $('notesback').onclick = back;
+  $('notesback').focus();
+}
+
+// ---------- 標題與存檔選單 ----------
+function login(typed?: string) {
+  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`, 'title');
+  const input = $<HTMLInputElement>('name');
+  input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
+  $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
+  input.focus();
+  m.querySelector('form')!.onsubmit = async (e) => {
+    e.preventDefault();
+    unlockAudio();
+    try {
+      const p = await api.login(input.value);
+      localStorage.setItem('lastdawn:name', p.name);
+      await slots(p);
+    } catch (err) { const el = m.querySelector('.err'); if (el) el.textContent = msg(err); }
+  };
+}
+async function slots(p: { id: number; name: string }) {
+  const list = await api.list(p.id);
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><button id="back">更換暱稱</button></div>`, 'title');
+  m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
+  $('back').onclick = () => login();
+  const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
+  const btn = (text: string, fn: () => Promise<void> | void, cls = '') => {
+    const b = document.createElement('button');
+    b.textContent = text; b.className = cls;
+    b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { fail(e); } b.disabled = false; };
+    return b;
+  };
+  for (let i = 1; i <= SAVE_SLOTS; i++) {
+    const s = list.find((x: Summary) => x.slot === i), row = document.createElement('div'), acts = document.createElement('div');
+    row.className = 'saveslot'; acts.className = 'row';
+    const info = document.createElement('div');
+    info.textContent = s ? `第 ${dayOf(s.time)} 天・等級 ${s.level}` : `欄位 ${i}：空`;
+    if (s) {
+      const sm = document.createElement('small');
+      sm.textContent = `${ZONES[s.zone as ZoneId].name}・擊殺 ${s.kills}・${new Date(s.updatedAt).toLocaleString('zh-TW')}`;
+      info.append(sm);
+      acts.append(btn('繼續', () => start(p.id, i, false), 'main'), btn('備份', () => backups(p, i)), btn('刪除', () => confirmDelete(p, i), 'danger'));
+    } else acts.append(btn('新遊戲', () => start(p.id, i, true), 'main'));
+    row.append(info, acts);
+    $('slots').append(row);
+  }
+}
+function confirmDelete(p: { id: number; name: string }, slot: number) {
+  modal(`<div class="card"><h2>刪除欄位 ${slot}？</h2><p>這個存檔與它的所有備份都會永久刪除。</p><div class="row"><button class="danger" id="yes">永久刪除</button><button id="no">取消</button></div><p class="err"></p></div>`, 'title');
+  $('no').onclick = () => void slots(p).catch(() => login());
+  $('yes').onclick = async () => { try { await api.remove(p.id, slot); await slots(p); } catch (e) { document.querySelector('.err')!.textContent = msg(e); } };
+}
+async function backups(p: { id: number; name: string }, slot: number) {
+  const list = await api.backups(p.id, slot);
+  modal(`<div class="card"><h2>欄位 ${slot} 的備份</h2><p>${list.length ? '還原前會先備份目前進度。' : '還沒有備份。遊玩時每 5 分鐘會自動保留一份，最多 5 份。'}</p><div class="stack" id="bk"></div><p class="err"></p><button id="no">返回</button></div>`, 'title');
+  $('no').onclick = () => void slots(p).catch(() => login());
+  for (const b of list) {
+    const row = document.createElement('div'), btn = document.createElement('button');
+    row.className = 'saveslot';
+    row.append(`第 ${dayOf(b.time)} 天 ${clock(b.time)}・等級 ${b.level}（${new Date(b.createdAt).toLocaleString('zh-TW')}）`);
+    btn.textContent = '還原';
+    btn.onclick = async () => { try { await api.restore(p.id, slot, b.id); await slots(p); } catch (e) { document.querySelector('.err')!.textContent = msg(e); } };
+    row.append(btn);
+    $('bk').append(row);
+  }
+}
+
+// ---------- 遊戲 ----------
+async function start(player: number, slot: number, fresh: boolean) {
+  const sy = new SaveSync(player, slot);
+  let data = newSave(), note: string | undefined;
+  if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
+  sync = sy;
+  game = new Game(data, view, ui);
+  ui.g = game;
+  ui.onTd = startTd;
+  ui.onSave = () => sync?.save(game!.s);
+  sy.onStatus = (s, m) => {
+    ui.sync(s);
+    if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
+    if (s === 'conflict') {
+      game!.paused = true;
+      modal(`<div class="card"><h2>這份存檔已在別處更新</h2><p>可能是另一個分頁或裝置正在使用同一份存檔。為避免覆蓋進度，這裡已停止存檔。</p><button class="main" id="reload">重新載入</button></div>`);
+      $('reload').onclick = () => location.reload();
+    }
+  };
+  closeModal();
+  $('hud').hidden = false;
+  $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
+  $('autobtn').onclick = () => { if (!game!.paused) game!.auto.toggle(); };
+  $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
+  if (note) ui.toast(note);
+  sy.save(game.s);
+  if (import.meta.env.DEV) Object.assign(window, { __game: game, __ui: ui });
+}
+// ---------- 特殊地圖：防衛戰 ----------
+let td: TdGame | null = null;
+function startTd(diff: TD.Diff, travel = true) {
+  const g = game!;
+  if (travel) { const err = g.tdTravel(); if (err) { ui.toast(err, 'bad'); return; } }
+  g.paused = true; $('hud').hidden = true; $('floats').innerHTML = '';
+  td = new TdGame(view, diff, (s) => (s ? tdResult(s) : endTd()));
+  if (import.meta.env.DEV) Object.assign(window, { __td: td });
+}
+function endTd() { td?.dispose(); td = null; closeModal(); $('hud').hidden = false; game!.paused = false; ui.dirty(); }
+function tdResult(s: TD.TdState) {
+  const g = game!, r = TD.scoreTd(s), d = TD.DIFFS[s.diff], record = TD.recordTd(g.s, s.diff, r.total), claimed = TD.tdClaimed(g.s, s.diff);
+  const prize = r.grade === 'F' ? null : TD.TD_REWARDS[s.diff][r.grade];
+  ui.save();
+  modal(`<div class="card tdresult"><h2>${s.over === 'won' ? '守住了！' : '基地淪陷'}・${d.name}</h2><div class="grade g${r.grade}">${r.grade === 'F' ? '未達標' : r.grade}</div><p class="total">${r.total} 分${record ? '<span class="now">新紀錄</span>' : `（最佳 ${g.s.td.best[s.diff] ?? 0}）`}</p>
+    <ul><li>守住波數 ${TD.cleared(s)}/${d.waves}<b>${r.waves}/60</b></li><li>基地血量 ${s.hp}/${TD.BASE_HP}<b>${r.base}/30</b></li><li>提前開戰 ${s.early} 次<b>${r.speed}/10</b></li></ul>
+    <p>${!prize ? '30 分以上才有獎勵，再試一次吧。' : claimed ? '今天已領過這個難度的獎勵，明天可以再領。' : `獎勵：${prize.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}、經驗 ${prize.xp}`}</p>
+    <p class="err" role="alert"></p><div class="row">${prize && !claimed ? '<button class="main" id="tdclaim">領獎並返回</button><button id="tdagain">不領獎，再挑戰一次</button>' : '<button class="main" id="tdagain">再挑戰一次</button><button id="tdback">返回</button>'}</div></div>`);
+  const on = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+  on('tdclaim', () => { const err = g.tdClaim(s.diff, r.grade); if (err) document.querySelector('.err')!.textContent = err; else { endTd(); ui.toast(`獲得防衛戰 ${r.grade} 級獎勵`, 'good'); } });
+  on('tdagain', () => { endTd(); startTd(s.diff, false); });
+  on('tdback', endTd);
+}
+function menu() {
+  if (!game || (game.paused && !menuOpen)) return;
+  menuOpen = true; game.paused = true;
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  $('notes').onclick = () => releaseNotes(menu);
+  const label = () => { $('mute').textContent = `音效：${isMuted() ? '關' : '開'}`; };
+  label();
+  $('mute').onclick = () => { setMuted(!isMuted()); label(); };
+  const NAMES = { auto: '自動', high: '高', mid: '中', low: '低（最順暢）' }, modes = Object.keys(NAMES) as (keyof typeof NAMES)[];
+  const ql = () => { $('quality').textContent = `畫質：${NAMES[view.mode]}`; };
+  ql();
+  $('quality').onclick = () => { view.setMode(modes[(modes.indexOf(view.mode) + 1) % modes.length]); ql(); };
+  $('resume').onclick = closeMenu;
+  $('quit').onclick = () => {
+    // 等 Server 確認後離開；連不上時進度仍留在瀏覽器暫存
+    const go = () => location.reload();
+    sync!.onStatus = (s) => { if (s !== 'saving') go(); };
+    setTimeout(go, 3000);
+    sync!.save(game!.s);
+  };
+}
+function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
+
+addEventListener('keydown', (e) => {
+  if (!game || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (td) { if (e.code === 'Escape' && !e.repeat) { if (td.paused) td.resume(); else td.confirmQuit(); } return; }
+  // 遊戲進行中攔下捲動與按鈕觸發；對話框內保留瀏覽器原本行為
+  if (!game.paused && (['Tab', 'Space'].includes(e.code) || e.code.startsWith('Arrow'))) e.preventDefault();
+  if (e.code === 'Escape') {
+    if (menuOpen) return closeMenu();
+    if (ui.mapOpen) return ui.closeMap();
+    if (ui.skillsOpen) return ui.closeSkills();
+    if (game.paused) return;
+    if (ui.open) return ui.closePanel();
+    if (game.buildTool) return ui.toggleBuild();
+    return menu();
+  }
+  if (e.code === 'KeyK' && ui.skillsOpen && !e.repeat) return ui.closeSkills();
+  if (e.code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
+  if (game.paused) return;
+  if (e.repeat) { game.keys.add(e.code); return; }
+  game.keys.press(e.code);
+  if (e.code === 'Tab' || e.code === 'KeyI') ui.toggleBag();
+  else if (e.code === 'KeyB') ui.toggleBuild();
+  else if (e.code === 'KeyM') { game.keys.clear(); ui.openMap(false); }
+  else if (e.code === 'KeyK') { game.keys.clear(); ui.openSkills(); }
+  else if (e.code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
+  else if (e.code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
+  else if (e.code === 'KeyR') game.fillBottles();
+  else if (e.code === 'KeyQ') game.auto.toggle();
+  else if (e.code === 'KeyC') game.sneak = !game.sneak;
+  else if (/^Digit[1-6]$/.test(e.code)) game.pressSlot(Number(e.code[5]) - 1);
+});
+addEventListener('keyup', (e) => game?.keys.release(e.code));
+addEventListener('blur', () => { if (game) game.keys.clear(); });
+addEventListener('mousemove', (e) => { if (game) { game.mouse.x = e.clientX; game.mouse.y = e.clientY; } });
+// 點過按鈕後移開焦點，避免空白鍵攻擊時誤觸
+addEventListener('click', () => { if (game && !game.paused) (document.activeElement as HTMLElement | null)?.blur(); });
+$('view').addEventListener('mousedown', (e) => {
+  if (!game || game.paused || e.button !== 0) return;
+  if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');
+});
+addEventListener('mouseup', () => game?.keys.release('Mouse'));
+$('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.buildTool) ui.toggleBuild(); });
+$('view').addEventListener('wheel', (e) => { view.zoom = Math.max(0.65, Math.min(1.35, view.zoom + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
+addEventListener('pagehide', () => { if (game && sync) sync.stash(game.s); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(game.s); });
+
+// 標題畫面背景
+{
+  const w = generate('forest', 7);
+  view.buildZone('forest', w);
+  view.setTime(18.6 * 60);
+  for (const n of w.nodes) { const o = mesh(nodeGeo(n.t)); o.position.set(n.x, 0, n.z); o.rotation.y = n.rot; view.world.add(o); }
+}
+let last = performance.now(), t0 = 0;
+view.renderer.setAnimationLoop((now: number) => {
+  if (!game && now - last < 48) return; // 標題背景約 20 FPS 即可
+  const raw = now - last, dt = Math.min(0.05, raw / 1000);
+  last = now;
+  if (td) { view.tune(raw); td.update(dt); return; }
+  if (game) { if (!game.paused) view.tune(raw); game.update(dt); ui.frame(dt); return; }
+  t0 += dt;
+  view.follow(Math.sin(t0 * 0.06) * 12, Math.cos(t0 * 0.05) * 10 + 6, dt);
+  view.render();
+});
+login();

@@ -1,0 +1,13 @@
+import { item } from './items.ts';
+
+/** 裝備強化：等級記在物品的 u 欄位 */
+export const FORGE_MAX = 3;
+export const FORGE_DMG = 0.12, FORGE_ARMOR = 0.2, FORGE_BLOCK = 0.03;
+/** 武器、護甲與盾牌可強化；工具與背包不行 */
+export const canUpgrade = (id: string) => { const d = item(id); return d.cat === '武器' || !!d.armor || !!d.block; };
+export const validForge = (id: string, u: unknown) => u === undefined || (Number.isInteger(u) && (u as number) >= 1 && (u as number) <= FORGE_MAX && canUpgrade(id));
+
+type Gear = { id: string; u?: number };
+export const armorVal = (st: Gear) => Math.round((item(st.id).armor ?? 0) * (1 + (st.u ?? 0) * FORGE_ARMOR) * 10) / 10;
+export const blockVal = (st: Gear) => (item(st.id).block ?? 0) + (item(st.id).block ? (st.u ?? 0) * FORGE_BLOCK : 0);
+export const gearName = (st: Gear) => `${item(st.id).name}${st.u ? ` +${st.u}` : ''}`;

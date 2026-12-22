@@ -1,0 +1,360 @@
+import { addItem, count, offhand, payCost, wear } from './inventory.ts';
+import type { Slot } from './inventory.ts';
+import { endHorde } from './events.ts';
+import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
+import { BUILDS, recipeById } from './recipes.ts';
+import type { BuildType, Recipe } from './recipes.ts';
+import type { Building, SaveData } from './save.ts';
+import { armorVal, blockVal } from './forge.ts';
+import { bonus } from './skills.ts';
+import { canPay, pay, snapshot, stock } from './stock.ts';
+import { MODS } from './mods.ts';
+import type { ModId } from './mods.ts';
+export { storageMul } from './stock.ts';
+
+export const DAY = 1440;
+/** 每真實秒經過的遊戲分鐘：一天約 12 分鐘 */
+export const MINUTES_PER_SEC = 2;
+export const CELL = 2;
+export const BUILD_LIMIT = 11;
+const FOOD_PER_MIN = 100 / 3000, WATER_PER_MIN = 100 / 2200;
+
+export const hourOf = (t: number) => (t % DAY) / 60;
+export const dayOf = (t: number) => Math.floor(t / DAY) + 1;
+export const isNight = (t: number) => { const h = hourOf(t); return h >= 20 || h < 5.5; };
+export const clock = (t: number) => {
+  const m = Math.floor(t % DAY);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality');
+export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
+/** 增加經驗，回傳升了幾級 */
+export function gainXp(s: SaveData, n: number): number {
+  const p = s.player;
+  p.xp += n;
+  let up = 0;
+  while (p.xp >= xpNeed(p.level)) { p.xp -= xpNeed(p.level); p.level++; up++; }
+  if (up) p.hp = Math.min(maxHp(s), p.hp + 25 * up);
+  return up;
+}
+
+const clamp = (v: number, hi = 100) => Math.max(0, Math.min(hi, v));
+/** 推進生存數值（遊戲分鐘） */
+export function tickNeeds(s: SaveData, min: number) {
+  const p = s.player;
+  const eat = min * (1 - bonus(s, 'stomach'));
+  p.food = clamp(p.food - eat * FOOD_PER_MIN);
+  p.water = clamp(p.water - eat * WATER_PER_MIN);
+  const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
+  if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
+  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12, maxHp(s));
+}
+
+export function useItem(s: SaveData, i: number): string | null {
+  const st = s.inv[i];
+  const u = st && item(st.id).use;
+  if (!st || !u) return '這個物品不能使用';
+  const p = s.player, mhp = maxHp(s);
+  const useful = u.points || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99);
+  if (!useful) return '現在不需要';
+  if (u.hp && u.hp < 0 && p.hp + u.hp <= 0) return '你太虛弱了，這會要你的命';
+  p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + (u.hp ?? 0), mhp);
+  s.books += u.points ?? 0;
+  if (--st.n <= 0) s.inv[i] = null;
+  if (u.returns) addItem(s.inv, u.returns);
+  return null;
+}
+
+/** 自動補血要用哪一格：醫療品優先，選不浪費的最大一份，都會超過時選最小的；沒有則回傳 -1 */
+export function healSlot(s: SaveData): number {
+  const miss = maxHp(s) - s.player.hp;
+  let best = -1, score = -Infinity;
+  s.inv.forEach((st, i) => {
+    const d = st && item(st.id), hp = d?.use?.hp ?? 0;
+    if (!d || hp < 8 || miss <= 0) return;
+    const v = (d.cat === '醫療' ? 1000 : 0) + (hp <= miss ? hp : -hp);
+    if (v > score) { best = i; score = v; }
+  });
+  return best;
+}
+export const armorOf = (equip: Slot[]) => equip.reduce((a, e) => a + (e ? armorVal(e) : 0), 0);
+/** 護甲減傷比例；一般上限 60%，身上防具每強化一級再放寬 1% */
+export const guardOf = (equip: Slot[]) => Math.min(0.6 + equip.reduce((a, e) => a + (e && item(e.id).armor ? (e.u ?? 0) * 0.01 : 0), 0), armorOf(equip) / 75);
+/** 手套帶來的攻擊與採集加速 */
+export const gripOf = (equip: Slot[]) => (equip[HANDS] ? item(equip[HANDS].id).grip ?? 0 : 0);
+/** 套用盾牌與護甲並磨損，回傳實際傷害；0 代表被盾牌擋下 */
+export function hurtPlayer(s: SaveData, dmg: number, roll = Math.random()): number {
+  const off = offhand(s.equip);
+  if (off && roll < blockVal(off)) { wear(s.equip, LEFT); return 0; }
+  const real = Math.max(1, Math.round(dmg * (1 - guardOf(s.equip))));
+  s.player.hp = Math.max(0, s.player.hp - real);
+  for (const i of [0, 1, 2, HANDS]) wear(s.equip, i);
+  return real;
+}
+
+export function repair(s: SaveData, arr: Slot[], i: number): string | null {
+  const st = arr[i];
+  const max = st && item(st.id).dur;
+  if (!st || !max || st.d === undefined) return '無法維修';
+  if (st.d >= max) return '耐久已滿';
+  if (!pay(s, { repair_kit: 1 })) return '需要維修包';
+  st.d = Math.min(max, st.d + Math.ceil(max * 0.6));
+  return null;
+}
+
+/** 加裝武器配件，消耗一個配件；每種各一個 */
+export function installMod(s: SaveData, st: Slot | undefined, mod: ModId): string | null {
+  if (!st || !MODS[mod].fits(st.id)) return '這件武器不能加裝';
+  if (st.m?.includes(mod)) return '已經加裝了';
+  if (!pay(s, { [mod]: 1 })) return `沒有${MODS[mod].short}`;
+  st.m = [...(st.m ?? []), mod];
+  return null;
+}
+export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string | null {
+  if (!st?.m?.includes(mod)) return '沒有加裝這個配件';
+  if (addItem(s.inv, mod, 1)) return '背包已滿';
+  st.m = st.m.filter((x) => x !== mod);
+  if (!st.m.length) delete st.m;
+  return null;
+}
+
+/** 完成手作／工作台製作 */
+export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | null {
+  if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
+  if (!canPay(s, r.cost)) return '材料不足';
+  const undo = snapshot(s);
+  if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
+  if (addItem(s.inv, r.out, r.n)) { undo(); return '背包已滿'; }
+  s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + r.n;
+  return null;
+}
+
+// ---- 手作與工作台的排程 ----
+export interface CraftOrder { r: Recipe; n: number }
+/** 排程最多的份數 */
+export const CRAFT_MAX = 20;
+export const orderSize = (q: CraftOrder[]) => q.reduce((a, o) => a + o.n, 0);
+/** 還能再排幾份：扣掉排程中要用的材料，並算入排程先做好的成品 */
+export function craftRoom(s: SaveData, q: CraftOrder[], r: Recipe): number {
+  if (s.player.level < r.lv) return 0;
+  let n = CRAFT_MAX - orderSize(q);
+  for (const [id, need] of Object.entries(r.cost)) {
+    const left = q.reduce((a, o) => a + o.n * ((o.r.out === id ? o.r.n : 0) - ((o.r.cost as Record<string, number>)[id] ?? 0)), stock(s, id));
+    n = Math.min(n, Math.floor(left / need));
+  }
+  return Math.max(0, n);
+}
+/** 加入排程；與最後一筆相同時合併。回傳實際加入的份數 */
+export function addOrder(s: SaveData, q: CraftOrder[], r: Recipe, n: number): number {
+  const k = Math.min(n, craftRoom(s, q, r)), last = q.at(-1);
+  if (k <= 0) return 0;
+  if (last?.r === r) last.n += k; else q.push({ r, n: k });
+  return k;
+}
+
+// ---- 設施工作 ----
+/** 每座設施最多排隊的份數（含已完成未取出） */
+/** 設施一次可排隊的份數；菜圃較少 */
+export const jobMax = (t: BuildType) => (t === 'garden' ? 10 : 30);
+export const jobSize = (b: Building) => (b.job ? b.job.left + b.job.out : 0);
+export const RAIN_TIME = 180, RAIN_CAP = 5;
+/** 集雨器一排可放的瓶子數 */
+export const RAIN_BOTTLES = 10;
+/** 桶裡的水自動裝進排好的空瓶 */
+function pour(b: Building) {
+  const j = b.job!, n = Math.min(j.out, j.left);
+  if (n) { j.out -= n; j.left -= n; b.full = (b.full ?? 0) + n; }
+}
+/** 放滿一排空瓶；空瓶可來自背包與儲物箱。回傳放入的數量或原因 */
+export function loadRain(s: SaveData, b: Building): number | string {
+  advanceJob(b, s.time);
+  const n = Math.min(RAIN_BOTTLES - b.job!.left - (b.full ?? 0), stock(s, 'empty_bottle'));
+  if (n <= 0) return stock(s, 'empty_bottle') ? '已經放滿了' : '需要空瓶';
+  pay(s, { empty_bottle: n });
+  b.job!.left += n;
+  pour(b);
+  return n;
+}
+/** 取回還沒裝水的空瓶 */
+export function unloadRain(s: SaveData, b: Building): number | string {
+  advanceJob(b, s.time);
+  const j = b.job!, n = j.left - addItem(s.inv, 'empty_bottle', j.left);
+  j.left -= n;
+  return n || (j.left ? '背包已滿' : '沒有空瓶');
+}
+/** 集雨器裡的瓶子，被毀時掉在地上 */
+export const rainItems = (b: Building): Slot[] => {
+  const out: Slot[] = Array(4).fill(null);
+  if (b.job?.left) addItem(out, 'empty_bottle', b.job.left);
+  if (b.full) addItem(out, 'water', b.full);
+  return out;
+};
+export function advanceJob(b: Building, now: number) {
+  if (b.t === 'rain') {
+    b.job ??= { r: 'rain', left: 0, start: now, out: 0 };
+    pour(b);
+    const k = Math.min(RAIN_CAP - b.job.out + b.job.left, Math.floor((now - b.job.start) / RAIN_TIME));
+    if (k > 0) { b.job.out += k; b.job.start += k * RAIN_TIME; pour(b); }
+    if (b.job.out >= RAIN_CAP) b.job.start = now;
+    return;
+  }
+  const j = b.job;
+  if (!j?.left) return;
+  const t = recipeById.get(j.r)!.time;
+  const k = Math.min(j.left, Math.floor((now - j.start) / t));
+  if (k > 0) { j.left -= k; j.out += k; j.start += k * t; }
+}
+export function startJob(s: SaveData, b: Building, r: Recipe, n = 1): string | null {
+  if (r.at !== b.t) return '設施不符';
+  if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
+  advanceJob(b, s.time);
+  if (b.job && b.job.r !== r.id) return '請先完成並取出目前的工作';
+  if (jobSize(b) + n > jobMax(b.t)) return `最多排隊 ${jobMax(b.t)} 份，請先取出成品`;
+  if (!pay(s, r.cost, n)) return '材料不足';
+  if (!b.job) b.job = { r: r.id, left: n, start: s.time, out: 0 };
+  else { if (!b.job.left) b.job.start = s.time; b.job.left += n; }
+  return null;
+}
+export function collectJob(s: SaveData, b: Building): { id: string; n: number } | string {
+  advanceJob(b, s.time);
+  const j = b.job;
+  if (b.t === 'rain') {
+    // 桶裡還有水時，順手用帶著的空瓶裝
+    const k = Math.min(j!.out, count(s.inv, 'empty_bottle'));
+    if (k) { payCost(s.inv, { empty_bottle: k }); j!.out -= k; b.full = (b.full ?? 0) + k; }
+    if (!b.full) return j!.out ? '需要空瓶' : '還沒有收集到水';
+    const n = b.full - addItem(s.inv, 'water', b.full);
+    b.full -= n;
+    return n ? { id: 'water', n } : '背包已滿';
+  }
+  if (!j?.out) return '還沒有成品';
+  const r = recipeById.get(j.r)!;
+  let n = 0;
+  while (j.out) {
+    const backup = structuredClone(s.inv);
+    if (addItem(s.inv, r.out, r.n)) { s.inv = backup; break; }
+    j.out--; n += r.n;
+  }
+  if (!n) return '背包已滿';
+  s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
+  if (!j.left && !j.out) delete b.job;
+  return { id: r.out, n };
+}
+
+// ---- 建築 ----
+export const buildHp = (b: Pick<Building, 't' | 'tier'>) => BUILDS[b.t].hp * (b.tier ? 3 : 1);
+const same = (a: Building, t: BuildType, x: number, z: number, dir: 0 | 1) => {
+  const k = BUILDS[t].kind;
+  return BUILDS[a.t].kind === k && a.x === x && a.z === z && (k !== 'edge' || a.dir === dir);
+};
+export const buildAt = (s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1) => s.builds.find((b) => same(b, t, x, z, dir));
+export function canBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1): string | null {
+  const def = BUILDS[t];
+  const edge = def.kind === 'edge' ? 1 : 0;
+  if (x < -BUILD_LIMIT || z < -BUILD_LIMIT || x >= BUILD_LIMIT + edge || z >= BUILD_LIMIT + edge) return '超出可建造範圍';
+  if (s.player.level < def.lv) return `需要等級 ${def.lv}`;
+  if (buildAt(s, t, x, z, dir)) return '這裡已有建築';
+  if (edge) {
+    const [ox, oz] = dir === 0 ? [x, z - 1] : [x - 1, z];
+    if (!buildAt(s, 'floor', x, z, 0) && !buildAt(s, 'floor', ox, oz, 0)) return '必須緊鄰地板';
+  }
+  return null;
+}
+export function placeBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1, rot = 0): Building | string {
+  const err = canBuild(s, t, x, z, dir);
+  if (err) return err;
+  if (!pay(s, BUILDS[t].cost)) return '材料不足';
+  const b: Building = { id: s.nextId++, t, x, z, dir, tier: 0, hp: 0 };
+  b.hp = buildHp(b);
+  if (rot && BUILDS[t].kind === 'furniture') b.rot = rot;
+  if (BUILDS[t].slots) b.box = Array(BUILDS[t].slots).fill(null);
+  if (t === 'rain') b.job = { r: 'rain', left: 0, start: s.time, out: 0 };
+  s.builds.push(b);
+  s.stats.built[t] = (s.stats.built[t] ?? 0) + 1;
+  return b;
+}
+export function upgradeBuild(s: SaveData, b: Building): string | null {
+  const cost = BUILDS[b.t].upgrade;
+  if (!cost) return '無法升級';
+  if (b.tier) return '已是最高等級';
+  if (!pay(s, cost)) return '材料不足';
+  b.tier = 1; b.hp = buildHp(b);
+  return null;
+}
+/** 下一級的內容；不能再升級時沒有 */
+export const nextStorage = (b: Building) => BUILDS[b.t].storage?.[b.lv ?? 0];
+/** 升級儲物箱；箱內物品原地保留 */
+export function upgradeStorage(s: SaveData, b: Building): string | null {
+  const next = nextStorage(b);
+  if (!b.box || !next) return BUILDS[b.t].storage ? '已是最高等級' : '無法升級';
+  if (s.player.level < next.lv) return `需要等級 ${next.lv}`;
+  if (!pay(s, next.cost)) return '材料不足';
+  b.lv = (b.lv ?? 0) + 1;
+  while (b.box.length < next.slots) b.box.push(null);
+  return null;
+}
+/** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
+export function demolish(s: SaveData, b: Building): string | null {
+  if (b.box?.some(Boolean)) return '請先清空儲物箱';
+  if (b.t !== 'rain' && b.job) return '請先取出成品';
+  if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';
+  if (b.t === 'floor') {
+    const need = s.builds.some((w) => {
+      if (BUILDS[w.t].kind !== 'edge') return false;
+      const sides = w.dir === 0 ? [[w.x, w.z], [w.x, w.z - 1]] : [[w.x, w.z], [w.x - 1, w.z]];
+      return sides.some(([x, z]) => x === b.x && z === b.z) && !sides.some(([x, z]) => (x !== b.x || z !== b.z) && buildAt(s, 'floor', x, z, 0));
+    });
+    if (need) return '請先拆除相連的牆或門';
+  }
+  s.builds.splice(s.builds.indexOf(b), 1);
+  for (const [id, n] of Object.entries(BUILDS[b.t].cost)) addItem(s.inv, id, BUILDS[b.t].fullRefund ? n : Math.floor(n / 2));
+  for (const up of BUILDS[b.t].storage?.slice(0, b.lv ?? 0) ?? []) for (const [id, n] of Object.entries(up.cost)) addItem(s.inv, id, Math.floor(n / 2));
+  return null;
+}
+
+/** 死亡：物品留在原地，於避難所重生 */
+export function die(s: SaveData) {
+  const items = [...s.inv, ...s.equip].filter((x) => x !== null);
+  const p = s.player;
+  if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true });
+  s.equip = EQUIP_ORDER.map(() => null);
+  s.inv = Array(15).fill(null);
+  if (s.horde.wave) endHorde(s, false);
+  s.stats.deaths++;
+  Object.assign(p, { zone: 'home', x: 0, z: 3, hp: Math.round(maxHp(s) * 0.7), food: Math.max(p.food, 55), water: Math.max(p.water, 55) });
+}
+
+// ---- 新手目標 ----
+export const GOALS: { text: string; done: (s: SaveData) => boolean }[] = [
+  { text: '撿拾地上的樹枝與碎石，製作石斧（Tab）', done: (s) => !!s.stats.crafted.hatchet },
+  { text: '製作石鎬', done: (s) => !!s.stats.crafted.pickaxe },
+  { text: '製作木矛防身', done: (s) => !!s.stats.crafted.spear },
+  { text: '砍樹並建造工作台（B）', done: (s) => !!s.stats.built.workbench },
+  { text: '建造營火與儲物箱', done: (s) => !!s.stats.built.campfire && !!s.stats.built.chest },
+  { text: '鋪設地板，並用牆與門圍出小屋', done: (s) => (s.stats.built.floor ?? 0) >= 4 && (s.stats.built.wall ?? 0) >= 6 && !!s.stats.built.door },
+  { text: '走到地圖邊緣，前往松樹林', done: (s) => !!s.stats.visited.forest },
+  { text: '擊倒 5 隻喪屍', done: (s) => s.stats.kills >= 5 },
+  { text: '建造熔爐', done: (s) => !!s.stats.built.furnace },
+  { text: '前往採石場，煉出 5 個鐵錠', done: (s) => (s.stats.crafted.iron_bar ?? 0) >= 5 },
+  { text: '製作獵弓或釘棒', done: (s) => !!s.stats.crafted.bow || !!s.stats.crafted.nail_bat },
+  { text: '前往廢棄加油站搜刮物資', done: (s) => !!s.stats.visited.gas },
+  { text: '在松樹林水塘邊餵食流浪狗 3 次', done: (s) => !!s.pet },
+  { text: '與行動商人完成一次交易', done: (s) => s.trade.total > 0 },
+  { text: '在避難所守住一次屍潮', done: (s) => s.horde.n > 0 },
+  { text: '製作手槍', done: (s) => !!s.stats.crafted.pistol },
+  { text: '前往廢棄醫院搜刮醫療物資', done: (s) => !!s.stats.visited.hospital },
+  { text: '找到技能書寶箱並閱讀技能書', done: (s) => s.books > 0 },
+  { text: '製作並放置農作機器人', done: (s) => !!s.stats.built.robot },
+  { text: '探索怪物洞穴', done: (s) => !!s.stats.visited.cave },
+  { text: '替避難所的聯絡員完成一個每日任務', done: (s) => s.quests.total > 0 },
+  { text: '製作釣竿，在松樹林水塘釣到魚', done: (s) => !!s.stats.crafted.raw_fish },
+  { text: '從外地救回一位倖存者', done: (s) => s.crew.length > 0 },
+  { text: '前往河谷村，完成村長的第一個任務', done: (s) => s.village.story > 0 },
+  { text: '在河谷村守住一次防衛戰', done: (s) => !!s.village.best?.some(Boolean) },
+];
+export function advanceGoal(s: SaveData): boolean {
+  let moved = false;
+  while (s.goal < GOALS.length && GOALS[s.goal].done(s)) { s.goal++; moved = true; }
+  return moved;
+}

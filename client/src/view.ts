@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import { hourOf } from '../../shared/rules.ts';
+import type { World } from '../../shared/worldgen.ts';
+import { ZONES } from '../../shared/zones.ts';
+import type { ZoneId } from '../../shared/zones.ts';
+import { CAVE_CELL } from '../../shared/worldgen.ts';
+import { caveGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+
+/** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
+const SKY: [number, number, number, string, string][] = [
+  [0, 0.22, 0.42, '#0c1424', '#7f9bd8'], [5, 0.22, 0.42, '#121a2c', '#7f9bd8'], [6.5, 1.3, 1.1, '#c58d6c', '#ffb27a'],
+  [9, 2.5, 1.7, '#a9bdc6', '#fff0d6'], [16, 2.5, 1.7, '#a9bdc6', '#fff0d6'], [18.8, 1.4, 1.1, '#c4754e', '#ff9a5c'],
+  [20.3, 0.25, 0.45, '#141a2e', '#7f9bd8'], [24, 0.22, 0.42, '#0c1424', '#7f9bd8'],
+];
+
+export type QualityMode = 'auto' | 'high' | 'mid' | 'low';
+const QUALITY_KEY = 'lastdawn:quality';
+/** 畫質等級：shadow 為陰影貼圖大小（0 為關閉），pixels 為 3D 畫面的像素上限；介面文字不受影響 */
+const LEVELS = [
+  { ratio: 2, pixels: 9e6, shadow: 2048 }, { ratio: 1, pixels: 2e6, shadow: 1024 },
+  { ratio: 1, pixels: 9e5, shadow: 0 }, { ratio: 1, pixels: 4.5e5, shadow: 0 },
+];
+/** 沒有顯示卡加速（虛擬機、遠端桌面）時由 CPU 繪製，從低畫質開始 */
+const software = (() => {
+  const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /Basic Render|SwiftShader|llvmpipe|Software/i.test(name);
+})();
+const startLevel = (m: QualityMode) => (m === 'high' ? 0 : m === 'mid' ? 1 : m === 'low' ? 3 : software ? 2 : 0);
+const savedMode = (): QualityMode => { const m = localStorage.getItem(QUALITY_KEY); return m === 'high' || m === 'mid' || m === 'low' ? m : 'auto'; };
+
+export class View {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(38, 1, 1, 140);
+  renderer: THREE.WebGLRenderer;
+  /** 每次換區清空的物件 */
+  world = new THREE.Group();
+  zoom = 1;
+  shake = 0;
+  lamps: THREE.PointLight[] = [];
+  torch = new THREE.PointLight('#ffc27a', 0, 13, 1.4);
+  private sun = new THREE.DirectionalLight('#fff', 2);
+  private amb = new THREE.HemisphereLight('#dfe9ff', '#5c5040', 1.2);
+  private focus = new THREE.Vector3();
+  private ray = new THREE.Raycaster();
+  private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private c1 = new THREE.Color();
+  private c2 = new THREE.Color();
+  /** 洞穴：不受日夜影響，永遠昏暗 */
+  dark = false;
+  /** 玩家左手拿著火把 */
+  lantern = false;
+  mode = savedMode();
+  quality = startLevel(this.mode);
+  private slowSum = 0;
+  private slowN = 0;
+  private owned: { dispose(): void }[] = [];
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    Object.assign(this.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.04;
+    this.scene.background = new THREE.Color();
+    this.scene.fog = new THREE.Fog('#000', 42, 78);
+    this.scene.add(this.world, this.sun, this.sun.target, this.amb, this.torch);
+    // 固定數量的燈，避免增減燈光時重新編譯 shader
+    for (let i = 0; i < 3; i++) { const l = new THREE.PointLight('#ff9a48', 0, 12, 1.4); this.lamps.push(l); this.scene.add(l); }
+    const fit = () => {
+      this.applyQuality();
+      this.camera.aspect = innerWidth / innerHeight;
+      this.camera.updateProjectionMatrix();
+    };
+    addEventListener('resize', () => { fit(); this.render(); });
+    fit();
+  }
+
+  /** 村莊的房屋，倒塌時壓扁 */
+  houses = new Map<string, THREE.Object3D>();
+  buildZone(zone: ZoneId, w: World) {
+    this.houses.clear();
+    for (const o of this.owned) o.dispose();
+    this.owned = [];
+    this.world.clear();
+    this.dark = ZONES[zone].layout === 'cave';
+    const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
+    const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+    const a = new THREE.Color(def.ground[0]), b = new THREE.Color(def.ground[1]), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i += 3) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const n = Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + Math.sin(x * 0.07 + z * 0.11) * 0.4 + ((i * 7919) % 97) / 97 * 0.35;
+      c.copy(a).lerp(b, THREE.MathUtils.clamp(0.4 + n * 0.6, 0, 1));
+      const out = Math.max(Math.abs(x), Math.abs(z)) > def.half;
+      if (out) c.multiplyScalar(0.62);
+      for (let k = 0; k < 3; k++) c.toArray(col, (i + k) * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const gm = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const ground = new THREE.Mesh(g, gm);
+    ground.receiveShadow = true;
+    this.world.add(ground);
+    this.owned.push(g, gm);
+
+    // 邊界外的裝飾樹林，讓地圖邊緣清楚可辨
+    const trees = new THREE.InstancedMesh(nodeGeo(zone === 'quarry' || zone === 'gas' || zone === 'cave' ? 'rock' : 'tree'), gmTree, 260);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < 260; i++) {
+      const side = i % 4, t = (((i * 0.618034) % 1) * 2 - 1) * (def.half + 14), d = def.half + 3 + ((i * 7.31) % 12);
+      const [x, z] = side === 0 ? [t, -d] : side === 1 ? [t, d] : side === 2 ? [-d, t] : [d, t];
+      const s = 0.9 + ((i * 3.7) % 1) * 0.7;
+      m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, i), new THREE.Vector3(s, s, s));
+      trees.setMatrixAt(i, m);
+    }
+    trees.castShadow = true;
+    this.world.add(trees);
+    this.owned.push(trees);
+
+    if (w.pond) {
+      const pg = new THREE.CircleGeometry(w.pond.r, 22).rotateX(-Math.PI / 2), pm = new THREE.MeshLambertMaterial({ color: '#3d7188' });
+      const sg = new THREE.CircleGeometry(w.pond.r + 0.8, 22).rotateX(-Math.PI / 2), sm = new THREE.MeshLambertMaterial({ color: '#8d7f5c' });
+      const pond = new THREE.Mesh(pg, pm), shore = new THREE.Mesh(sg, sm);
+      pond.position.set(w.pond.x, 0.05, w.pond.z); shore.position.set(w.pond.x, 0.025, w.pond.z);
+      pond.receiveShadow = shore.receiveShadow = true;
+      this.world.add(shore, pond);
+      this.owned.push(pg, pm, sg, sm);
+    }
+    for (const p of w.decor) { const o = mesh(decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
+    if (def.layout === 'cave') {
+      const at = w.walls.flatMap((r) => Array.from({ length: r.w / CAVE_CELL }, (_, i) => [r.x - r.w / 2 + (i + 0.5) * CAVE_CELL, r.z]));
+      const rocks = new THREE.InstancedMesh(caveGeo(), gmTree, at.length);
+      at.forEach(([x, z], i) => rocks.setMatrixAt(i, m.makeRotationY((i * 7 % 4) * Math.PI / 2).setPosition(x, 0, z)));
+      rocks.castShadow = rocks.receiveShadow = true;
+      this.world.add(rocks); this.owned.push(rocks);
+    } else if (def.layout === 'village') {
+      const path = (x: number, z: number, ww: number, d: number, y: number) => {
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color: '#9a8560' }), o = new THREE.Mesh(bg, bm);
+        o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
+      };
+      path(0, 5, 4, 38, 0.02); path(0, -4.5, 30, 3, 0.025); path(0, 8.2, 30, 3, 0.03);
+      const pg = new THREE.CircleGeometry(5, 20).rotateX(-Math.PI / 2), pm = new THREE.MeshLambertMaterial({ color: '#a59272' }), plaza = new THREE.Mesh(pg, pm);
+      plaza.position.y = 0.035; plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
+      for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
+      for (const h of w.houses ?? []) { const o = mesh(houseGeo(h.id, h.w, h.d)); o.position.set(h.x, 0, h.z); this.world.add(o); this.houses.set(h.id, o); }
+    } else if (w.walls.length) {
+      const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color });
+        const o = new THREE.Mesh(bg, bm);
+        o.position.set(x, y, z); o.receiveShadow = true;
+        this.world.add(o); this.owned.push(bg, bm);
+      };
+      const clinic = def.layout === 'hospital';
+      if (clinic) {
+        slab(0, 5, 34, 9.5, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -14, 40, 28, '#a9b8b2', 0.03);
+        slab(0, -14, 5.6, 27.6, '#8fa39e', 0.04); slab(11.5, -23, 16.6, 9.6, '#96a0a8', 0.04); slab(-11.5, -23, 16.6, 9.6, '#9fb8b4', 0.04);
+      } else { slab(0, 4, 24, 13, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -12, 20, 12, '#8b8272', 0.03); }
+      for (let z = 14; z < 38; z += 4) slab(0, z, 0.3, 2, '#c9b25a', 0.03);
+      for (const r of w.walls) { const o = mesh((clinic ? hospitalWall : stationWall)(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
+      for (const p of w.pumps) { const o = mesh(pumpGeo()); o.position.set(p.x, 0, p.z); this.world.add(o); }
+    }
+  }
+
+  follow(x: number, z: number, dt: number, snap = false) {
+    const k = snap ? 1 : 1 - Math.exp(-dt * 9);
+    this.focus.x += (x - this.focus.x) * k; this.focus.z += (z - this.focus.z) * k;
+    this.shake = Math.max(0, this.shake - dt * 2);
+    const j = () => (Math.random() - 0.5) * this.shake * 0.5;
+    this.camera.position.set(this.focus.x + j(), 19 * this.zoom + j(), this.focus.z + 14.5 * this.zoom);
+    this.camera.lookAt(this.focus.x, 0.6, this.focus.z);
+    this.sun.target.position.copy(this.focus);
+  }
+  setTime(t: number) {
+    this.sky(t);
+    this.torch.distance = this.lantern ? 22 : 13;
+    if (this.lantern) this.torch.intensity *= 2;
+  }
+  private sky(t: number) {
+    if (this.dark) {
+      this.sun.intensity = 0.2; this.sun.color.set('#8f9bd0'); this.amb.intensity = 0.62; this.torch.intensity = 34;
+      (this.scene.background as THREE.Color).set('#08070b'); this.scene.fog!.color.set('#08070b');
+      this.sun.position.set(this.focus.x - 8, 32, this.focus.z + 9);
+      return;
+    }
+    const h = hourOf(t), i = SKY.findIndex((s) => s[0] > h), a = SKY[i - 1], b = SKY[i], k = (h - a[0]) / (b[0] - a[0]);
+    const mix = (n: 1 | 2) => a[n] + (b[n] - a[n]) * k;
+    this.sun.intensity = mix(1); this.amb.intensity = mix(2);
+    this.c1.set(a[3]).lerp(this.c2.set(b[3]), k);
+    (this.scene.background as THREE.Color).copy(this.c1); this.scene.fog!.color.copy(this.c1);
+    this.sun.color.set(a[4]).lerp(this.c2.set(b[4]), k);
+    const ang = ((h - 6) / 14) * Math.PI, day = h > 5.5 && h < 20.2;
+    this.sun.position.set(this.focus.x + (day ? Math.cos(ang) * 22 : -12), day ? 12 + Math.max(0, Math.sin(ang)) * 22 : 30, this.focus.z + 9);
+    this.torch.intensity = 26 * THREE.MathUtils.clamp((1.3 - this.sun.intensity) / 1, 0, 1);
+  }
+  /** 螢幕座標投影到指定高度的平面 */
+  pick(px: number, py: number, y = 0): THREE.Vector3 {
+    this.ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1), this.camera);
+    this.plane.constant = -y;
+    return this.ray.ray.intersectPlane(this.plane, new THREE.Vector3()) ?? this.focus.clone();
+  }
+  toScreen(x: number, y: number, z: number): [number, number] {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+  }
+  /** 自動模式下，畫面持續低於 25 FPS 時逐級降低畫質 */
+  tune(ms: number) {
+    if (this.mode !== 'auto' || ms > 1500 || this.quality >= LEVELS.length - 1) return;
+    this.slowSum += ms; this.slowN++;
+    if (this.slowSum < 1500) return;
+    const avg = this.slowSum / this.slowN;
+    this.slowSum = this.slowN = 0;
+    if (avg >= 40) { this.quality++; this.applyQuality(); }
+  }
+  setMode(m: QualityMode) {
+    this.mode = m; localStorage.setItem(QUALITY_KEY, m);
+    this.quality = startLevel(m); this.slowSum = this.slowN = 0;
+    this.applyQuality(); this.render();
+  }
+  private applyQuality() {
+    const l = LEVELS[this.quality], sun = this.sun;
+    if (sun.castShadow !== l.shadow > 0) sun.castShadow = l.shadow > 0;
+    if (l.shadow && sun.shadow.mapSize.x !== l.shadow) { sun.shadow.mapSize.set(l.shadow, l.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, l.ratio, Math.sqrt(l.pixels / (innerWidth * innerHeight))));
+    this.renderer.setSize(innerWidth, innerHeight, false);
+  }
+  render() {
+    // 低畫質時白天不計算點光源；整組一起開關，只會有兩種 shader
+    const on = this.quality < 2 || this.torch.intensity > 0;
+    if (this.torch.visible !== on) { this.torch.visible = on; for (const l of this.lamps) l.visible = on; }
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+const gmTree = new THREE.MeshLambertMaterial({ vertexColors: true });

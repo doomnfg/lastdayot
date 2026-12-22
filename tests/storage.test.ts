@@ -1,0 +1,69 @@
+import { expect, it } from 'vitest';
+import { addItem, count, moveSlot, newStack, quickMove, sortSlots, splitStacks } from '../shared/inventory.ts';
+import { item } from '../shared/items.ts';
+import { BUILDS } from '../shared/recipes.ts';
+import { demolish, nextStorage, placeBuild, storageMul, upgradeStorage } from '../shared/rules.ts';
+import type { Building } from '../shared/save.ts';
+import { newSave, validateSave } from '../shared/save.ts';
+
+const setup = (t: 'chest' | 'cabinet' = 'chest') => {
+  const s = newSave(); s.player.level = 9; s.inv.fill(null);
+  for (const [id, n] of Object.entries(BUILDS[t].cost)) addItem(s.inv, id, n);
+  const b = placeBuild(s, t, 0, 0, 0) as Building; s.inv.fill(null);
+  return { s, b, box: b.box! };
+};
+const max = (s: ReturnType<typeof newSave>, b: Building) => { for (let up = nextStorage(b); up; up = nextStorage(b)) { for (const [id, n] of Object.entries(up.cost)) addItem(s.inv, id, n); expect(upgradeStorage(s, b)).toBeNull(); } };
+it('升級增加格數與堆疊倍率，原有物品保留，滿級後拒絕', () => {
+  for (const t of ['chest', 'cabinet'] as const) {
+    const { s, b, box } = setup(t); box[3] = newStack('cloth', 7);
+    expect(upgradeStorage(s, b)).toBe('材料不足'); expect(b.lv).toBeUndefined();
+    max(s, b); const top = BUILDS[t].storage!.at(-1)!;
+    expect(b.box).toBe(box); expect(box).toHaveLength(top.slots); expect(storageMul(b)).toBe(3); expect(box[3]).toEqual({ id: 'cloth', n: 7 });
+    expect(count(s.inv, 'plank') + count(s.inv, 'iron_bar')).toBe(0);
+    expect(upgradeStorage(s, b)).toBe('已是最高等級'); expect(validateSave(s)).toBeNull();
+  }
+  const { s, b } = setup(); s.player.level = 1; expect(upgradeStorage(s, b)).toMatch('需要等級');
+});
+it('放大的堆疊只存在箱內，拿回背包自動拆開，總數不變', () => {
+  const { s, b, box } = setup(); max(s, b); const cap = item('cloth').stack;
+  for (let i = 0; i < 3; i++) { s.inv[0] = newStack('cloth', cap); expect(quickMove(s.inv, 0, box, 3)).toBe(true); }
+  expect(box[0]!.n).toBe(cap * 3); expect(box[1]).toBeNull(); expect(validateSave(s)).toBeNull();
+  expect(moveSlot(s, box, { c: 'box', i: 0 }, { c: 'inv', i: 4 }, undefined, 3)).toBeNull();
+  expect([s.inv[4]!.n, box[0]!.n]).toEqual([cap, cap * 2]);
+  s.inv[5] = newStack('wood', 1);
+  expect(moveSlot(s, box, { c: 'box', i: 0 }, { c: 'inv', i: 5 }, undefined, 3)).toMatch('無法交換');
+  expect(moveSlot(s, box, { c: 'inv', i: 5 }, { c: 'box', i: 0 }, undefined, 3)).toMatch('無法交換');
+  expect(quickMove(box, 0, s.inv)).toBe(true); expect(count(s.inv, 'cloth')).toBe(cap * 3); expect(validateSave(s)).toBeNull();
+});
+it('武器不會疊加；超量堆疊放進一般箱子或背包的存檔會被拒絕', () => {
+  const { s, b, box } = setup(); max(s, b);
+  s.inv[0] = newStack('machete'); s.inv[1] = newStack('machete'); quickMove(s.inv, 0, box, 3); quickMove(s.inv, 1, box, 3);
+  expect(box.filter(Boolean).map((x) => x!.n)).toEqual([1, 1]);
+  const big = { id: 'cloth', n: item('cloth').stack * 3 };
+  box[5] = { ...big }; expect(validateSave(s)).toBeNull();
+  b.lv = 0; expect(validateSave(s)).toBe('儲物箱內容錯誤'); b.lv = 9; expect(validateSave(s)).toBe('儲物箱等級錯誤');
+  b.lv = 2; box[5] = null; s.inv[2] = { ...big }; expect(validateSave(s)).toBe('inv 錯誤');
+});
+it('滿級箱子被毀時，掉落物拆成一般堆疊仍是合法存檔', () => {
+  const { s, b, box } = setup('cabinet'); max(s, b); const n = item('cloth').stack * 3;
+  box.forEach((_, i) => { box[i] = { id: 'cloth', n }; });
+  const items = splitStacks(box); s.builds.length = 0;
+  s.bags.push({ id: 99, zone: 'home', x: 0, z: 0, items, corpse: false });
+  expect(count(items, 'cloth')).toBe(n * 50); expect(validateSave(s)).toBeNull();
+});
+it('拆除時退回一半的升級材料', () => {
+  const { s, b } = setup(); max(s, b); s.inv.fill(null); expect(demolish(s, b)).toBeNull();
+  expect([count(s.inv, 'plank'), count(s.inv, 'iron_bar'), count(s.inv, 'parts')]).toEqual([4, 3, 1]);
+});
+it('整理會合併同類、依種類排序，且數量、耐久與配件不變', () => {
+  const { s, b, box } = setup(); max(s, b);
+  const gun = { ...newStack('smg'), m: ['scope'] }, worn = { ...newStack('machete'), d: 5 };
+  box[1] = newStack('wood', 18); box[4] = newStack('bandage', 2); box[7] = { ...worn }; box[9] = newStack('wood', 50); box[12] = { ...gun }; box[20] = newStack('machete'); box[39] = newStack('wood', 7);
+  const size = box.length; sortSlots(box, 3);
+  expect(box).toHaveLength(size); expect(count(box, 'wood')).toBe(75);
+  const got = box.filter(Boolean); expect(box.slice(0, got.length)).toEqual(got);
+  expect(got.slice(-3).map((x) => [x!.id, x!.n])).toEqual([['bandage', 2], ['wood', 60], ['wood', 15]]);
+  expect(got).toContainEqual(gun); expect(got.filter((x) => x!.id === 'machete').map((x) => x!.d)).toEqual([item('machete').dur, 5]);
+  expect(validateSave(s)).toBeNull(); const once = structuredClone(box); sortSlots(box, 3); expect(box).toEqual(once);
+  const full = Array.from({ length: 4 }, () => newStack('machete')); sortSlots(full); expect(full.filter(Boolean)).toHaveLength(4);
+});

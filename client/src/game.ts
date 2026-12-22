@@ -1,0 +1,1222 @@
+import * as THREE from 'three';
+import { addItem, addStack, count, moveSlot, newStack, offhand, removeItem, slotOf, splitStacks, wear } from '../../shared/inventory.ts';
+import type { Slot, Stack } from '../../shared/inventory.ts';
+import * as EV from '../../shared/events.ts';
+import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
+import type { ItemDef } from '../../shared/items.ts';
+import { BUILDS } from '../../shared/recipes.ts';
+import type { BuildType, Recipe } from '../../shared/recipes.ts';
+import * as R from '../../shared/rules.ts';
+import type { Bag, Building, SaveData, ZoneState } from '../../shared/save.ts';
+import { runRobots } from '../../shared/robot.ts';
+import { CREW_NAMES, recruit, RECRUIT_COST, stranded } from '../../shared/crew.ts';
+import { BITE_WINDOW, biteDelay, catchFish } from '../../shared/fishing.ts';
+import { weaponOf } from '../../shared/mods.ts';
+import { claimTd, TD_TRAVEL } from '../../shared/td.ts';
+import type { Diff, Grade } from '../../shared/td.ts';
+import { bonus } from '../../shared/skills.ts';
+import { Keys } from './keys.ts';
+import { Defense } from './crew.ts';
+import type { CrewUnit } from './crew.ts';
+import { pay, stock } from '../../shared/stock.ts';
+import { claimQuest, mailHere, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
+import type { QuestEvent } from '../../shared/quests.ts';
+import { MACHINES } from '../../shared/slots.ts';
+import { BOX_SIZE, boxGone, enterZone, generate, irand, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
+import type { Decor, GBox, GNode, World } from '../../shared/worldgen.ts';
+import { ENEMIES, isAnimal, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
+import type { EnemyType, ZoneId } from '../../shared/zones.ts';
+import { intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
+import type { ShopId } from '../../shared/village.ts';
+import { claimSiege, SIEGE, startSiege } from '../../shared/siege.ts';
+import { sfx } from './audio.ts';
+import { GATE, Siege } from './siege.ts';
+import type { Part } from './siege.ts';
+import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, markGeo, bobGeo, nameTag, gateGeo } from './models.ts';
+import { Drones } from './drone.ts';
+import { Nav } from './nav.ts';
+import { Auto } from './auto.ts';
+import { blocked, resolve } from './physics.ts';
+import type { Collider } from './physics.ts';
+import { PetUnit } from './pet.ts';
+import type { View } from './view.ts';
+
+type Mode = 'idle' | 'chase' | 'flee' | 'windup';
+export interface Enemy {
+  id: string; t: EnemyType; x: number; z: number; hp: number; dir: number; mode: Mode; timer: number; cd: number;
+  tx: number; tz: number; stuck: number; side: number; sideT: number; lost: number; actor: Actor; bar: THREE.Group;
+}
+interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; mesh: THREE.Mesh }
+export type Target =
+  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
+/** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
+/** 頭上與小地圖的名稱、顏色 */
+export const NPC_TAG: Record<Npc['k'], [string, string]> = {
+  ...(Object.fromEntries(SHOP_IDS.map((k) => [k, [SHOPS[k].who, SHOPS[k].color]])) as Record<ShopId, [string, string]>),
+  giver: ['聯絡員', '#ffe07a'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'] };
+const MARK_Y = 2.8;
+export interface Npc { k: 'giver' | 'tenant' | 'captive' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
+export type BuildTool = BuildType | 'upgrade' | 'demolish';
+/** 開啟中的容器或設施 */
+export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
+
+export interface Hooks {
+  toast(msg: string, kind?: 'info' | 'bad' | 'good'): void;
+  float(text: string, x: number, z: number, cls: string): void;
+  dirty(): void;
+  openPanel(p: Panel): void;
+  closePanel(): void;
+  openMap(leaving: boolean): void;
+  died(): void;
+  save(): void;
+}
+const FIST: NonNullable<ItemDef['weapon']> = { dmg: 6, range: 1.6, cd: 0.6 };
+const REACH = 1.5;
+const barGeo = new THREE.PlaneGeometry(1, 0.12), barBg = new THREE.MeshBasicMaterial({ color: '#1a1a1a', depthTest: false, transparent: true }), barFg = new THREE.MeshBasicMaterial({ color: '#d2463c', depthTest: false, transparent: true });
+const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: true, opacity: 0.55 }), ghostBad = new THREE.MeshBasicMaterial({ color: '#e0584a', transparent: true, opacity: 0.5 });
+
+export class Game {
+  s: SaveData;
+  view: View;
+  ui: Hooks;
+  keys = new Keys();
+  mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+  paused = false;
+  sneak = false;
+  buildTool: BuildTool | null = null;
+  /** 放置家具時的朝向，按 R 旋轉 */
+  buildRot = 0;
+  /** 製作排程，第一筆正在製作；t 為目前這份剩餘秒數 */
+  orders: R.CraftOrder[] = [];
+  craftT = 0;
+  target: Target | null = null;
+  panel: Panel | null = null;
+  world!: World;
+  enemies: Enemy[] = [];
+  private zone!: ZoneState;
+  private actor = new Actor('player');
+  private face = 0;
+  private cd = 0;
+  private gatherCd = 0;
+  private aimT = 0;
+  private needT = 0;
+  private burnT = 0;
+  private saveT = 0;
+  private spawnT = 8;
+  private spikeT = 0;
+  private edgeLock = false;
+  private eLatch = false;
+  cs: Collider[] = [];
+  pet: PetUnit | null = null;
+  /** 商人或流浪狗，每區最多一位；machines 為旅行商人的拉霸機 */
+  npcs: Npc[] = [];
+  defense = new Defense();
+  auto = new Auto(this);
+  /** 進行中的村莊防衛戰 */
+  siege: Siege | null = null;
+  /** 釣魚中：t 為距離咬鉤的秒數，負值代表正在咬鉤 */
+  private fish: { t: number; bob: THREE.Mesh } | null = null;
+  visitor: { k: 'stray' | 'trader' | 'gambler'; x: number; z: number; actor: Actor; machines: { x: number; z: number; o: THREE.Object3D }[] } | null = null;
+  /** 有隔間的區域才需要尋路 */
+  nav: Nav | null = null;
+  private navT = 0;
+  private lampT = 0;
+  private robotT = 0;
+  private drones!: Drones;
+  private hordeWait = 3;
+  private nodeHp = new Map<string, number>();
+  private objs = new Map<string, THREE.Object3D>();
+  private shots: Shot[] = [];
+  private ghost = new THREE.Mesh(buildGeo('floor'), ghostOk);
+  private spawnSeq = 0;
+
+  constructor(s: SaveData, view: View, ui: Hooks) {
+    this.s = s; this.view = view; this.ui = ui;
+    this.ghost.visible = false; this.ghost.renderOrder = 2;
+    this.load();
+  }
+  get p() { return this.s.player; }
+  get def() { return ZONES[this.p.zone]; }
+  get handItem(): Stack | null { return this.s.equip[RIGHT]; }
+
+  // ---------- 區域 ----------
+  load() {
+    this.auto.stop();
+    const z = this.p.zone;
+    this.zone = enterZone(this.s, z);
+    if (z === 'home') runRobots(this.s); // 補算離家期間的收成
+    this.world = generate(z, this.zone.seed);
+    for (const e of this.enemies) e.actor.dispose();
+    this.pet?.actor.dispose(); this.pet = null;
+    this.visitor?.actor.dispose(); this.visitor = null; this.nav = null;
+    for (const n of this.npcs) n.actor.dispose();
+    for (const u of this.defense.units) u.actor.dispose();
+    this.siege?.dispose(); this.siege = null;
+    this.npcs = []; this.defense = new Defense(); this.fish = null;
+    this.hordeWait = 3;
+    this.enemies = []; this.shots = []; this.objs.clear(); this.nodeHp.clear();
+    this.panel = null; this.buildTool = null; this.target = null; this.orders = [];
+    this.view.buildZone(z, this.world);
+    this.view.world.add(this.actor.root, this.ghost);
+    this.drones = new Drones(this.view.world);
+    const gone = new Set(this.zone.gone), tip = tipBox(this.s, z, this.zone, this.world);
+    if (tip) this.world.boxes.push(tip);
+    this.world.boxes = this.world.boxes.filter((b) => !boxGone(this.zone, b.id));
+    this.world.nodes = this.world.nodes.filter((n) => !gone.has(n.id) && !(z === 'home' && this.s.builds.some((b) => this.nearBuild(b, n.x, n.z, 0.5))));
+    for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
+    for (const b of this.world.boxes) this.drawBox(b);
+    if (z === 'home') for (const b of this.s.builds) this.drawBuild(b);
+    for (const b of this.s.bags) if (b.zone === z) this.drawBag(b);
+    const killed = new Set(this.zone.killed);
+    for (const e of this.world.enemies) if (!killed.has(e.id)) this.spawn(e.t, e.x, e.z, e.id);
+    this.rebuild();
+    const q = resolve(this.cs, this.p.x, this.p.z, 0.4);
+    this.p.x = q.x; this.p.z = q.z;
+    this.edgeLock = true;
+    this.syncVisitors(true);
+    this.view.follow(this.p.x, this.p.z, 0, true);
+    this.ui.dirty();
+  }
+  travel(z: ZoneId) {
+    const t = ZONES[z].travel;
+    this.p.food = Math.max(0, this.p.food - t.food); this.p.water = Math.max(0, this.p.water - t.water);
+    this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
+    Object.assign(this.p, { zone: z, x: 0, z: ZONES[z].half - 5 });
+    this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
+    this.load(); this.goals(); this.ui.save();
+    this.ui.toast(`抵達${ZONES[z].name}`);
+  }
+  private syncNpc() {
+    const s = this.s, z = this.p.zone;
+    if (refreshQuests(s) && z === 'home') { this.ui.toast('聯絡員帶來新的每日任務', 'good'); this.ui.dirty(); }
+    const has = (k: Npc['k']) => this.npcs.find((n) => n.k === k), h = this.def.half, side = this.zone.seed % 2 ? 1 : -1;
+    const add = (want: Npc['k'], x: number, z: number, r: number, who = 0) => {
+      const at = resolve(this.cs, x, z, r), actor = new Actor(want === 'captive' ? `crew${who % 4}` as 'crew0' : want), mark = mesh(markGeo());
+      actor.root.position.set(at.x, 0, at.z); mark.position.y = MARK_Y;
+      const [name, color] = NPC_TAG[want];
+      actor.root.add(mark, nameTag(want === 'captive' ? CREW_NAMES[who] : name, color));
+      this.view.world.add(actor.root);
+      this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
+    };
+    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); }
+    else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); }
+    else {
+      if (mailHere(s, z) && !has('tenant')) { add('tenant', side * (h - 7), -h * 0.3, 0.8); this.ui.toast('收信的倖存者在地圖上的藍點', 'good'); }
+      const who = stranded(s, z, this.zone);
+      if (who !== null && !has('captive')) { add('captive', -side * (h - 7), -h * 0.45, 0.8, who); this.ui.toast('有人在求救！位置是地圖上的紫點', 'good'); }
+    }
+    for (const n of this.npcs) n.mark.visible = n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
+  }
+  private rescue(n: Npc) {
+    const err = recruit(this.s, n.who, this.zone);
+    if (err) { sfx.error(); this.ui.toast(err, 'bad'); return; }
+    n.actor.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); this.target = null;
+    sfx.level(); this.ui.toast(`${CREW_NAMES[n.who]}先回避難所了，回去後可以安排工作`, 'good');
+    this.xp(40); this.goals(); this.ui.save();
+  }
+  /** 拋竿；咬鉤時再按一次收竿 */
+  private cast() {
+    const w = this.world.pond!, p = this.p, f = this.fish;
+    if (!f) {
+      if (this.cd > 0) return;
+      const a = Math.atan2(w.x - p.x, w.z - p.z), bob = mesh(bobGeo());
+      this.face = a; bob.position.set(p.x + Math.sin(a) * 3.2, 0.1, p.z + Math.cos(a) * 3.2);
+      this.view.world.add(bob); this.fish = { t: biteDelay(), bob };
+      this.actor.attack(); sfx.splash();
+      return;
+    }
+    if (f.t > 0) return this.endFish('太早收竿，魚嚇跑了');
+    const c = catchFish();
+    this.endFish(); this.give(c.id, c.n); sfx.splash(); this.actor.attack();
+    if (c.id === 'raw_fish') this.s.stats.crafted.raw_fish = (this.s.stats.crafted.raw_fish ?? 0) + c.n;
+    this.wearHand(); this.xp(6); this.goals(); this.ui.dirty();
+  }
+  private endFish(msg = '') {
+    this.fish?.bob.removeFromParent(); this.fish = null; this.cd = 0.4;
+    if (msg) this.ui.toast(msg);
+  }
+  private updateFish(dt: number, moving: boolean) {
+    const f = this.fish;
+    if (!f) return;
+    if (moving || this.target?.k !== 'pond' || this.handItem?.id !== 'fishing_rod' || this.panel) return this.endFish();
+    const was = f.t;
+    f.t -= dt;
+    if (was > 0 && f.t <= 0) { sfx.splash(); this.ui.float('！', f.bob.position.x, f.bob.position.z, 'crit'); }
+    f.bob.position.y = f.t > 0 ? 0.1 + Math.sin(performance.now() / 400) * 0.03 : -0.06 + Math.sin(performance.now() / 45) * 0.05;
+    if (f.t < -BITE_WINDOW) this.endFish('魚跑掉了');
+  }
+  /** 推進任務並提示進度 */
+  private quest(e: QuestEvent) {
+    for (const q of questEvent(this.s, e)) {
+      const d = questOf(q), full = q.prog >= d.n;
+      if (full) sfx.craft();
+      this.ui.toast(full ? `任務達成：${questName(d)}，回避難所領獎` : `${questName(d)} ${q.prog}/${d.n}`, full ? 'good' : 'info');
+      this.ui.dirty();
+    }
+  }
+  /** 前往防衛戰的路程消耗；回傳原因表示不能出發 */
+  tdTravel(): string | null {
+    if (this.s.horde.wave) return '屍潮包圍了避難所，無法離開';
+    const t = TD_TRAVEL;
+    this.p.food = Math.max(0, this.p.food - t.food); this.p.water = Math.max(0, this.p.water - t.water);
+    this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
+    this.keys.clear(); this.ui.save();
+    return null;
+  }
+  /** 領取防衛戰獎勵，放不下的留在腳邊 */
+  tdClaim(diff: Diff, grade: Grade): string | null {
+    const out = claimTd(this.s, diff, grade);
+    if (typeof out === 'string') return out;
+    if (out.left.length) {
+      const bag: Bag = { id: this.s.nextId++, zone: this.p.zone, x: this.p.x, z: this.p.z, items: out.left, corpse: false };
+      this.s.bags.push(bag); this.drawBag(bag); this.ui.toast('背包放不下，其餘獎勵在腳邊的袋子裡');
+    }
+    sfx.craft(); this.xp(out.reward.xp); this.goals(); this.ui.save();
+    return null;
+  }
+  claim(k: number) {
+    const d = claimQuest(this.s, k);
+    if (typeof d === 'string') { sfx.error(); this.ui.toast(d, 'bad'); return; }
+    sfx.craft(); this.ui.toast(`完成任務：代幣 ×${d.reward.token}、${item(d.reward.id).name} ×${d.reward.n}、經驗 +${d.reward.xp}`, 'good');
+    this.xp(d.reward.xp); this.syncNpc(); this.goals(); this.ui.save();
+  }
+  /** 依存檔與時間，讓寵物、流浪狗、商人出現或離開 */
+  syncVisitors(quiet = false) {
+    this.syncNpc();
+    const s = this.s, pet = s.pet, home = this.p.zone === 'home';
+    const show = !!pet && s.time >= pet.downUntil && (home || pet.mode === 'follow');
+    if (show && !this.pet) this.pet = new PetUnit(this, pet!.mode === 'home' ? 1.5 : this.p.x + 1, pet!.mode === 'home' ? 4.5 : this.p.z + 0.6);
+    else if (!show && this.pet) { this.pet.actor.dispose(); this.pet = null; if (this.panel?.pet) this.ui.closePanel(); }
+
+    const want = home && EV.traderHere(s.time) ? 'trader' : home && EV.gamblerHere(s.time) ? 'gambler' : this.p.zone === 'forest' && !pet && this.world.pond ? 'stray' : null;
+    if (this.visitor && this.visitor.k !== want) {
+      if (this.visitor.k !== 'stray') this.ui.toast(`${this.visitor.k === 'trader' ? '行動' : '旅行'}商人離開了`);
+      if (this.panel?.trader || this.panel?.slot !== undefined) this.ui.closePanel();
+      this.visitor.actor.dispose(); for (const m of this.visitor.machines) m.o.removeFromParent();
+      this.visitor = null; this.rebuild();
+    }
+    if (want && !this.visitor) {
+      const w = this.world.pond, at = want === 'stray' ? resolve(this.cs, w!.x + w!.r + 2, w!.z, 0.5) : want === 'gambler' ? this.stall() : resolve(this.cs, 4, 25, 0.8);
+      const actor = new Actor(want);
+      actor.root.position.set(at.x, 0, at.z);
+      this.view.world.add(actor.root);
+      this.visitor = { k: want, x: at.x, z: at.z, actor, machines: [] };
+      if (want === 'gambler') {
+        MACHINES.forEach((_, i) => {
+          const o = mesh(slotGeo(i)), x = at.x + 1.7 + i * 1.5;
+          o.position.set(x, 0, at.z); this.view.world.add(o);
+          this.visitor!.machines.push({ x, z: at.z, o });
+        });
+        this.rebuild();
+        if (!quiet) sfx.craft();
+        this.ui.toast(`旅行商人與拉霸機來到避難所${at.z > 15 ? '南' : at.z < -15 ? '北' : at.x > 0 ? '東' : '西'}側，19:00 離開`, 'good');
+      }
+      if (want === 'trader') { if (!quiet) sfx.craft(); this.ui.toast('行動商人在避難所南側，18:00 離開', 'good'); }
+    }
+  }
+  /** 在避難所外圍找一塊放得下商人與三台機器的空地 */
+  private stall(): { x: number; z: number } {
+    let best = { x: -9, z: 25 }, score = -1;
+    for (const [x, z] of [[-9, 25], [8, 25], [-15, 25], [14, 25], [-9, -25], [6, -25], [-27, 14], [-27, -4], [23, 14], [23, -4]]) {
+      const room = Math.min(...this.cs.map((c) => Math.hypot(Math.max(0, Math.abs(c.x - x - 2.3) - 3.2), c.z - z) - (c.r ?? 0.8)), 2.5);
+      if (room > score) { score = room; best = { x, z }; }
+    }
+    return best;
+  }
+  petPanel() {
+    if (this.pet) this.ui.openPanel({ title: EV.PET_NAME, slots: this.s.pet!.pack, pet: true, x: this.p.x, z: this.p.z });
+    else if (this.s.pet && this.s.time < this.s.pet.downUntil) this.ui.toast(`${EV.PET_NAME}還要休養約 ${Math.ceil((this.s.pet.downUntil - this.s.time) / 60)} 小時`, 'bad');
+    else this.ui.toast(this.s.pet ? `${EV.PET_NAME}留守在避難所` : '你還沒有寵物。松樹林的水塘邊有隻流浪狗');
+  }
+  private put(key: string, o: THREE.Object3D, x: number, z: number, rot = 0, s = 1) {
+    this.objs.get(key)?.removeFromParent();
+    o.position.set(x, 0, z); o.rotation.y = rot; o.scale.setScalar(s);
+    this.objs.set(key, o);
+    this.view.world.add(o);
+  }
+  private drop(key: string) { this.objs.get(key)?.removeFromParent(); this.objs.delete(key); }
+  /** 開過的容器記錄在區域存檔中，重新載入後仍維持開啟外觀 */
+  private drawBox(b: GBox) { this.put(`x${b.id}`, mesh(boxGeo(b.t, this.boxState(b) !== 'closed')), b.x, b.z, b.rot); }
+  boxState(b: GBox): 'closed' | 'opened' | 'empty' {
+    const loot = this.zone.loot[b.id];
+    return !loot ? 'closed' : loot.some(Boolean) ? 'opened' : 'empty';
+  }
+  private drawBag(b: Bag) { this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
+  private drawBuild(b: Building) {
+    const o = mesh(buildGeo(b.t, b.tier, b.lv)), kind = BUILDS[b.t].kind;
+    if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
+    else {
+      this.put(`d${b.id}`, o, b.x * 2 + 1, b.z * 2 + 1, -(b.rot ?? 0) * Math.PI / 2);
+      if (b.t === 'garden' && b.job) { const c = mesh(cropGeo(b.job.out > 0)); o.add(c); }
+    }
+  }
+  /** 開門方向：往玩家的反方向轉，讀檔時一律用預設方向 */
+  private doorSide = new Map<number, number>();
+  private doorAngle(b: Building) { return (b.dir ? -Math.PI / 2 : 0) + (b.open ? 1.45 * (this.doorSide.get(b.id) ?? 1) : 0); }
+  private swings: { o: THREE.Object3D; to: number }[] = [];
+  private swingDoors(dt: number) {
+    this.swings = this.swings.filter((s) => {
+      const d = s.to - s.o.rotation.y, step = dt * 7;
+      s.o.rotation.y = Math.abs(d) <= step ? s.to : s.o.rotation.y + Math.sign(d) * step;
+      return Math.abs(d) > step;
+    });
+  }
+  private toggleDoor(b: Building) {
+    if (b.open && this.doorBusy(b)) { sfx.error(); this.ui.toast('門口有東西擋住，無法關門', 'bad'); return; }
+    const from = this.doorAngle(b);
+    b.open = !b.open;
+    // 正轉時門往 -z（橫門）或 +x（直門）開
+    if (b.open) this.doorSide.set(b.id, b.dir ? (this.p.x > b.x * 2 ? -1 : 1) : (this.p.z < b.z * 2 ? -1 : 1));
+    sfx.build(); this.drawBuild(b); this.rebuild();
+    const o = this.objs.get(`d${b.id}`)!;
+    o.rotation.y = from; this.swings.push({ o, to: this.doorAngle(b) });
+    this.ui.save();
+  }
+  private nearBuild(b: Building, x: number, z: number, m: number) {
+    if (BUILDS[b.t].kind === 'edge') {
+      const cx = b.x * 2 + (b.dir ? 0 : 1), cz = b.z * 2 + (b.dir ? 1 : 0);
+      return Math.abs(x - cx) < (b.dir ? 0.2 : 1) + m && Math.abs(z - cz) < (b.dir ? 1 : 0.2) + m;
+    }
+    return Math.abs(x - b.x * 2 - 1) < 1 + m && Math.abs(z - b.z * 2 - 1) < 1 + m;
+  }
+  private colliderOf(b: Building): Collider | null {
+    const def = BUILDS[b.t];
+    if (!def.solid || b.open) return null;
+    if (def.kind === 'edge') return { x: b.x * 2 + (b.dir ? 0 : 1), z: b.z * 2 + (b.dir ? 1 : 0), w: b.dir ? 0.3 : 2, d: b.dir ? 2 : 0.3, tall: true, build: b };
+    const size: Partial<Record<BuildType, [number, number]>> = { workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
+    let [w, d] = size[b.t] ?? [1.5, 1.5];
+    if ((b.rot ?? 0) % 2) [w, d] = [d, w];
+    return { x: b.x * 2 + 1, z: b.z * 2 + 1, w, d, tall: false, build: b };
+  }
+  /** 地形或建築改變後重建碰撞與燈光 */
+  private rebuild() {
+    this.cs = [];
+    const w = this.world;
+    for (const n of w.nodes) if (NODES[n.t].solid) this.cs.push({ x: n.x, z: n.z, r: NODES[n.t].r * n.s, tall: true });
+    for (const b of w.boxes) {
+      const [bw, bd] = BOX_SIZE[b.t], turn = Math.abs(Math.sin(b.rot)) > 0.5;
+      this.cs.push({ x: b.x, z: b.z, w: turn ? bd : bw, d: turn ? bw : bd, tall: false });
+    }
+    for (const r of w.walls) this.cs.push({ ...r, tall: true });
+    const size: Partial<Record<Decor['t'], [number, number]>> = { desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6] };
+    for (const p of w.decor) { const q = size[p.t]; if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: false }); else if (p.t === 'well') this.cs.push({ x: p.x, z: p.z, r: 1.3, tall: false }); }
+    for (const h of w.houses ?? []) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
+    if (this.siege && this.siege.gate.hp > 0) this.cs.push({ ...GATE, tall: false });
+    for (const m of this.visitor?.machines ?? []) this.cs.push({ x: m.x, z: m.z, w: 0.95, d: 0.75, tall: false });
+    for (const p of w.pumps) this.cs.push({ x: p.x, z: p.z, w: 1.6, d: 1.1, tall: false });
+    if (w.pond) this.cs.push({ ...w.pond, tall: false });
+    if (this.p.zone === 'home') for (const b of this.s.builds) {
+      const c = this.colliderOf(b);
+      if (c) this.cs.push(c);
+    }
+    const lay = this.def.layout;
+    this.nav = lay === 'hospital' || lay === 'cave' || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
+    this.siege?.renav(this.cs);
+    this.updateLamps();
+  }
+  /** 燈光數量固定，只點亮離玩家最近的幾盞 */
+  private updateLamps() {
+    if (this.p.zone !== 'home') {
+      const far = (d: { x: number; z: number }) => Math.hypot(d.x - this.p.x, d.z - this.p.z);
+      const near = this.world.decor.filter((d) => d.t === 'torch').sort((a, b) => far(a) - far(b));
+      this.view.lamps.forEach((l, i) => { const d = near[i]; l.intensity = d && (this.view.dark || R.isNight(this.s.time)) ? 18 : 0; if (d) l.position.set(d.x, 1.9, d.z); });
+      return;
+    }
+    const power: Partial<Record<BuildType, number>> = { campfire: 22, furnace: 9, kitchen: 7, lamp: 16 };
+    const far = (b: Building) => Math.hypot(b.x * 2 + 1 - this.p.x, b.z * 2 + 1 - this.p.z);
+    const lit = this.s.builds.filter((b) => power[b.t]).sort((a, b) => far(a) - far(b));
+    this.view.lamps.forEach((l, i) => {
+      const b = lit[i];
+      l.intensity = b ? power[b.t]! : 0;
+      if (!b) return;
+      const front = b.t === 'furnace' || b.t === 'kitchen' ? 0.9 : 0, a = (b.rot ?? 0) * Math.PI / 2;
+      l.position.set(b.x * 2 + 1 - Math.sin(a) * front, b.t === 'lamp' ? 1.9 : 1.3, b.z * 2 + 1 + Math.cos(a) * front);
+    });
+  }
+
+  // ---------- 物品 ----------
+  give(id: string, n: number, x = this.p.x, z = this.p.z) {
+    const left = addItem(this.s.inv, id, n);
+    if (n - left) this.ui.float(`+${n - left} ${item(id).name}`, x, z, 'gain');
+    if (left) { this.dropItem({ ...newStack(id), n: left }); this.ui.toast('背包已滿，物品掉在地上', 'bad'); }
+    this.ui.dirty();
+  }
+  dropItem(st: Stack) {
+    let bag = this.s.bags.find((b) => b.zone === this.p.zone && !b.corpse && Math.hypot(b.x - this.p.x, b.z - this.p.z) < 2 && b.items.includes(null));
+    if (!bag) {
+      bag = { id: this.s.nextId++, zone: this.p.zone, x: this.p.x, z: this.p.z, items: Array(10).fill(null), corpse: false };
+      this.s.bags.push(bag);
+      this.drawBag(bag);
+    }
+    const left = addStack(bag.items, st);
+    if (left) this.dropItem({ ...st, n: left });
+  }
+  /** 關閉或搬空袋子後移除 */
+  cleanBags() {
+    this.s.bags = this.s.bags.filter((b) => {
+      if (b.items.some(Boolean)) return true;
+      this.drop(`g${b.id}`);
+      if (this.panel?.bag === b) this.ui.closePanel();
+      return false;
+    });
+  }
+  private xp(n: number) {
+    const up = R.gainXp(this.s, n);
+    if (up) { sfx.level(); this.ui.toast(`升級！目前等級 ${this.p.level}，獲得 1 技能點（按 K）`, 'good'); this.ui.save(); }
+  }
+  goals() {
+    if (R.advanceGoal(this.s)) { sfx.craft(); this.ui.toast('目標完成！', 'good'); }
+    this.ui.dirty();
+  }
+  craftTime(r: Recipe) { return r.time * (1 - bonus(this.s, 'hands')); }
+  startCraft(r: Recipe, n = 1) {
+    const idle = !this.orders.length;
+    if (!R.addOrder(this.s, this.orders, r, n)) { sfx.error(); this.ui.toast(R.orderSize(this.orders) >= R.CRAFT_MAX ? `最多排 ${R.CRAFT_MAX} 份` : '材料不足', 'bad'); return; }
+    if (idle) this.craftT = this.craftTime(r);
+    this.ui.dirty();
+  }
+  cancelCraft() { this.orders = []; this.ui.dirty(); }
+  /** 攻擊或受傷時，目前這份從頭開始，排程保留 */
+  private interruptCraft() { if (this.orders.length) this.craftT = this.craftTime(this.orders[0].r); }
+  private updateCraft(dt: number) {
+    const o = this.orders[0];
+    if (!o || (this.craftT -= dt) > 0) return;
+    const err = R.craft(this.s, o.r);
+    if (err) {
+      sfx.error(); this.ui.toast(err === '背包已滿' ? '背包已滿，製作排程已停止' : `${item(o.r.out).name}：${err}`, 'bad');
+      if (err === '背包已滿') this.orders = []; else this.orders.shift();
+    } else {
+      this.autoEquip(o.r.out); sfx.craft(); this.ui.toast(`完成：${item(o.r.out).name} ×${o.r.n}`, 'good'); this.xp(3 + o.r.lv * 2);
+      if (--o.n <= 0) this.orders.shift();
+    }
+    this.interruptCraft(); this.goals(); this.ui.dirty(); if (!err) this.ui.save();
+  }
+  pressSlot(i: number) {
+    const st = this.s.inv[i];
+    if (st && item(st.id).use) return this.consume(i);
+    // 武器與裝備和對應部位交換；按空格則把右手的東西收回該格
+    const to = st ? slotOf(st.id) : this.handItem ? 'right' : undefined;
+    if (!to) return;
+    const slot = { c: 'equip' as const, i: EQUIP_ORDER.indexOf(to) }, here = { c: 'inv' as const, i };
+    const err = st ? moveSlot(this.s, null, here, slot) : moveSlot(this.s, null, slot, here);
+    if (err) { sfx.error(); this.ui.toast(err, 'bad'); } else sfx.pick();
+    this.ui.dirty();
+  }
+  /** 剛做好的裝備，對應部位空著就直接穿上 */
+  private autoEquip(id: string) {
+    const to = slotOf(id), k = to ? EQUIP_ORDER.indexOf(to) : -1, i = this.s.inv.findLastIndex((x) => x?.id === id);
+    if (k < 0 || i < 0 || this.s.equip[k]) return;
+    if (!moveSlot(this.s, null, { c: 'inv', i }, { c: 'equip', i: k })) this.ui.toast(`已裝備${item(id).name}`);
+  }
+  consume(i: number) {
+    const pts = item(this.s.inv[i]?.id ?? 'wood').use?.points, err = R.useItem(this.s, i);
+    if (err) { sfx.error(); this.ui.toast(err, 'bad'); }
+    else if (pts) { sfx.level(); this.ui.toast(`獲得 ${pts} 技能點，按 K 分配`, 'good'); this.goals(); this.ui.save(); }
+    else { sfx.eat(); this.ui.dirty(); if (this.p.hp <= 0) this.kill(); }
+  }
+
+  // ---------- 戰鬥 ----------
+  /** 加入一隻已在進攻的敵人 */
+  spawnFoe(t: EnemyType, x: number, z: number, id: string) { this.spawn(t, x, z, id); this.enemies.at(-1)!.mode = 'chase'; }
+  // ---------- 村莊防衛戰 ----------
+  startSiege(diff: number) {
+    if (this.p.zone !== 'village' || this.siege) return;
+    const err = startSiege(this.s, diff);
+    if (err) { sfx.error(); this.ui.toast(err, 'bad'); return; }
+    this.ui.closePanel();
+    this.siege = new Siege(this, diff);
+    this.put('gate', mesh(gateGeo()), GATE.x, GATE.z);
+    for (const n of this.npcs) n.actor.root.visible = false;
+    this.rebuild();
+    sfx.horn(); this.view.shake = 0.6;
+    this.ui.toast('村民躲進屋裡了！屍群會從南側大門進攻', 'bad'); this.ui.save();
+  }
+  siegeFall(p: Part) {
+    if (p.id === 'gate') { this.drop('gate'); this.rebuild(); }
+    else this.view.houses.get(p.id)!.scale.y = 0.35;
+    this.ui.toast(p.id === 'gate' ? '大門被攻破了！屍群湧進村莊' : `${p.name}被攻陷了！`, 'bad');
+  }
+  endSiege(won: boolean) {
+    const g = this.siege!;
+    for (const e of [...this.enemies]) this.removeEnemy(e);
+    g.dispose(); this.siege = null;
+    this.drop('gate');
+    for (const o of this.view.houses.values()) o.scale.y = 1;
+    for (const n of this.npcs) n.actor.root.visible = true;
+    this.rebuild();
+    const q = resolve(this.cs, this.p.x, this.p.z, 0.4), d = SIEGE[g.diff]; // 可能站在剛出現的村民旁
+    this.p.x = q.x; this.p.z = q.z;
+    let html = `<div class="result"><b class="bad">失守</b><p>村公所被攻陷，村民從地窖撤離。房屋會修好，明天 6:00 後可以再試。</p><p class="note">可以先加固大門、加派弓手，並優先清除靠近村公所的喪屍。</p></div>`;
+    if (won) {
+      const pct = Math.round(g.health * 100), grade = g.grade, r = claimSiege(this.s, g.diff, grade);
+      if (r.left.length) {
+        const bag: Bag = { id: this.s.nextId++, zone: this.p.zone, x: this.p.x, z: this.p.z, items: r.left, corpse: false };
+        this.s.bags.push(bag); this.drawBag(bag); this.ui.toast('背包放不下，其餘獎勵在腳邊的袋子裡');
+      }
+      sfx.level(); this.xp(r.xp);
+      if (r.up) this.ui.toast(`村民把你當成「${r.up}」了！`, 'good');
+      html = `<div class="result"><b>${grade}</b><p>守住了「${d.name}」防衛戰，房屋保住 ${pct}%。</p><p>${r.items.map(([id, n]) => `${item(id).icon} ${item(id).name} ×${n}`).join('・')}</p><p>聲望 +${r.rep}・經驗 +${r.xp}${r.first ? '・含首次守住獎勵' : ''}</p></div>`;
+    } else sfx.error();
+    this.syncVisitors(); this.goals(); this.ui.save();
+    this.ui.openPanel({ title: '防衛戰結果', html, x: this.p.x, z: this.p.z });
+  }
+  private spawn(t: EnemyType, x: number, z: number, id: string) {
+    const def = ENEMIES[t], actor = new Actor(t), bar = new THREE.Group();
+    actor.root.scale.setScalar(def.scale);
+    const bg = new THREE.Mesh(barGeo, barBg), fg = new THREE.Mesh(barGeo, barFg);
+    bg.renderOrder = 5; fg.renderOrder = 6; bar.add(bg, fg); bar.visible = false;
+    bar.rotation.x = -0.9;
+    this.view.world.add(actor.root, bar);
+    this.enemies.push({ id, t, x, z, hp: def.hp, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
+  }
+  private aim(range: number): [number, number, Enemy | null] {
+    const m = this.view.pick(this.mouse.x, this.mouse.y, 0.9);
+    let dx = m.x - this.p.x, dz = m.z - this.p.z;
+    const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+    let best: Enemy | null = null, score = 0.86;
+    for (const e of this.enemies) {
+      const ex = e.x - this.p.x, ez = e.z - this.p.z, d = Math.hypot(ex, ez);
+      const dot = (ex * dx + ez * dz) / (d || 1);
+      const near = d < 1.3 ? 0.4 : 0; // 貼身時放寬瞄準
+      if (d <= range + 0.5 && dot + near > score) { best = e; score = dot + near; }
+    }
+    if (best) { const d = Math.hypot(best.x - this.p.x, best.z - this.p.z) || 1; dx = (best.x - this.p.x) / d; dz = (best.z - this.p.z) / d; }
+    return [dx, dz, best];
+  }
+  /** 鍵盤瞄準：優先鎖定射程內最近的敵人，沒有就朝面向攻擊 */
+  private aimNear(range: number): [number, number, Enemy | null] {
+    let best: Enemy | null = null, bd = range + 0.3;
+    for (const e of this.enemies) {
+      const d = Math.hypot(e.x - this.p.x, e.z - this.p.z);
+      if (d < bd && !blocked(this.cs, this.p.x, this.p.z, e.x, e.z)) { best = e; bd = d; }
+    }
+    if (!best) return [Math.sin(this.face), Math.cos(this.face), null];
+    const d = bd || 1;
+    return [(best.x - this.p.x) / d, (best.z - this.p.z) / d, best];
+  }
+  attack(keyboard = false) {
+    if (this.cd > 0) return;
+    if (this.p.zone === 'village' && !this.siege) { this.cd = 1; this.ui.toast('村莊裡不能動武'); return; }
+    const st = this.handItem, w = (st && weaponOf(st)) || FIST;
+    const [dx, dz, foe] = keyboard ? this.aimNear(w.range) : this.aim(w.range);
+    this.face = Math.atan2(dx, dz);
+    this.cd = w.cd * (1 - R.gripOf(this.s.equip));
+    this.interruptCraft();
+    if (w.ammo) {
+      if (!count(this.s.inv, w.ammo)) { sfx.error(); this.ui.toast(`沒有${item(w.ammo).name}`, 'bad'); return; }
+      const i = this.s.inv.findLastIndex((x) => x?.id === w.ammo);
+      if (--this.s.inv[i]!.n <= 0) this.s.inv[i] = null;
+      this.aimT = 0.5;
+      const n = w.pellets ?? 1, arrow = w.ammo === 'arrow', v = arrow ? 24 : 42;
+      for (let k = 0; k < n; k++) {
+        const a = this.face + (n > 1 ? (k / (n - 1) - 0.5) * 0.42 : (Math.random() - 0.5) * (w.spread ?? 0));
+        this.shoot(this.p.x + Math.sin(a) * 0.5, this.p.z + Math.cos(a) * 0.5, a, v, w.range / v, w.dmg * (1 + bonus(this.s, 'ranged')), true, arrow ? 'arrow' : 'bullet');
+      }
+      if (arrow) sfx.bow(); else { sfx.shot(); this.view.shake = n > 1 || w.dmg > 60 ? 0.9 : w.cd < 0.2 ? 0.2 : 0.4; }
+      this.noise(w.noise ?? 0);
+      this.wearHand();
+    } else {
+      this.actor.attack();
+      sfx.swing();
+      if (foe && Math.hypot(foe.x - this.p.x, foe.z - this.p.z) <= w.range + 0.3 && !blocked(this.cs, this.p.x, this.p.z, foe.x, foe.z)) {
+        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee')), this.sneak);
+        this.wearHand();
+      }
+    }
+    this.ui.dirty();
+  }
+  private wearHand() {
+    if (Math.random() < bonus(this.s, 'care')) return;
+    const st = this.handItem;
+    if (st && wear(this.s.equip, RIGHT)) { sfx.break(); this.ui.toast(`${item(st.id).name}損壞了`, 'bad'); }
+  }
+  private noise(r: number) {
+    for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < r) this.alert(e);
+  }
+  private alert(e: Enemy) {
+    if (e.mode === 'chase' || e.mode === 'windup' || e.mode === 'flee') return;
+    e.mode = e.t === 'deer' ? 'flee' : 'chase';
+    e.timer = 4; e.lost = 0;
+    if (e.t === 'boar') sfx.snort(); else if (e.t === 'boss') sfx.roar(); else if (e.t !== 'deer') sfx.groan();
+  }
+  shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak) {
+    const m = mesh(projGeo(kind)); m.position.set(x, 1.1, z); m.rotation.y = a;
+    this.view.world.add(m);
+    this.shots.push({ x, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, life, dmg, mine, sneak, mesh: m });
+  }
+  damage(e: Enemy, dmg: number, sneaky: boolean, byPet = false) {
+    const stab = sneaky && e.mode === 'idle', real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2));
+    const was = e.hp;
+    e.hp -= real; e.actor.hit(); sfx.hit();
+    this.ui.float(stab ? `背刺 ${real}` : `${real}`, e.x, e.z, stab ? 'crit' : 'dmg');
+    if (e.hp > 0) {
+      this.alert(e);
+      if (e.t === 'boss') this.summon(e, was);
+      if (e.t !== 'brute' && e.t !== 'boss' && !byPet) { const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1; e.x += (e.x - this.p.x) / d * 0.25; e.z += (e.z - this.p.z) / d * 0.25; }
+      for (const o of this.enemies) if (o !== e && !isAnimal(o.t) && !isAnimal(e.t) && Math.hypot(o.x - e.x, o.z - e.z) < 5) this.alert(o);
+      return;
+    }
+    const def = ENEMIES[e.t];
+    this.removeEnemy(e);
+    if (e.id.startsWith('horde')) this.s.horde.left--;
+    else if (!e.id.startsWith('night') && !e.id.startsWith('siege')) this.zone.killed.push(e.id);
+    if (byPet && EV.petXp(this.s.pet!, def.xp)) { sfx.level(); this.ui.toast(`${EV.PET_NAME}升到等級 ${this.s.pet!.level}！`, 'good'); }
+    if (!isAnimal(e.t)) this.s.stats.kills++;
+    this.quest({ k: 'kill', t: e.t });
+    if (storyKill(this.s, e.t)) { const full = storyReady(this.s); this.ui.toast(full ? '村長的任務達成，回河谷村回報' : storyText(this.s, storyOf(this.s)!), full ? 'good' : 'info'); if (full) sfx.craft(); }
+    if (e.t === 'boss') { sfx.level(); this.ui.toast('洞穴巨怪倒下了！', 'good'); }
+    for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
+    this.xp(def.xp); this.goals();
+  }
+  /** 首領在血量剩 2/3 與 1/3 時召喚爬行者 */
+  private summon(e: Enemy, was: number) {
+    const max = ENEMIES.boss.hp;
+    if (![2 / 3, 1 / 3].some((k) => was > max * k && e.hp <= max * k)) return;
+    sfx.roar(); this.view.shake = 1; this.ui.toast('巨怪咆哮，爬行者從暗處湧出！', 'bad');
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + Math.random(), q = resolve(this.cs, e.x + Math.sin(a) * 3.5, e.z + Math.cos(a) * 3.5, 0.4);
+      this.spawn('crawler', q.x, q.z, `night${this.spawnSeq++}`);
+      this.enemies.at(-1)!.mode = 'chase';
+    }
+  }
+  private removeEnemy(e: Enemy) {
+    e.actor.dispose(); e.bar.removeFromParent();
+    this.enemies.splice(this.enemies.indexOf(e), 1);
+  }
+  private hurt(dmg: number) {
+    if (this.p.hp <= 0) return;
+    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1));
+    if (!real) {
+      sfx.mine(); this.ui.float('格擋', this.p.x, this.p.z, 'gain'); this.ui.dirty();
+      if (shield && !this.s.equip[LEFT]) { sfx.break(); this.ui.toast(`${item(shield).name}損壞了`, 'bad'); }
+      return;
+    }
+    this.actor.hit(); sfx.hurt(); this.view.shake = Math.max(this.view.shake, 0.6);
+    this.ui.float(`-${real}`, this.p.x, this.p.z, 'hurt');
+    this.interruptCraft();
+    this.ui.dirty();
+    if (this.p.hp <= 0) this.kill();
+  }
+  private kill() {
+    if (this.paused) return;
+    this.paused = true;
+    this.ui.closePanel();
+    R.die(this.s);
+    this.ui.save(); // 立即存檔，重新整理也不能逃避死亡
+    this.ui.died();
+  }
+  respawn() { this.load(); this.paused = false; this.ui.save(); }
+
+  // ---------- 敵人 ----------
+  private updateEnemy(e: Enemy, dt: number) {
+    const def = ENEMIES[e.t], pet = this.pet;
+    // 已在戰鬥中的敵人會轉而攻擊更靠近的寵物
+    const onPet = !!pet && e.mode !== 'idle' && e.mode !== 'flee' && Math.hypot(pet.x - e.x, pet.z - e.z) < Math.hypot(this.p.x - e.x, this.p.z - e.z) * 0.7;
+    const goal = this.siege?.goal(e, onPet ? pet : this.p) ?? null, range = goal ? Math.min(def.range, 1.5) : def.range;
+    const p = goal ?? (onPet ? pet : this.p), dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.01;
+    e.cd -= dt; e.timer -= dt; e.sideT -= dt;
+    let speed = 0, dir = e.dir;
+    if (e.mode === 'idle') {
+      // 動物靠聲音警覺，潛行時幾乎要貼近才會發現
+      let see = def.sight * (this.sneak ? (isAnimal(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) : 1) * (R.isNight(this.s.time) ? 1.15 : 1);
+      if ((Math.sin(e.dir) * dx + Math.cos(e.dir) * dz) / dist < 0.1) see *= 0.5; // 背後不易察覺
+      if (dist < see && !blocked(this.cs, e.x, e.z, p.x, p.z)) this.alert(e);
+      else if (e.timer <= 0) {
+        e.timer = 3 + Math.random() * 5;
+        const home = e.id.startsWith('night') ? 0.55 : 1, a = Math.random() * 6.28;
+        e.tx = e.x * home + Math.sin(a) * 5; e.tz = e.z * home + Math.cos(a) * 5;
+      }
+      const wx = e.tx - e.x, wz = e.tz - e.z;
+      if (e.mode === 'idle' && Math.hypot(wx, wz) > 0.6) { dir = Math.atan2(wx, wz); speed = Math.min(1, def.speed * 0.45); }
+    } else if (e.mode === 'flee') {
+      dir = Math.atan2(-dx, -dz) + e.side * 0.3; speed = def.speed;
+      if (e.timer <= 0) { if (dist < def.sight) e.timer = 2; else { e.mode = 'idle'; e.tx = e.x; e.tz = e.z; } }
+    } else if (e.mode === 'windup') {
+      dir = Math.atan2(dx, dz);
+      if (e.timer <= 0) {
+        e.mode = 'chase'; e.cd = def.cd; e.actor.attack();
+        if (goal) { if (dist < range + 0.45) this.siege!.hit(goal.part, def.dmg, p.x, p.z); }
+        else if (e.t === 'bloater') this.shoot(e.x, e.z, dir, 9, 1.2, def.dmg, false, 'spit');
+        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { if (onPet) pet.hurt(def.dmg); else this.hurt(def.dmg); }
+      }
+    } else {
+      const wall = !goal && !!blocked(this.cs, e.x, e.z, p.x, p.z);
+      dir = Math.atan2(dx, dz);
+      if (goal) { if (dist > range) dir = goal.dir ?? dir; }
+      else if (wall && !onPet) dir = this.nav?.dir(e.x, e.z) ?? dir;
+      e.lost = dist > def.sight * 1.9 && !e.id.startsWith('horde') && !this.siege ? e.lost + dt : 0;
+      if (e.lost > 3) { e.mode = 'idle'; e.timer = 1; e.tx = e.x; e.tz = e.z; }
+      if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = e.t === 'boss' ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
+      else speed = def.speed;
+    }
+    if (speed) {
+      const a = dir + (e.sideT > 0 ? e.side * 1.3 : 0), want = speed * dt;
+      const q = resolve(this.cs, e.x + Math.sin(a) * want, e.z + Math.cos(a) * want, 0.4 * Math.min(1.3, def.scale));
+      const moved = Math.hypot(q.x - e.x, q.z - e.z), lim = this.def.half - 1;
+      e.x = Math.max(-lim, Math.min(lim, q.x)); e.z = Math.max(-lim, Math.min(lim, q.z));
+      if (moved < want * 0.45) {
+        e.stuck += dt;
+        if (e.mode === 'chase' && q.hit?.build && e.cd <= 0 && e.stuck > 0.4) { e.cd = def.cd; e.actor.attack(); this.hitBuild(q.hit.build, def.dmg); }
+        else if (e.stuck > 0.35 && e.sideT <= 0 && !q.hit?.build) { e.side = Math.random() < 0.5 ? -1 : 1; e.sideT = 0.7; e.stuck = 0; if (e.mode === 'idle') { e.tx = e.x; e.tz = e.z; } }
+      } else e.stuck = 0;
+      dir = a;
+    }
+    for (const o of this.enemies) {
+      if (o === e) continue;
+      const ox = e.x - o.x, oz = e.z - o.z, d2 = ox * ox + oz * oz;
+      if (d2 < 0.72 && d2 > 0) { const d = Math.sqrt(d2), k = (0.85 - d) * 0.5; e.x += ox / d * k; e.z += oz / d * k; }
+    }
+    let turn = (dir - e.dir) % (Math.PI * 2);
+    if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2;
+    e.dir += turn * Math.min(1, dt * 9);
+    e.actor.root.position.set(e.x, 0, e.z); e.actor.root.rotation.y = e.dir;
+    e.actor.update(dt, speed, { chase: e.mode === 'chase' || e.mode === 'windup' });
+    e.bar.visible = e.hp < def.hp || e.mode === 'chase' || e.mode === 'windup';
+    e.bar.position.set(e.x, 2.25 * def.scale, e.z);
+    const f = Math.max(0.001, e.hp / def.hp); e.bar.children[1].scale.x = f; e.bar.children[1].position.x = (f - 1) / 2;
+  }
+  private hitBuild(b: Building, dmg: number) {
+    b.hp -= dmg; sfx.chop();
+    this.ui.float(`-${dmg}`, b.x * 2 + 1, b.z * 2 + 1, 'hurt');
+    if (b.hp <= 0) this.wreck(b);
+  }
+  private wreck(b: Building) {
+    this.s.builds.splice(this.s.builds.indexOf(b), 1);
+    this.drop(`d${b.id}`);
+    if (this.panel?.build === b) this.ui.closePanel();
+    const inside = b.t === 'rain' ? R.rainItems(b) : b.box ?? [];
+    if (inside.some(Boolean)) { // 箱子與集雨器被毀時內容物掉在原地
+      const bag: Bag = { id: this.s.nextId++, zone: 'home', x: b.x * 2 + 1, z: b.z * 2 + 1, items: splitStacks(inside), corpse: false };
+      this.s.bags.push(bag); this.drawBag(bag);
+    }
+    sfx.break(); this.ui.toast(`${BUILDS[b.t].name}被摧毀了！`, 'bad');
+    this.rebuild(); this.ui.save();
+  }
+  private nightLife(dt: number) {
+    this.spikeT -= dt;
+    if (this.spikeT <= 0) {
+      this.spikeT = 0.8;
+      this.updateLamps();
+      for (const b of this.s.builds.filter((x) => x.t === 'spikes')) for (const e of [...this.enemies]) {
+        if (!isAnimal(e.t) && this.nearBuild(b, e.x, e.z, 0) && b.hp > 0) { this.damage(e, 12, false); b.hp -= 3; if (b.hp <= 0) this.wreck(b); }
+      }
+    }
+    this.updateHorde(dt);
+    if (!R.isNight(this.s.time) || this.s.horde.wave) return;
+    this.spawnT -= dt;
+    const cap = Math.min(2 + Math.floor(R.dayOf(this.s.time) / 2), 7);
+    if (this.spawnT > 0 || this.enemies.length >= cap) return;
+    this.spawnT = 14 + Math.random() * 12;
+    const a = Math.random() * 6.28, r = this.def.half - 3, day = R.dayOf(this.s.time);
+    const t: EnemyType = day >= 6 && Math.random() < 0.12 ? 'bloater' : day >= 3 && Math.random() < 0.3 ? 'runner' : 'walker';
+    this.spawn(t, Math.sin(a) * r, Math.cos(a) * r, `night${this.spawnSeq++}`);
+  }
+
+  /** 三波屍潮由同一側湧入；剩餘數量存在存檔，重新載入不能略過 */
+  private updateHorde(dt: number) {
+    const h = this.s.horde, hour = R.hourOf(this.s.time);
+    if (!h.wave) {
+      if (!EV.hordeDue(this.s)) return;
+      EV.startHorde(this.s, intelNow(this.s)?.side ?? Math.floor(Math.random() * 4)); // 酒館打聽到的方向優先
+      this.hordeWait = 6; this.buildTool = null;
+      sfx.horn(); this.view.shake = 1;
+      this.ui.toast(`屍潮來襲！牠們從${EV.SIDES[h.side]}側湧來`, 'bad'); this.ui.save();
+      return;
+    }
+    const dawn = hour >= 6 && hour < 20;
+    if (h.left <= 0 || dawn) {
+      if (h.wave >= EV.HORDE_WAVES || dawn) return this.finishHorde();
+      h.wave++; h.left = EV.hordeSize(h.n, h.wave); this.hordeWait = 10;
+      sfx.horn(); this.ui.toast(`第 ${h.wave} 波即將到來，趁現在修補`, 'bad'); this.ui.save();
+      return;
+    }
+    if ((this.hordeWait -= dt) > 0) return;
+    if (this.enemies.filter((e) => e.id.startsWith('horde')).length >= h.left) return;
+    this.hordeWait = 0.7;
+    const a = (Math.random() - 0.5) * 36, r = this.def.half - 2;
+    const [x, z] = [[a, -r], [r, a], [a, r], [-r, a]][h.side];
+    this.spawn(EV.hordeType(h.n, h.wave, Math.random()), x, z, `horde${this.spawnSeq++}`);
+    this.enemies.at(-1)!.mode = 'chase';
+  }
+  private finishHorde() {
+    for (const e of [...this.enemies]) if (e.id.startsWith('horde')) this.removeEnemy(e);
+    const items = EV.endHorde(this.s, true)!, q = resolve(this.cs, this.p.x + 1, this.p.z + 1, 0.5);
+    const bag: Bag = { id: this.s.nextId++, zone: 'home', x: q.x, z: q.z, items, corpse: false };
+    this.s.bags.push(bag); this.drawBag(bag);
+    sfx.level(); this.ui.toast('你守住了屍潮！物資袋就在身旁', 'good');
+    this.xp(50 + this.s.horde.n * 25); this.goals(); this.ui.save();
+  }
+
+  // ---------- 互動 ----------
+  private findTarget(): Target | null {
+    let best: Target | null = null, bd = REACH;
+    const { x, z } = this.p;
+    const test = (d: number, t: Target, first = 0) => { if (d < REACH && d - first < bd) { bd = d - first; best = t; } };
+    const lack = { axe: !this.toolFor('axe'), pick: !this.toolFor('pick') };
+    for (const n of this.world.nodes) {
+      const d = NODES[n.t];
+      // 缺工具的目標排在後面，避免搶走旁邊可撿的東西
+      test(Math.hypot(n.x - x, n.z - z) - d.r + (d.tool && lack[d.tool] ? 0.9 : 0), { k: 'node', o: n });
+    }
+    for (const b of this.world.boxes) {
+      const [w, d] = BOX_SIZE[b.t], turn = Math.abs(Math.sin(b.rot)) > 0.5, hw = (turn ? d : w) / 2, hd = (turn ? w : d) / 2;
+      test(Math.hypot(Math.max(0, Math.abs(b.x - x) - hw), Math.max(0, Math.abs(b.z - z) - hd)) - 0.1, { k: 'box', o: b });
+    }
+    for (const b of this.s.bags) if (b.zone === this.p.zone) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
+    if (this.p.zone === 'home') for (const b of this.s.builds) {
+      if (b.t === 'floor' || b.t === 'wall' || b.t === 'spikes' || BUILDS[b.t].decor) continue;
+      const edge = BUILDS[b.t].kind === 'edge';
+      const cx = b.x * 2 + (edge && b.dir ? 0 : 1), cz = b.z * 2 + (edge && !b.dir ? 0 : 1);
+      test(Math.hypot(cx - x, cz - z) - (edge ? 0.5 : 0.8), { k: 'build', o: b });
+    }
+    const v = this.visitor;
+    if (v) test(Math.hypot(v.x - x, v.z - z) - 0.7, v.k === 'stray' ? { k: 'stray' } : { k: 'trader' }, 1);
+    if (!this.siege) for (const n of this.npcs) test(Math.hypot(n.x - x, n.z - z) - 0.7, { k: 'npc', o: n }, 1);
+    for (const u of this.defense.units) test(Math.hypot(u.x - x, u.z - z) - 0.5, { k: 'crew', o: u });
+    v?.machines.forEach((m, i) => test(Math.hypot(m.x - x, m.z - z) - 0.7, { k: 'slot', i }, 1));
+    const w = this.world.pond;
+    if (w) test(Math.hypot(w.x - x, w.z - z) - w.r - 0.2, { k: 'pond' });
+    return best;
+  }
+  prompt(): string {
+    const t = this.target;
+    if (!t) return '';
+    if (t.k === 'node') {
+      const d = NODES[t.o.t];
+      if (d.tool && !this.toolFor(d.tool)) return `${d.name}：需要${d.tool === 'axe' ? '斧頭' : '鎬子'}`;
+      return `${d.tool ? '按住' : ''} E 採集${d.name}`;
+    }
+    if (t.k === 'box' && this.boxState(t.o) === 'empty') return `按住 E 拆解空${LOOT[t.o.t].name}（${SALVAGE[t.o.t].map((x) => item(x[0]).name).join('、')}）`;
+    if (t.k === 'box') return `E 搜刮${LOOT[t.o.t].name}${this.boxState(t.o) === 'opened' ? '（已開啟）' : ''}`;
+    if (t.k === 'bag') return t.o.corpse ? 'E 取回遺物' : 'E 查看地上的物品';
+    if (t.k === 'stray') return `E 餵食流浪狗（肉或罐頭，${this.s.tame}/${EV.TAME_NEED}）`;
+    if (t.k === 'trader') return `E 與${this.visitor?.k === 'gambler' ? '旅行' : '行動'}商人交易`;
+    if (t.k === 'slot') return `E 玩${MACHINES[t.i].name}（每次 ${MACHINES[t.i].bet} 代幣）`;
+    if (t.k === 'crew') return `E 與${CREW_NAMES[t.o.w.who]}交談`;
+    if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
+    if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
+    if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
+    if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
+    if (t.k === 'pond') {
+      const n = count(this.s.inv, 'empty_bottle'), fill = n ? `裝髒水（空瓶 ${n} 個）` : '裝髒水（需空瓶）';
+      return this.handItem?.id === 'fishing_rod' ? `E 拋竿釣魚・R ${fill}` : `E ${fill}・拿釣竿可釣魚`;
+    }
+    if (t.o.t === 'door') return t.o.open ? 'E 關門' : 'E 開門';
+    if (t.o.t === 'bed') return 'E 睡覺';
+    return `E 使用${BUILDS[t.o.t].name}`;
+  }
+  /** 右手與背包中最好的工具；同級時優先用手上的 */
+  toolFor(kind: 'axe' | 'pick'): { arr: Slot[]; i: number; st: Stack } | null {
+    let best: { arr: Slot[]; i: number; st: Stack } | null = null, pw = 0;
+    for (const arr of [this.s.equip, this.s.inv]) arr.forEach((st, i) => { const t = st && item(st.id).tool; if (st && t?.kind === kind && t.power > pw) { best = { arr, i, st }; pw = t.power; } });
+    return best;
+  }
+  private interact() {
+    const t = this.target;
+    if (!t) return;
+    if (t.k === 'node') return this.gather(t.o);
+    if (this.eLatch) return; // 非採集動作每次按鍵只觸發一次
+    if (t.k === 'box' && this.boxState(t.o) === 'empty') return this.pryBox(t.o);
+    this.eLatch = true;
+    if (t.k === 'box') {
+      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o);
+      if (fresh && Math.random() < bonus(this.s, 'scavenge')) {
+        const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false).find(Boolean);
+        if (extra) addStack(slots, extra);
+      }
+      if (t.o.t === 'stash' && this.s.village.tip) this.s.village.tip.open = true;
+      if (fresh) { this.drawBox(t.o); sfx.build(); this.quest({ k: 'search' }); this.ui.save(); }
+      this.ui.openPanel({ title: LOOT[t.o.t].name, slots, box: t.o, x: t.o.x, z: t.o.z });
+    }
+    else if (t.k === 'bag') this.ui.openPanel({ title: t.o.corpse ? '遺物' : '地上的物品', slots: t.o.items, bag: t.o, x: t.o.x, z: t.o.z });
+    else if (t.k === 'trader') this.ui.openPanel({ title: this.visitor!.k === 'gambler' ? '旅行商人' : '行動商人', trader: true, x: this.visitor!.x, z: this.visitor!.z });
+    else if (t.k === 'slot') { const m = this.visitor!.machines[t.i]; this.ui.openPanel({ title: MACHINES[t.i].name, slot: t.i, x: m.x, z: m.z }); }
+    else if (t.k === 'npc') {
+      if (t.o.k === 'giver') this.ui.openPanel({ title: '每日任務', quest: true, x: t.o.x, z: t.o.z });
+      else if (isShop(t.o.k)) this.ui.openPanel({ title: SHOPS[t.o.k].name, shop: t.o.k, x: t.o.x, z: t.o.z });
+      else if (t.o.k === 'captive') this.rescue(t.o);
+      else { this.quest({ k: 'mail', z: this.p.zone }); this.syncNpc(); this.ui.save(); }
+    }
+    else if (t.k === 'stray') {
+      const err = EV.feedStray(this.s);
+      if (err) { sfx.error(); this.ui.toast(err, 'bad'); return; }
+      sfx.eat();
+      if (this.s.pet) { sfx.bark(); this.syncVisitors(); this.goals(); this.ui.toast(`${EV.PET_NAME}加入了你！按 F 查看牠`, 'good'); }
+      else this.ui.toast(`流浪狗吃得很開心（${this.s.tame}/${EV.TAME_NEED}）`);
+      this.ui.dirty(); this.ui.save();
+    }
+    else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });
+    else if (t.k === 'pond' && this.handItem?.id === 'fishing_rod') this.cast();
+    else if (t.k === 'pond') this.fillBottles();
+    else {
+      const b = t.o;
+      if (b.t === 'door') this.toggleDoor(b);
+      else if (b.t === 'bed') this.sleep();
+      else this.ui.openPanel({ title: BUILDS[b.t].name, slots: b.box, build: b, x: b.x * 2 + 1, z: b.z * 2 + 1 });
+    }
+  }
+  /** 在水塘邊把身上的空瓶全部裝滿髒水；拿著釣竿時按 R */
+  fillBottles() {
+    if (this.target?.k !== 'pond' || this.paused) return;
+    const n = count(this.s.inv, 'empty_bottle');
+    if (!n) { sfx.error(); this.ui.toast('需要空瓶', 'bad'); return; }
+    if (this.fish) this.endFish();
+    removeItem(this.s.inv, 'empty_bottle', n);
+    sfx.splash(); this.give('dirty_water', n);
+    this.ui.toast(`裝了 ${n} 瓶髒水，用營火煮沸後才能安心喝`, 'good'); this.ui.save();
+  }
+  /** 按住 E 敲三下拆掉空箱 */
+  private pryBox(b: GBox) {
+    if (this.gatherCd > 0) return;
+    this.gatherCd = 0.5 * (1 - R.gripOf(this.s.equip));
+    this.face = Math.atan2(b.x - this.p.x, b.z - this.p.z);
+    this.actor.attack(); sfx.chop(); this.noise(5);
+    const key = `x${b.id}`, left = (this.nodeHp.get(key) ?? 3) - 1;
+    this.nodeHp.set(key, left);
+    if (left <= 0) this.dismantle(b);
+  }
+  dismantle(b: GBox) {
+    const out = salvage(this.zone, b);
+    if (typeof out === 'string') { sfx.error(); this.ui.toast(out, 'bad'); return; }
+    if (this.panel?.box === b) this.ui.closePanel();
+    this.world.boxes.splice(this.world.boxes.indexOf(b), 1);
+    this.drop(`x${b.id}`); this.target = null;
+    this.eLatch = true; // 拆完要放開按鍵，才不會順手開啟旁邊的東西
+    for (const x of out) this.give(x.id, x.n, b.x, b.z);
+    sfx.break(); this.xp(3); this.rebuild(); this.ui.save();
+  }
+  private doorBusy(b: Building) {
+    return [this.p, ...this.enemies].some((o) => this.nearBuild(b, o.x, o.z, 0.38));
+  }
+  gather(n: GNode) {
+    if (this.gatherCd > 0) return;
+    const def = NODES[n.t];
+    this.face = Math.atan2(n.x - this.p.x, n.z - this.p.z);
+    let power = 1;
+    if (def.tool) {
+      const tool = this.toolFor(def.tool);
+      if (!tool) { this.gatherCd = 1; sfx.error(); this.ui.toast(`需要${def.tool === 'axe' ? '斧頭' : '鎬子'}（可徒手製作）`, 'bad'); return; }
+      const { id } = tool.st, name = item(id).name;
+      power = item(id).tool!.power;
+      this.actor.hold(id);
+      this.aimT = 0;
+      if (Math.random() >= bonus(this.s, 'care') && wear(tool.arr, tool.i)) { sfx.break(); this.ui.toast(`${name}損壞了`, 'bad'); }
+      if (def.tool === 'axe') sfx.chop(); else sfx.mine();
+      this.noise(5);
+    } else sfx.pick();
+    this.gatherCd = (def.tool ? 0.55 : 0.3) * (1 - R.gripOf(this.s.equip));
+    this.actor.attack();
+    const left = (this.nodeHp.get(n.id) ?? def.hp) - power;
+    this.nodeHp.set(n.id, left);
+    const twice = Math.random() < bonus(this.s, 'harvest') ? 2 : 1;
+    for (const [id, lo, hi, p] of def.drops) if (p === undefined || Math.random() < p) this.give(id, (irand(Math.random, lo, hi) + (def.tool && power > 1 ? 1 : 0)) * twice, n.x, n.z);
+    this.xp(def.xp);
+    const o = this.objs.get(`n${n.id}`);
+    if (o) o.rotation.z = (Math.random() - 0.5) * 0.12;
+    if (left <= 0) {
+      this.zone.gone.push(n.id);
+      this.world.nodes.splice(this.world.nodes.indexOf(n), 1);
+      this.drop(`n${n.id}`); this.rebuild();
+    }
+    this.ui.dirty();
+  }
+  private sleep() {
+    const h = R.hourOf(this.s.time);
+    if (h > 6 && h < 18) return this.ui.toast('18:00 之後才能睡覺', 'bad');
+    if (EV.hordeTonight(this.s)) return this.ui.toast('今晚有屍潮，不能睡！', 'bad');
+    if (this.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t))) return this.ui.toast('附近有敵人，無法入睡', 'bad');
+    const min = (30 - h) % 24 * 60;
+    this.s.time += min; EV.tickPet(this.s, min);
+    this.p.food = Math.max(5, this.p.food - min * 0.018); this.p.water = Math.max(5, this.p.water - min * 0.022);
+    this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + 45);
+    for (const e of [...this.enemies]) if (e.id.startsWith('night')) this.removeEnemy(e);
+    this.ui.toast('你睡到了清晨 6 點', 'good'); this.ui.dirty(); this.ui.save();
+  }
+
+  // ---------- 建造 ----------
+  private buildSpot(t: BuildTool): { x: number; z: number; dir: 0 | 1 } {
+    const m = this.view.pick(this.mouse.x, this.mouse.y), x = Math.floor(m.x / 2), z = Math.floor(m.z / 2);
+    if (t === 'upgrade' || t === 'demolish' || BUILDS[t].kind !== 'edge') return { x, z, dir: 0 };
+    const fx = m.x / 2 - x, fz = m.z / 2 - z;
+    const c: [number, number, number, 0 | 1][] = [[fz, x, z, 0], [1 - fz, x, z + 1, 0], [fx, x, z, 1], [1 - fx, x + 1, z, 1]];
+    const [, ex, ez, dir] = c.sort((a, b) => a[0] - b[0])[0];
+    return { x: ex, z: ez, dir };
+  }
+  /** 滑鼠下的既有建築：牆門優先，其次家具，最後地板 */
+  hovered(): Building | null {
+    const m = this.view.pick(this.mouse.x, this.mouse.y), rank = { edge: 0, furniture: 1, floor: 2 };
+    return this.s.builds.filter((b) => this.nearBuild(b, m.x, m.z, BUILDS[b.t].kind === 'edge' ? 0.2 : 0))
+      .sort((a, b) => rank[BUILDS[a.t].kind] - rank[BUILDS[b.t].kind])[0] ?? null;
+  }
+  private placeError(t: BuildType, x: number, z: number, dir: 0 | 1): string | null {
+    const err = R.canBuild(this.s, t, x, z, dir);
+    if (err) return err;
+    const b: Building = { id: -1, t, x, z, dir, tier: 0, hp: 1 };
+    if (this.world.nodes.some((n) => this.nearBuild(b, n.x, n.z, NODES[n.t].r * 0.7)) || this.world.boxes.some((n) => this.nearBuild(b, n.x, n.z, 0.5))) return '請先清除障礙物';
+    if (BUILDS[t].solid && [this.p, ...this.enemies].some((o) => this.nearBuild(b, o.x, o.z, BUILDS[t].kind === 'edge' ? 0.3 : 0.05))) return '有人站在這裡';
+    const cx = x * 2 + 1, cz = z * 2 + 1;
+    if (Math.hypot(cx - this.p.x, cz - this.p.z) > 12) return '太遠了';
+    return null;
+  }
+  private updateGhost() {
+    const t = this.buildTool;
+    this.ghost.visible = !!t;
+    if (!t) return;
+    if (t === 'upgrade' || t === 'demolish') {
+      const b = this.hovered();
+      this.ghost.visible = !!b;
+      if (!b) return;
+      this.poseGhost(b.t, b.x, b.z, b.dir, b.rot);
+      this.ghost.material = t === 'upgrade' ? ghostOk : ghostBad;
+      return;
+    }
+    const { x, z, dir } = this.buildSpot(t);
+    this.poseGhost(t, x, z, dir, this.buildRot);
+    this.ghost.material = this.placeError(t, x, z, dir) ? ghostBad : ghostOk;
+  }
+  private poseGhost(t: BuildType, x: number, z: number, dir: 0 | 1, rot = 0) {
+    const edge = BUILDS[t].kind === 'edge';
+    this.ghost.geometry = buildGeo(t);
+    this.ghost.position.set(x * 2 + (edge ? 0 : 1), 0.03, z * 2 + (edge ? 0 : 1));
+    this.ghost.rotation.y = edge ? (dir ? -Math.PI / 2 : 0) : BUILDS[t].kind === 'furniture' ? -rot * Math.PI / 2 : 0;
+    this.ghost.scale.setScalar(1.02);
+  }
+  /** 只列出不夠的材料：持有／需要 */
+  private lacking(c: Partial<Record<string, number>>) {
+    return `材料不足：${Object.entries(c).filter(([id, n]) => stock(this.s, id) < n!).map(([id, n]) => `${item(id).name} ${stock(this.s, id)}/${n}`).join('、')}`;
+  }
+  buildClick() {
+    const t = this.buildTool;
+    if (!t) return;
+    const fail = (m: string) => { sfx.error(); this.ui.toast(m, 'bad'); };
+    if (t === 'demolish' || t === 'upgrade') {
+      const b = this.hovered();
+      if (!b) return;
+      if (t === 'demolish') {
+        const err = R.demolish(this.s, b);
+        if (err) return fail(err);
+        this.drop(`d${b.id}`); sfx.break();
+      } else {
+        if (b.hp < R.buildHp(b)) {
+          const id = b.tier ? 'stone' : 'wood';
+          if (!pay(this.s, { [id]: 2 })) return fail(`修補需要 2 個${item(id).name}`);
+          b.hp = R.buildHp(b); this.ui.toast('已修補', 'good');
+        } else {
+          const store = R.nextStorage(b), err = store ? R.upgradeStorage(this.s, b) : R.upgradeBuild(this.s, b);
+          if (err) return fail(err === '材料不足' ? this.lacking(store?.cost ?? BUILDS[b.t].upgrade!) : err);
+          this.ui.toast(store ? `${BUILDS[b.t].name}升級完成` : '已升級為石造', 'good');
+        }
+        this.drawBuild(b); sfx.build();
+      }
+    } else {
+      const { x, z, dir } = this.buildSpot(t), err = this.placeError(t, x, z, dir);
+      if (err) return fail(err);
+      const b = R.placeBuild(this.s, t, x, z, dir, this.buildRot);
+      if (typeof b === 'string') return fail(b === '材料不足' ? this.lacking(BUILDS[t].cost) : b);
+      this.drawBuild(b); sfx.build(); this.xp(4); this.ui.dirty();
+    }
+    this.rebuild(); this.goals(); this.ui.save();
+  }
+  jobChanged(b: Building) { this.drawBuild(b); this.goals(); this.ui.save(); }
+
+  // ---------- 主迴圈 ----------
+  update(dt: number) {
+    if (this.paused) return; // 暫停時保留最後一格畫面，不耗效能
+    const p = this.p, min = dt * R.MINUTES_PER_SEC;
+    this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
+    this.needT += min;
+    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.syncVisitors(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
+
+    let mx = 0, mz = 0;
+    const k = this.keys;
+    if (k.has('KeyA') || k.has('ArrowLeft')) mx--; if (k.has('KeyD') || k.has('ArrowRight')) mx++;
+    if (k.has('KeyW') || k.has('ArrowUp')) mz--; if (k.has('KeyS') || k.has('ArrowDown')) mz++;
+    // 手動操作優先：移動、攻擊、互動或建造都會關閉自動採集
+    if (this.auto.on) {
+      if (mx || mz || k.has('Mouse') || k.has('Space') || k.has('KeyE') || this.buildTool) this.auto.stop('自動採集已關閉');
+      else [mx, mz] = this.auto.step(dt);
+    }
+    let speed = 0;
+    if (mx || mz) {
+      speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift'));
+      const l = Math.hypot(mx, mz);
+      const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
+      const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
+      p.x = Math.max(-lim, Math.min(lim, q.x)); p.z = Math.max(-lim, Math.min(lim, q.z));
+      if (this.aimT <= 0 && this.cd < 0.3) this.face = Math.atan2(mx, mz);
+    }
+    const edge = Math.max(Math.abs(p.x), Math.abs(p.z)) > this.def.half - 1.6;
+    if (edge && !this.edgeLock && this.s.horde.wave) { this.edgeLock = true; this.ui.toast('屍潮包圍了避難所，無法離開', 'bad'); }
+    else if (edge && !this.edgeLock && this.siege) { this.edgeLock = true; this.ui.toast('防衛戰進行中，不能離開村莊', 'bad'); }
+    else if (edge && !this.edgeLock) { this.edgeLock = true; this.keys.clear(); this.ui.openMap(true); }
+    else if (!edge) this.edgeLock = false;
+
+    this.target = this.buildTool ? null : this.findTarget();
+    this.updateFish(dt, !!speed);
+    const e = k.has('KeyE');
+    if (!e || k.hit('KeyE')) this.eLatch = false;
+    if (e && !this.buildTool) this.interact();
+    if (this.gatherCd <= 0) this.actor.hold(this.handItem?.id ?? '');
+    const off = offhand(this.s.equip);
+    this.actor.holdLeft(off?.id ?? '');
+    this.view.lantern = !!off && !!item(off.id).light;
+    if (this.view.lantern && (this.view.dark || R.isNight(this.s.time)) && (this.burnT += min) > 6) {
+      this.burnT = 0; this.ui.dirty();
+      if (wear(this.s.equip, LEFT)) this.ui.toast('火把燒完了', 'bad');
+    }
+    if (!this.buildTool) { if (k.has('Mouse')) this.attack(); else if (k.has('Space')) this.attack(true); }
+    k.settle();
+    this.swingDoors(dt);
+
+    this.updateCraft(dt);
+    if (this.panel && !this.panel.pet && Math.hypot(this.panel.x - p.x, this.panel.z - p.z) > 4) this.ui.closePanel();
+    if (p.zone === 'home') {
+      this.nightLife(dt);
+      for (const b of this.s.builds) if (b.job) { const was = b.job.out + (b.full ?? 0) * 100; R.advanceJob(b, this.s.time); if (b.job.out + (b.full ?? 0) * 100 !== was) { if (b.t === 'garden') this.drawBuild(b); if (this.panel?.build === b) this.ui.dirty(); } }
+    }
+    if (p.zone === 'home') {
+      if ((this.robotT -= dt) <= 0) { this.robotT = 0.5; for (const g of runRobots(this.s)) { this.drawBuild(g); this.ui.dirty(); } }
+      this.drones.update(this.s, dt);
+      this.defense.update(this, dt);
+    } else if ((this.lampT -= dt) <= 0) { this.lampT = 0.5; this.updateLamps(); }
+    this.siege?.update(dt);
+    if (this.nav && (this.navT -= dt) <= 0) { this.navT = 0.3; this.nav.update(p.x, p.z); }
+    for (const en of [...this.enemies]) { this.updateEnemy(en, dt); if (this.paused) return; }
+    this.updateShots(dt);
+    if (this.paused) return;
+    this.pet?.update(dt);
+    this.visitor?.actor.update(dt, 0);
+    for (const n of this.npcs) { n.actor.update(dt, 0); n.mark.position.y = MARK_Y + Math.sin(performance.now() / 300) * 0.08; }
+
+    this.actor.root.position.set(p.x, 0, p.z);
+    let turn = (this.face - this.actor.root.rotation.y) % (Math.PI * 2);
+    if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2;
+    this.actor.root.rotation.y += turn * Math.min(1, dt * 16);
+    this.actor.update(dt, speed, { sneak: this.sneak, aim: this.aimT > 0 });
+    this.view.torch.position.set(p.x, 2.6, p.z + 0.5);
+    this.updateGhost();
+    this.view.follow(p.x, p.z, dt);
+    this.view.setTime(this.s.time);
+    this.view.render();
+    if ((this.saveT += dt) > 30) { this.saveT = 0; this.ui.save(); }
+  }
+  private updateShots(dt: number) {
+    for (const b of [...this.shots]) {
+      const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
+      let end = (b.life -= dt) <= 0;
+      // 以線段判定，避免高速子彈穿過目標
+      const near = (x: number, z: number, r: number) => {
+        const dx = nx - b.x, dz = nz - b.z, t = Math.max(0, Math.min(1, ((x - b.x) * dx + (z - b.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(b.x + dx * t - x, b.z + dz * t - z) < r ? t : -1;
+      };
+      if (blocked(this.cs, b.x, b.z, nx, nz, false)) end = true;
+      else if (b.mine) {
+        const hit = this.enemies.map((e) => ({ e, t: near(e.x, e.z, 0.6 * ENEMIES[e.t].scale) })).filter((h) => h.t >= 0).sort((a, c) => a.t - c.t)[0];
+        if (hit) { this.damage(hit.e, b.dmg, b.sneak); end = true; }
+      } else if (near(this.p.x, this.p.z, 0.5) >= 0) { this.hurt(b.dmg); end = true; if (this.paused) return; }
+      b.x = nx; b.z = nz; b.mesh.position.set(nx, 1.1, nz);
+      if (end) { b.mesh.removeFromParent(); this.shots.splice(this.shots.indexOf(b), 1); }
+    }
+  }
+}
+export const costText = (c: Partial<Record<string, number>>) => Object.entries(c).map(([id, n]) => `${item(id).name}×${n}`).join('、');

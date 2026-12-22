@@ -1,0 +1,202 @@
+import { addStack, BASE_SLOTS, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
+import type { Slot } from './inventory.ts';
+import { stores } from './stock.ts';
+import { EQUIP_ORDER, item, RIGHT } from './items.ts';
+import { BUILDS, recipeById } from './recipes.ts';
+import type { BuildType } from './recipes.ts';
+import { ZONES } from './zones.ts';
+import type { ZoneId } from './zones.ts';
+import type { Horde, Pet } from './events.ts';
+import type { Quests } from './quests.ts';
+import type { Worker } from './crew.ts';
+import type { TdRecord } from './td.ts';
+import { newVillage, STORY } from './village.ts';
+import type { Village } from './village.ts';
+import { isSkill, SKILLS } from './skills.ts';
+
+export const SAVE_VERSION = 1;
+export const SAVE_SLOTS = 3;
+
+export interface Building {
+  id: number; t: BuildType; x: number; z: number;
+  /** 牆與門所在的格邊：0 = 北側、1 = 西側 */
+  dir: 0 | 1;
+  tier: 0 | 1; hp: number; open?: boolean;
+  /** 家具朝向，單位為 90 度 */
+  rot?: number;
+  box?: Slot[];
+  /** 儲物箱已升級的次數 */
+  lv?: number;
+  job?: { r: string; left: number; start: number; out: number };
+  /** 集雨器裡已裝滿的水瓶；等待裝水的空瓶記在 job.left，桶裡的水記在 job.out */
+  full?: number;
+  /** 農作機器人上次執行的遊戲時間 */
+  last?: number;
+}
+export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]> }
+export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean }
+export interface SaveData {
+  version: number;
+  /** 遊戲開始後經過的遊戲分鐘 */
+  time: number;
+  nextId: number;
+  player: { zone: ZoneId; x: number; z: number; hp: number; food: number; water: number; xp: number; level: number };
+  inv: Slot[]; equip: Slot[];
+  builds: Building[];
+  zones: Partial<Record<ZoneId, ZoneState>>;
+  bags: Bag[];
+  goal: number;
+  skills: Record<string, number>;
+  /** 已閱讀的技能書，每本 1 技能點 */
+  books: number;
+  pet?: Pet;
+  /** 已餵食流浪狗的次數 */
+  tame: number;
+  horde: Horde;
+  quests: Quests;
+  /** 住在避難所的倖存者 */
+  crew: Worker[];
+  /** 防衛戰的最高分與領獎日 */
+  td: TdRecord;
+  /** 河谷村的聲望、任務與今日交易 */
+  village: Village;
+  trade: { day: number; used: number[]; total: number };
+  stats: { kills: number; deaths: number; crafted: Record<string, number>; built: Record<string, number>; visited: Record<string, number> };
+}
+
+export function newSave(): SaveData {
+  const inv: Slot[] = Array(BASE_SLOTS).fill(null);
+  inv[0] = newStack('water', 2); inv[1] = newStack('canned', 2); inv[2] = newStack('bandage', 2);
+  return {
+    version: SAVE_VERSION, time: 8 * 60, nextId: 1,
+    player: { zone: 'home', x: 0, z: 3, hp: 100, food: 85, water: 80, xp: 0, level: 1 },
+    inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0,
+    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), trade: { day: 0, used: [], total: 0 },
+    stats: { kills: 0, deaths: 0, crafted: {}, built: {}, visited: { home: 1 } },
+  };
+}
+
+/** 補上舊存檔缺少的欄位；進行中的玩家至少有兩天準備第一次屍潮 */
+/** v0.9.2 以前機器人有 12 格；驗證時仍接受，讀取時再縮小 */
+const OLD_ROBOT = 12;
+export function upgradeSave(d: SaveData): SaveData {
+  const base = newSave();
+  if (d.equip.length < EQUIP_ORDER.length) {
+    while (d.equip.length < EQUIP_ORDER.length) d.equip.push(null);
+    // 舊版武器直接從快捷欄使用，改為拿到右手
+    const bar = d.inv.slice(0, HOTBAR);
+    let i = bar.findIndex((x) => x && item(x.id).cat === '武器');
+    if (i < 0) i = bar.findIndex((x) => x && item(x.id).weapon);
+    if (i >= 0) { d.equip[RIGHT] = d.inv[i]; d.inv[i] = null; }
+  }
+  d.skills ??= {};
+  d.books ??= 0;
+  d.tame ??= 0;
+  d.trade ??= base.trade;
+  d.quests ??= base.quests;
+  d.crew ??= [];
+  d.td ??= base.td;
+  d.village ??= base.village;
+  for (const b of d.builds) {
+    const cap = BUILDS.robot.slots!;
+    if (b.t !== 'robot' || !b.box || b.box.length <= cap) continue;
+    // 種子優先留在機器人身上，其餘放進儲物箱，再放不下就放在旁邊地上，不會遺失
+    const all = b.box.filter((x) => x !== null).sort((x, y) => Number(y.id === 'seeds') - Number(x.id === 'seeds')), keep: Slot[] = Array(cap).fill(null), out: Slot[] = [];
+    for (const st of all) {
+      let n = addStack(keep, st);
+      for (const x of stores(d)) { if (!n) break; n = addStack(x.slots, { ...st, n }, x.mul); }
+      if (n) out.push({ ...st, n });
+    }
+    b.box = keep;
+    if (out.length) d.bags.push({ id: d.nextId++, zone: 'home', x: b.x * 2 + 1, z: b.z * 2 + 2.6, items: out, corpse: false });
+  }
+  d.horde ??= { ...base.horde, next: Math.max(base.horde.next, Math.floor(d.time / 1440) + 3) };
+  return d;
+}
+
+const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const num = (x: unknown, lo = -Infinity, hi = Infinity) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
+const slots = (x: unknown, max: number, mul = 1) => Array.isArray(x) && x.length <= max && x.every((s) => validSlot(s, mul));
+const counts = (x: unknown) => obj(x) && Object.values(x).every((n) => num(n, 0));
+const strings = (x: unknown) => Array.isArray(x) && x.length < 2000 && x.every((s) => typeof s === 'string');
+const zone = (x: unknown) => typeof x === 'string' && Object.hasOwn(ZONES, x);
+
+/** 驗證存檔結構；合法回傳 null，否則回傳錯誤位置 */
+export function validateSave(d: unknown): string | null {
+  if (!obj(d)) return '存檔不是物件';
+  if (d.version !== SAVE_VERSION) return `不支援的存檔版本 ${String(d.version)}`;
+  if (!num(d.time, 0) || !num(d.nextId, 1) || !num(d.goal, 0)) return '時間或流水號錯誤';
+  const p = d.player;
+  if (!obj(p) || !zone(p.zone) || !num(p.x, -100, 100) || !num(p.z, -100, 100) || !num(p.hp, 0, 1000)
+    || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999)) return 'player 錯誤';
+  // 4 格為舊版存檔
+  if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
+  if (!slots(d.inv, 40) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';
+  if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
+  for (const b of d.builds) {
+    if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
+      || (b.dir !== 0 && b.dir !== 1) || (b.tier !== 0 && b.tier !== 1) || !num(b.hp, 0)) return 'builds 內容錯誤';
+    if (b.rot !== undefined && !(Number.isInteger(b.rot) && num(b.rot, 0, 3))) return '家具朝向錯誤';
+    const def = BUILDS[b.t as BuildType];
+    if (b.lv !== undefined && !(Number.isInteger(b.lv) && num(b.lv, 0, def.storage?.length ?? 0))) return '儲物箱等級錯誤';
+    const up = b.lv ? def.storage![(b.lv as number) - 1] : undefined;
+    if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, up?.mul)) return '儲物箱內容錯誤';
+    if (b.full !== undefined && !(b.t === 'rain' && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
+    if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
+    if (b.job !== undefined) {
+      const j = b.job;
+      if (!obj(j) || typeof j.r !== 'string' || !(recipeById.has(j.r) || j.r === 'rain') || !num(j.left, 0) || !num(j.start, 0) || !num(j.out, 0)) return '設施工作錯誤';
+    }
+  }
+  if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
+  for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200)) return 'bags 內容錯誤';
+  if (!obj(d.zones)) return 'zones 錯誤';
+  for (const [k, z] of Object.entries(d.zones)) {
+    if (!zone(k) || !obj(z) || !num(z.seed) || !num(z.resetAt) || !strings(z.gone) || !strings(z.killed)
+      || !obj(z.loot) || !Object.values(z.loot).every((s) => slots(s, 40))) return 'zones 內容錯誤';
+  }
+  // 以下為後來新增的欄位，舊存檔可以沒有
+  if (d.books !== undefined && !(Number.isInteger(d.books) && num(d.books, 0, 9999))) return 'books 錯誤';
+  if (d.skills !== undefined) {
+    if (!obj(d.skills)) return 'skills 錯誤';
+    let used = 0;
+    for (const [k, n] of Object.entries(d.skills)) {
+      if (!isSkill(k) || !Number.isInteger(n) || !num(n, 0, SKILLS[k].max)) return '技能等級錯誤';
+      used += n as number;
+    }
+    if (used > (p.level as number) - 1 + ((d.books as number | undefined) ?? 0)) return '技能點數錯誤';
+  }
+  if (d.tame !== undefined && !num(d.tame, 0)) return 'tame 錯誤';
+  if (d.pet !== undefined) {
+    const t = d.pet;
+    if (!obj(t) || !num(t.hp, 0, 1000) || !num(t.food, 0, 100) || !num(t.level, 1, 99) || !num(t.xp, 0) || !num(t.downUntil, 0)
+      || (t.mode !== 'follow' && t.mode !== 'home') || !slots(t.pack, 12)) return 'pet 錯誤';
+  }
+  if (d.horde !== undefined) {
+    const h = d.horde;
+    if (!obj(h) || !num(h.next, 0) || !num(h.n, 0) || !num(h.wave, 0, 10) || !num(h.left, 0, 100) || !num(h.side, 0, 3)) return 'horde 錯誤';
+  }
+  if (d.trade !== undefined) {
+    const t = d.trade;
+    if (!obj(t) || !num(t.day, 0) || !num(t.total, 0) || !Array.isArray(t.used) || t.used.length > 20 || !t.used.every((n) => num(n, 0))) return 'trade 錯誤';
+  }
+  if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
+  if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
+    && ['guard', 'gather', 'cook', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0)))) return 'crew 錯誤';
+  if (d.quests !== undefined) {
+    const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
+    if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
+      || !q.list.every((x) => obj(x) && whole(x.day, 1, 1e7) && whole(x.lv, 1, 999) && whole(x.i, 0, 2) && whole(x.prog, 0, 1000) && typeof x.on === 'boolean' && typeof x.done === 'boolean')) return 'quests 錯誤';
+  }
+  if (d.village !== undefined) {
+    const v = d.village, int = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
+    if (!obj(v) || !int(v.rep, 0, 1e7) || !int(v.day, 0, 1e7) || !obj(v.used) || Object.keys(v.used).length > 60 || !Object.values(v.used).every((n) => int(n, 0, 99))
+      || !int(v.story, 0, STORY.length) || typeof v.on !== 'boolean' || !int(v.prog, 0, 1000)
+      || (v.best !== undefined && !(Array.isArray(v.best) && v.best.length === 3 && v.best.every((n) => int(n, 0, 4))))
+      || (v.tip !== undefined && !(obj(v.tip) && zone(v.tip.z) && int(v.tip.id, 0, 1e9) && typeof v.tip.open === 'boolean'))
+      || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
+  }
+  const s = d.stats;
+  if (!obj(s) || !num(s.kills, 0) || !num(s.deaths, 0) || !counts(s.crafted) || !counts(s.built) || !counts(s.visited)) return 'stats 錯誤';
+  return null;
+}

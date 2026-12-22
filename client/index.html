@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>末日黎明</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191714'/><path d='M4 22h24M8 22a8 8 0 0 1 16 0' stroke='%23e08a3c' stroke-width='3' fill='none'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <section id="vitals"></section>
+  <section id="clock"></section>
+  <section id="side"><canvas id="mini" width="150" height="150"></canvas><div id="goal"></div><div id="sync"></div></section>
+  <div id="prompt"></div>
+  <div id="buildbar" hidden></div>
+  <button id="autobtn"></button>
+  <button id="skillbtn"></button>
+  <button id="buildbtn">🔨 建造與家具（B）</button>
+  <div id="hotbar"></div>
+  <div id="keys">WASD／方向鍵 移動 · 左鍵／空白鍵 攻擊 · E 互動 · Q 自動採集 · C 潛行 · Tab 背包 · K 技能 · F 寵物 · B 建造 · M 地圖 · Esc 選單</div>
+</div>
+<div id="floats"></div>
+<div id="vignette"></div>
+<div id="window" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+// 物品定義：前後端共用，存檔驗證也以此為準
+export type EquipSlot = 'head' | 'body' | 'feet' | 'bag' | 'hands' | 'right' | 'left';
+/** 存檔以此順序儲存，只能在尾端新增 */
+export const EQUIP_ORDER: EquipSlot[] = ['head', 'body', 'feet', 'bag', 'hands', 'right', 'left'];
+export const HANDS = 4, RIGHT = 5, LEFT = 6;
+
+export interface ItemDef {
+  name: string;
+  icon: string;
+  stack: number;
+  cat: '材料' | '食物' | '醫療' | '武器' | '彈藥' | '工具' | '防具' | '書籍' | '貨幣';
+  desc?: string;
+  /** 耐久度；有耐久的物品不可堆疊 */
+  dur?: number;
+  /** 雙手武器：拿著時左手裝備不生效 */
+  twoHanded?: boolean;
+  /** 盾牌完全擋下攻擊的機率 */
+  block?: number;
+  /** 手套加快攻擊與採集的比例 */
+  grip?: number;
+  /** 可照明 */
+  light?: boolean;
+  weapon?: { dmg: number; range: number; cd: number; ammo?: string; pellets?: number; noise?: number; /** 彈道隨機偏移（弧度） */ spread?: number };
+  tool?: { kind: 'axe' | 'pick'; power: number };
+  equip?: EquipSlot;
+  armor?: number;
+  slots?: number;
+  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number };
+}
+
+/** 槍械沒有合適的 emoji，以 SVG 繪製；內容為程式常數，可安全放入 innerHTML */
+const gun = (body: string) => `<svg class="gun" viewBox="0 0 32 24" aria-hidden="true">${body}</svg>`;
+const S = '#b9c0c6', D = '#7d868d', W = '#a9743f';
+const ICON = {
+  pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
+  torch: gun(`<path d="M14 12h4l-1 11h-2z" fill="${W}"/><path d="M16 0c5 5 5 8 3 12h-6c-3-4 1-6 3-12z" fill="#ff9a2e"/><path d="M16 5c2 3 2 5 1 7h-2c-2-2 0-4 1-7z" fill="#ffe07a"/>`),
+  rod: gun(`<path d="M3 22L25 3" stroke="${W}" stroke-width="2"/><path d="M25 3v13" stroke="#dfe6ea" stroke-width=".7"/><circle cx="25" cy="17" r="2" fill="#d8493c"/><rect x="6" y="15" width="4" height="4" rx="2" fill="${D}"/>`),
+  silencer: gun(`<rect x="4" y="9" width="20" height="6" rx="2" fill="#4a5157"/><rect x="24" y="11" width="4" height="2" fill="${S}"/><path d="M8 9v6M12 9v6M16 9v6M20 9v6" stroke="#2c3135"/>`),
+  mag: gun(`<path d="M12 3h8l2 18h-8z" fill="${D}"/><path d="M13 3h6V1h-6z" fill="#d8a93a"/><path d="M13 8h7M13.500 12h7M14 16h7" stroke="#4a5157"/>`),
+  pistol: gun(`<path d="M4 6h23v6H14l-1 3h-3l-1 6H4l1-9H4z" fill="${S}"/><rect x="4" y="6" width="23" height="2" fill="${D}"/>`),
+  smg: gun(`<path d="M7 7h16v5H7z" fill="${S}"/><rect x="23" y="8" width="7" height="2" fill="${D}"/><path d="M15 12h4l1 9h-4z" fill="${D}"/><path d="M9 12h4l-2 7H8z" fill="${S}"/><path d="M1 8h6v2H3v5H1z" fill="${D}"/>`),
+  shotgun: gun(`<rect x="11" y="8" width="20" height="2.4" fill="${S}"/><rect x="11" y="10.8" width="16" height="2" fill="${D}"/><rect x="18" y="10.6" width="7" height="3.4" rx="1" fill="${W}"/><path d="M12 8v5l-4 1-7 5v-6l6-5z" fill="${W}"/>`),
+  rifle: gun(`<rect x="13" y="10" width="18" height="2" fill="${S}"/><path d="M14 9.500h7v4h-7l-5 1-8 4v-5l7-4z" fill="${W}"/><rect x="11" y="5" width="9" height="3" rx="1.2" fill="${D}"/><rect x="14" y="8" width="2" height="2" fill="${D}"/>`),
+};
+
+export const ITEMS = {
+  // 材料
+  wood: { name: '原木', icon: '🪵', stack: 20, cat: '材料' },
+  stone: { name: '石塊', icon: '🪨', stack: 20, cat: '材料' },
+  fiber: { name: '植物纖維', icon: '🌾', stack: 20, cat: '材料' },
+  rope: { name: '繩索', icon: '🪢', stack: 20, cat: '材料' },
+  cloth: { name: '布料', icon: '🧵', stack: 20, cat: '材料' },
+  plank: { name: '木板', icon: '🟫', stack: 20, cat: '材料' },
+  brick: { name: '石磚', icon: '🧱', stack: 20, cat: '材料' },
+  iron_ore: { name: '鐵礦石', icon: '🟠', stack: 20, cat: '材料' },
+  iron_bar: { name: '鐵錠', icon: '⬜', stack: 20, cat: '材料' },
+  charcoal: { name: '木炭', icon: '⚫', stack: 20, cat: '材料' },
+  nails: { name: '釘子', icon: '📌', stack: 50, cat: '材料' },
+  hide: { name: '生皮', icon: '🟤', stack: 20, cat: '材料' },
+  leather: { name: '皮革', icon: '👝', stack: 20, cat: '材料' },
+  scrap: { name: '廢金屬', icon: '⚙️', stack: 20, cat: '材料', desc: '可在熔爐中重新熔煉。' },
+  parts: { name: '機械零件', icon: '🔩', stack: 20, cat: '材料', desc: '製作槍械的關鍵材料，加油站較常見。' },
+  tape: { name: '膠帶', icon: '📼', stack: 20, cat: '材料' },
+  gunpowder: { name: '火藥', icon: '🧨', stack: 20, cat: '材料' },
+  seeds: { name: '種子', icon: '🌱', stack: 20, cat: '材料', desc: '在菜圃種植胡蘿蔔。' },
+  empty_bottle: { name: '空瓶', icon: '🍾', stack: 10, cat: '材料', desc: '可在水塘或集雨器裝水。' },
+  alcohol: { name: '消毒酒精', icon: '🧴', stack: 10, cat: '材料', desc: '在工作台製作急救包的材料。' },
+  // 食物
+  mushroom: { name: '發光蘑菇', icon: '🍄', stack: 20, cat: '食物', desc: '只長在洞穴裡。', use: { food: 12, water: 6, hp: 4 } },
+  berries: { name: '莓果', icon: '🫐', stack: 20, cat: '食物', use: { food: 6, water: 4 } },
+  carrot: { name: '胡蘿蔔', icon: '🥕', stack: 20, cat: '食物', use: { food: 14, water: 4, hp: 2 } },
+  raw_meat: { name: '生肉', icon: '🥩', stack: 10, cat: '食物', desc: '生吃傷身，請先用營火烤熟。', use: { food: 10, hp: -8 } },
+  cooked_meat: { name: '烤肉', icon: '🍖', stack: 10, cat: '食物', use: { food: 38, hp: 8 } },
+  canned: { name: '豆子罐頭', icon: '🥫', stack: 10, cat: '食物', use: { food: 30, hp: 3 } },
+  water: { name: '乾淨的水', icon: '💧', stack: 10, cat: '食物', use: { water: 40, returns: 'empty_bottle' } },
+  dirty_water: { name: '髒水', icon: '🟢', stack: 10, cat: '食物', desc: '煮沸後才安全。', use: { water: 20, hp: -10, returns: 'empty_bottle' } },
+  soda: { name: '汽水', icon: '🥤', stack: 10, cat: '食物', use: { food: 8, water: 25 } },
+  stew: { name: '燉肉', icon: '🍲', stack: 10, cat: '食物', desc: '廚房料理，一份就能吃飽。', use: { food: 65, water: 25, hp: 20, returns: 'empty_bottle' } },
+  veggie_soup: { name: '蔬菜湯', icon: '🥣', stack: 10, cat: '食物', use: { food: 40, water: 35, hp: 8, returns: 'empty_bottle' } },
+  jerky: { name: '肉乾', icon: '🥓', stack: 20, cat: '食物', desc: '可大量堆疊，適合遠行。', use: { food: 28, hp: 4 } },
+  raw_fish: { name: '生魚', icon: '🐟', stack: 10, cat: '食物', desc: '在水塘釣到的，先烤熟再吃。', use: { food: 8, hp: -6 } },
+  cooked_fish: { name: '烤魚', icon: '🍢', stack: 10, cat: '食物', use: { food: 32, water: 5, hp: 8 } },
+  // 醫療
+  bandage: { name: '繃帶', icon: '🩹', stack: 10, cat: '醫療', use: { hp: 25 } },
+  medkit: { name: '急救包', icon: '⛑️', stack: 5, cat: '醫療', use: { hp: 70 } },
+  painkiller: { name: '止痛藥', icon: '💊', stack: 10, cat: '醫療', use: { hp: 40 } },
+  adrenaline: { name: '強心針', icon: '💉', stack: 5, cat: '醫療', desc: '危急時的救命藥。', use: { hp: 130, food: 5, water: 5 } },
+  // 貨幣與書籍
+  token: { name: '代幣', icon: '🪙', stack: 99, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
+  skill_book: { name: '技能書', icon: '📘', stack: 5, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
+  // 武器
+  spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },
+  nail_bat: { name: '釘棒', icon: '🏏', stack: 1, cat: '武器', dur: 70, weapon: { dmg: 22, range: 2.1, cd: 0.7 } },
+  machete: { name: '開山刀', icon: '🔪', stack: 1, cat: '武器', dur: 110, weapon: { dmg: 30, range: 2.1, cd: 0.55 } },
+  bow: { name: '獵弓', twoHanded: true, icon: '🏹', stack: 1, cat: '武器', dur: 80, desc: '安靜，適合潛行狙殺。', weapon: { dmg: 28, range: 15, cd: 0.95, ammo: 'arrow', noise: 4 } },
+  pistol: { name: '手槍', icon: ICON.pistol, stack: 1, cat: '武器', dur: 120, desc: '槍聲會引來附近的喪屍。', weapon: { dmg: 34, range: 16, cd: 0.38, ammo: 'ammo_9mm', noise: 18 } },
+  shotgun: { name: '霰彈槍', twoHanded: true, icon: ICON.shotgun, stack: 1, cat: '武器', dur: 80, desc: '近距離威力驚人，槍聲極大。', weapon: { dmg: 19, range: 10, cd: 1.05, ammo: 'shell', pellets: 6, noise: 25 } },
+  pipe_pistol: { name: '土製手槍', icon: ICON.pipe, stack: 1, cat: '武器', dur: 45, desc: '用廢料拼成，容易損壞，但很早就能做。', weapon: { dmg: 24, range: 11, cd: 0.8, ammo: 'scrap_shot', noise: 16, spread: 0.05 } },
+  smg: { name: '衝鋒槍', twoHanded: true, icon: ICON.smg, stack: 1, cat: '武器', dur: 260, desc: '按住連射，適合對付屍潮，但很耗子彈。', weapon: { dmg: 17, range: 13, cd: 0.12, ammo: 'ammo_9mm', noise: 20, spread: 0.12 } },
+  rifle: { name: '步槍', twoHanded: true, icon: ICON.rifle, stack: 1, cat: '武器', dur: 90, desc: '射程最遠、單發傷害最高。', weapon: { dmg: 90, range: 20, cd: 1.15, ammo: 'ammo_rifle', noise: 28 } },
+  // 彈藥
+  scrap_shot: { name: '鐵屑彈', icon: '🔹', stack: 50, cat: '彈藥' },
+  ammo_rifle: { name: '步槍彈', icon: '🔶', stack: 30, cat: '彈藥' },
+  arrow: { name: '箭矢', icon: '➶', stack: 30, cat: '彈藥' },
+  ammo_9mm: { name: '9mm 子彈', icon: '🔸', stack: 50, cat: '彈藥' },
+  shell: { name: '霰彈', icon: '🟥', stack: 30, cat: '彈藥' },
+  // 工具（也能勉強當武器）
+  hatchet: { name: '石斧', icon: '🪓', stack: 1, cat: '工具', dur: 50, tool: { kind: 'axe', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.75 } },
+  pickaxe: { name: '石鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 50, tool: { kind: 'pick', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.85 } },
+  iron_hatchet: { name: '鐵斧', icon: '🪓', stack: 1, cat: '工具', dur: 140, tool: { kind: 'axe', power: 2 }, weapon: { dmg: 15, range: 1.9, cd: 0.7 } },
+  iron_pickaxe: { name: '鐵鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 140, tool: { kind: 'pick', power: 2 }, weapon: { dmg: 15, range: 1.9, cd: 0.8 } },
+  farm_robot: { name: '農作機器人', icon: '🤖', stack: 1, cat: '工具', desc: '在避難所按 B，從「設施」放置。會自動照顧附近的菜圃。' },
+  fishing_rod: { name: '釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 40, equip: 'right', desc: '拿在右手，到松樹林水塘按 E 拋竿，浮標下沉時再按 E 收竿。' },
+  scope: { name: '瞄準鏡', icon: '🔭', stack: 5, cat: '工具', desc: '武器配件：射程 +25%、傷害 +10%、散射減半。可裝在弓與槍械。' },
+  silencer: { name: '消音器', icon: ICON.silencer, stack: 5, cat: '工具', desc: '武器配件：槍聲傳播距離 −65%。可裝在槍械。' },
+  ext_mag: { name: '擴充彈匣', icon: ICON.mag, stack: 5, cat: '工具', desc: '武器配件：射擊間隔 −20%。可裝在槍械。' },
+  whetstone: { name: '磨刀石', icon: '🪨', stack: 5, cat: '工具', desc: '武器配件：近戰傷害 +25%。' },
+  repair_kit: { name: '維修包', icon: '🧰', stack: 5, cat: '工具', desc: '選取受損裝備後可修復 60% 耐久。' },
+  torch: { name: '火把', icon: ICON.torch, stack: 1, cat: '工具', dur: 100, equip: 'left', light: true, desc: '拿在左手，大幅擴大夜晚與洞穴的照明範圍，會慢慢燒完。' },
+  // 盾牌與手套
+  wood_shield: { name: '木盾', icon: '🛡️', stack: 1, cat: '防具', dur: 40, equip: 'left', block: 0.25 },
+  iron_shield: { name: '鐵盾', icon: '🛡️', stack: 1, cat: '防具', dur: 110, equip: 'left', block: 0.4 },
+  cloth_gloves: { name: '布手套', icon: '🧤', stack: 1, cat: '防具', dur: 60, equip: 'hands', armor: 1, grip: 0.05 },
+  leather_gloves: { name: '皮手套', icon: '🧤', stack: 1, cat: '防具', dur: 120, equip: 'hands', armor: 3, grip: 0.1 },
+  combat_gloves: { name: '戰鬥手套', icon: '🧤', stack: 1, cat: '防具', dur: 200, equip: 'hands', armor: 6, grip: 0.15 },
+  // 防具
+  cloth_cap: { name: '布帽', icon: '🧢', stack: 1, cat: '防具', dur: 60, equip: 'head', armor: 4 },
+  helmet: { name: '鋼盔', icon: '🪖', stack: 1, cat: '防具', dur: 150, equip: 'head', armor: 12 },
+  cloth_shirt: { name: '粗布衣', icon: '👕', stack: 1, cat: '防具', dur: 70, equip: 'body', armor: 7 },
+  leather_vest: { name: '皮背心', icon: '🧥', stack: 1, cat: '防具', dur: 120, equip: 'body', armor: 15 },
+  plate_vest: { name: '鐵片護甲', icon: '🦺', stack: 1, cat: '防具', dur: 200, equip: 'body', armor: 25 },
+  sandals: { name: '草鞋', icon: '👡', stack: 1, cat: '防具', dur: 60, equip: 'feet', armor: 2 },
+  boots: { name: '皮靴', icon: '🥾', stack: 1, cat: '防具', dur: 140, equip: 'feet', armor: 7 },
+  small_bag: { name: '小背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 5, desc: '增加 5 格。' },
+  large_bag: { name: '登山背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
+} satisfies Record<string, ItemDef>;
+
+export type ItemId = keyof typeof ITEMS;
+export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id);
+export const item = (id: string): ItemDef => {
+  if (!isItem(id)) throw new Error(`未知物品：${id}`);
+  return ITEMS[id];
+};

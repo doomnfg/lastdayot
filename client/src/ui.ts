@@ -1,0 +1,600 @@
+import { capacity, count, HOTBAR, moveSlot, offhand, quickMove, slotOf, sortSlots } from '../../shared/inventory.ts';
+import type { Ref, Slot } from '../../shared/inventory.ts';
+import * as EV from '../../shared/events.ts';
+import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
+import { BUILDS, RECIPES, recipeById } from '../../shared/recipes.ts';
+import type { BuildType, Cost, Recipe } from '../../shared/recipes.ts';
+import * as R from '../../shared/rules.ts';
+import { canPay, sources, stock, stores } from '../../shared/stock.ts';
+import { learn, rank, skillPoints, SKILL_IDS, SKILLS } from '../../shared/skills.ts';
+import type { SkillId } from '../../shared/skills.ts';
+import { acceptQuest, questHint, questName, questOf, questProg, questReady } from '../../shared/quests.ts';
+import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/crew.ts';
+import type { Job } from '../../shared/crew.ts';
+import { MODS, modsFor, weaponOf } from '../../shared/mods.ts';
+import type { ModId } from '../../shared/mods.ts';
+import { turretAmmo } from './crew.ts';
+import * as TD from '../../shared/td.ts';
+import type { Diff } from '../../shared/td.ts';
+import { armorVal, blockVal, gearName } from '../../shared/forge.ts';
+import { shopOpen, storyOf, storyReady, storyText } from '../../shared/village.ts';
+import { villageAct, villagePanel } from './village.ts';
+import { gardensOf } from '../../shared/robot.ts';
+import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
+import type { Prize, Spin } from '../../shared/slots.ts';
+import { ENEMIES, isAnimal, SALVAGE, ZONE_IDS, ZONES } from '../../shared/zones.ts';
+import type { ZoneId } from '../../shared/zones.ts';
+import { sfx } from './audio.ts';
+import { NPC_TAG } from './game.ts';
+import type { BuildTool, Game, Hooks, Panel } from './game.ts';
+import type { SaveStatus } from './net.ts';
+import type { Building } from '../../shared/save.ts';
+
+export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const EQUIP_NAME = { head: '頭部', body: '身體', feet: '腳部', bag: '背包', hands: '手部', right: '右手', left: '左手' };
+/** 畫面上的排列順序 */
+const EQUIP_VIEW = [0, 1, 4, 2, 3, 5, 6];
+/** 兩次點擊相隔多久內算點兩下 */
+const DOUBLE_MS = 300;
+const TABS = ['全部', '工具', '武器', '防具', '材料', '其他'] as const;
+
+/** 顯示對話框；html 只能由程式常數組成，使用者輸入請用 textContent 填入 */
+export function modal(html: string, cls = '') {
+  const m = $('modal');
+  m.className = cls;
+  m.innerHTML = html;
+  return m;
+}
+export const closeModal = () => { $('modal').innerHTML = ''; };
+
+export class UI implements Hooks {
+  g!: Game;
+  onSave: () => void = () => {};
+  open = false;
+  mapOpen = false;
+  skillsOpen = false;
+  private sel: Ref | null = null;
+  /** 等待再次確認請離的倖存者 */
+  private ask = 0;
+  private lastTap: { r: Ref; t: number } | null = null;
+  private swap: { from: Ref; to: Ref; timer: number } | null = null;
+  private drag: Ref | null = null;
+  private stale = true;
+  private tab: (typeof TABS)[number] = '全部';
+  private hudT = 0;
+  /** 店鋪面板繪製時是否營業，開關門時重畫 */
+  private shopOpen = true;
+  /** 轉動中的拉霸；end 前不揭曉，獎品在揭曉時發放 */
+  private roll: { r: Spin; end: number; tick: number } | null = null;
+  private lastSpin: Spin | null = null;
+
+  constructor() {
+    const w = $('window'), bar = $('hotbar');
+    const ref = (e: Event): Ref | null => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('.slot[data-c]');
+      return el ? { c: el.dataset.c as Ref['c'], i: Number(el.dataset.i) } : null;
+    };
+    for (const root of [w, bar]) {
+      root.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = ref(e); if (r && this.open) this.quick(r); });
+      root.addEventListener('dragstart', (e) => { this.drag = ref(e); e.dataTransfer?.setData('text/plain', 'slot'); });
+      root.addEventListener('dragover', (e) => { if (ref(e)) e.preventDefault(); });
+      root.addEventListener('drop', (e) => { e.preventDefault(); const to = ref(e); if (this.drag && to) this.move(this.drag, to); this.drag = null; });
+      root.addEventListener('dragend', () => { this.drag = null; this.stale = true; });
+    }
+    w.addEventListener('click', (e) => {
+      const r = ref(e);
+      if (r) return e.shiftKey ? this.quick(r) : this.tap(r);
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (b) this.act(b.dataset.act!, b.dataset.v ?? '');
+    });
+    bar.addEventListener('click', (e) => { const r = ref(e); if (!r) return; if (this.open) this.tap(r); else if (r.c === 'inv') this.g.pressSlot(r.i); });
+    $('buildbar').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-b]');
+      if (b) { this.g.buildTool = b.dataset.b as BuildTool; this.renderBuildbar(); }
+    });
+  }
+
+  // ---------- Hooks ----------
+  toast(msg: string, kind = 'info') {
+    const t = $('toasts');
+    if (t.lastElementChild?.textContent === msg) t.lastElementChild.remove();
+    const d = document.createElement('div');
+    d.textContent = msg; d.className = kind;
+    t.append(d);
+    while (t.children.length > 4) t.firstElementChild!.remove();
+    setTimeout(() => d.remove(), 3000);
+  }
+  float(text: string, x: number, z: number, cls: string) {
+    const [sx, sy] = this.g.view.toScreen(x, 2.1, z), d = document.createElement('span');
+    d.textContent = text; d.className = cls;
+    d.style.left = `${sx + (Math.random() - 0.5) * 40}px`; d.style.top = `${sy + (Math.random() - 0.5) * 26}px`;
+    $('floats').append(d);
+    setTimeout(() => d.remove(), 1100);
+  }
+  onTd: (d: Diff) => void = () => {};
+  dirty() { this.stale = true; }
+  save() { this.onSave(); }
+  openPanel(p: Panel) { this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
+  closePanel() {
+    this.flushSwap(); this.lastTap = null;
+    this.endSpin();
+    this.open = false; this.sel = null; this.g.panel = null; this.stale = true;
+    this.g.cleanBags();
+  }
+  toggleBag() {
+    if (this.open) return this.closePanel();
+    this.open = true; this.g.buildTool = null; this.stale = true;
+  }
+  toggleBuild() {
+    if (this.g.buildTool) this.g.buildTool = null;
+    else if (this.g.p.zone !== 'home') return this.toast('只能在避難所建造', 'bad');
+    else { if (this.open) this.closePanel(); this.g.buildTool = 'floor'; }
+    this.stale = true;
+  }
+  died() {
+    const m = modal(`<div class="card"><h2>你倒下了</h2><p>身上的物品留在原地，回到該處就能取回。你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
+    m.querySelector('button')!.onclick = () => { closeModal(); this.g.respawn(); };
+    m.querySelector('button')!.focus();
+  }
+  openMap(leaving: boolean) {
+    const g = this.g, here = g.p.zone;
+    this.mapOpen = true; g.paused = true;
+    const lines = ZONE_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
+    const spots = ZONE_IDS.map((z) => {
+      const d = ZONES[z], body = g.s.bags.some((b) => b.zone === z && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
+      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${d.name}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
+    }).join('');
+    const m = modal(`<div class="card wide"><h2>世界地圖</h2><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="stay">留在這裡</button></div></div>`);
+    let pick: ZoneId | null = null, diff: Diff | null = null;
+    const special = document.createElement('button');
+    special.className = 'special'; special.style.cssText = 'left:50%;top:87%';
+    special.innerHTML = '防衛戰<small>特殊地圖・塔防</small>';
+    m.querySelector('.map')!.append(special);
+    special.onclick = () => {
+      pick = null; diff ??= 'normal';
+      m.querySelectorAll('.map button').forEach((b) => b.classList.toggle('on', b === special));
+      const t = TD.TD_TRAVEL, sTd = g.s.td;
+      $('zinfo').innerHTML = `蓋塔守住基地，依表現評為 S 到 C 並領取獎勵，每種難度每天可領一次。路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${leaving ? '' : '（走到區域邊緣才能出發）'}<span class="diffs">${TD.DIFF_IDS.map((d) => { const best = sTd.best[d]; return `<button data-d="${d}" class="${d === diff ? 'on' : ''}"><b>${TD.DIFFS[d].name}</b><small>${TD.DIFFS[d].desc}</small><small>${best ? `最佳 ${best} 分（${TD.gradeOf(best)}）` : '尚未挑戰'}${TD.tdClaimed(g.s, d) ? '・今日已領獎' : ''}</small></button>`; }).join('')}</span>`;
+      m.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => { b.onclick = () => { diff = b.dataset.d as Diff; m.querySelectorAll('[data-d]').forEach((o) => o.classList.toggle('on', o === b)); }; });
+      ($('go') as HTMLButtonElement).disabled = !leaving;
+      $('go').scrollIntoView({ block: 'nearest' });
+    };
+    const show = (z: ZoneId) => {
+      const d = ZONES[z], t = d.travel, st = g.s.zones[z];
+      const lock = g.p.level < (d.lv ?? 1), refresh = z !== 'home' && z !== 'village' && st ? (st.resetAt > g.s.time + t.minutes ? `資源約 ${Math.ceil((st.resetAt - g.s.time) / 60)} 小時後重生。` : '資源已重生。') : '';
+      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${d.desc}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : '（走到區域邊緣才能出發）'}`;
+      pick = z; special.classList.remove('on');
+      ($('go') as HTMLButtonElement).disabled = !leaving || z === here || lock;
+      m.querySelectorAll('[data-z]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.z === z));
+    };
+    m.querySelectorAll<HTMLElement>('[data-z]').forEach((b) => { b.onclick = () => show(b.dataset.z as ZoneId); });
+    $('go').onclick = () => { this.closeMap(); if (pick) g.travel(pick); else if (diff) this.onTd(diff); };
+    $('stay').onclick = () => this.closeMap();
+    show(here);
+  }
+  openSkills() {
+    const g = this.g, s = g.s;
+    this.skillsOpen = true; g.paused = true;
+    const draw = () => {
+      const pts = skillPoints(s);
+      const col = (['戰鬥', '採集', '生存', '製作'] as const).map((k) => `<section><h3>${k}</h3>${SKILL_IDS.filter((i) => SKILLS[i].group === k).map((i) => {
+        const d = SKILLS[i], r = rank(s, i), full = r >= d.max;
+        return `<button class="skill ${r ? 'on' : ''}" data-s="${i}" ${full || pts < 1 ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><span class="pips">${'●'.repeat(r)}${'○'.repeat(d.max - r)}</span><small>${r ? `目前：${d.desc(r)}` : '尚未學習'}</small><small class="next">${full ? '已達最高級' : `下一級：${d.desc(r + 1)}`}</small></button>`;
+      }).join('')}</section>`).join('');
+      const m = modal(`<div class="card wide"><h2>技能</h2><p>可用技能點 <b class="pts">${pts}</b>，每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。</p><div class="skills">${col}</div><div class="row" style="margin-top:16px"><button class="main" id="skdone">完成</button><button id="skreset" ${Object.keys(s.skills).length ? '' : 'disabled'}>重新分配</button></div></div>`);
+      m.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => { b.onclick = () => { const err = learn(s, b.dataset.s as SkillId); if (err) this.toast(err, 'bad'); else sfx.level(); draw(); }; });
+      $('skdone').onclick = () => this.closeSkills();
+      $('skreset').onclick = () => { s.skills = {}; g.p.hp = Math.min(g.p.hp, R.maxHp(s)); draw(); };
+    };
+    draw();
+  }
+  closeSkills() { this.skillsOpen = false; closeModal(); this.g.paused = false; this.stale = true; this.save(); }
+  closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
+  sync(s: SaveStatus) {
+    const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['離線：進度暫存於瀏覽器', 'var(--bad)'], conflict: ['存檔衝突', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
+    $('sync').textContent = t; $('sync').style.color = c;
+  }
+
+  // ---------- 物品操作 ----------
+  private arr(c: Ref['c']) { const g = this.g; return c === 'inv' ? g.s.inv : c === 'equip' ? g.s.equip : g.panel?.slots ?? null; }
+  private after(err: string | null) {
+    if (err) { sfx.error(); this.toast(err, 'bad'); } else sfx.pick();
+    this.sel = null; this.stale = true;
+    this.g.cleanBags();
+  }
+  private mul() { return R.storageMul(this.g.panel?.build); }
+  private move(a: Ref, b: Ref) { this.after(moveSlot(this.g.s, this.g.panel?.slots ?? null, a, b, undefined, this.mul())); }
+  /** 點一下選取或移動，點兩下快速轉移；要與另一件物品交換時稍等，避免把點兩下誤當成交換 */
+  private tap(r: Ref) {
+    const l = this.lastTap, now = performance.now();
+    if (l && l.r.c === r.c && l.r.i === r.i && now - l.t < DOUBLE_MS) { this.lastTap = null; this.dropSwap(); this.sel = null; return this.quick(r); }
+    this.flushSwap();
+    const st = this.arr(r.c)?.[r.i], from = this.sel;
+    this.lastTap = st ? { r, t: now } : null; // 空格不算，移入後不會立刻又被搬走
+    if (st && from && (from.c !== r.c || from.i !== r.i)) this.swap = { from, to: r, timer: window.setTimeout(() => this.flushSwap(), DOUBLE_MS) };
+    else this.pick(r);
+  }
+  private dropSwap() { if (this.swap) clearTimeout(this.swap.timer); this.swap = null; }
+  private flushSwap() { const s = this.swap; this.dropSwap(); if (s) this.move(s.from, s.to); }
+  private pick(r: Ref) {
+    if (this.sel && (this.sel.c !== r.c || this.sel.i !== r.i)) return this.move(this.sel, r);
+    this.sel = this.sel || !this.arr(r.c)?.[r.i] ? null : r;
+    this.stale = true;
+  }
+  /** 右鍵：有容器時轉移，否則使用、裝備或卸下 */
+  private quick(r: Ref) {
+    const g = this.g, a = this.arr(r.c), st = a?.[r.i];
+    if (!a || !st) return;
+    if (g.panel?.slots && r.c !== 'equip') return this.after(quickMove(a, r.i, r.c === 'box' ? g.s.inv : g.panel.slots, r.c === 'box' ? 1 : this.mul()) ? null : '空間不足');
+    this.primary(r);
+  }
+  private primary(r: Ref) {
+    const g = this.g, st = this.arr(r.c)?.[r.i];
+    if (!st) return;
+    const d = item(st.id);
+    if (r.c === 'equip') { const i = g.s.inv.indexOf(null); return this.after(i < 0 ? '背包已滿' : moveSlot(g.s, null, r, { c: 'inv', i })); }
+    if (r.c === 'box') return this.quick(r);
+    if (d.use) { g.consume(r.i); if (!g.s.inv[r.i]) this.sel = null; return; }
+    const to = slotOf(st.id);
+    if (to) this.move(r, { c: 'equip', i: EQUIP_ORDER.indexOf(to) });
+  }
+  private act(act: string, v: string) {
+    this.flushSwap(); this.lastTap = null;
+    if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
+    const out = villageAct(this.g.s, act, v);
+    if (out) {
+      if (out.err) { sfx.error(); this.toast(out.err, 'bad'); }
+      else { if (out.big) sfx.level(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
+      this.stale = true; return;
+    }
+    const g = this.g, sel = this.sel, a = sel && this.arr(sel.c), st = sel && a?.[sel.i];
+    if (act === 'tab') this.tab = v as typeof this.tab;
+    else if (act === 'close') return this.closePanel();
+    else if (act === 'craft' || act === 'craft5' || act === 'craftmax') g.startCraft(recipeById.get(v)!, act === 'craft' ? 1 : act === 'craft5' ? 5 : R.CRAFT_MAX);
+    else if (act === 'craftstop') g.cancelCraft();
+    else if (act === 'job' || act === 'job5' || act === 'jobmax') {
+      const b = g.panel?.build, r = recipeById.get(v)!;
+      if (b) {
+        const n = act === 'job5' ? 5 : act === 'jobmax' ? Math.max(1, this.jobRoom(b, r)) : 1;
+        const err = R.startJob(g.s, b, r, n);
+        if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.craft(); g.jobChanged(b); }
+      }
+    } else if (act === 'collect') {
+      const b = g.panel?.build;
+      if (b) {
+        const out = R.collectJob(g.s, b);
+        if (typeof out === 'string') { sfx.error(); this.toast(out, 'bad'); }
+        else { sfx.pick(); this.toast(`取得 ${item(out.id).name} ×${out.n}`, 'good'); g.jobChanged(b); }
+      }
+    } else if (act === 'rainin' || act === 'rainout') {
+      const b = g.panel?.build;
+      if (b) {
+        const n = (act === 'rainin' ? R.loadRain : R.unloadRain)(g.s, b);
+        if (typeof n === 'string') { sfx.error(); this.toast(n, 'bad'); } else { sfx.pick(); this.toast(`${act === 'rainin' ? '放入' : '取回'}空瓶 ×${n}`, 'good'); g.jobChanged(b); }
+      }
+    } else if (act === 'trade') {
+      const err = EV.doTrade(g.s, Number(v));
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.craft(); this.toast('成交！', 'good'); g.goals(); this.save(); }
+    } else if (act === 'spin') {
+      if (this.roll) return;
+      const out = spin(g.s, g.panel!.slot!);
+      if (typeof out === 'string') { sfx.error(); this.toast(out, 'bad'); }
+      else { this.roll = { r: out, end: performance.now() + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100), tick: 0 }; this.lastSpin = null; }
+    } else if (act === 'salvage') {
+      if (g.panel?.box) g.dismantle(g.panel.box);
+    } else if (act === 'crewjob') {
+      const [id, job] = v.split(':'), w = g.s.crew.find((x) => x.id === Number(id));
+      if (w) { w.job = job as Job; sfx.pick(); this.save(); }
+    } else if (act === 'crewout') {
+      const id = Number(v), w = g.s.crew.find((x) => x.id === id);
+      if (this.ask !== id) this.ask = id;
+      else if (w) { this.ask = 0; g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${CREW_NAMES[w.who]}離開了避難所`); this.save(); }
+    } else if (act === 'ammoin') {
+      const box = g.panel?.slots;
+      if (box) { let any = false; g.s.inv.forEach((s, i) => { if (s?.id === 'ammo_9mm' && quickMove(g.s.inv, i, box)) any = true; }); return this.after(any ? null : '背包裡沒有 9mm 子彈'); }
+    } else if ((act === 'modon' || act === 'modoff') && st) {
+      const err = (act === 'modon' ? R.installMod : R.removeMod)(g.s, st, v as ModId);
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.build(); this.save(); }
+    } else if (act === 'qaccept') {
+      const err = acceptQuest(g.s, Number(v));
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.pick(); g.syncVisitors(); this.save(); }
+    } else if (act === 'qclaim') { g.claim(Number(v));
+    } else if (act === 'boxup') {
+      const b = g.panel?.build;
+      if (b) {
+        const err = R.upgradeStorage(g.s, b);
+        if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.build(); this.toast(`${BUILDS[b.t].name}升級完成`, 'good'); g.jobChanged(b); }
+      }
+    } else if (act === 'seedin') {
+      const box = g.panel?.slots;
+      if (box) { let any = false; g.s.inv.forEach((s, i) => { if (s?.id === 'seeds' && quickMove(g.s.inv, i, box)) any = true; }); return this.after(any ? null : '沒有可放入的種子'); }
+    } else if (act === 'petfeed') {
+      const err = EV.feedPet(g.s);
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.eat(); this.save(); }
+    } else if (act === 'petmode') {
+      const pet = g.s.pet!;
+      pet.mode = pet.mode === 'follow' ? 'home' : 'follow';
+      this.toast(pet.mode === 'home' ? `${EV.PET_NAME}會留守避難所` : `${EV.PET_NAME}會跟著你`);
+      g.syncVisitors(); this.save();
+    } else if (act === 'sort') {
+      const box = g.panel?.slots;
+      if (!box) return;
+      sortSlots(box, this.mul()); this.sel = null; sfx.pick(); this.save();
+    } else if (act === 'takeall') {
+      const box = g.panel?.slots;
+      if (box) { let ok = true; box.forEach((s, i) => { if (s && !quickMove(box, i, g.s.inv)) ok = false; }); return this.after(ok && !box.some(Boolean) ? null : '背包已滿'); }
+    } else if (act === 'stash') {
+      // 只放入箱中已有的種類，方便整理
+      const box = g.panel?.slots;
+      if (box) { const ids = new Set(box.map((s) => s?.id)); g.s.inv.forEach((s, i) => { if (s && s.d === undefined && ids.has(s.id)) quickMove(g.s.inv, i, box, this.mul()); }); return this.after(null); }
+    } else if (st && a && sel) {
+      if (act === 'use') this.primary(sel);
+      else if (act === 'split') { const i = a.indexOf(null); if (i < 0) this.toast('沒有空格', 'bad'); else return this.after(moveSlot(g.s, g.panel?.slots ?? null, sel, { c: sel.c, i }, Math.floor(st.n / 2), this.mul())); }
+      else if (act === 'drop') { a[sel.i] = null; g.dropItem(st as NonNullable<Slot>); this.sel = null; sfx.pick(); }
+      else if (act === 'repair') { const err = R.repair(g.s, a, sel.i); if (err) { sfx.error(); this.toast(err, 'bad'); } else sfx.build(); }
+    }
+    this.stale = true;
+  }
+
+  // ---------- 繪製 ----------
+  private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
+    const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
+    return `<div class="slot ${on ? 'sel' : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${s.n}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+  }
+  /** 拿雙手武器時，左手裝備變暗表示不生效 */
+  private equipSlot(i: number) {
+    const s = this.g.s.equip[i], idle = i === LEFT && s && !offhand(this.g.s.equip);
+    return this.slot(s, 'equip', i, idle ? 'idle' : '', `<span class="tag">${EQUIP_NAME[EQUIP_ORDER[i]]}</span>`);
+  }
+  private cost(c: Cost) {
+    return Object.entries(c).map(([id, n]) => { const h = stock(this.g.s, id); return `<span class="${h < n ? 'no' : ''}">${item(id).name} ${h}/${n}</span>`; }).join('・');
+  }
+  private info() {
+    const st = this.sel && this.arr(this.sel.c)?.[this.sel.i];
+    if (!st) return '<p>點選物品查看說明，再點另一格即可移動。點兩下或按右鍵可快速使用、裝備或轉移。</p>';
+    const d = item(st.id), t: string[] = [], u = d.use;
+    const wp = weaponOf(st), one = (n: number) => Math.round(n * 10) / 10;
+    if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
+    if (st.m) t.push(`配件：${st.m.map((m) => MODS[m as ModId].short).join('、')}`);
+    if (d.weapon?.ammo) t.push(`使用${item(d.weapon.ammo).name}`);
+    if (d.twoHanded) t.push('雙手武器');
+    if (d.armor) t.push(`防護 ${armorVal(st)}`);
+    if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`);
+    if (d.grip) t.push(`攻擊與採集加快 ${Math.round(d.grip * 100)}%`);
+    if (st.d !== undefined) t.push(`耐久 ${st.d}/${d.dur}`);
+    if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', u.hp], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
+    const c = this.sel!.c, verb = c === 'equip' ? '卸下' : c === 'box' ? '取出' : d.use ? '使用' : d.equip ? '裝備' : d.weapon ? '拿在右手' : '';
+    const b = (a: string, l: string) => `<button data-act="${a}">${l}</button>`;
+    const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
+    return `<b>${gearName(st)}</b><p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c === 'inv' ? b('drop', '丟棄') : ''}${mods}`;
+  }
+  /** 材料與排隊空位允許再放入幾份 */
+  private jobRoom(b: Building, r: Recipe) {
+    const free = R.jobMax(b.t) - R.jobSize(b);
+    let n = 0;
+    while (n < free && canPay(this.g.s, r.cost, n + 1)) n++;
+    return n;
+  }
+  /** needBench：配方要到工作台才能製作，僅供查看 */
+  private recipe(r: Recipe, needBench = false) {
+    const g = this.g, locked = g.p.level < r.lv, d = item(r.out), job = r.at !== 'hand' && r.at !== 'workbench';
+    const room = job ? 0 : R.craftRoom(g.s, g.orders, r), b = g.panel?.build, more = job && !locked && b ? this.jobRoom(b, r) : 0;
+    const btn = locked ? `<button disabled>等級 ${r.lv}</button>`
+      : needBench ? '<button disabled>需工作台</button>'
+      : job ? `<span class="row">${([['job', r.at === 'garden' ? '播種' : r.at === 'furnace' ? '放入' : '煮 1 份', 1], ['job5', '×5', 5], ['jobmax', more > 1 ? `全部 ×${more}` : '全部', 2]] as const).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${more >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`
+        : `<span class="row">${([['craft', '製作', 1], ['craft5', '×5', 5], ['craftmax', '最多', 2]] as const).slice(0, d.stack > 1 ? 3 : 1).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${room >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`;
+    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div>${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}<small>${this.cost(r.cost)}</small></div>${btn}</div>`;
+  }
+  /** 儲物箱目前的容量與下一級升級 */
+  private storeHead(b: Building) {
+    const g = this.g, up = R.nextStorage(b), now = `${b.box!.length} 格・單格上限 ×${R.storageMul(b)}`;
+    if (!up) return `<div class="job">${now}（已是最高等級）</div>`;
+    const locked = g.p.level < up.lv;
+    return `<div class="job upbox"><div>${now}<small>下一級：${up.slots} 格・單格上限 ×${up.mul}<br>${this.cost(up.cost)}</small></div><button data-act="boxup" ${!locked && canPay(g.s, up.cost) ? '' : 'disabled'}>${locked ? `等級 ${up.lv}` : '升級'}</button></div>`;
+  }
+  /** 製作排程與進度 */
+  private orderHead() {
+    const q = this.g.orders;
+    if (!q.length) return '';
+    return `<div class="job orders"><div class="row"><b>製作排程 ${R.orderSize(q)}/${R.CRAFT_MAX}</b><button data-act="craftstop">全部取消</button></div><div>${q.map((o) => `${item(o.r.out).icon} ${item(o.r.out).name}×${o.n}`).join(' → ')}</div><div class="bar" style="--c:var(--accent)"><i id="prog"></i><span id="progtext"></span></div></div>`;
+  }
+  /** 工作台上方的武器改造；先在左側選取武器 */
+  private modHead() {
+    const st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, fit = st ? modsFor(st.id) : [];
+    if (!st || !fit.length) return '<p class="note">武器改造：在左側點選武器，即可加裝或拆下配件。</p>';
+    return `<div class="job mods"><b>改造${item(st.id).name}</b>${fit.map((m) => { const on = st.m?.includes(m), have = stock(this.g.s, m); return `<div><span>${item(m).icon} ${MODS[m].short}<small>${MODS[m].desc}</small></span><button data-act="${on ? 'modoff' : 'modon'}" data-v="${m}" ${on || have ? '' : 'disabled'}>${on ? '拆下' : have ? `加裝（${have}）` : '尚未擁有'}</button></div>`; }).join('')}</div>`;
+  }
+  /** 提示目前會連同箱子一起計算材料 */
+  private poolNote() {
+    const n = sources(this.g.s).length - 1;
+    return n > 0 ? `<p class="note">材料已包含 ${n} 個箱櫃的庫存，會優先使用背包。</p>` : '';
+  }
+  private right() {
+    const g = this.g, p = g.panel, b = p?.build;
+    if (p?.html) return `<h2>${p.title}</h2>${p.html}`;
+    if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return villagePanel(g.s, p.shop, (c) => this.cost(c)); }
+    if (p?.slot !== undefined) {
+      const m = MACHINES[p.slot], have = count(g.s.inv, 'token'), last = this.lastSpin;
+      const pc = (n: number) => `${Math.round(n * 100)}%`, pool = (l: Prize[]) => l.map(([id, n]) => `<span>${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('');
+      const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : last.kind === 'none' ? '沒中，再接再厲' : `${{ jackpot: '大獎！', rare: '中獎！', back: '小獎：' }[last.kind]}${item(last.id!).name} ×${last.n}`;
+      return `<h2>${m.name}</h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces().map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
+        <button class="main spin" data-act="spin" ${this.roll || have < m.bet ? 'disabled' : ''}>投入 ${m.bet} 代幣（持有 ${have}）</button>
+        <div class="scroll odds"><div><b>💎 大獎 ${pc(m.jackpot)}</b>${pool(JACKPOT)}</div><div><b>⭐ 中獎 ${pc(m.rare)}</b>${pool(RARE)}</div><div><b>🪙 小獎 ${pc(m.back)}</b><span>代幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(1 - m.jackpot - m.rare - m.back)}</b></div></div>`;
+    }
+    if (p?.crew) {
+      const boxes = stores(g.s).length, food = CREW_FOOD.some((id) => stores(g.s).some((x) => count(x.slots, id)));
+      const warn = [boxes ? '' : '需要儲物箱存放成果與食物', boxes && !food ? '箱子裡沒有倖存者能吃的食物' : '', g.s.crew.some((w) => w.job === 'cook') && !hasFire(g.s) ? '烹飪需要營火或廚房' : ''].filter(Boolean);
+      const rows = g.s.crew.map((w) => `<div class="crew"><div class="row"><b>${CREW_NAMES[w.who]}${w.sp ? `<small class="sp">專長 ${JOBS[w.sp].icon}</small>` : ''}</b><span class="${w.food <= 0 ? 'no' : ''}">${w.food <= 0 ? '太餓，停止工作' : JOBS[w.job].desc}</span></div>
+        <div class="bar" style="--c:#b57f35"><i style="width:${w.food}%"></i><span>飽足 ${Math.ceil(w.food)}</span></div>
+        <div class="row">${(Object.keys(JOBS) as Job[]).map((j) => `<button data-act="crewjob" data-v="${w.id}:${j}" class="${w.job === j ? 'on' : ''}">${JOBS[j].icon} ${JOBS[j].name}</button>`).join('')}<button data-act="crewout" data-v="${w.id}">${this.ask === w.id ? '確定請離？' : '請離'}</button></div></div>`).join('');
+      return `<h2>${p.title} ${g.s.crew.length}/${CREW_MAX}</h2><p class="note">成果與食物都使用避難所的儲物箱，每人一天約吃掉 48 點飽足。</p>${warn.map((x) => `<p class="note bad">⚠ ${x}</p>`).join('')}<div class="scroll">${rows || '<p>目前沒有倖存者。</p>'}</div>`;
+    }
+    if (p?.quest) {
+      const rows = g.s.quests.list.map((q, i) => {
+        const d = questOf(q), n = questProg(g.s, q), w = d.reward, ready = questReady(g.s, q);
+        const btn = q.done ? '<button disabled>已領獎</button>' : !q.on ? `<button data-act="qaccept" data-v="${i}">接下</button>` : `<button class="${ready ? 'main' : ''}" data-act="qclaim" data-v="${i}" ${ready ? '' : 'disabled'}>${ready ? '領獎' : '進行中'}</button>`;
+        const icon = d.k === 'collect' ? item(d.id).icon : { kill: '🎯', mail: '✉️', search: '📦' }[d.k];
+        return `<div class="recipe ${q.done ? 'locked' : ''}"><div class="ic">${icon}</div><div>${questName(d)}${q.on && !q.done ? ` ${n}/${d.n}` : d.k === 'mail' ? '' : ` ×${d.n}`}<span class="stars" title="難度 ${d.diff}/5">${'★'.repeat(d.diff)}</span><small>${questHint(d)}</small><small>獎勵：🪙×${w.token}・${item(w.id).icon} ${item(w.id).name}×${w.n}・經驗 ${w.xp}</small></div>${btn}</div>`;
+      }).join('');
+      return `<h2>${p.title}</h2><p class="note">每天 6:00 換新任務。已達成的任務會保留到領獎為止；收集類請當天交付。</p><div class="scroll">${rows}</div>`;
+    }
+    if (p?.trader) {
+      const gambler = g.visitor?.k === 'gambler';
+      const rows = EV.tradeOffers(R.dayOf(g.s.time)).map((o, i) => {
+        const left = o.stock - EV.tradeUsed(g.s, i), have = count(g.s.inv, o.give);
+        return `<div class="recipe ${left ? '' : 'locked'}"><div class="ic">${item(o.get).icon}</div><div>${item(o.get).name}${o.getN > 1 ? ` ×${o.getN}` : ''}<small>用 ${item(o.give).icon} <span class="${have < o.giveN ? 'no' : ''}">${item(o.give).name} ${have}/${o.giveN}</span>・剩 ${left} 次</small></div><button data-act="trade" data-v="${i}" ${left && have >= o.giveN ? '' : 'disabled'}>${left ? '交換' : '換完'}</button></div>`;
+      }).join('');
+      return `<h2>${p.title}</h2><p class="note">${gambler ? `以代幣交易稀有物資，也收購你的東西。19:00 離開。持有 🪙 ${count(g.s.inv, 'token')}` : '只收物資，不收錢。每 3 天帶新貨來，18:00 離開。'}</p><div class="scroll">${rows}</div>`;
+    }
+    const pet = p?.pet && g.s.pet;
+    const petHead = pet ? `<div class="job">等級 ${pet.level}・攻擊 ${EV.petDamage(g.s)}${pet.level < EV.PET_MAX_LEVEL ? `・經驗 ${pet.xp}/${EV.petXpNeed(pet)}` : ''}<div class="bar" style="--c:#b8443a"><i style="width:${pet.hp / EV.petMaxHp(pet) * 100}%"></i><span>生命 ${Math.ceil(pet.hp)} / ${EV.petMaxHp(pet)}</span></div><div class="bar" style="--c:#b57f35"><i style="width:${pet.food}%"></i><span>飽足 ${Math.ceil(pet.food)}${pet.food <= 0 ? '（太餓，不肯戰鬥）' : ''}</span></div><div class="row"><button data-act="petfeed">餵食（肉或罐頭）</button><button data-act="petmode">${pet.mode === 'follow' ? '改為留守避難所' : '改為跟隨'}</button></div></div><h2>馱袋</h2>` : '';
+    const botHead = b?.t === 'robot' ? `<div class="job">照顧 3 格內的菜圃：<b>${gardensOf(g.s, b).length}</b> 塊・種子 <b>${count(b.box!, 'seeds')}</b>・儲物箱種子 <b>${stores(g.s).reduce((a, x) => a + count(x.slots, 'seeds'), 0)}</b><p class="note">自動播種與收成，你離家或睡覺時也會繼續；身上沒有種子時會從儲物箱拿。作物會放進避難所的儲物箱，箱子滿了才留在機器人身上；收成時有一半機率留下種子。</p><button data-act="seedin">放入所有種子</button></div>` : '';
+    const store = b && BUILDS[b.t].storage ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
+    if (p?.slots) return `<h2>${p.title}${store ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}<div class="grid scroll" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>`;
+    if (b && b.t !== 'workbench') {
+      const j = b.job;
+      let head = '';
+      if (b.t === 'rain') {
+        const full = b.full ?? 0, left = j?.left ?? 0, tank = j?.out ?? 0, own = stock(g.s, 'empty_bottle'), room = R.RAIN_BOTTLES - full - left;
+        const row = Array.from({ length: Math.max(R.RAIN_BOTTLES, full + left) }, (_, i) => `<div class="slot ${i < full ? 'wet' : i < full + left ? 'dry' : ''}" title="${i < full ? '乾淨的水' : i < full + left ? '等待裝水的空瓶' : '空位'}">${i < full ? item('water').icon : i < full + left ? item('empty_bottle').icon : ''}</div>`).join('');
+        head = `<div class="job">已裝滿 <b>${full}</b> 瓶・等待裝水 <b>${left}</b> 瓶・桶內存水 <b>${tank}/${R.RAIN_CAP}</b><div class="bar" style="--c:var(--water)"><i id="jobbar"></i><span id="jobtext"></span></div><div class="bottles">${row}</div><div class="row"><button class="${full || tank ? '' : 'main'}" data-act="rainin" ${own && room > 0 ? '' : 'disabled'}>放入空瓶（有 ${own}）</button><button class="${full ? 'main' : ''}" data-act="collect" ${full || (tank && count(g.s.inv, 'empty_bottle')) ? '' : 'disabled'}>取出水</button><button data-act="rainout" ${left ? '' : 'disabled'}>取回空瓶</button></div><p class="note">先放好空瓶，之後收集到的水會自動裝瓶，你離家時也會繼續。</p></div>`;
+      }
+      else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out ? '' : 'disabled'}>取出成品</button></div>`; }
+      return `<h2>${p!.title}</h2>${head}${this.poolNote()}<div class="scroll">${RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r)).join('')}</div>`;
+    }
+    // 兩處都列出全部配方；先排目前就能動手的，再依等級排列
+    const here = b ? 'workbench' : 'hand';
+    const list = RECIPES.filter((r) => r.at === 'hand' || r.at === 'workbench').sort((x, y) => Number(y.at === here) - Number(x.at === here) || x.lv - y.lv).filter((r) => {
+      const c = item(r.out).cat;
+      return this.tab === '全部' || (this.tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === this.tab);
+    });
+    return `<h2>${b ? '工作台' : '製作'}</h2>${this.orderHead()}${b ? this.modHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !b && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+  }
+  /** 三個轉輪目前的圖案 */
+  private faces(): string[] {
+    const all = ['💎', '⭐', '🪙', '💀', '🥫'];
+    if (this.roll) return [0, 1, 2].map((i) => all[(this.roll!.tick + i * 2) % all.length]);
+    const k = this.lastSpin?.kind;
+    return k === 'jackpot' ? ['💎', '💎', '💎'] : k === 'rare' ? ['⭐', '⭐', '⭐'] : k === 'back' ? ['🪙', '🪙', '🪙'] : k === 'none' ? ['💀', '⭐', '🥫'] : ['💎', '⭐', '🪙'];
+  }
+  private endSpin() {
+    const r = this.roll?.r;
+    if (!r) return;
+    this.roll = null; this.lastSpin = r;
+    if (r.id) { this.g.give(r.id, r.n); if (r.kind === 'jackpot') { sfx.level(); this.toast(`大獎！獲得${item(r.id).name}`, 'good'); } else sfx.craft(); }
+    this.stale = true; this.save();
+  }
+  private render() {
+    const g = this.g, w = $('window');
+    const main = g.handItem, ammo = main && item(main.id).weapon?.ammo;
+    $('hotbar').innerHTML = `<div class="held">${this.equipSlot(LEFT)}<small>左手</small></div><div class="held gap">${this.equipSlot(RIGHT)}<small>${ammo ? `${count(g.s.inv, ammo)} 發` : '右手'}</small></div>${g.s.inv.slice(0, HOTBAR).map((s, i) => this.slot(s, 'inv', i)).join('')}`;
+    w.hidden = !this.open;
+    if (this.open) {
+      const top = w.querySelector('.right .scroll')?.scrollTop ?? 0;
+      const used = g.s.inv.filter(Boolean).length;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardOf(g.s.equip) * 100)}%</span></div><div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      const sc = w.querySelector('.right .scroll');
+      if (sc) sc.scrollTop = top;
+    }
+    this.renderBuildbar();
+  }
+  private renderBuildbar() {
+    const g = this.g, t = g.buildTool, el = $('buildbar');
+    el.hidden = !t;
+    if (!t) return;
+    const btn = (id: string, icon: string, name: string, locked = false) => `<button data-b="${id}" class="${id === t ? 'on' : ''} ${locked ? 'locked' : ''}"><b>${icon}</b>${name}</button>`;
+    const note = t === 'upgrade' ? '點選建築：受損時修補，完好時升級（木造變石造、儲物箱擴充容量）' : t === 'demolish' ? '點選建築拆除，退回一半材料'
+      : `${BUILDS[t].desc}${g.p.level < BUILDS[t].lv ? `<span class="no">（等級 ${BUILDS[t].lv} 解鎖）</span>` : ''}<br>需要：${this.cost(BUILDS[t].cost)}`;
+const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class="group"><h3>${k}</h3><div class="list">${(Object.keys(BUILDS) as BuildType[]).filter((b) => BUILDS[b].group === k).map((b) => btn(b, BUILDS[b].icon, BUILDS[b].name, g.p.level < BUILDS[b].lv)).join('')}</div></div>`).join('');
+    const at = el.querySelector('.groups')?.scrollLeft ?? 0;
+    el.innerHTML = `<div class="groups">${groups}<div class="group"><h3>工具</h3><div class="list">${btn('upgrade', '🔨', '升級修補')}${btn('demolish', '❌', '拆除')}</div></div></div><div class="note"><p>${note}</p><p class="tip">左鍵放置・R 旋轉家具・B 或右鍵結束</p></div>`;
+    el.querySelector('.groups')!.scrollLeft = at;
+  }
+  frame(dt: number) {
+    const g = this.g, p = g.p;
+    if (this.stale && !this.drag) { this.stale = false; this.render(); }
+    if (this.roll) {
+      const now = performance.now(), k = Math.floor(now / 90);
+      if (now >= this.roll.end) this.endSpin();
+      else if (k !== this.roll.tick) { this.roll.tick = k; sfx.reel(); const f = this.faces(); document.querySelectorAll('.reels b').forEach((el, i) => { el.textContent = f[i]; }); }
+    }
+    const prog = document.getElementById('prog');
+    if (prog && g.orders.length) {
+      const all = g.orders.reduce((a, o) => a + o.n * g.craftTime(o.r), 0) - g.craftTime(g.orders[0].r) + g.craftT;
+      prog.style.width = `${(1 - g.craftT / g.craftTime(g.orders[0].r)) * 100}%`;
+      document.getElementById('progtext')!.textContent = `全部約 ${Math.ceil(all)} 秒`;
+    }
+    const j = g.panel?.build?.job, jb = document.getElementById('jobbar');
+    if (jb && j) {
+      const len = j.r === 'rain' ? 180 : recipeById.get(j.r)!.time, run = j.r === 'rain' ? j.out < R.RAIN_CAP : j.left > 0;
+      const f = run ? Math.min(1, (g.s.time - j.start) / len) : 0;
+      jb.style.width = `${f * 100}%`;
+      const jt = document.getElementById('jobtext');
+      if (jt) jt.textContent = run ? `下一個約 ${Math.ceil((1 - f) * len / R.MINUTES_PER_SEC)} 秒${j.left > 1 ? `・全部約 ${Math.ceil((j.left - f) * len / R.MINUTES_PER_SEC)} 秒` : ''}` : j.r === 'rain' ? '桶子滿了，放入空瓶才會繼續收集' : '已完成';
+    }
+    if ((this.hudT -= dt) > 0) return;
+    this.hudT = 0.12;
+    if (g.panel?.shop && shopOpen(g.panel.shop, g.s.time) !== this.shopOpen) this.stale = true;
+    const mhp = R.maxHp(g.s), need = R.xpNeed(p.level);
+    const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
+    $('vitals').innerHTML = bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '');
+    $('clock').innerHTML = `<b>${g.def.name}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.news()}`;
+    $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
+    const todo = g.s.quests.list.filter((q) => q.on && !q.done);
+    if (todo.length) $('goal').innerHTML += `<div class="quests"><small>每日任務</small>${todo.map((q) => { const d = questOf(q), n = questProg(g.s, q); return `<div class="${n >= d.n ? 'ok' : ''}">${questName(d)} ${n >= d.n ? '✓' : `${n}/${d.n}`}</div>`; }).join('')}</div>`;
+    const story = g.s.village.on && storyOf(g.s);
+    if (story) $('goal').innerHTML += `<div class="quests"><small>村長的任務</small><div class="${storyReady(g.s) ? 'ok' : ''}">${story.name}<br>${storyReady(g.s) ? '回河谷村回報 ✓' : storyText(g.s, story)}</div></div>`;
+    const pts = skillPoints(g.s);
+    $('skillbtn').hidden = this.open || !!g.buildTool;
+    $('skillbtn').textContent = pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
+    $('skillbtn').classList.toggle('main', pts > 0);
+    $('autobtn').hidden = this.open || !!g.buildTool;
+    $('autobtn').textContent = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : '⛏️ 自動採集（Q）';
+    $('autobtn').classList.toggle('main', g.auto.on);
+    $('buildbtn').hidden = p.zone !== 'home' || !!g.buildTool || this.open;
+    $('prompt').textContent = this.open || g.buildTool ? '' : g.prompt();
+    $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
+    this.minimap();
+  }
+  /** 畫面上方的屍潮與商人動態 */
+  private news() {
+    const s = this.g.s, h = s.horde, d = h.next - R.dayOf(s.time), sg = this.g.siege;
+    if (sg) return `<div class="alarm">村莊防衛 第 ${sg.wave + 1}/${sg.waves} 波・${sg.rest ? `${sg.rest} 秒後來襲` : `剩餘 ${sg.left}`}・評分 ${sg.grade}</div><div class="parts">${[sg.gate, ...sg.houses].map((x) => `<span class="${x.hp <= 0 ? 'down' : x.hp < x.max / 2 ? 'low' : ''}">${x.name}<i style="width:${x.hp / x.max * 100}%"></i></span>`).join('')}</div>`;
+    if (h.wave) return `<div class="alarm">屍潮 第 ${h.wave}/${EV.HORDE_WAVES} 波・剩餘 ${h.left}</div>`;
+    const k = EV.traderIn(s.time), v = EV.gamblerIn(s.time);
+    return `<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
+  }
+  private minimap() {
+    const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
+    const dot = (x: number, z: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(75 + x * k, 75 + z * k, r, 0, 7); c.fill(); };
+    c.fillStyle = g.def.ground[0]; c.fillRect(0, 0, 150, 150);
+    if (g.world.pond) dot(g.world.pond.x, g.world.pond.z, g.world.pond.r * k, '#3d7188');
+    for (const n of g.world.nodes) if (n.t === 'tree' || n.t === 'rock' || n.t === 'iron') dot(n.x, n.z, 1.5, n.t === 'tree' ? '#24402a' : n.t === 'iron' ? '#e08a42' : '#a8a8a2');
+    c.fillStyle = '#d8d0bc';
+    for (const r of g.world.walls) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, Math.max(1.5, r.w * k), Math.max(1.5, r.d * k));
+    c.fillStyle = '#b98f5a';
+    for (const r of g.world.houses ?? []) { const hp = g.siege?.houses.find((x) => x.id === r.id); c.fillStyle = !hp || hp.hp >= hp.max / 2 ? '#b98f5a' : hp.hp ? '#d2463c' : '#3d342c'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
+    if (g.siege && g.siege.gate.hp > 0) { const r = g.siege.gate; c.fillStyle = '#e0b84a'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + r.z * k - 1, r.w * k, 2.5); }
+    c.fillStyle = '#c9a06a';
+    if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
+    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
+    for (const e of g.enemies) {
+      const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
+      if (isAnimal(e.t) ? d < 18 : g.siege || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
+    }
+    for (const b of g.s.bags) if (b.zone === g.p.zone) dot(b.x, b.z, 3, b.corpse ? '#ff9ad0' : '#d8b878');
+    for (const u of g.defense.units) dot(u.x, u.z, 2.4, '#7cc8ff');
+    if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, g.visitor.k !== 'stray' ? '#6fe08a' : '#ffc27a');
+    if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#ffc27a');
+    c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b';
+    for (const a of g.siege?.archers ?? []) dot(a.x, a.z, 2.4, '#7cc8ff');
+    if (!g.siege) for (const n of g.npcs) {
+      const [name, color] = NPC_TAG[n.k], left = n.x < 0 && n.k === 'giver' || n.x * k > 38, x = 75 + n.x * k + (left ? -6 : 6), y = 75 + n.z * k;
+      dot(n.x, n.z, 3.8, color);
+      c.textAlign = left ? 'right' : 'left'; c.strokeText(name, x, y); c.fillText(name, x, y);
+    }
+    const tip = g.world.boxes.find((b) => b.t === 'stash' && g.boxState(b) === 'closed');
+    if (tip) { const left = tip.x > 0, x = 75 + tip.x * k + (left ? -6 : 6), y = 75 + tip.z * k; dot(tip.x, tip.z, 4, '#ff9d3c'); c.textAlign = left ? 'right' : 'left'; c.strokeText('藏匿箱', x, y); c.fillText('藏匿箱', x, y); }
+    dot(g.p.x, g.p.z, 3.4, '#fff');
+  }
+}

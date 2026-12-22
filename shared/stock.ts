@@ -1,0 +1,43 @@
+import { addItem, count, removeItem } from './inventory.ts';
+import { BUILDS } from './recipes.ts';
+import type { Slot } from './inventory.ts';
+import type { Cost } from './recipes.ts';
+import type { Building, SaveData } from './save.ts';
+
+/** 儲物箱單格堆疊倍率 */
+export const storageMul = (b?: Building) => (b?.lv ? BUILDS[b.t].storage![b.lv - 1].mul : 1);
+/** 避難所的儲物箱與大櫃子；不論玩家在哪裡都能取得 */
+export const stores = (s: SaveData): { slots: Slot[]; mul: number }[] =>
+  s.builds.filter((b) => BUILDS[b.t].storage && b.box).map((b) => ({ slots: b.box!, mul: storageMul(b) }));
+/** 放進儲物箱，回傳放不下的數量 */
+export function putStores(s: SaveData, id: string, n: number): number {
+  for (const x of stores(s)) { if (!n) break; n = addItem(x.slots, id, n, x.mul); }
+  return n;
+}
+/** 只用儲物箱的材料付款 */
+export const payStores = (s: SaveData, cost: Cost) => payFrom(stores(s).map((x) => x.slots), cost);
+
+/** 可用材料來源：背包優先；在避難所時加上所有儲物箱與大櫃子（機器人的種子不動用） */
+export const sources = (s: SaveData): Slot[][] => [
+  s.inv, ...(s.player.zone === 'home' ? stores(s).map((x) => x.slots) : []),
+];
+export const stock = (s: SaveData, id: string) => sources(s).reduce((a, x) => a + count(x, id), 0);
+export const canPay = (s: SaveData, cost: Cost, times = 1) => Object.entries(cost).every(([id, n]) => stock(s, id) >= n * times);
+/** 材料足夠才扣除，不會只扣一部分 */
+export const pay = (s: SaveData, cost: Cost, times = 1) => payFrom(sources(s), cost, times);
+function payFrom(from: Slot[][], cost: Cost, times = 1): boolean {
+  if (!Object.entries(cost).every(([id, n]) => from.reduce((a, x) => a + count(x, id), 0) >= n * times)) return false;
+  for (const [id, n] of Object.entries(cost)) {
+    let left = n * times;
+    for (const slots of from) {
+      const k = Math.min(left, count(slots, id));
+      if (k) { removeItem(slots, id, k); left -= k; }
+    }
+  }
+  return true;
+}
+/** 記下所有來源的內容；呼叫回傳的函式即可原地還原 */
+export function snapshot(s: SaveData): () => void {
+  const saved = sources(s).map((slots) => ({ slots, copy: structuredClone(slots) }));
+  return () => { for (const { slots, copy } of saved) slots.splice(0, slots.length, ...copy); };
+}

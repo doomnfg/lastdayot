@@ -1,0 +1,55 @@
+import { addItem, count, removeItem, roomFor } from './inventory.ts';
+import { recipeById } from './recipes.ts';
+import { advanceJob } from './rules.ts';
+import { payStores, putStores, stores } from './stock.ts';
+import type { Building, SaveData } from './save.ts';
+
+/** 照顧範圍（格），以機器人為中心的正方形 */
+export const ROBOT_RANGE = 3;
+/** 收成時留下一顆種子的機率 */
+export const ROBOT_SEED = 0.5;
+const CROP = recipeById.get('garden:carrot')!;
+
+export const gardensOf = (s: SaveData, b: Building) =>
+  s.builds.filter((g) => g.t === 'garden' && Math.max(Math.abs(g.x - b.x), Math.abs(g.z - b.z)) <= ROBOT_RANGE);
+
+/** 執行到目前時間，離家與睡覺期間的收成一併補算；回傳有變動的菜圃 */
+export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
+  const changed = new Set<Building>();
+  for (const b of s.builds) {
+    if (b.t !== 'robot' || !b.box) continue;
+    const from = b.last ?? s.time, fields = gardensOf(s, b);
+    // 先前放不下的作物，箱子有空位時補放
+    const held = count(b.box, CROP.out), rest = held && putStores(s, CROP.out, held);
+    if (rest < held) { removeItem(b.box, CROP.out, held - rest); changed.add(b); }
+    // 每輪每塊菜圃只做一次，種子才會平均分配
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const g of fields) {
+        advanceJob(g, s.time);
+        let start = from;
+        if (g.job) {
+          if (!g.job.out) continue;
+          // 先放進避難所的儲物箱，放不下的留在機器人身上；兩邊都滿了就留在菜圃
+          const room = stores(s).reduce((a, x) => a + roomFor(x.slots, CROP.out, x.mul), 0) + roomFor(b.box, CROP.out);
+          const k = Math.min(g.job.out, Math.floor(room / CROP.n));
+          if (!k) continue;
+          addItem(b.box, CROP.out, putStores(s, CROP.out, k * CROP.n));
+          for (let i = 0; i < k; i++) if (roll() < ROBOT_SEED) putStores(s, 'seeds', addItem(b.box, 'seeds', 1));
+          s.stats.crafted[CROP.out] = (s.stats.crafted[CROP.out] ?? 0) + CROP.n * k;
+          g.job.out -= k; changed.add(g);
+          if (g.job.left || g.job.out) continue; // 玩家排隊的份數繼續種
+          start = Math.max(from, g.job.start); // 成熟的時間點，但不早於上次執行
+          delete g.job;
+          changed.add(g); moved = true;
+        }
+        // 先用身上的種子，沒有才從儲物箱拿
+        if (!removeItem(b.box, 'seeds', 1) && !payStores(s, { seeds: 1 })) continue;
+        g.job = { r: CROP.id, left: 1, start, out: 0 };
+        changed.add(g); moved = true;
+      }
+    }
+    b.last = s.time;
+  }
+  return changed;
+}

@@ -1,0 +1,231 @@
+import { addStack, newStack } from './inventory.ts';
+import type { Slot } from './inventory.ts';
+import { DAY } from './rules.ts';
+import type { SaveData, ZoneState } from './save.ts';
+import type { ShopId } from './village.ts';
+import { LOOT, NODES, SALVAGE, ZONES } from './zones.ts';
+import type { BoxType, EnemyType, NodeType, ZoneId } from './zones.ts';
+
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const irand = (r: () => number, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+
+export interface GNode { id: string; t: NodeType; x: number; z: number; rot: number; s: number }
+export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
+export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
+export interface Rect { x: number; z: number; w: number; d: number }
+export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; houses?: House[] }
+/** 村莊的房屋；大門朝南 */
+export interface House extends Rect { id: ShopId }
+export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart'; x: number; z: number; rot: number }
+/** 洞穴格子邊長；岩壁由整格方塊組成 */
+export const CAVE_CELL = 4;
+
+export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8] };
+
+const quarter = Math.PI / 2;
+/** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
+function hospital(w: World, used: { x: number; z: number; r: number }[]) {
+  const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
+  wall(0, -28, 40.4, 0.4); wall(-20, -14, 0.4, 28); wall(20, -21.5, 0.4, 13); wall(20, -6, 0.4, 12);
+  for (const s of [-1, 1]) {
+    wall(s * 11.25, 0, 17.5, 0.4);
+    for (const [z, d] of [[-1.6, 3.2], [-9, 6.4], [-18.25, 6.9], [-26.15, 3.7]]) wall(s * 3, z, 0.4, d);
+    for (const z of [-9, -18]) wall(s * 11.5, z, 17, 0.4);
+  }
+  for (let x = -18; x <= 18; x += 6) for (let z = -26; z <= -2; z += 6) used.push({ x, z, r: 5 });
+  used.push({ x: 0, z: 3, r: 4 });
+  const inside: [BoxType, number, number, number][] = [
+    ['cabinet', -19.4, -3, 1], ['cabinet', -19.4, -6, 1], ['cabinet', -7, -27.4, 0],
+    ['medcab', 6, -8.45, 0], ['medcab', 8.5, -8.45, 0], ['medcab', 11, -8.45, 0], ['medcab', 13.5, -8.45, 0], ['medcab', 19.45, -4, 3],
+    ['medcab', -19.45, -11, 1], ['medcab', -18, -27.45, 0], ['medcab', -15, -27.45, 0], ['medcab', 8, -27.45, 0], ['medcab', 11, -27.45, 0],
+    ['sickbed', -18, -16.6, 0], ['sickbed', -14.5, -16.6, 0], ['sickbed', -11, -16.6, 0], ['sickbed', -7.5, -16.6, 0],
+    ['sickbed', 7, -16.6, 0], ['sickbed', 10.5, -16.6, 0], ['sickbed', 14, -16.6, 0], ['sickbed', -11, -22.5, 0], ['skillchest', 17, -26.5, 0],
+  ];
+  inside.forEach(([t, x, z, q], i) => w.boxes.push({ id: `s${i}`, t, x, z, rot: q * quarter }));
+  w.decor.push({ t: 'desk', x: -10, z: -4.5, rot: 0 }, { t: 'desk', x: 12, z: -3.4, rot: 0 }, { t: 'cross', x: -8, z: 0.3, rot: 0 }, { t: 'cross', x: 8, z: 0.3, rot: 0 });
+}
+
+/** 村莊：固定佈局，木牆圍住，南側是大門 */
+function village(w: World): World {
+  w.houses = [
+    { id: 'chief', x: 0, z: -15, w: 9, d: 6 }, { id: 'store', x: -14, z: -9, w: 7, d: 5 }, { id: 'clinic', x: 14, z: -9, w: 7, d: 5 },
+    { id: 'smith', x: -14, z: 4, w: 7, d: 5 }, { id: 'tavern', x: 14, z: 4, w: 8, d: 5 },
+  ];
+  w.walls.push({ x: 0, z: -20.5, w: 41, d: 0.5 }, { x: -20.5, z: -2.25, w: 0.5, d: 37 }, { x: 20.5, z: -2.25, w: 0.5, d: 37 }, { x: -12, z: 16, w: 17.5, d: 0.5 }, { x: 12, z: 16, w: 17.5, d: 0.5 });
+  const d = (t: Decor['t'], x: number, z: number, rot = 0) => w.decor.push({ t, x, z, rot });
+  d('well', 0, 0);
+  for (const [x, z] of [[-4, 15], [4, 15], [-5.5, -10], [5.5, -10], [-9, 1], [9, 1]]) d('torch', x, z);
+  for (const [x, z] of [[-18.6, -5.4], [-17.9, -4.4], [18.9, 7.6], [18.9, 8.8], [-18.8, 8], [-4.9, -10.9]]) d('barrel', x, z);
+  d('cart', 8, 12, 0.4); d('cart', -9, 12.4, -0.3);
+  return w;
+}
+
+/** 洞穴：以迷宮保證全部連通，再挖出幾處空洞；最北端是首領的巢穴 */
+function cave(w: World, R: () => number, zone: ZoneId): World {
+  const def = ZONES[zone], N = def.half * 2 / CAVE_CELL, mid = (N - 1) / 2;
+  const open = Array.from({ length: N }, () => Array<boolean>(N).fill(false));
+  const at = (c: number, r: number) => ({ x: (c + 0.5) * CAVE_CELL - def.half, z: (r + 0.5) * CAVE_CELL - def.half });
+  const shuffle = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const stack: [number, number][] = [[mid, N - 2]];
+  open[N - 2][mid] = true;
+  while (stack.length) {
+    const [c, r] = stack.at(-1)!;
+    const next = shuffle([...dirs]).find(([dc, dr]) => open[r + dr * 2]?.[c + dc * 2] === false);
+    if (!next) { stack.pop(); continue; }
+    open[r + next[1]][c + next[0]] = open[r + next[1] * 2][c + next[0] * 2] = true;
+    stack.push([c + next[0] * 2, r + next[1] * 2]);
+  }
+  for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) if (r % 2 !== c % 2 && R() < 0.2) open[r][c] = true; // 額外岔路
+  const dig = (c0: number, c1: number, r0: number, r1: number) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) open[r][c] = true; };
+  dig(mid - 2, mid + 2, 1, 3); dig(2, 4, 6, 8); dig(10, 12, 6, 8);
+  open[N - 1][mid] = true; // 出口
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (open[r][c]) continue;
+      let e = c; while (e + 1 < N && !open[r][e + 1]) e++;
+      w.walls.push({ x: (at(c, r).x + at(e, r).x) / 2, z: at(c, r).z, w: (e - c + 1) * CAVE_CELL, d: CAVE_CELL });
+      c = e;
+    }
+  }
+  const lair = (c: number, r: number) => r <= 3 && Math.abs(c - mid) <= 2;
+  const free: [number, number][] = [];
+  for (let r = 1; r < N - 2; r++) for (let c = 1; c < N - 1; c++) if (open[r][c] && !lair(c, r)) free.push([c, r]);
+  shuffle(free);
+  /** 靠岩壁擺放，通道才走得過去 */
+  const byWall = (gap: number) => {
+    const i = free.findIndex(([c, r]) => dirs.some(([dc, dr]) => !open[r + dr][c + dc]));
+    if (i < 0) return null;
+    const [c, r] = free.splice(i, 1)[0], [dc, dr] = shuffle([...dirs]).find(([x, z]) => !open[r + z][c + x])!;
+    const p = at(c, r);
+    return { x: p.x + dc * gap, z: p.z + dr * gap, rot: Math.atan2(-dc, -dr) };
+  };
+  w.boxes.push({ id: 's0', t: 'skillchest', x: 0, z: -25.2, rot: 0 }, { id: 's1', t: 'military', x: -7, z: -25.2, rot: 0 }, { id: 's2', t: 'military', x: 7, z: -25.2, rot: 0 });
+  w.decor.push({ t: 'torch', x: -3, z: -25.4, rot: 0 }, { t: 'torch', x: 3, z: -25.4, rot: 0 }, { t: 'torch', x: 1.6, z: 27.5, rot: 0 });
+  for (const [t, n] of Object.entries(def.boxes) as [BoxType, number][]) {
+    for (let i = w.boxes.filter((b) => b.t === t).length; i < n; i++) { const p = byWall(1.4); if (p) w.boxes.push({ id: `b${t}${i}`, t, ...p }); }
+  }
+  for (let i = 0; i < 8; i++) { const p = byWall(1.6); if (p) w.decor.push({ t: 'torch', ...p }); }
+  for (const [t, n] of Object.entries(def.nodes) as [NodeType, number][]) {
+    for (let i = 0; i < n; i++) { const p = byWall(1.1); if (p) w.nodes.push({ id: `${t}${i}`, t, x: p.x, z: p.z, rot: R() * 6.28, s: 0.8 + R() * 0.3 }); }
+  }
+  const start = at(mid, N - 2), dens = free.filter(([c, r]) => Math.hypot(at(c, r).x - start.x, at(c, r).z - start.z) > 14);
+  let k = 0;
+  for (const [t, n] of Object.entries(def.enemies) as [EnemyType, number][]) {
+    for (let i = 0; i < n; i++) {
+      if (t === 'boss') { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: -20 }); continue; }
+      const p = at(...dens[k++ % dens.length]);
+      w.enemies.push({ id: `${t}${i}`, t, x: p.x + (R() - 0.5) * 1.6, z: p.z + (R() - 0.5) * 1.6 });
+    }
+  }
+  return w;
+}
+
+/** 由種子決定的區域佈局，同一種子必得同樣結果 */
+export function generate(zone: ZoneId, seed: number): World {
+  const def = ZONES[zone], R = rng(seed), h = def.half;
+  const w: World = { nodes: [], boxes: [], enemies: [], walls: [], pumps: [], decor: [] };
+  if (def.layout === 'cave') return cave(w, R, zone);
+  if (def.layout === 'village') return village(w);
+  const used: { x: number; z: number; r: number }[] = [];
+  const spawn = { x: 0, z: zone === 'home' ? 3 : h - 5 };
+  used.push({ ...spawn, r: zone === 'home' ? 6 : 5 });
+  if (def.pond) {
+    w.pond = { x: -14 + R() * 6, z: -10 + R() * 6, r: 6 };
+    used.push(w.pond);
+  }
+  if (def.layout === 'hospital') hospital(w, used);
+  if (def.layout === 'station') {
+    // 商店建築：南側留出入口，東側留後門
+    const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
+    wall(0, -18, 20, 0.4); wall(-10, -12, 0.4, 12); wall(-6, -6, 8, 0.4); wall(6, -6, 8, 0.4);
+    wall(10, -15.5, 0.4, 5); wall(10, -8, 0.4, 4); wall(3, -14.5, 0.4, 7);
+    for (const x of [-6, 0, 6]) w.pumps.push({ x, z: 4 });
+    used.push({ x: -5, z: -12, r: 8 }, { x: 5, z: -12, r: 8 }, { x: 0, z: -12, r: 10 }, { x: 0, z: 4, r: 9 });
+    const inside: [BoxType, number, number, number][] = [
+      ['cabinet', -8.5, -17.3, 0], ['cabinet', -6, -17.3, 0], ['cabinet', -3.5, -17.3, 0], ['cabinet', 0.5, -17.3, 0],
+      ['military', 7.5, -17, 0], ['military', 5, -17, 0], ['cabinet', -9.3, -9, 1], ['cabinet', 2.3, -12.5, 1],
+    ];
+    inside.forEach(([t, x, z, q], i) => w.boxes.push({ id: `s${i}`, t, x, z, rot: q * Math.PI / 2 }));
+  }
+  const place = (r: number, edge = 3): { x: number; z: number } | null => {
+    for (let k = 0; k < 40; k++) {
+      const x = (R() * 2 - 1) * (h - edge), z = (R() * 2 - 1) * (h - edge);
+      if (used.every((u) => Math.hypot(u.x - x, u.z - z) > u.r + r)) { used.push({ x, z, r }); return { x, z }; }
+    }
+    return null;
+  };
+  for (const [t, n] of Object.entries(def.boxes) as [BoxType, number][]) {
+    const already = w.boxes.filter((b) => b.t === t).length;
+    for (let i = 0; i < n - already; i++) {
+      const p = place(t === 'car' ? 2.8 : 1.3, 6);
+      if (p) w.boxes.push({ id: `b${t}${i}`, t, ...p, rot: Math.floor(R() * 4) * Math.PI / 2 });
+    }
+  }
+  for (const [t, n] of Object.entries(def.nodes) as [NodeType, number][]) {
+    for (let i = 0; i < n; i++) {
+      const p = place(NODES[t].r + 0.35, 2);
+      if (p) w.nodes.push({ id: `${t}${i}`, t, ...p, rot: R() * 6.28, s: 0.85 + R() * 0.4 });
+    }
+  }
+  for (const [t, n] of Object.entries(def.enemies) as [EnemyType, number][]) {
+    for (let i = 0; i < n; i++) {
+      if (t === 'brute') { w.enemies.push({ id: `${t}${i}`, t, x: 6.5, z: -11 }); continue; }
+      for (let k = 0; k < 40; k++) {
+        const x = (R() * 2 - 1) * (h - 5), z = (R() * 2 - 1) * (h - 5);
+        const clear = w.boxes.every((b) => Math.hypot(b.x - x, b.z - z) > 3)
+          && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + 1 || Math.abs(q.z - z) > q.d / 2 + 1)
+          && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1);
+        if (clear && Math.hypot(x - spawn.x, z - spawn.z) > 15) { w.enemies.push({ id: `${t}${i}`, t, x, z }); break; }
+      }
+    }
+  }
+  return w;
+}
+
+export function rollLoot(t: BoxType, seed: number, always = true): Slot[] {
+  const R = rng(seed), def = LOOT[t], out: Slot[] = Array(10).fill(null);
+  if (always && def.always) addStack(out, newStack(def.always));
+  const total = def.table.reduce((a, x) => a + x[1], 0);
+  for (let i = irand(R, ...def.rolls); i > 0; i--) {
+    let k = R() * total;
+    const row = def.table.find((x) => (k -= x[1]) < 0) ?? def.table[0];
+    addStack(out, newStack(row[0], irand(R, row[2], row[3])));
+  }
+  return out;
+}
+export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+/** 進入區域時取得狀態；時間到就重生資源與物資 */
+export function enterZone(s: SaveData, z: ZoneId, seed = Math.floor(Math.random() * 2 ** 31)): ZoneState {
+  const cur = s.zones[z];
+  if (cur && s.time < cur.resetAt) return cur;
+  // 避難所地形固定，只有資源會長回來；箱子只給一次
+  const next: ZoneState = {
+    seed: z === 'home' && cur ? cur.seed : seed, resetAt: s.time + DAY, killed: [],
+    gone: z === 'home' && cur ? cur.gone.filter((id) => id.startsWith(BOX_GONE)) : [], // 避難所拆掉的箱子不再出現
+    loot: z === 'home' && cur ? cur.loot : {},
+  };
+  s.zones[z] = next;
+  return next;
+}
+/** 已拆箱子記在 gone 時的前綴，避免與資源編號混淆 */
+const BOX_GONE = 'box:';
+export const boxGone = (st: ZoneState, id: string) => st.gone.includes(BOX_GONE + id);
+/** 拆解搜刮一空的箱子；還有東西、沒開過或已拆除時回傳原因 */
+export function salvage(st: ZoneState, b: GBox, r: () => number = Math.random): { id: string; n: number }[] | string {
+  if (boxGone(st, b.id)) return '已經拆掉了';
+  if (!st.loot[b.id]) return '請先打開看看';
+  if (st.loot[b.id].some(Boolean)) return '請先清空裡面的東西';
+  st.gone.push(BOX_GONE + b.id);
+  return SALVAGE[b.t].map(([id, lo, hi]) => ({ id, n: irand(r, lo, hi) }));
+}
+export const openBox = (st: ZoneState, b: GBox) => (st.loot[b.id] ??= rollLoot(b.t, (st.seed ^ hash(b.id)) >>> 0));
