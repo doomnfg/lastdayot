@@ -137,7 +137,7 @@ export const WANTS: [ItemId, number, number?][] = [
 export const GOODS: [ItemId, number, number, number][] = [
   ['seeds', 5, 14, 1], ['water', 4, 20, 1], ['bandage', 3, 20, 1], ['tape', 3, 22, 1], ['nails', 20, 22, 1], ['canned', 4, 24, 1], ['arrow', 20, 20, 1],
   ['small_bag', 1, 34, 1], ['repair_kit', 1, 28, 1], ['iron_bar', 4, 42, 1], ['medkit', 1, 40, 4], ['parts', 2, 44, 4], ['gunpowder', 5, 34, 4],
-  ['ammo_9mm', 20, 48, 4], ['machete', 1, 80, 4], ['large_bag', 1, 100, 7], ['shell', 12, 56, 7], ['helmet', 1, 90, 7], ['pistol', 1, 150, 7], ['plate_vest', 1, 170, 10],
+  ['ammo_9mm', 20, 48, 4], ['machete', 1, 80, 4], ['large_bag', 1, 100, 7], ['huge_bag', 1, 220, 10], ['shell', 12, 56, 7], ['helmet', 1, 90, 7], ['pistol', 1, 150, 7], ['plate_vest', 1, 170, 10],
   ['scrap_shot', 16, 14, 1], ['painkiller', 3, 36, 4], ['ammo_rifle', 8, 52, 7], ['smg', 1, 190, 10], ['rifle', 1, 230, 13],
 ];
 function tokenOffers(day: number): Offer[] {

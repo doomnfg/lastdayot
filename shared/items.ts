@@ -141,7 +141,8 @@ export const ITEMS = {
   medic_gloves: { name: '醫護手套', icon: '🧤', stack: 1, cat: '防具', dur: 90, equip: 'hands', armor: 2, grip: 0.08, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   medic_shoes: { name: '醫護鞋', icon: '👟', stack: 1, cat: '防具', dur: 90, equip: 'feet', armor: 4, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   small_bag: { name: '小背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 5, desc: '增加 5 格。' },
-  large_bag: { name: '登山背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
+  large_bag: { name: '中背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
+  huge_bag: { name: '大背包', icon: '🧳', stack: 1, cat: '防具', equip: 'bag', slots: 20, desc: '增加 20 格。' },
 } satisfies Record<string, ItemDef>;
 
 export type ItemId = keyof typeof ITEMS;
