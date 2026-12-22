@@ -361,6 +361,7 @@ export const GOALS: { text: string; done: (s: SaveData) => boolean }[] = [
   { text: '在河谷村守住一次防衛戰', done: (s) => !!s.village.best?.some(Boolean) },
   { text: '在軍事基地找到門禁卡，搭電梯抵達 B2', done: (s) => !!s.stats.visited.base_b2 },
   { text: '在無盡地下迷宮啟動第 3 層的傳送門', done: (s) => s.maze.gate >= 3 },
+  { text: '等級 3 後選擇一個職業（G）', done: (s) => !!s.job },
 ];
 export function advanceGoal(s: SaveData): boolean {
   let moved = false;

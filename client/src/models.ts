@@ -220,6 +220,7 @@ export const caveGeo = () => geo('cave', () => [box(4.02, 1.75, 4.02, [0, 0.87, 
 export const hospitalWall = (w: number, d: number) => geo(`hw:${w}:${d}`, () => [box(w, 1.7, d, [0, 0.85, 0], '#d5dcd6'), box(w + 0.1, 0.12, d + 0.1, [0, 1.72, 0], '#5f9c98'), box(w + 0.03, 0.4, d + 0.03, [0, 0.2, 0], '#8fb8b2')]);
 export const pumpGeo = () => geo('pump', () => [box(1.6, 0.16, 1.1, [0, 0.08, 0], '#8c8c88'), box(0.75, 1.5, 0.5, [0, 0.85, 0], '#b84a38'), box(0.55, 0.35, 0.54, [0, 1.25, 0], '#ddd8c8')]);
 export const stationWall = (w: number, d: number) => geo(`sw:${w}:${d}`, () => [box(w, 1.7, d, [0, 0.85, 0], '#a8a294'), box(w + 0.1, 0.12, d + 0.1, [0, 1.72, 0], '#b84a38'), box(w + 0.03, 0.25, d + 0.03, [0, 0.13, 0], '#77736a')]);
+export const trapGeo = () => geo('trap', () => [cyl(0.5, 0.55, 0.08, [0, 0.05, 0], '#5a5f64', 12), ...Array.from({ length: 10 }, (_, i) => { const a = i * 0.628; return cyl(0, 0.07, 0.3, [Math.sin(a) * 0.46, 0.2, Math.cos(a) * 0.46], '#c8ccd0', 4); }), cyl(0.16, 0.16, 0.06, [0, 0.11, 0], '#b8443a', 8)]);
 export const projGeo = (k: string) => geo(`p:${k}`, () => k === 'arrow' ? [box(0.05, 0.05, 0.8, [0, 0, 0], '#d8c090'), cyl(0, 0.07, 0.16, [0, 0, 0.45], '#888', 4, [Math.PI / 2, 0, 0])]
   : k === 'spit' ? [ico(0.22, [0, 0, 0], '#9fd13a')] : [box(0.06, 0.06, 0.45, [0, 0, 0], '#ffe08a')]);
 

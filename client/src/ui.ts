@@ -28,6 +28,8 @@ import { activeSets, setCount, setOf } from '../../shared/sets.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
+import { chooseJob, JOB_IDS, JOB_LV, jobCost, JOBS4, POWERS } from '../../shared/job.ts';
+import type { JobId } from '../../shared/job.ts';
 import { BOONS, boonRank, boonText, takeBoon } from '../../shared/boon.ts';
 import type { BoonId } from '../../shared/boon.ts';
 import { bagHere, gatesOf, isGate } from '../../shared/maze.ts';
@@ -68,6 +70,7 @@ export class UI implements Hooks {
   skillsOpen = false;
   codexOpen = false;
   talentOpen = false;
+  jobOpen = false;
   private cxTab: CodexTab = 'ach';
   private sel: Ref | null = null;
   /** 等待再次確認請離的倖存者 */
@@ -247,6 +250,23 @@ export class UI implements Hooks {
     };
     draw();
   }
+  /** 職業：第一次免費，轉職要付代幣 */
+  openJob() {
+    const g = this.g, s = g.s;
+    this.jobOpen = true; g.paused = true;
+    const draw = (err = '') => {
+      const cost = jobCost(s), own = count(s.inv, 'token'), low = s.player.level < JOB_LV;
+      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能傷害會隨等級提高，按 Z、X 施放。</p><div class="jobs4">${JOB_IDS.map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level)}</small><small class="cd">冷卻 ${POWERS[x].cd} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div><p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
+      m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
+        const err = chooseJob(s, b.dataset.job as JobId);
+        if (err) { sfx.error(); return draw(err); }
+        g.powers.reset(); sfx.level(); this.toast(`成為${JOBS4[s.job!].name}！按 Z、X 使用技能`, 'good'); g.goals(); this.save(); draw();
+      }; });
+      $('jbdone').onclick = () => this.closeJob();
+    };
+    draw();
+  }
+  closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   closeTalent() { this.talentOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   openCodex() {
     const g = this.g, s = g.s;
@@ -683,6 +703,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('skillbtn').textContent = pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
     $('skillbtn').classList.toggle('main', pts > 0);
     $('talentbtn').hidden = this.open || !!g.buildTool || !!g.s.talent.has;
+    $('jobbtn').hidden = this.open || !!g.buildTool || !!g.s.job || p.level < JOB_LV;
+    this.powerbar();
     const prize = achReady(g.s).length;
     $('codexbtn').hidden = this.open || !!g.buildTool;
     $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';
@@ -694,6 +716,21 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('prompt').textContent = this.open || g.buildTool ? '' : g.prompt();
     $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
     this.minimap();
+  }
+  /** 快捷欄右側的職業技能與冷卻 */
+  private powerbar() {
+    const g = this.g, el = $('powers'), list = g.powers.list;
+    el.hidden = !list.length || !!g.buildTool || this.open;
+    if (el.dataset.job !== (g.s.job ?? '')) {
+      el.dataset.job = g.s.job ?? '';
+      el.innerHTML = list.map((id, i) => `<button data-p="${i}" title="${POWERS[id].name}"><kbd>${'ZX'[i]}</kbd><b>${POWERS[id].icon}</b><small>${POWERS[id].name}</small><i></i><em></em></button>`).join('');
+      el.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { b.onclick = () => { if (!this.g.paused) this.g.powers.cast(Number(b.dataset.p)); }; });
+    }
+    list.forEach((id, i) => {
+      const b = el.children[i], cd = g.powers.cd[i];
+      b.querySelector('i')!.style.height = `${cd / POWERS[id].cd * 100}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
+      b.classList.toggle('on', id === 'roar' && g.powers.roar > 0);
+    });
   }
   /** 左上角：這趟迷宮已取得的祝福 */
   private boons() {

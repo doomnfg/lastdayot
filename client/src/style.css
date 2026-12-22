@@ -60,7 +60,7 @@ button.danger { color: #ffb3a6; }
 #buildbar .note { position: sticky; bottom: -8px; margin: 8px -10px -8px; padding: 1px 10px 8px; background: #1b1915; border-top: 1px solid var(--line); }
 #buildbar .no { color: var(--bad); font-weight: 700; } #buildbar p span { white-space: nowrap; }
 #buildbar .tip { margin-top: 2px; color: var(--dim); }
-#buildbtn, #skillbtn, #autobtn, #codexbtn, #talentbtn { position: absolute; left: 18px; bottom: 38px; pointer-events: auto; background: var(--bg); }
+#buildbtn, #skillbtn, #autobtn, #codexbtn, #talentbtn, #jobbtn { position: absolute; left: 18px; bottom: 38px; pointer-events: auto; background: var(--bg); }
 #skillbtn { bottom: 82px; } #autobtn { bottom: 126px; } #codexbtn { bottom: 170px; } #talentbtn { bottom: 214px; background: var(--accent); color: #1c130a; } #codexbtn.main { background: var(--accent); color: #1c130a; } #autobtn.main { background: var(--accent); color: #1c130a; } #skillbtn.main { background: var(--accent); }
 .skills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .skills section { display: grid; gap: 8px; align-content: start; }
 .skills h3 { margin: 0; font-size: 15px; color: var(--accent); }
@@ -228,3 +228,13 @@ button.danger { color: #ffb3a6; }
 .boons .pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; } .boons button.talent { min-height: 210px; font-size: 15px; border-color: #8a74c8; } .boons button.talent:hover { border-color: #c5b4ff; box-shadow: 0 0 20px #b7a6ff55; }
 .boonbar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .boonbar span { padding: 1px 7px; font-size: 13px; background: #2b2440d9; border: 1px solid #6a5a9c; border-radius: 4px; white-space: nowrap; } .boonbar .used { opacity: .4; text-decoration: line-through; }
 @media (max-width: 700px) { .boons .pair { grid-template-columns: 1fr; } .boons button.talent { min-height: 0; } }
+
+/* 職業與主動技能 */
+#jobbtn { bottom: 258px; background: var(--accent); color: #1c130a; } #talentbtn[hidden] ~ #jobbtn { bottom: 214px; }
+kbd { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px; text-align: center; font: 700 13px/18px system-ui; background: #14120f; border: 1px solid #6b6155; border-radius: 3px; }
+.jobs4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; } .jobs4 section { display: flex; flex-direction: column; gap: 9px; padding: 14px; background: var(--cell); border: 1px solid var(--line); border-radius: 8px; } .jobs4 .on { border-color: var(--accent); background: #43372a; }
+.jobs4 h3, .jobs4 p { margin: 0; } .jobs4 h3 { font-size: 20px; } .jobs4 p, .jobs4 small { color: #cfc5b4; font-size: 14px; } .jobs4 small { display: block; } .jobs4 .cd { color: var(--accent); } .jobs4 button { margin-top: auto; }
+#powers { position: absolute; left: calc(50% + 278px); bottom: 38px; display: flex; gap: 6px; pointer-events: auto; }
+#powers button { position: relative; width: 62px; height: 56px; padding: 0; overflow: hidden; background: #2d2924e6; line-height: 1; } #powers b { display: block; font-size: 23px; font-weight: 400; } #powers small { font-size: 12px; } #powers kbd { position: absolute; left: 2px; top: 2px; margin: 0; min-width: 16px; padding: 0 3px; font-size: 11px; line-height: 14px; z-index: 2; }
+#powers i { position: absolute; left: 0; right: 0; bottom: 0; background: #000b; } #powers em { position: absolute; inset: 0; display: grid; place-items: center; font: 700 22px/1 system-ui; text-shadow: 0 0 4px #000; } #powers .on { border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+@media (max-width: 860px) { .jobs4 { grid-template-columns: 1fr 1fr; } #powers { left: auto; right: 10px; bottom: 76px; } #jobbtn { left: 10px; bottom: 286px; } #talentbtn[hidden] ~ #jobbtn { bottom: 244px; } }

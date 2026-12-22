@@ -12,6 +12,8 @@ import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
 import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
+import { isJob } from './job.ts';
+import type { JobId } from './job.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
 import type { Maze } from './maze.ts';
 import { validRun } from './boon.ts';
@@ -67,6 +69,8 @@ export interface SaveData {
   td: TdRecord;
   /** 圖鑑與成就 */
   codex: Codex;
+  /** 職業；尚未選擇時沒有 */
+  job?: JobId;
   /** 角色天賦 */
   talent: TalentState;
   /** 無盡地下迷宮的進度 */
@@ -212,6 +216,7 @@ export function validateSave(d: unknown): string | null {
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);

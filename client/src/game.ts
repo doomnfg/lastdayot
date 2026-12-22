@@ -38,6 +38,8 @@ import { useToday } from '../../shared/village.ts';
 import { sfx } from './audio.ts';
 import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
+import { Powers } from './powers.ts';
+import { ROAR } from '../../shared/job.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
 import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, markGeo, bobGeo, nameTag, gateGeo } from './models.ts';
 import { Drones } from './drone.ts';
@@ -126,6 +128,7 @@ export class Game {
   npcs: Npc[] = [];
   defense = new Defense();
   auto = new Auto(this);
+  powers = new Powers(this);
   /** 進行中的村莊防衛戰 */
   siege: Siege | null = null;
   /** 釣魚中：t 為距離咬鉤的秒數，負值代表正在咬鉤 */
@@ -155,7 +158,7 @@ export class Game {
 
   // ---------- 區域 ----------
   load() {
-    this.auto.stop();
+    this.auto.stop(); this.powers.clear();
     const z = this.p.zone;
     if (z !== 'maze') endRun(this.s);
     this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
@@ -714,7 +717,7 @@ export class Game {
       this.actor.attack();
       sfx.swing();
       if (foe && Math.hypot(foe.x - this.p.x, foe.z - this.p.z) <= w.range + 0.3 && !blocked(this.cs, this.p.x, this.p.z, foe.x, foe.z)) {
-        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee') + set.melee), this.sneak, false, me);
+        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee : 0)), this.sneak, false, me);
         this.wearHand();
       }
     }
@@ -725,6 +728,20 @@ export class Game {
     const st = this.handItem;
     if (st?.a?.includes('sturdy') && Math.random() < FX.sturdy) return;
     if (st && wear(this.s.equip, RIGHT)) { sfx.break(); this.ui.toast(`${item(st.id).name}損壞了`, 'bad'); }
+  }
+  /** 驚動敵人 */
+  wake(e: Enemy) { this.alert(e); }
+  /** 移動中朝移動方向，站著時朝面向 */
+  heading(): { x: number; z: number } {
+    const k = this.keys, mx = Number(k.has('KeyD') || k.has('ArrowRight')) - Number(k.has('KeyA') || k.has('ArrowLeft')), mz = Number(k.has('KeyS') || k.has('ArrowDown')) - Number(k.has('KeyW') || k.has('ArrowUp')), l = Math.hypot(mx, mz);
+    if (l) { this.face = Math.atan2(mx, mz); return { x: mx / l, z: mz / l }; }
+    return { x: Math.sin(this.face), z: Math.cos(this.face) };
+  }
+  /** 射程內有敵人時瞄準最近的，否則朝游標 */
+  aimAngle(range: number): number {
+    const [nx, nz, foe] = this.aimNear(range), [mx, mz] = foe ? [nx, nz] : this.aim(range);
+    this.aimT = 0.5; this.face = Math.atan2(mx, mz);
+    return this.face;
   }
   private noise(r: number) {
     for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < r) this.alert(e);
@@ -804,7 +821,7 @@ export class Game {
   /** from：近身攻擊的敵人，用來反彈傷害 */
   private hurt(dmg: number, from?: Enemy) {
     if (this.p.hp <= 0) return;
-    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1));
+    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1) * (this.powers.roar > 0 ? 1 - ROAR.guard : 1));
     if (!real) {
       sfx.mine(); this.ui.float('格擋', this.p.x, this.p.z, 'gain'); this.ui.dirty();
       if (shield && !this.s.equip[LEFT]) { sfx.break(); this.ui.toast(`${item(shield).name}損壞了`, 'bad'); }
@@ -1317,6 +1334,7 @@ export class Game {
       else [mx, mz] = this.auto.step(dt);
     }
     let speed = 0;
+    if (this.powers.dashing) mx = mz = 0;
     if (mx || mz) {
       speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed);
       const l = Math.hypot(mx, mz);
@@ -1360,6 +1378,7 @@ export class Game {
       this.defense.update(this, dt);
     } else if ((this.lampT -= dt) <= 0) { this.lampT = 0.5; this.updateLamps(); }
     this.siege?.update(dt);
+    this.powers.update(dt);
     if (this.nav && (this.navT -= dt) <= 0) { this.navT = 0.3; this.nav.update(p.x, p.z); }
     for (const en of [...this.enemies]) { this.updateEnemy(en, dt); if (this.paused) return; }
     this.updateShots(dt);
