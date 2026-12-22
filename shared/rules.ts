@@ -8,10 +8,12 @@ import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
 import { setBonus } from './sets.ts';
 import { endRun } from './boon.ts';
+import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { bonus, extra } from './skills.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
 import { MODS } from './mods.ts';
 import type { ModId } from './mods.ts';
+import type { Pace } from './weather.ts';
 export { storageMul } from './stock.ts';
 
 export const DAY = 1440;
@@ -49,7 +51,7 @@ export function tickNeeds(s: SaveData, min: number) {
   const p = s.player;
   const eat = min * (1 - bonus(s, 'stomach')) * (1 - setBonus(s.equip).needs);
   p.food = clamp(p.food - eat * FOOD_PER_MIN);
-  p.water = clamp(p.water - eat * WATER_PER_MIN);
+  p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
   else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen')), maxHp(s));
@@ -62,10 +64,11 @@ export function useItem(s: SaveData, i: number): string | null {
   const u = st && item(st.id).use;
   if (!st || !u) return '這個物品不能使用';
   const p = s.player, mhp = maxHp(s);
-  const useful = u.points || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99);
+  const useful = u.points || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90);
   if (!useful) return '現在不需要';
   if (u.hp && u.hp < 0 && p.hp + u.hp <= 0) return '你太虛弱了，這會要你的命';
   p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + healOf(s, st.id), mhp);
+  if (HOT_FOOD[st.id]) p.warm = clamp(warmOf(s) + HOT_FOOD[st.id]);
   s.books += u.points ?? 0;
   if (--st.n <= 0) s.inv[i] = null;
   if (u.returns) addItem(s.inv, u.returns);
@@ -200,16 +203,28 @@ export function advanceJob(b: Building, now: number) {
   if (b.t === 'rain') {
     b.job ??= { r: 'rain', left: 0, start: now, out: 0 };
     pour(b);
-    const k = Math.min(RAIN_CAP - b.job.out + b.job.left, Math.floor((now - b.job.start) / RAIN_TIME));
-    if (k > 0) { b.job.out += k; b.job.start += k * RAIN_TIME; pour(b); }
+    const k = progress(b.job, RAIN_CAP - b.job.out + b.job.left, RAIN_TIME, 'rain', now);
+    if (k > 0) { b.job.out += k; pour(b); }
     if (b.job.out >= RAIN_CAP) b.job.start = now;
     return;
   }
   const j = b.job;
   if (!j?.left) return;
-  const t = recipeById.get(j.r)!.time;
-  const k = Math.min(j.left, Math.floor((now - j.start) / t));
-  if (k > 0) { j.left -= k; j.out += k; j.start += k * t; }
+  const k = progress(j, j.left, recipeById.get(j.r)!.time, paceOf(b.t), now);
+  j.left -= k; j.out += k;
+}
+/** 完成了幾份（最多 max），並把起點移到最後一份完成的時間；集雨器與菜圃的速度隨天氣、季節改變 */
+function progress(j: { start: number }, max: number, time: number, pace: Pace, now: number): number {
+  let k = 0;
+  while (k < max) { const end = finishAt(j.start, time, pace); if (end > now) break; j.start = end; k++; }
+  return k;
+}
+/** 目前這份的進度（0–1），以及這份與全部還要幾分鐘 */
+export function jobProgress(b: Building, now: number): { f: number; next: number; all: number } {
+  const j = b.job!, len = j.r === 'rain' ? RAIN_TIME : recipeById.get(j.r)!.time, pace = paceOf(b.t);
+  let end = j.start;
+  for (let i = 0; i < j.left; i++) end = finishAt(end, len, pace);
+  return { f: Math.max(0, Math.min(1, workDone(j.start, now, pace) / len)), next: finishAt(j.start, len, pace) - now, all: end - now };
 }
 export function startJob(s: SaveData, b: Building, r: Recipe, n = 1): string | null {
   if (r.at !== b.t) return '設施不符';

@@ -30,6 +30,7 @@ import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
 import { chooseJob, JOB_IDS, JOB_LV, jobCost, JOBS4, POWERS } from '../../shared/job.ts';
 import type { JobId } from '../../shared/job.ts';
+import * as W from '../../shared/weather.ts';
 import { BOONS, boonRank, boonText, takeBoon } from '../../shared/boon.ts';
 import type { BoonId } from '../../shared/boon.ts';
 import { bagHere, gatesOf, isGate } from '../../shared/maze.ts';
@@ -163,7 +164,7 @@ export class UI implements Hooks {
       const d = ZONES[z], body = g.s.bags.some((b) => (b.zone === z || ZONES[b.zone].up === z) && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
       return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${d.name.replace(' 1F', '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
-    const m = modal(`<div class="card wide"><h2>世界地圖</h2><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="stay">留在這裡</button></div></div>`);
     let pick: ZoneId | null = null, diff: Diff | null = null, floor = 1;
     const special = document.createElement('button');
     special.className = 'special'; special.style.cssText = 'left:50%;top:87%';
@@ -199,6 +200,11 @@ export class UI implements Hooks {
     $('go').onclick = () => { this.closeMap(); if (pick) g.travel(pick, floor); else if (diff) this.onTd(diff); };
     $('stay').onclick = () => this.closeMap();
     show(here);
+  }
+  /** 世界地圖上方：目前的季節、天氣效果與預報 */
+  private outlook() {
+    const t = this.g.s.time, se = W.seasonOf(t), w = W.WEATHERS[W.weatherAt(t)];
+    return `<p class="outlook"><b>${se.icon} ${se.name}季</b>${se.text}。<br><b>${w.icon} ${w.name}</b>${w.text}。<span>預報：${W.forecast(t).map((x) => `${R.clock(x.at)} ${W.WEATHERS[x.w].icon}${W.WEATHERS[x.w].name}`).join('、')}</span></p>`;
   }
   openSkills() {
     const g = this.g, s = g.s;
@@ -508,6 +514,8 @@ export class UI implements Hooks {
     if (d.weapon?.ammo) t.push(`使用${item(d.weapon.ammo).name}`);
     if (d.twoHanded) t.push('雙手武器');
     if (d.armor) t.push(`防護 ${armorVal(st)}`);
+    if (W.WARM[st.id]) t.push(`保暖 ${W.WARM[st.id]}`);
+    if (W.HOT_FOOD[st.id]) t.push(`體溫 +${W.HOT_FOOD[st.id]}`);
     if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`);
     if (d.grip) t.push(`攻擊與採集加快 ${Math.round(d.grip * 100)}%`);
     if (st.d !== undefined) t.push(`耐久 ${st.d}/${d.dur}`);
@@ -644,7 +652,7 @@ export class UI implements Hooks {
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0;
       const used = g.s.inv.filter(Boolean).length;
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}<div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}<div class="grid">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
     }
@@ -678,11 +686,10 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     }
     const j = g.panel?.build?.job, jb = document.getElementById('jobbar');
     if (jb && j) {
-      const len = j.r === 'rain' ? 180 : recipeById.get(j.r)!.time, run = j.r === 'rain' ? j.out < R.RAIN_CAP : j.left > 0;
-      const f = run ? Math.min(1, (g.s.time - j.start) / len) : 0;
+      const run = j.r === 'rain' ? j.out < R.RAIN_CAP : j.left > 0, pg = R.jobProgress(g.panel!.build!, g.s.time), f = run ? pg.f : 0;
       jb.style.width = `${f * 100}%`;
       const jt = document.getElementById('jobtext');
-      if (jt) jt.textContent = run ? `下一個約 ${Math.ceil((1 - f) * len / R.MINUTES_PER_SEC)} 秒${j.left > 1 ? `・全部約 ${Math.ceil((j.left - f) * len / R.MINUTES_PER_SEC)} 秒` : ''}` : j.r === 'rain' ? '桶子滿了，放入空瓶才會繼續收集' : '已完成';
+      if (jt) jt.textContent = run ? `下一個約 ${Math.ceil(pg.next / R.MINUTES_PER_SEC)} 秒${j.left > 1 ? `・全部約 ${Math.ceil(pg.all / R.MINUTES_PER_SEC)} 秒` : ''}` : j.r === 'rain' ? '桶子滿了，放入空瓶才會繼續收集' : '已完成';
     }
     if ((this.hudT -= dt) > 0) return;
     this.hudT = 0.12;
@@ -691,8 +698,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
     const title = titleOf(g.s);
     const tl = g.s.talent.has;
-    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
-    $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.news()}`;
+    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + (W.seasonOf(g.s.time).cold || W.warmOf(g.s) < 99 ? bar('體溫', W.warmOf(g.s), 100, '#c9743a') : '') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
+    $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.sky()}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
     if (todo.length) $('goal').innerHTML += `<div class="quests"><small>每日任務</small>${todo.map((q) => { const d = questOf(q), n = questProg(g.s, q); return `<div class="${n >= d.n ? 'ok' : ''}">${questName(d)} ${n >= d.n ? '✓' : `${n}/${d.n}`}</div>`; }).join('')}</div>`;
@@ -716,6 +723,11 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('prompt').textContent = this.open || g.buildTool ? '' : g.prompt();
     $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
     this.minimap();
+  }
+  /** 季節與天氣 */
+  private sky() {
+    const g = this.g, t = g.s.time, se = W.seasonOf(t), w = W.WEATHERS[W.weatherAt(t)];
+    return `<div class="sky">${se.icon} ${se.name}季・剩 ${W.seasonLeft(t)} 天・${W.outdoor(g.p.zone) ? `${w.icon} ${w.name}` : '不受天氣影響'}</div>`;
   }
   /** 快捷欄右側的職業技能與冷卻 */
   private powerbar() {

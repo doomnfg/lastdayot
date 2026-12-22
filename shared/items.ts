@@ -134,6 +134,8 @@ export const ITEMS = {
   boots: { name: '皮靴', icon: '🥾', stack: 1, cat: '防具', dur: 140, equip: 'feet', armor: 7 },
   leather_cap: { name: '皮帽', icon: '🤠', stack: 1, cat: '防具', dur: 110, equip: 'head', armor: 8 },
   steel_boots: { name: '鐵頭靴', icon: '👢', stack: 1, cat: '防具', dur: 200, equip: 'feet', armor: 11 },
+  fur_cap: { name: '毛皮帽', icon: '🎩', stack: 1, cat: '防具', dur: 120, equip: 'head', armor: 5, desc: '冬天保暖用。' },
+  fur_coat: { name: '毛皮大衣', icon: '🧥', stack: 1, cat: '防具', dur: 140, equip: 'body', armor: 11, desc: '冬天保暖用，搭配帽子、手套與靴子就不怕冷。' },
   medic_cap: { name: '醫護帽', icon: '👒', stack: 1, cat: '防具', dur: 90, equip: 'head', armor: 5, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   medic_coat: { name: '醫護袍', icon: '🥼', stack: 1, cat: '防具', dur: 130, equip: 'body', armor: 12, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   medic_gloves: { name: '醫護手套', icon: '🧤', stack: 1, cat: '防具', dur: 90, equip: 'hands', armor: 2, grip: 0.08, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },

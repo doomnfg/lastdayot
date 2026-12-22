@@ -238,3 +238,6 @@ kbd { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px;
 #powers button { position: relative; width: 62px; height: 56px; padding: 0; overflow: hidden; background: #2d2924e6; line-height: 1; } #powers b { display: block; font-size: 23px; font-weight: 400; } #powers small { font-size: 12px; } #powers kbd { position: absolute; left: 2px; top: 2px; margin: 0; min-width: 16px; padding: 0 3px; font-size: 11px; line-height: 14px; z-index: 2; }
 #powers i { position: absolute; left: 0; right: 0; bottom: 0; background: #000b; } #powers em { position: absolute; inset: 0; display: grid; place-items: center; font: 700 22px/1 system-ui; text-shadow: 0 0 4px #000; } #powers .on { border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
 @media (max-width: 860px) { .jobs4 { grid-template-columns: 1fr 1fr; } #powers { left: auto; right: 10px; bottom: 76px; } #jobbtn { left: 10px; bottom: 286px; } #talentbtn[hidden] ~ #jobbtn { bottom: 244px; } }
+
+/* 天氣與季節 */
+#clock .sky { font-size: 14px; } .outlook { font-size: 14px; color: #d9cfbd; } .outlook b { margin-right: 8px; color: var(--accent); } .outlook span { margin-left: 12px; color: var(--dim); }

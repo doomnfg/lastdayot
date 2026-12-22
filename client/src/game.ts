@@ -38,6 +38,7 @@ import { useToday } from '../../shared/village.ts';
 import { sfx } from './audio.ts';
 import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
+import * as W from '../../shared/weather.ts';
 import { Powers } from './powers.ts';
 import { ROAR } from '../../shared/job.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
@@ -88,6 +89,8 @@ export interface Hooks {
 }
 const FIST: NonNullable<ItemDef['weapon']> = { dmg: 6, range: 1.6, cd: 0.6 };
 const REACH = 1.5;
+/** 可以取暖的設施 */
+const FIRES: BuildType[] = ['campfire', 'furnace', 'kitchen'];
 const barGeo = new THREE.PlaneGeometry(1, 0.12), barBg = new THREE.MeshBasicMaterial({ color: '#1a1a1a', depthTest: false, transparent: true }), barFg = new THREE.MeshBasicMaterial({ color: '#d2463c', depthTest: false, transparent: true });
 const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: true, opacity: 0.55 }), ghostBad = new THREE.MeshBasicMaterial({ color: '#e0584a', transparent: true, opacity: 0.5 });
 
@@ -174,6 +177,7 @@ export class Game {
     this.hordeWait = 3;
     this.enemies = []; this.shots = []; this.objs.clear(); this.nodeHp.clear();
     this.panel = null; this.buildTool = null; this.target = null; this.orders = [];
+    this.view.season = W.outdoor(z) ? W.seasonAt(this.s.time) : 0;
     this.view.shopLv = this.s.village.lv ?? {};
     this.view.buildZone(z, this.world);
     this.view.world.add(this.actor.root, this.ghost);
@@ -202,6 +206,7 @@ export class Game {
   travel(z: ZoneId, floor = 1) {
     const t = ZONES[z].travel;
     this.p.food = Math.max(0, this.p.food - t.food); this.p.water = Math.max(0, this.p.water - t.water);
+    W.travelCold(this.s, t.minutes);
     this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
     Object.assign(this.p, { zone: z }, arrival(z));
     if (z === 'maze') return this.enterFloor(floor, 'up', true);
@@ -872,7 +877,7 @@ export class Game {
     if (e.stun > 0) { /* 暈眩中不行動 */ }
     else if (e.mode === 'idle') {
       // 動物靠聲音警覺，潛行時幾乎要貼近才會發現
-      let see = def.sight * (this.sneak ? (isAnimal(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1);
+      let see = def.sight * (this.sneak ? (isAnimal(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
       if ((Math.sin(e.dir) * dx + Math.cos(e.dir) * dz) / dist < 0.1) see *= 0.5; // 背後不易察覺
       if (dist < see && !blocked(this.cs, e.x, e.z, p.x, p.z)) this.alert(e);
       else if (e.timer <= 0) {
@@ -1204,7 +1209,7 @@ export class Game {
     this.actor.attack();
     const left = (this.nodeHp.get(n.id) ?? def.hp) - power;
     this.nodeHp.set(n.id, left);
-    const twice = Math.random() < bonus(this.s, 'harvest') ? 2 : 1;
+    const twice = Math.random() < bonus(this.s, 'harvest') + W.seasonOf(this.s.time).harvest ? 2 : 1;
     for (const [id, lo, hi, p] of def.drops) if (p === undefined || Math.random() < p) this.give(id, (irand(Math.random, lo, hi) + (def.tool && power > 1 ? 1 : 0)) * twice, n.x, n.z);
     this.xp(def.xp);
     const o = this.objs.get(`n${n.id}`);
@@ -1216,6 +1221,28 @@ export class Game {
     }
     this.ui.dirty();
   }
+  /** 目前位置的天氣；室內與地下為晴 */
+  get weather(): W.Weather { return W.weatherIn(this.p.zone, this.s.time); }
+  private sky: { w: W.Weather; season: number; cold: boolean } | null = null;
+  /** 每分鐘更新體溫，並提示天氣與季節變化 */
+  private climate(min: number) {
+    const s = this.s, p = this.p, home = p.zone === 'home', off = offhand(s.equip);
+    W.tickWarm(s, min, {
+      fire: home && s.builds.some((b) => FIRES.includes(b.t) && Math.hypot(b.x * 2 + 1 - p.x, b.z * 2 + 1 - p.z) < 4.5),
+      roof: home && s.builds.some((b) => b.t === 'floor' && this.nearBuild(b, p.x, p.z, 0)), torch: !!off && !!item(off.id).light,
+    });
+    const now = { w: W.weatherAt(s.time), season: W.seasonAt(s.time), cold: W.warmOf(s) < W.CHILLY }, was = this.sky;
+    this.sky = now;
+    if (now.cold && !was?.cold) this.ui.toast('你快凍僵了！靠近火源、穿暖一點或吃熱食', 'bad');
+    if (this.auto.on && W.warmOf(s) < 15) this.auto.stop('太冷了，自動採集已停止', 'bad');
+    if (!was) return;
+    if (now.season !== was.season) {
+      const d = W.SEASONS[now.season];
+      this.ui.toast(`${d.icon} ${d.name}季來臨：${d.text}`, d.cold ? 'bad' : 'good');
+      if (W.outdoor(p.zone)) this.view.paintGround(now.season);
+    }
+    if (now.w !== was.w && W.outdoor(p.zone)) { const d = W.WEATHERS[now.w]; this.ui.toast(now.w === 'clear' ? '天氣放晴了' : `${d.icon} 天氣轉為${d.name}：${d.text}`); }
+  }
   private sleep() {
     const h = R.hourOf(this.s.time);
     if (h > 6 && h < 18) return this.ui.toast('18:00 之後才能睡覺', 'bad');
@@ -1225,6 +1252,7 @@ export class Game {
     this.s.time += min; EV.tickPet(this.s, min);
     this.p.food = Math.max(5, this.p.food - min * 0.018); this.p.water = Math.max(5, this.p.water - min * 0.022);
     this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + 45);
+    this.p.warm = Math.max(W.warmOf(this.s), this.s.builds.some((b) => FIRES.includes(b.t)) ? 100 : 50);
     for (const e of [...this.enemies]) if (e.id.startsWith('night')) this.removeEnemy(e);
     this.ui.toast('你睡到了清晨 6 點', 'good'); this.ui.dirty(); this.ui.save();
   }
@@ -1322,7 +1350,7 @@ export class Game {
     const p = this.p, min = dt * R.MINUTES_PER_SEC;
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
-    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.syncVisitors(); this.checkRaid(); this.checkCodex(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
+    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); this.checkRaid(); this.checkCodex(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
 
     let mx = 0, mz = 0;
     const k = this.keys;
@@ -1336,7 +1364,7 @@ export class Game {
     let speed = 0;
     if (this.powers.dashing) mx = mz = 0;
     if (mx || mz) {
-      speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed);
+      speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
       const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
@@ -1395,6 +1423,7 @@ export class Game {
     this.view.torch.position.set(p.x, 2.6, p.z + 0.5);
     this.updateGhost();
     this.view.follow(p.x, p.z, dt);
+    this.view.setWeather(this.weather, dt);
     this.view.setTime(this.s.time);
     this.view.render();
     if ((this.saveT += dt) > 30) { this.saveT = 0; this.ui.save(); }

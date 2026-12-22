@@ -72,6 +72,7 @@ export const ACHS: Ach[] = [
   { id: 'travel', group: '生存', icon: '🗺️', name: '踏遍四方', desc: '造訪所有地區', n: MAP_IDS.length, val: (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, token: 20 },
   { id: 'maze1', group: '生存', icon: '🌀', name: '迷宮探索者', desc: '抵達無盡地下迷宮第 9 層', n: 9, val: (s) => s.maze.best, token: 25, item: ['skill_book', 1], title: '迷宮探索者' },
   { id: 'maze2', group: '生存', icon: '🕳️', name: '深淵行者', desc: '抵達無盡地下迷宮第 30 層', n: 30, val: (s) => s.maze.best, token: 80, item: ['skill_book', 2], title: '深淵行者' },
+  { id: 'winter', group: '生存', icon: '❄️', name: '寒冬倖存者', desc: '撐過第一個冬天', n: 28, val: (s) => Math.floor(s.time / 1440), token: 40, item: ['skill_book', 1], title: '寒冬倖存者' },
   { id: 'power', group: '戰鬥', icon: '💫', name: '技巧大師', desc: '使用職業技能 100 次', n: 100, val: (s) => s.codex.tally.power ?? 0, token: 25, item: ['skill_book', 1], title: '技巧大師' },
   { id: 'talent', group: '生存', icon: '✨', name: '天選之人', desc: '擁有 S 級以上的天賦', n: 1, val: (s) => Number(!!s.talent.has && GRADES.indexOf(s.talent.has.g) >= 3), token: 20, title: '天選之人' },
   { id: 'item1', group: '收藏', icon: '📦', name: '收藏家', desc: '圖鑑登錄 40 種物品', n: 40, val: (s) => s.codex.items.length, token: 15 },

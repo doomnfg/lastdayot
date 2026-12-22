@@ -3,6 +3,7 @@ import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
+import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
 import { bunkerWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
@@ -66,7 +67,10 @@ export class View {
     this.sun.shadow.normalBias = 0.04;
     this.scene.background = new THREE.Color();
     this.scene.fog = new THREE.Fog('#000', 42, 78);
-    this.scene.add(this.world, this.sun, this.sun.target, this.amb, this.torch);
+    this.rain.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.drops.length * 6), 3));
+    this.snow.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.drops.length * 3), 3));
+    this.rain.frustumCulled = this.snow.frustumCulled = this.rain.visible = this.snow.visible = false;
+    this.scene.add(this.rain, this.snow, this.world, this.sun, this.sun.target, this.amb, this.torch);
     // 固定數量的燈，避免增減燈光時重新編譯 shader
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight('#ff9a48', 0, 12, 1.4); this.lamps.push(l); this.scene.add(l); }
     const fit = () => {
@@ -78,6 +82,38 @@ export class View {
     fit();
   }
 
+  /** 季節決定地面色調；0 為原色 */
+  season = 0;
+  /** 天氣轉換的程度，避免突然變化 */
+  private haze = { near: 42, far: 78, dim: 1 };
+  private rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b4cfe2', transparent: true, opacity: 0.5 }));
+  private snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: '#ffffff', size: 0.22, transparent: true, opacity: 0.9 }));
+  private drops = Array.from({ length: 320 }, () => ({ x: Math.random() * 48, y: Math.random() * 15, z: Math.random() * 44 }));
+  /** 雨雪跟著鏡頭移動，超出範圍的從另一側補回 */
+  setWeather(w: Weather, dt: number, snap = false) {
+    const [near, far, dim] = w === 'fog' ? [19, 39, 0.8] : w === 'rain' ? [34, 66, 0.62] : w === 'snow' ? [30, 60, 0.85] : [42, 78, 1], k = snap ? 1 : 1 - Math.exp(-dt * 1.2), h = this.haze;
+    h.near += (near - h.near) * k; h.far += (far - h.far) * k; h.dim += (dim - h.dim) * k;
+    const fog = this.scene.fog as THREE.Fog; fog.near = h.near * this.zoom; fog.far = h.far * this.zoom;
+    this.rain.visible = w === 'rain'; this.snow.visible = w === 'snow';
+    if (w !== 'rain' && w !== 'snow') return;
+    const wet = w === 'rain', step = wet ? 2 : 1, attr = (wet ? this.rain : this.snow).geometry.attributes.position as THREE.BufferAttribute, wrap = (v: number, c: number, n: number) => c - n / 2 + (((v - c) % n) + n) % n;
+    this.drops.forEach((d, i) => {
+      d.y -= dt * (wet ? 24 : 2.6); if (d.y < 0) d.y += 15;
+      if (!wet) d.x += Math.sin(d.y + i) * dt * 0.8;
+      const x = wrap(d.x, this.focus.x, 48), z = wrap(d.z, this.focus.z, 44);
+      attr.setXYZ(i * step, x, d.y, z); if (wet) attr.setXYZ(i * 2 + 1, x + 0.06, d.y + 0.8, z);
+    });
+    attr.needsUpdate = true;
+  }
+  private groundCol: { base: Float32Array; attr: THREE.BufferAttribute } | null = null;
+  paintGround(season: number) {
+    this.season = season;
+    const g = this.groundCol, tint = SEASON_TINT[season];
+    if (!g) return;
+    const c = new THREE.Color(tint[0]).toArray();
+    for (let i = 0; i < g.base.length; i++) g.attr.array[i] = g.base[i] + (c[i % 3] - g.base[i]) * tint[1];
+    g.attr.needsUpdate = true;
+  }
   /** 村莊的房屋，倒塌時壓扁 */
   houses = new Map<string, THREE.Object3D>();
   /** 各店鋪的投資等級，決定房屋外觀 */
@@ -108,7 +144,8 @@ export class View {
       if (out) c.multiplyScalar(0.62);
       for (let k = 0; k < 3; k++) c.toArray(col, (i + k) * 3);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const attr = new THREE.BufferAttribute(col, 3); g.setAttribute('color', attr);
+    this.groundCol = this.dark ? null : { base: col.slice(), attr }; this.paintGround(this.season);
     g.computeVertexNormals();
     const gm = new THREE.MeshLambertMaterial({ vertexColors: true });
     const ground = new THREE.Mesh(g, gm);
@@ -216,13 +253,13 @@ export class View {
     }
     const h = hourOf(t), i = SKY.findIndex((s) => s[0] > h), a = SKY[i - 1], b = SKY[i], k = (h - a[0]) / (b[0] - a[0]);
     const mix = (n: 1 | 2) => a[n] + (b[n] - a[n]) * k;
-    this.sun.intensity = mix(1); this.amb.intensity = mix(2);
-    this.c1.set(a[3]).lerp(this.c2.set(b[3]), k);
+    this.sun.intensity = mix(1) * this.haze.dim ** 1.5; this.amb.intensity = mix(2) * (0.4 + this.haze.dim * 0.6);
+    this.c1.set(a[3]).lerp(this.c2.set(b[3]), k).multiplyScalar(this.haze.dim);
     (this.scene.background as THREE.Color).copy(this.c1); this.scene.fog!.color.copy(this.c1);
     this.sun.color.set(a[4]).lerp(this.c2.set(b[4]), k);
     const ang = ((h - 6) / 14) * Math.PI, day = h > 5.5 && h < 20.2;
     this.sun.position.set(this.focus.x + (day ? Math.cos(ang) * 22 : -12), day ? 12 + Math.max(0, Math.sin(ang)) * 22 : 30, this.focus.z + 9);
-    this.torch.intensity = 26 * THREE.MathUtils.clamp((1.3 - this.sun.intensity) / 1, 0, 1);
+    this.torch.intensity = 26 * THREE.MathUtils.clamp((1.3 - mix(1)) / 1, 0, 1);
   }
   /** 螢幕座標投影到指定高度的平面 */
   pick(px: number, py: number, y = 0): THREE.Vector3 {
@@ -262,6 +299,8 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 }
+/** 各季的地面色調與濃度：春、夏、秋、冬 */
+const SEASON_TINT: [string, number][] = [['#ffffff', 0], ['#a39a45', 0.16], ['#9a5f2a', 0.3], ['#e4ebf0', 0.62]];
 /** 迷宮每 3 層換一種外觀：岩窟、苔原、冰窖、熔岩、深淵 */
 export const MAZE_LOOKS = [
   { ground: ['#4a433c', '#574f46'], rock: '#ffe6c8', lamp: '#ffb060' }, { ground: ['#35462f', '#425638'], rock: '#a8e08a', lamp: '#c8ff7a' },

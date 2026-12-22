@@ -49,7 +49,7 @@ export interface SaveData {
   /** 遊戲開始後經過的遊戲分鐘 */
   time: number;
   nextId: number;
-  player: { zone: ZoneId; x: number; z: number; hp: number; food: number; water: number; xp: number; level: number };
+  player: { zone: ZoneId; x: number; z: number; hp: number; food: number; water: number; xp: number; level: number; /** 體溫 0–100；沒有記錄時為 100 */ warm?: number };
   inv: Slot[]; equip: Slot[];
   builds: Building[];
   zones: Partial<Record<ZoneId, ZoneState>>;
@@ -148,7 +148,7 @@ export function validateSave(d: unknown): string | null {
   if (!num(d.time, 0) || !num(d.nextId, 1) || !num(d.goal, 0)) return '時間或流水號錯誤';
   const p = d.player;
   if (!obj(p) || !zone(p.zone) || !num(p.x, -100, 100) || !num(p.z, -100, 100) || !num(p.hp, 0, 1000)
-    || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999)) return 'player 錯誤';
+    || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
   if (!slots(d.inv, 40) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';

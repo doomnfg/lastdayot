@@ -52,6 +52,7 @@ npm run typecheck
 - **特殊喪屍**：尖叫者、潛伏者、破牆者；數值在 `shared/zones.ts`，行為在 `client/src/game.ts`。
 - **軍事基地**：1F、B1、B2 是三個區域（`base`、`base_b1`、`base_b2`），地下樓層以 `up` 標示，只能搭電梯進出。佈局與門禁規則在 `shared/worldgen.ts` 的 `base`、`callLift`。
 - **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
+- **天氣與季節**：規則、機率與體溫在 `shared/weather.ts`，完全由遊戲時間推算，不寫入存檔；體溫存在 `player.warm`。集雨器與菜圃的速度由 `finishAt` 依天氣、季節計算。
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
 - **迷宮祝福**：種類與數值在 `shared/boon.ts`，存在 `maze.run`，離開迷宮時清除。
 - **角色天賦**：種類、機率（`ODDS`）、倍率（`POWER`）與保底在 `shared/talent.ts`。

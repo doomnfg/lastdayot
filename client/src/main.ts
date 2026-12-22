@@ -132,6 +132,7 @@ function startTd(diff: TD.Diff, travel = true) {
   const g = game!;
   if (travel) { const err = g.tdTravel(); if (err) { ui.toast(err, 'bad'); return; } }
   g.paused = true; $('hud').hidden = true; $('floats').innerHTML = '';
+  view.season = 0; view.setWeather('clear', 0, true);
   td = new TdGame(view, diff, (s) => (s ? tdResult(s) : endTd()));
   if (import.meta.env.DEV) Object.assign(window, { __td: td });
 }

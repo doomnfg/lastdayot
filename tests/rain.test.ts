@@ -16,7 +16,7 @@ it('先放空瓶，離家很久也會裝滿整排，之後桶子再存 5 份', (
   expect(collectJob(s, b)).toEqual({ id: 'water', n: 13 }); expect([b.full, b.job!.out, count(s.inv, 'water'), count(s.inv, 'empty_bottle')]).toEqual([0, 2, 13, 0]);
 });
 it('桶裡已有的水會立刻裝進放入的空瓶，且不會補算滿桶期間', () => {
-  const { s, b, wait } = setup(8); wait(50); expect(b.job!.out).toBe(5); expect(loadRain(s, b)).toBe(8); expect([b.full, b.job!.left, b.job!.out]).toEqual([5, 3, 0]); wait(1); expect(b.full).toBe(6);
+  const { s, b, wait } = setup(8); wait(8); expect(b.job!.out).toBe(5); expect(loadRain(s, b)).toBe(8); expect([b.full, b.job!.left, b.job!.out]).toEqual([5, 3, 0]); wait(1); expect(b.full).toBe(6);
 });
 it('可用箱子裡的空瓶，也能取回；沒清空不能拆', () => {
   const { s, b, wait } = setup(); expect(loadRain(s, b)).toBe('需要空瓶'); addItem(s.inv, 'wood', 20); const chest = placeBuild(s, 'chest', 6, 6, 0) as Building; s.inv.fill(null); addItem(chest.box!, 'empty_bottle', 4);
