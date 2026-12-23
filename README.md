@@ -49,7 +49,7 @@ npm run typecheck
 | 攻擊、互動、翻滾、潛行、自動、裝水按鈕 | 空白鍵、E、Shift、C、Q、R |
 | 快捷欄、技能圖示、瞄準標籤 | 1–6、Z／X／V、H |
 | 🎒、🗺️、🔨 | Tab、M、B |
-| ☰ 選單 | K、T、G、L、J、F、Esc，以及視野、畫面、聲音、排行榜、密語 |
+| ☰ 選單 | K、T、G、L、J、F、Esc，以及視野、畫面、聲音、操作與字體、排行榜、世界首領、密語 |
 | 兩指縮放 | 滾輪 |
 | 按住物品再拖曳；點兩下 | 拖曳；快速轉移 |
 
@@ -86,7 +86,12 @@ npm run typecheck
 - **結局影響**：各結局對世界的改變在 `shared/after.ts`。
 - **好感度**：NPC、禮物與獎勵在 `shared/bond.ts`，介面在 `client/src/bond.ts`。
 - **排行榜**：榜別、計分公式與資料表在 `shared/rank.ts`，畫面在 `client/src/rank.ts`；存檔寫入時同步更新，分數由存檔計算，不防竄改。
-- **密語**：獎勵與新增方法在 `shared/code.ts`，只存雜湊值；已兌換的記在 `codes` 欄位。
+- **密語**：內建密語在 `shared/code.ts`，只存雜湊值；存檔選單的「密語管理」可新增自訂密語，存在 `codes` 資料表。本機版限從這台電腦開啟；線上版需將 `players.admin` 設為 1。已兌換的記在存檔的 `codes` 欄位。
+- **寶石**：效果、打孔花費與掉落在 `shared/gem.ts`；裝備的 `h` 為孔數、`g` 為已鑲嵌的寶石。
+- **世界首領**：輪替、生命、獎勵與競技場在 `shared/raid.ts`，傷害存在 `raid` 資料表；挑戰用的是角色分身，不會寫回存檔。
+- **新手引導**：步驟在 `client/src/guide.ts`，進度記在存檔的 `guide` 欄位。
+- **觸控與字體設定**：在 `client/src/pad.ts`，存在瀏覽器，各裝置分開。
+- **安裝到主畫面**：設定在 `client/public/manifest.webmanifest`；沒有使用 service worker，避免停在舊版。
 - **音樂與環境音**：`client/src/music.ts`；音量設定在 `client/src/sound.ts`，存在瀏覽器。
 - **外觀染色**：`shared/look.ts` 與 `client/src/outfit.ts`。
 - **輪迴**：保留項目與加成在 `shared/loop.ts`；開始輪迴前 Server 會先留一份備份。

@@ -39,7 +39,7 @@ const at = (level: number) => { const s = newSave(); s.player.level = level; ret
 describe('Google 登入', () => {
   it('同一帳號得到同一玩家；cookie 有安全設定，登出後失效', async () => {
     const a = await signIn(), b = await signIn(); for (const f of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(a.raw).toContain(f);
-    const me = (await req('GET', '/api/me', a.sid)).body; expect(me).toEqual({ mode: 'google', me: { id: 1, name: null } }); expect((await req('GET', '/api/me', b.sid)).body).toEqual(me);
+    const me = (await req('GET', '/api/me', a.sid)).body; expect(me).toEqual({ mode: 'google', me: { id: 1, name: null, admin: 0 } }); expect((await req('GET', '/api/me', b.sid)).body).toEqual(me);
     expect((await req('POST', '/api/logout', a.sid)).code).toBe(204); expect((await req('GET', '/api/me', a.sid)).body.me).toBeNull(); expect((await req('GET', '/api/me', b.sid)).body.me).not.toBeNull();
     now += 31 * 864e5; expect((await req('GET', '/api/me', b.sid)).body.me).toBeNull();
   });
@@ -85,8 +85,9 @@ describe('正式站存檔', () => {
   it('每週挑戰只留最佳；刪除帳號清掉所有資料', async () => {
     const a = await player(), b = await player('g2', '小華'), w = weekOf(now), go = (p: typeof a, depth: number, seconds: number) => req('POST', `/api/players/${p.id}/weekly`, p.sid, { week: w, depth, seconds });
     await go(a, 5, 300); await go(b, 6, 900); expect((await go(a, 3, 10)).body).toMatchObject({ rows: [{ name: '小華', depth: 6 }, { name: '小明', depth: 5 }], me: { rank: 2, depth: 5 } }); expect((await req('POST', `/api/players/${a.id}/weekly`, a.sid, { week: w - 2, depth: 5, seconds: 1 })).code).toBe(400);
+    for (const p of [a, b]) await req('POST', `/api/players/${p.id}/raid`, p.sid, { week: w, dmg: 5, run: 'a'.repeat(24) });
     await req('POST', b.url, b.sid, { writer: A, data: at(1) }); expect((await req('DELETE', '/api/me', b.sid)).code).toBe(204); expect((await req('GET', '/api/me', b.sid)).body.me).toBeNull(); expect((await req('GET', `/api/players/${a.id}/weekly`, a.sid)).body.rows).toHaveLength(1);
-    for (const t of ['players', 'saves', 'sessions', 'weekly']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(t === 'saves' ? 0 : 1);
+    for (const t of ['players', 'saves', 'sessions', 'weekly', 'raid']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(t === 'saves' ? 0 : 1);
   });
 });
 describe('正式站排行榜', () => {
@@ -95,5 +96,22 @@ describe('正式站排行榜', () => {
     expect(await get()).toEqual([['小明', 7]]); expect((await req('PUT', a.url, a.sid, { rev: 1, writer: A, data: at(9) })).code).toBe(200); expect(await get()).toEqual([['小明', 9]]);
     const id = (await req('GET', `${a.url}/backups`, a.sid)).body[0].id; expect((await req('POST', `${a.url}/restore`, a.sid, { backup: id, writer: A })).code).toBe(200); expect(await get()).toEqual([['小明', 7]]);
     expect((await req('DELETE', '/api/me', a.sid)).code).toBe(204); expect(await get()).toEqual([]);
+  });
+});
+describe('正式站世界首領與密語管理', () => {
+  it('傷害累加、同一場不重複、每天三場、不能替別人送出', async () => {
+    const a = await player(), b = await player('g2', '小華'), w = weekOf(now), go = (p: typeof a, dmg: number, run: string, sid = p.sid) => req('POST', `/api/players/${p.id}/raid`, sid, { week: w, dmg, run: run.repeat(24) });
+    expect((await go(a, 100, 'a')).body).toMatchObject({ total: 100, me: { dmg: 100, rank: 1, left: 2 } }); expect((await go(a, 100, 'a')).body).toMatchObject({ total: 100, me: { left: 2 } });
+    expect((await go(b, 300, 'b')).body).toMatchObject({ total: 400, rows: [{ name: '小華', dmg: 300 }, { name: '小明', dmg: 100 }] });
+    await go(a, 1, 'c'); await go(a, 1, 'd'); expect((await go(a, 1, 'e')).code).toBe(409); expect((await go(a, 1, 'd')).code).toBe(200);
+    now += 864e5; expect((await go(a, 8, 'e')).body.me).toMatchObject({ dmg: 110, left: 2 });
+    expect((await go(b, 1, 'f', a.sid)).code).toBe(403); expect((await go(a, -1, 'f')).code).toBe(400); expect((await go(a, 1, 'z')).code).toBe(400); now += 31_000; expect((await req('GET', '/api/ranks')).body.raid.total).toBe(410);
+  });
+  it('只有管理者能管理密語；過期與刪除後不能兌換', async () => {
+    const a = await player(), b = await player('g2', '小華'), c = { text: '週年 快樂', name: '週年禮物', items: [['token', 50]], expires: now + 1000 }, find = (text: string) => req('POST', `/api/players/${b.id}/code`, b.sid, { text });
+    for (const [m, p] of [['GET', ''], ['POST', ''], ['DELETE', '/1']]) { expect((await req(m, `/api/admin/codes${p}`, a.sid, m === 'POST' ? c : undefined)).code).toBe(403); expect((await req(m, `/api/admin/codes${p}`, '', m === 'POST' ? c : undefined)).code).toBe(401); }
+    await env.DB.prepare('UPDATE players SET admin = 1 WHERE id = ?').bind(a.id).run(); expect((await req('GET', '/api/me', a.sid)).body.me.admin).toBe(1);
+    expect((await req('POST', '/api/admin/codes', a.sid, c)).code).toBe(201); expect((await req('POST', '/api/admin/codes', a.sid, c)).code).toBe(409); expect((await find('週年快樂！')).body).toEqual({ name: '週年禮物', items: [['token', 50]] }); expect((await find('別的')).code).toBe(404);
+    now += 2000; expect((await find('週年快樂')).code).toBe(404); const l = (await req('GET', '/api/admin/codes', a.sid)).body; expect(l).toHaveLength(1); expect((await req('DELETE', `/api/admin/codes/${l[0].key}`, a.sid)).body).toEqual([]);
   });
 });

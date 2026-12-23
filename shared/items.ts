@@ -34,6 +34,8 @@ export interface ItemDef {
 
 /** 槍械沒有合適的 emoji，以 SVG 繪製；內容為程式常數，可安全放入 innerHTML */
 const gun = (body: string) => `<svg class="gun" viewBox="0 0 32 24" aria-hidden="true">${body}</svg>`;
+/** 寶石圖示：等級愈高愈大、光芒愈多 */
+const gem = (c: string, hi: string, lv: number) => gun(`<g transform="translate(16 12) scale(${0.62 + lv * 0.13})"><path d="M-7 -8h14l5 6L0 11L-12 -2z" fill="${c}"/><path d="M-7 -8L-4 -2L0 11L-12 -2zM-4 -2h8L0 -8z" fill="${hi}" opacity=".55"/></g>${lv > 1 ? '<path d="M27 3v6M24 6h6" stroke="#fff" stroke-width="1.4"/>' : ''}${lv > 2 ? '<path d="M5 15v6M2 18h6" stroke="#fff" stroke-width="1.4"/>' : ''}`);
 const S = '#b9c0c6', D = '#7d868d', W = '#a9743f';
 const ICON = {
   pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
@@ -153,6 +155,22 @@ export const ITEMS = {
   energy_cell: { name: '能源電池', icon: '🔋', stack: 99, cat: '彈藥', desc: '電漿步槍的彈藥。在科技世界擊倒敵人時掉落。' },
   mana_crystal: { name: '魔晶', icon: '💠', stack: 99, cat: '彈藥', desc: '施放星辰法杖所需的魔力。在魔法世界擊倒敵人時掉落。' },
   shell: { name: '霰彈', icon: '🟥', stack: 99, cat: '彈藥' },
+  // 寶石：效果在 shared/gem.ts
+  ruby1: { name: '粗糙紅寶石', icon: gem('#e0484a', '#ff9a92', 1), stack: 99, cat: '材料', desc: '碎裂的原石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  ruby2: { name: '精緻紅寶石', icon: gem('#e0484a', '#ff9a92', 2), stack: 99, cat: '材料', desc: '打磨過的寶石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  ruby3: { name: '完美紅寶石', icon: gem('#e0484a', '#ff9a92', 3), stack: 99, cat: '材料', desc: '毫無瑕疵的寶石，在工作台鑲入打過孔的武器或防具。' },
+  sapphire1: { name: '粗糙藍寶石', icon: gem('#3f7fe0', '#a4ccff', 1), stack: 99, cat: '材料', desc: '碎裂的原石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  sapphire2: { name: '精緻藍寶石', icon: gem('#3f7fe0', '#a4ccff', 2), stack: 99, cat: '材料', desc: '打磨過的寶石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  sapphire3: { name: '完美藍寶石', icon: gem('#3f7fe0', '#a4ccff', 3), stack: 99, cat: '材料', desc: '毫無瑕疵的寶石，在工作台鑲入打過孔的武器或防具。' },
+  emerald1: { name: '粗糙綠寶石', icon: gem('#2fae62', '#a2f0bd', 1), stack: 99, cat: '材料', desc: '碎裂的原石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  emerald2: { name: '精緻綠寶石', icon: gem('#2fae62', '#a2f0bd', 2), stack: 99, cat: '材料', desc: '打磨過的寶石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  emerald3: { name: '完美綠寶石', icon: gem('#2fae62', '#a2f0bd', 3), stack: 99, cat: '材料', desc: '毫無瑕疵的寶石，在工作台鑲入打過孔的武器或防具。' },
+  topaz1: { name: '粗糙黃玉', icon: gem('#e0a22c', '#ffe49a', 1), stack: 99, cat: '材料', desc: '碎裂的原石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  topaz2: { name: '精緻黃玉', icon: gem('#e0a22c', '#ffe49a', 2), stack: 99, cat: '材料', desc: '打磨過的寶石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  topaz3: { name: '完美黃玉', icon: gem('#e0a22c', '#ffe49a', 3), stack: 99, cat: '材料', desc: '毫無瑕疵的寶石，在工作台鑲入打過孔的武器或防具。' },
+  amethyst1: { name: '粗糙紫水晶', icon: gem('#9a55d8', '#dcb4ff', 1), stack: 99, cat: '材料', desc: '碎裂的原石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  amethyst2: { name: '精緻紫水晶', icon: gem('#9a55d8', '#dcb4ff', 2), stack: 99, cat: '材料', desc: '打磨過的寶石，在工作台鑲入打過孔的武器或防具。三顆可合成高一級。' },
+  amethyst3: { name: '完美紫水晶', icon: gem('#9a55d8', '#dcb4ff', 3), stack: 99, cat: '材料', desc: '毫無瑕疵的寶石，在工作台鑲入打過孔的武器或防具。' },
   // 工具（也能勉強當武器）
   hatchet: { name: '石斧', icon: '🪓', stack: 1, cat: '工具', dur: 50, tool: { kind: 'axe', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.75 } },
   pickaxe: { name: '石鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 50, tool: { kind: 'pick', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.85 } },

@@ -28,6 +28,7 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.codes) d.codes = old.codes;
   if (old.diff) d.diff = old.diff;
   if (old.weekly) d.weekly = old.weekly;
+  if (old.raid) d.raid = old.raid;
   if (old.fest) d.fest = old.fest;
   d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; d.trade.total = old.trade.total;
   // 起步物資隨輪迴次數增加

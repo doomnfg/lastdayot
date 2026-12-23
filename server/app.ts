@@ -5,6 +5,8 @@ import { SAVE_SLOTS, validateSave } from '../shared/save.ts';
 import { cleanName } from '../shared/name.ts';
 import type { SaveData } from '../shared/save.ts';
 import { weekOf } from '../shared/weekly.ts';
+import { codeKey, parseCode, WRONG } from '../shared/code.ts';
+import { RAID_MAX, raidDay } from '../shared/raid.ts';
 import type { Store } from './db.ts';
 
 const params = {
@@ -20,6 +22,17 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
   app.get('/api/health', () => ({ ok: true }));
   // 本機版只用暱稱；正式站（cloud/api.ts）會回傳 google
   app.get('/api/me', () => ({ mode: 'name', me: null }));
+  // 本機版只有從這台電腦開啟的人能管理密語
+  app.register(async (r) => {
+    r.addHook('preHandler', async (req, rep) => { if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip)) return rep.code(403).send({ error: '沒有管理權限' }); });
+    r.get('/', () => store.codes());
+    r.post<{ Body: Record<string, unknown> }>('/', { schema: { body: { type: 'object' } } }, (req, rep) => {
+      const c = parseCode(req.body, now());
+      if (typeof c === 'string') return rep.code(400).send({ error: c });
+      return store.addCode(c) ? rep.code(201).send(store.codes()) : rep.code(409).send({ error: '這組密語已經存在，或數量已滿' });
+    });
+    r.delete<{ Params: { key: number } }>('/:key', { schema: { params: { type: 'object', properties: { key: { type: 'integer' } } } } }, (req, rep) => (store.removeCode(req.params.key) ? rep.send(store.codes()) : rep.code(404).send({ error: '沒有這組密語' })));
+  }, { prefix: '/api/admin/codes' });
 
   app.get('/api/ranks', () => store.ranks(weekOf(now())));
 
@@ -82,6 +95,22 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
       return store.board(req.params.id, week);
     });
   }, { prefix: '/api/players/:id/weekly' });
+
+  app.register(async (r) => {
+    r.addHook('preHandler', async (req, rep) => { if (!store.hasPlayer((req.params as P).id)) return rep.code(404).send({ error: '找不到玩家' }); });
+    r.get<{ Params: P }>('/raid', { schema: { params } }, (req) => store.raid(req.params.id, weekOf(now()), raidDay(now())));
+    r.post<{ Params: P; Body: { week: number; dmg: number; run: string } }>('/raid', {
+      schema: { params, body: { type: 'object', required: ['week', 'dmg', 'run'], properties: { week: { type: 'integer' }, dmg: { type: 'integer', minimum: 0, maximum: RAID_MAX }, run: { type: 'string', pattern: '^[0-9a-f]{16,40}$' } } } },
+    }, (req, rep) => {
+      const { week, dmg, run } = req.body, cur = weekOf(now()), day = raidDay(now());
+      if (week !== cur && week !== cur - 1) return rep.code(400).send({ error: '這一週的首領已經離開' });
+      return store.hit(req.params.id, week, dmg, day, run) ? store.raid(req.params.id, cur, day) : rep.code(409).send({ error: '今天的挑戰次數已用完' });
+    });
+    r.post<{ Params: P; Body: { text: string } }>('/code', { schema: { params, body: { type: 'object', required: ['text'], properties: { text: { type: 'string', maxLength: 80 } } } } }, (req, rep) => {
+      const c = store.code(codeKey(req.body.text));
+      return c ? { name: c.name, items: c.items } : rep.code(404).send({ error: WRONG });
+    });
+  }, { prefix: '/api/players/:id' });
 
   if (distDir && existsSync(distDir)) app.register(fastifyStatic, { root: distDir });
   return app;

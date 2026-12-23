@@ -1,5 +1,6 @@
 import type { Game } from './game.ts';
 import { touchText } from './keys.ts';
+import { buzz, pad } from './pad.ts';
 
 /** on：目前以觸控操作。最後一次是用手指點就切成觸控，用滑鼠點則切回鍵盤滑鼠 */
 export const touch = { on: typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches };
@@ -17,6 +18,8 @@ export interface PadHost {
   changed(): void;
 }
 const $ = (id: string) => document.getElementById(id)!;
+/** 放大過的元素，位移量也會被放大，要先除回來 */
+const zoomOf = (el: HTMLElement) => (el as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
 /** 搖桿半徑；推到 RUN 倍以外開始奔跑，縮回 WALK 倍以內恢復步行 */
 const R = 52, DEAD = 9, RUN = 1.3, WALK = 1.05;
 /** 按住畫面多久才開始攻擊；這段時間內第二根手指按下則視為縮放 */
@@ -35,13 +38,12 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
   const rest = () => { stick.classList.remove('live', 'run'); stick.style.translate = knob.style.translate = ''; };
   const aimAt = (f: Finger) => { const g = host.game(); if (g) g.mouse = { x: f.x, y: f.y }; };
   const onStick = (x: number, y: number, building: boolean) => {
-    if (!building) return x < innerWidth * 0.45 && y > innerHeight * 0.38;
-    const b = stick.getBoundingClientRect();
-    return Math.hypot(x - b.left - b.width / 2, y - b.top - b.height / 2) < R * 1.7;
+    const b = stick.getBoundingClientRect(), near = Math.hypot(x - b.left - b.width / 2, y - b.top - b.height / 2) < R * 1.7;
+    return near || (!building && (pad.left ? innerWidth - x : x) < innerWidth * 0.45 && y > innerHeight * 0.38);
   };
   const steer = (f: Finger) => {
     const k = host.game()!.keys, dx = f.x - f.ox, dy = f.y - f.oy, d = Math.hypot(dx, dy), s = Math.min(1, R / (d || 1));
-    knob.style.translate = `${dx * s}px ${dy * s}px`;
+    const z = zoomOf(stick); knob.style.translate = `${dx * s / z}px ${dy * s / z}px`;
     k.axis = d > DEAD ? [dx / d, dy / d] : null;
     if (!f.out && d > R * RUN) f.out = k.run = true;
     else if (f.out && d < R * WALK) f.out = k.run = false;
@@ -71,7 +73,7 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
     if (f.kind === 'pinch') gap = spread();
     else if (f.kind === 'stick') {
       stick.style.translate = ''; const b = stick.getBoundingClientRect();
-      stick.style.translate = `${f.x - b.left - b.width / 2}px ${f.y - b.top - b.height / 2}px`; stick.classList.add('live');
+      const z = zoomOf(stick); stick.style.translate = `${(f.x - b.left - b.width / 2) / z}px ${(f.y - b.top - b.height / 2) / z}px`; stick.classList.add('live');
     } else {
       aimAt(f);
       if (f.kind === 'aim') f.timer = window.setTimeout(() => { if (!host.busy()) host.game()?.keys.press('Mouse'); }, WAIT);
@@ -103,6 +105,7 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
   $('hud').addEventListener('pointerdown', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hold],[data-now]'), g = host.game();
     if (!el || !g || host.busy() || !touch.on) return;
+    buzz(8);
     if (el.dataset.now) return host.command(el.dataset.now);
     held.set(e.pointerId, { code: el.dataset.hold!, el }); el.classList.add('down'); g.keys.press(el.dataset.hold!);
   });

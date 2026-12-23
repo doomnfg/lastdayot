@@ -13,6 +13,7 @@ import { runRobots } from '../../shared/robot.ts';
 import { CREW_NAMES, recruit, RECRUIT_COST, stranded } from '../../shared/crew.ts';
 import { BITE_WINDOW, biteDelay, catchFish } from '../../shared/fishing.ts';
 import { gearName } from '../../shared/forge.ts';
+import { buzz } from './pad.ts';
 import { weaponOf } from '../../shared/mods.ts';
 import { claimTd, TD_TRAVEL } from '../../shared/td.ts';
 import type { Diff, Grade } from '../../shared/td.ts';
@@ -44,6 +45,7 @@ import { Fireworks } from './festival.ts';
 import { festGeo } from './models.ts';
 import { LOOP } from '../../shared/loop.ts';
 import { ruleOf, trialWorld } from '../../shared/weekly.ts';
+import { arenaWorld, RAID_SEC } from '../../shared/raid.ts';
 import { outfitOf } from '../../shared/look.ts';
 import type { Scene as Sound } from './music.ts';
 import type { BossSpot, Clue } from '../../shared/plot.ts';
@@ -51,6 +53,7 @@ import { LX } from '../../shared/legend.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
 import { setBonus } from '../../shared/sets.ts';
+import { gemChance, gemSum, rollGem } from '../../shared/gem.ts';
 import { useToday } from '../../shared/village.ts';
 import * as F from '../../shared/fight.ts';
 import type { Part as Limb, Wounds } from '../../shared/fight.ts';
@@ -215,7 +218,7 @@ export class Game {
     if (z !== 'maze') endRun(this.s);
     this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
     if (z === 'home') runRobots(this.s); // 補算離家期間的收成
-    this.world = z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : generate(z, this.zone.seed);
+    this.world = this.s.arena ? arenaWorld(this.s.week!) : z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : generate(z, this.zone.seed);
     const rule = ruleOf(this.s); if (rule) trialWorld(this.world, rule);
     for (const e of this.enemies) e.actor.dispose();
     this.pet?.actor.dispose(); this.pet = null;
@@ -259,9 +262,17 @@ export class Game {
   }
   /** 每週挑戰：進行秒數、抵達最深樓層時的秒數與結束時的處理 */
   trial = { sec: 0, at: 0, end: () => {} };
+  /** 世界首領：把場上的首領設成目前剩餘的共同生命 */
+  raidBoss: Enemy | null = null;
+  /** 這一場造成的傷害 */
+  raidHit = { from: 0, dmg: 0 };
+  startRaid(hp: number, left: number) {
+    const e = this.enemies.find((x) => x.id === 'arena')!;
+    e.max = hp; e.hp = left > 0 ? left : hp; e.mode = 'chase'; this.raidBoss = e; this.raidHit = { from: e.hp, dmg: 0 };
+  }
   /** 不再使用時釋放角色模型 */
   leave() { for (const e of this.enemies) e.actor.dispose(); this.enemies = []; this.actor.dispose(); this.pet?.actor.dispose(); }
-  get place() { return this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name + (tierOf(this.s, this.p.zone) === NORMAL ? '' : `・${this.tier().name}`); }
+  get place() { return this.s.arena ? '世界首領競技場' : this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name + (tierOf(this.s, this.p.zone) === NORMAL ? '' : `・${this.tier().name}`); }
   /** tier：關卡難易度；區域還沒重生時沿用原本的選擇 */
   travel(z: ZoneId, floor = 1, tier = NORMAL) {
     const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') ? 0.5 : 1;
@@ -849,7 +860,7 @@ export class Game {
   private tier(id = '') { return TIERS[id === 'plotboss' || id === 'festboss' ? NORMAL : tierOf(this.s, this.p.zone)]; }
   private power(id: string) {
     const T = this.tier(id);
-    const maze = this.p.zone === 'maze', d = foePower(this.s, maze || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 };
+    const maze = this.p.zone === 'maze', d = foePower(this.s, (maze && !this.s.arena) || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 };
     const r = ruleOf(this.s);
     return { hp: T.hp * d.hp * m.hp * (r?.hp ?? 1) * WORLDS[worldOf(this.s)].foe.hp, dmg: T.dmg * d.dmg * m.dmg * (r?.dmg ?? 1) * WORLDS[worldOf(this.s)].foe.dmg };
   }
@@ -1001,7 +1012,7 @@ export class Game {
   }
   /** me：玩家親手造成的傷害才有，內容為武器詞綴與傳說效果 */
   /** 配戴中稱號對這個敵人的傷害倍率 */
-  private titleHit(e: Enemy) { const b = (k: string) => titleBonus(this.s, k); return 1 + (isAnimal(e.t) || isHuman(e.t) ? 0 : b('slayer')) + (isBig(e.t) ? b('elite') : 0) + (this.p.zone === 'maze' ? b('maze') : 0); }
+  private titleHit(e: Enemy) { const b = (k: string) => titleBonus(this.s, k); return 1 + (isAnimal(e.t) || isHuman(e.t) ? 0 : b('slayer')) + (isBig(e.t) ? b('elite') + gemSum(this.s.equip, 'elite') : 0) + (this.p.zone === 'maze' ? b('maze') : 0); }
   damage(e: Enemy, dmg: number, sneaky: boolean, byPet = false, me?: string[], part?: Limb, ranged = false) {
     if (e.hp <= 0) return;
     let head = false;
@@ -1010,12 +1021,13 @@ export class Game {
       dmg *= h.mul; head = h.crit;
       if (this.counter > 0) { dmg *= 1 + F.PERFECT.dmg; this.counter = 0; this.ui.float('反擊！', e.x, e.z, 'gain'); }
     }
-    const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly');
+    const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly') + gemSum(this.s.equip, 'crit');
     const real = Math.round(dmg * (stab ? 3 * (1 + (me ? titleBonus(this.s, 'stab') : 0)) : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1) * (me ? this.titleHit(e) : 1) * (ruleOf(this.s)?.mine ?? 1));
     if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
-    if (me?.includes('leech') && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + real * FX.leech);
+    const drink = me ? (me.includes('leech') ? FX.leech : 0) + gemSum(this.s.equip, 'leech') : 0;
+    if (drink && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + real * drink);
     if (me?.includes('burn')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me?.includes('slow')) e.slow = FX.slowT;
     e.seen = 1;
@@ -1086,6 +1098,7 @@ export class Game {
     if ((r.t -= dt) <= 0) this.rollMove = null;
   }
   private defeat(e: Enemy, byPet: boolean, me?: string[]) {
+    if (e.id === 'arena') { this.raidHit.dmg = this.raidHit.from; e.mode = 'idle'; this.paused = true; this.ui.closePanel(); this.trial.end(); return; }
     const def = ENEMIES[e.t], T = this.tier(e.id);
     this.removeEnemy(e);
     if (e.id.startsWith('horde')) this.s.horde.left--;
@@ -1102,7 +1115,9 @@ export class Game {
     if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
     if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain') + (ruleOf(this.s)?.leech ?? 0));
     if (this.s.loop && !isAnimal(e.t) && Math.random() < LOOP.token * this.s.loop) this.give('token', 1, e.x, e.z);
-    if (me && Math.random() < boon(this.s, 'greed') + (isAnimal(e.t) ? 0 : titleBonus(this.s, 'token'))) this.give('token', 1, e.x, e.z);
+    if (me && Math.random() < boon(this.s, 'greed') + (isAnimal(e.t) ? 0 : titleBonus(this.s, 'token') + gemSum(this.s.equip, 'luck'))) this.give('token', 1, e.x, e.z);
+    const deep = this.p.zone === 'maze' ? this.s.maze.d : 0;
+    if (Math.random() < gemChance(deep, e.id.startsWith('guard'), isBoss(e.t))) { const id = rollGem(deep || 8); this.give(id, 1, e.x, e.z); this.ui.toast(`掉落${item(id).name}！在工作台可以鑲到裝備上`, 'good'); }
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p * T.drop) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     if (isBoss(e.t) && Math.random() < T.prize * 2) { const [id, n] = rollPrize(Math.random); this.give(id, n, e.x, e.z); }
@@ -1156,7 +1171,7 @@ export class Game {
       if (shield && !this.s.equip[LEFT]) { sfx.break(); this.ui.toast(`${item(shield).name}損壞了`, 'bad'); }
       return;
     }
-    this.actor.hit(); sfx.hurt(); this.view.shake = Math.max(this.view.shake, 0.6);
+    this.actor.hit(); sfx.hurt(); buzz(35); this.view.shake = Math.max(this.view.shake, 0.6);
     this.ui.float(`-${real}`, this.p.x, this.p.z, 'hurt');
     this.interruptCraft();
     this.ui.dirty();
@@ -1703,6 +1718,10 @@ export class Game {
     if (this.s.maze.run?.offer) { this.keys.clear(); this.ui.openBoon(); return; }
     const p = this.p, min = dt * R.MINUTES_PER_SEC;
     if (this.s.week !== undefined) this.trial.sec += dt;
+    if (this.raidBoss) {
+      const e = this.raidBoss; this.raidHit.dmg = Math.max(0, Math.round(this.raidHit.from - e.hp)); e.lost = 0; if (e.mode === 'idle' && this.powers.hidden <= 0) e.mode = 'chase';
+      if (this.trial.sec >= RAID_SEC) { this.paused = true; this.ui.closePanel(); this.trial.end(); return; }
+    }
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
     if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); if (this.s.week === undefined) { this.checkRaid(); this.checkEvent(); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
@@ -1719,7 +1738,7 @@ export class Game {
     this.updateRun(dt, !!(mx || mz));
     if (this.powers.dashing || this.rollMove) mx = mz = 0;
     if (mx || mz) {
-      speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
+      speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
       const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;

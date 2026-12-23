@@ -4,7 +4,7 @@ import type { Ctx } from './http.ts';
 /** Google 登入（授權碼流程 + PKCE）；只要求 openid，不取得 email 與姓名 */
 const DAY = 864e5, KEEP = 30 * DAY;
 const SID = '__Host-sid', FLOW = '__Host-flow';
-export interface Me { id: number; name: string | null }
+export interface Me { id: number; name: string | null; /** 1 代表可以管理密語；只能由站方直接在資料庫設定 */ admin: number }
 
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const token = () => b64(crypto.getRandomValues(new Uint8Array(32)));
@@ -21,7 +21,7 @@ const go = (to: string, cookies: string[]) => {
 export async function whoami(c: Ctx): Promise<Me | null> {
   const sid = read(c.req, SID);
   if (!sid) return null;
-  return c.env.DB.prepare('SELECT p.id, p.name FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.hash = ? AND s.expires > ?').bind(await sha(sid), c.now).first<Me>();
+  return c.env.DB.prepare('SELECT p.id, p.name, p.admin FROM sessions s JOIN players p ON p.id = s.player_id WHERE s.hash = ? AND s.expires > ?').bind(await sha(sid), c.now).first<Me>();
 }
 
 export async function begin(c: Ctx): Promise<Response> {

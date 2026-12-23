@@ -21,6 +21,8 @@ import type { PlotId, PlotState } from './plot.ts';
 import { validFest } from './festival.ts';
 import type { FestState } from './festival.ts';
 import { validWeekly } from './weekly.ts';
+import { validRaid } from './raid.ts';
+import type { RaidGot } from './raid.ts';
 import { validLook } from './look.ts';
 import type { LookState } from './look.ts';
 import { upgradeAfter, validAfter } from './after.ts';
@@ -112,6 +114,12 @@ export interface SaveData {
   week?: number;
   /** 已兌換過的密語 */
   codes?: number[];
+  /** 世界首領的分身挑戰；只存在於臨時角色 */
+  arena?: true;
+  /** 世界首領獎勵的領取記錄 */
+  raid?: RaidGot;
+  /** 新手引導進行到第幾步；沒有或完成後不存在 */
+  guide?: number;
   /** 染色與外觀 */
   look?: LookState;
   /** 與 NPC 的好感 */
@@ -278,7 +286,10 @@ export function validateSave(d: unknown): string | null {
   if (d.week !== undefined) return '挑戰角色不能存檔';
   if (d.loop !== undefined && (!num(d.loop, 0, 10) || !Number.isInteger(d.loop))) return '輪迴錯誤';
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
-  if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 200 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
+  if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 500 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
+  if (d.arena !== undefined) return '挑戰角色不能存檔';
+  if (d.raid !== undefined && !validRaid(d.raid)) return '世界首領記錄錯誤';
+  if (d.guide !== undefined && !(Number.isInteger(d.guide) && num(d.guide, 0, 30))) return '新手引導錯誤';
   if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';

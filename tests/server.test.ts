@@ -3,6 +3,7 @@ import { buildApp } from '../server/app.ts';
 import { openStore } from '../server/db.ts';
 import type { Store } from '../server/db.ts';
 import { newSave } from '../shared/save.ts';
+import { weekOf } from '../shared/weekly.ts';
 
 let clock = 1_000_000;
 let store: Store;
@@ -83,5 +84,17 @@ describe('存檔', () => {
     const { id } = await start();
     expect((await req('GET', '/api/players/999/saves')).code).toBe(404);
     expect((await req('GET', `/api/players/${id}/saves/4`)).code).toBe(400);
+  });
+});
+describe('世界首領與密語', () => {
+  it('記錄傷害並限制每天場數', async () => {
+    const { id } = await start(), week = weekOf(Date.now()), go = (run: string) => req('POST', `/api/players/${id}/raid`, { week, dmg: 50, run: run.repeat(24) });
+    for (const r of ['a', 'b', 'c', 'c']) expect((await go(r)).code).toBe(200); expect((await go('d')).code).toBe(409); expect((await req('GET', `/api/players/${id}/raid`)).body.me).toEqual({ dmg: 150, rank: 1, left: 0 }); expect((await req('GET', '/api/ranks')).body.raid.total).toBe(150);
+  });
+  it('本機可管理密語，其他電腦不行', async () => {
+    const { id } = await start(), c = { text: '測試密語', name: '禮物', items: [['wood', 5]], expires: null };
+    expect((await app.inject({ method: 'GET', url: '/api/admin/codes', remoteAddress: '192.168.1.9' })).statusCode).toBe(403);
+    expect((await req('POST', '/api/admin/codes', { ...c, items: [['沒有', 1]] })).code).toBe(400); const l = await req('POST', '/api/admin/codes', c); expect(l.code).toBe(201);
+    expect((await req('POST', `/api/players/${id}/code`, { text: '測試密語' })).body.items).toEqual([['wood', 5]]); expect((await req('DELETE', `/api/admin/codes/${l.body[0].key}`)).body).toEqual([]); expect((await req('POST', `/api/players/${id}/code`, { text: '測試密語' })).code).toBe(404);
   });
 });

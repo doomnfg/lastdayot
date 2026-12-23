@@ -14,6 +14,8 @@ import { acceptQuest, questHint, questName, questOf, questProg, questReady } fro
 import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/crew.ts';
 import type { Job } from '../../shared/crew.ts';
 import { MODS, modsFor, weaponOf } from '../../shared/mods.ts';
+import { bossOf, RAID_SEC } from '../../shared/raid.ts';
+import { canSocket, drill, GEM_IDS, gemText, HOLES, isGem, socket, unsocket } from '../../shared/gem.ts';
 import type { ModId } from '../../shared/mods.ts';
 import { turretAmmo } from './crew.ts';
 import * as TD from '../../shared/td.ts';
@@ -63,6 +65,7 @@ import { bondAct, bondPanel, hearts } from './bond.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
 import { hint, padFrame, touch } from './touch.ts';
+import { buzz } from './pad.ts';
 import type { BuildTool, Game, Hooks, Panel } from './game.ts';
 import type { SaveStatus } from './net.ts';
 import type { Building } from '../../shared/save.ts';
@@ -183,7 +186,7 @@ export class UI implements Hooks {
       id = e.pointerId; x = sx = e.clientX; y = sy = e.clientY; this.hold = true;
       timer = window.setTimeout(() => {
         this.drag = r; ghost = el.cloneNode(true) as HTMLElement; ghost.id = 'dragghost'; document.body.append(ghost);
-        navigator.vibrate?.(12); place(); roll();
+        buzz(12); place(); roll();
       }, 200);
     });
     addEventListener('pointermove', (e) => {
@@ -224,6 +227,7 @@ export class UI implements Hooks {
   onTd: (d: Diff) => void = () => {};
   onLoop: () => Promise<void> = async () => {};
   onWeekly: () => void = () => {};
+  onRaid: () => void = () => {};
   dirty() { this.stale = true; }
   save() { this.onSave(); }
   openPanel(p: Panel) {
@@ -259,8 +263,9 @@ export class UI implements Hooks {
       const d = ZONES[z], body = g.s.bags.some((b) => (b.zone === z || ZONES[b.zone].up === z) && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
       return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${d.name.replace(' 1F', '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
-    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="rd">🐲 世界首領</button><button id="stay">留在這裡</button></div></div>`);
     $('wk').hidden = g.s.week !== undefined; $('wk').onclick = () => { this.closeMap(); this.onWeekly(); };
+    $('rd').hidden = g.s.week !== undefined; $('rd').onclick = () => { this.closeMap(); this.onRaid(); };
     let pick: ZoneId | null = null, diff: Diff | null = null, floor = 1, tier = NORMAL;
     const special = document.createElement('button');
     special.className = 'special'; special.style.cssText = 'left:50%;top:87%';
@@ -332,7 +337,7 @@ export class UI implements Hooks {
   }
   /** 天賦：第一次免費抽取，之後用代幣重抽並決定是否更換 */
   openTalent() {
-    if (this.g.s.week !== undefined) return this.toast('每週挑戰中無法使用');
+    if (this.g.s.week !== undefined) return this.toast('挑戰中無法使用');
     const g = this.g, s = g.s, t = s.talent;
     this.talentOpen = true; g.paused = true;
     const card = (x: Talent, note: string) => `<div class="talent g${x.g}"><small>${note}</small><b class="grade">${x.g}</b><strong>${TALENTS[x.id].icon} ${TALENTS[x.id].name}</strong><span>${talentText(x)}</span></div>`;
@@ -383,7 +388,7 @@ export class UI implements Hooks {
   openOutfit() { this.closePanel(); this.g.keys.clear(); this.outfitOpen = true; this.g.paused = true; outfitPanel(this); }
   closeOutfit() { this.outfitOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   /** 主線劇情；found 為剛調查到的內容 */
-  openPlot(found?: string) { if (this.g.s.week !== undefined) return this.toast('每週挑戰中無法使用'); this.plotOpen = true; this.g.paused = true; plotPanel(this, found); }
+  openPlot(found?: string) { if (this.g.s.week !== undefined) return this.toast('挑戰中無法使用'); this.plotOpen = true; this.g.paused = true; plotPanel(this, found); }
   closePlot() { this.plotOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   /** 職業：第一次免費，轉職要付代幣 */
   openJob() {
@@ -428,7 +433,7 @@ export class UI implements Hooks {
   closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   closeTalent() { this.talentOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   openCodex() {
-    if (this.g.s.week !== undefined) return this.toast('每週挑戰中無法使用');
+    if (this.g.s.week !== undefined) return this.toast('挑戰中無法使用');
     const g = this.g, s = g.s;
     this.codexOpen = true; g.paused = true; g.checkCodex();
     const draw = (top = 0) => {
@@ -624,6 +629,9 @@ export class UI implements Hooks {
     } else if (act === 'ammoin') {
       const box = g.panel?.slots;
       if (box) { let any = false; g.s.inv.forEach((s, i) => { if (s?.id === 'ammo_9mm' && quickMove(g.s.inv, i, box)) any = true; }); return this.after(any ? null : '背包裡沒有 9mm 子彈'); }
+    } else if (act.startsWith('gem') && st) {
+      const err = act === 'gemhole' ? drill(g.s, st) : act === 'gemon' ? socket(g.s, st, v) : unsocket(g.s, st, Number(v));
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); sfx.build(); this.save(); }
     } else if ((act === 'modon' || act === 'modoff') && st) {
       const err = (act === 'modon' ? R.installMod : R.removeMod)(g.s, st, v as ModId);
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.build(); this.save(); }
@@ -672,7 +680,7 @@ export class UI implements Hooks {
   // ---------- 繪製 ----------
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
-    return `<div class="slot ${on ? 'sel' : ''} ${d?.weapon?.legend ? 'legend' : s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+    return `<div class="slot ${on ? 'sel' : ''} ${d?.weapon?.legend ? 'legend' : s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.h ? `<b class="gm">${'●'.repeat(s.g?.length ?? 0)}${'○'.repeat(s.h - (s.g?.length ?? 0))}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -690,6 +698,8 @@ export class UI implements Hooks {
     if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
     if (wp) t.push(`間隔 ${Math.round(wp.cd * 100) / 100} 秒`);
     if (st.m) t.push(`配件：${st.m.map((m) => MODS[m as ModId].short).join('、')}`);
+    if (st.h) t.push(`寶石孔 ${st.g?.length ?? 0}/${st.h}`);
+    if (isGem(st.id)) t.push(`鑲在武器：${gemText(st.id, 'machete')}`, `鑲在防具：${gemText(st.id, 'helmet')}`);
     if (d.weapon?.ammo) t.push(`使用${item(d.weapon.ammo).name}`);
     if (d.twoHanded) t.push('雙手武器');
     if (d.endless) t.push('單格數量無上限');
@@ -706,7 +716,7 @@ export class UI implements Hooks {
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const lg = d.weapon?.legend;
-    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
+    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
     return `<b class="${lg ? 'rnl' : st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
@@ -757,6 +767,15 @@ export class UI implements Hooks {
     const st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, fit = st ? modsFor(st.id) : [];
     if (!st || !fit.length) return '<p class="note">武器改造：在左側點選武器，即可加裝或拆下配件。</p>';
     return `<div class="job mods"><b>改造${item(st.id).name}</b>${fit.map((m) => { const on = st.m?.includes(m), have = stock(this.g.s, m); return `<div><span>${item(m).icon} ${MODS[m].short}<small>${MODS[m].desc}</small></span><button data-act="${on ? 'modoff' : 'modon'}" data-v="${m}" ${on || have ? '' : 'disabled'}>${on ? '拆下' : have ? `加裝（${have}）` : '尚未擁有'}</button></div>`; }).join('')}</div>`;
+  }
+  /** 工作台上方的寶石鑲嵌；先在左側選取裝備 */
+  private gemHead() {
+    const s = this.g.s, st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null;
+    if (!st || !canSocket(st.id)) return '<p class="note">寶石鑲嵌：在左側點選武器或防具，即可打孔與鑲嵌。寶石出自無盡地下迷宮、首領與世界首領。</p>';
+    const h = st.h ?? 0, g = st.g ?? [], next = HOLES[h], own = GEM_IDS.filter((id) => stock(s, id));
+    return `<div class="job mods gems"><b>鑲嵌${item(st.id).name}（${g.length}/${h} 孔）</b>${g.map((id, i) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemoff" data-v="${i}">取下</button></div>`).join('')}
+      ${h > g.length ? own.length ? own.map((id) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemon" data-v="${id}">鑲入（${stock(s, id)}）</button></div>`).join('') : '<small>還沒有寶石可以鑲入。</small>' : ''}
+      ${next ? `<div><span>打第 ${h + 1} 個孔<small>${this.cost(next)}</small></span><button data-act="gemhole" ${canPay(s, next) ? '' : 'disabled'}>打孔</button></div>` : ''}</div>`;
   }
   /** 提示目前會連同箱子一起計算材料 */
   private poolNote() {
@@ -828,7 +847,7 @@ export class UI implements Hooks {
       const c = item(r.out).cat;
       return this.tab === '全部' || (this.tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === this.tab);
     });
-    return `<h2>${b ? '工作台' : '製作'}</h2>${this.orderHead()}${b ? this.benchBox(b) + this.modHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !b && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    return `<h2>${b ? '工作台' : '製作'}</h2>${this.orderHead()}${b ? this.benchBox(b) + this.modHead() + this.gemHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !b && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button><div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
@@ -912,8 +931,9 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('goal').innerHTML += `<div class="quests plothud"><small>${ch ? `主線・${PLOTS[g.s.plot!.id].name}` : '主線劇情'}（L）</small>${!ch ? g.s.plot ? '已結束・可選新主線' : '尚未選擇' : ready ? '<div class="ok">目標完成，按 L 推進劇情</div>' : `<div>${ch.name}</div>${ch.goals.map((x, i) => { const t = goalText(g.s, x, i); return `<div class="${t.ok ? 'ok' : ''}">${t.text}${t.ok ? ' ✓' : ''}</div>`; }).join('')}`}</div>`;
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
     const rule = ruleOf(g.s); if (rule) $('goal').innerHTML = `<small>每週挑戰・最深第 ${g.s.maze.best} 層</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`;
+    if (g.raidBoss) { const left = Math.max(0, RAID_SEC - g.trial.sec); $('goal').innerHTML = `<small>世界首領</small>剩餘 ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}<div class="quests">本場傷害 ${g.raidHit.dmg.toLocaleString()}</div>`; }
     if (todo.length) $('goal').innerHTML += `<div class="quests"><small>每日任務</small>${todo.map((q) => { const d = questOf(q), n = questProg(g.s, q); return `<div class="${n >= d.n ? 'ok' : ''}">${questName(d)} ${n >= d.n ? '✓' : `${n}/${d.n}`}</div>`; }).join('')}</div>`;
-    const story = g.s.village.on && storyOf(g.s);
+    const story = !g.raidBoss && g.s.village.on && storyOf(g.s);
     if (story) $('goal').innerHTML += `<div class="quests"><small>村長的任務</small><div class="${storyReady(g.s) ? 'ok' : ''}">${story.name}<br>${storyReady(g.s) ? '回河谷村回報 ✓' : storyText(g.s, story)}</div></div>`;
     const pts = skillPoints(g.s);
     $('skillbtn').hidden = this.open || !!g.buildTool;
@@ -945,7 +965,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   private bossbar() {
     const g = this.g, e = g.enemies.find((x) => isBoss(x.t) && x.mode !== 'idle' && Math.hypot(x.x - g.p.x, x.z - g.p.z) < 32), el = $('boss');
     el.hidden = !e;
-    if (e) el.innerHTML = `<b>${foeName(e.t)}</b>${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
+    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : foeName(e.t)}</b>${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
   }
   /** 季節與天氣 */
   private sky() {

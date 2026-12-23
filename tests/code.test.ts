@@ -10,6 +10,6 @@ it('密語忽略大小寫、全形與空白；每份存檔限領一次，輪迴�
   expect(redeem(s, 'open sesame', G)).toMatch('已經用過'); expect(redeem(nextLoop(s), 'open sesame', G)).toMatch('已經用過'); expect(typeof redeem(newSave(), 'open sesame', G)).toBe('object');
 });
 it('錯誤、空白與每週挑戰中不發放', () => {
-  const s = newSave(); expect(redeem(s, '錯的', G)).toMatch('不對'); expect(redeem(s, ' ', G)).toMatch('請輸入'); s.week = 1; expect(redeem(s, 'open sesame', G)).toMatch('每週挑戰'); expect(s.codes).toBeUndefined();
+  const s = newSave(); expect(redeem(s, '錯的', G)).toMatch('不對'); expect(redeem(s, ' ', G)).toMatch('請輸入'); s.week = 1; expect(redeem(s, 'open sesame', G)).toMatch('挑戰中'); expect(s.codes).toBeUndefined();
 });
 it('每組密語的獎勵都是有效物品', () => { for (const g of Object.values(GIFTS)) for (const [id, n] of g.items) { expect(isItem(id), id).toBe(true); expect(item(id).name).toBeTruthy(); expect(n).toBeGreaterThan(0); } });

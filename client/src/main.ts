@@ -11,9 +11,14 @@ import { soundMenu } from './sound.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
-import { api, clearPending, SaveSync, weekly } from './net.ts';
+import { api, clearPending, codes, raids, SaveSync, weekly } from './net.ts';
+import { codesPage } from './codes.ts';
+import { raidPanel, raidResult } from './raid.ts';
+import { claimRaid, raidSave } from '../../shared/raid.ts';
+import type { RaidStatus } from '../../shared/raid.ts';
 import { besideRanks, rankBox } from './rank.ts';
-import { redeem } from '../../shared/code.ts';
+import { codeKey, codeLock, GIFTS, redeem } from '../../shared/code.ts';
+import type { Gift } from '../../shared/code.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
 import { claimTiers, trialSave, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -25,6 +30,9 @@ import { $, closeModal, modal, UI } from './ui.ts';
 import { View } from './view.ts';
 import { TdGame } from './td.ts';
 import { displayMenu } from './display.ts';
+import { installButton } from './install.ts';
+import { Guide } from './guide.ts';
+import { padMenu } from './padmenu.ts';
 import * as TD from '../../shared/td.ts';
 import { item } from '../../shared/items.ts';
 import type { ItemId } from '../../shared/items.ts';
@@ -52,12 +60,15 @@ function releaseNotes(back: () => void, cls = '') {
 }
 
 // ---------- 標題與存檔選單 ----------
-let google = false;
+let google = false, who = 0;
+/** 能否管理密語；本機版限從這台電腦開啟，真正的檢查在 Server */
+let admin = false;
 /** 正式站：以 Google 帳號登入 */
 function signIn(err = '') {
   modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   document.querySelector('.err')!.textContent = err;
   besideRanks($('modal'));
+  installButton(document.querySelector('.foot')!, () => signIn());
   $('gsign').onclick = () => { location.href = '/api/auth/google'; };
   $('screen').onclick = () => displayMenu(view, () => signIn(), 'title');
   $('notes').onclick = () => releaseNotes(() => signIn(), 'title');
@@ -84,7 +95,7 @@ async function boot() {
   if (why) history.replaceState(null, '', '/');
   let s: Session;
   try { s = await api.session(); } catch { return login(); }
-  google = s.mode === 'google';
+  google = s.mode === 'google'; admin = google ? s.me?.admin === 1 : ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (!google) return login();
   SaveSync.gap = 30_000;
   if (!s.me) return signIn(why === 'full' ? '玩家名額已滿，暫時無法建立新帳號' : why ? 'Google 登入沒有完成，請再試一次' : '');
@@ -96,6 +107,7 @@ function login(typed?: string) {
   const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes">版本說明</button></div></div>`, 'title');
   besideRanks(m);
   const input = $<HTMLInputElement>('name');
+  installButton(m.querySelector('.foot')!, () => login(input.value));
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
   $('screen').onclick = () => { const keep = input.value; displayMenu(view, () => login(keep), 'title'); };
   $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
@@ -112,7 +124,8 @@ function login(typed?: string) {
 }
 async function slots(p: { id: number; name: string }) {
   const list = await api.list(p.id);
-  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p>${google ? '<div class="row"><button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button></div>' : '<button id="back">更換暱稱</button>'}</div>`, 'title');
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p>${google ? '<div class="row"><button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button></div>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div>`, 'title');
+  if (admin) $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login()));
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
   const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
   $('back').onclick = async () => { try { if (google) await api.logout(); login(); } catch (e) { fail(e); } };
@@ -192,10 +205,12 @@ async function backups(p: { id: number; name: string }, slot: number) {
 /** 切換目前操作的遊戲 */
 function use(g: Game) { focusView(); game = g; ui.g = g; ui.dirty(); if (import.meta.env.DEV) Object.assign(window, { __game: g, __ui: ui }); }
 async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId) {
+  who = player;
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
   if (diff) data.diff = diff;
   if (plot) data.plot = newPlot(plot);
+  if (fresh) data.guide = 0;
   if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
   sync = sy;
   use(new Game(data, view, ui));
@@ -203,6 +218,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   ui.onSave = () => { if (!real) sync?.save(game!.s); };
   ui.onLoop = async () => { const next = nextLoop(game!.s); await sy.replace(game!.s, next); game!.leave(); use(new Game(next, view, ui)); closeModal(); ui.closePlot(); ui.toast(`輪迴 ${next.loop} 開始了。這一次，你記得更多。`, 'good'); ui.openPlot(); };
   ui.onWeekly = () => void openWeekly(player);
+  ui.onRaid = () => void openRaid(player);
   sy.onStatus = (s, m) => {
     ui.sync(s);
     if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
@@ -233,6 +249,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
 /** 挑戰期間暫停的本人角色；存檔一律以它為準 */
 let real: Game | null = null;
 const mine = () => real ?? game!;
+const trialLock = (g: Game) => (g.p.zone !== 'home' ? '回到避難所才能開始挑戰' : EV.hordeTonight(g.s) ? '屍潮將至，現在不能離開' : g.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t)) ? '附近有敵人，現在不能離開' : null);
 async function openWeekly(player: number) {
   const g = game!;
   if (g.s.week !== undefined) return;
@@ -241,8 +258,7 @@ async function openWeekly(player: number) {
   let board: Board;
   modal('<div class="card"><p>讀取排行榜…</p></div>');
   try { board = await weekly.board(player); } catch (e) { close(); ui.toast(`無法讀取每週挑戰：${msg(e)}`, 'bad'); return; }
-  const lock = g.p.zone !== 'home' ? '回到避難所才能開始挑戰' : EV.hordeTonight(g.s) ? '屍潮將至，現在不能離開' : g.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t)) ? '附近有敵人，現在不能離開' : null;
-  weeklyPanel(g.s, board, lock, () => {
+  weeklyPanel(g.s, board, trialLock(g), () => {
     sync?.save(g.s); real = g; closeModal();
     const t = new Game(trialSave(board.week), view, ui);
     t.p.hp = maxHp(t.s); t.trial.end = () => void endWeekly(player, board.week);
@@ -261,6 +277,40 @@ async function endWeekly(player: number, week: number) {
     t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false;
     if (board) for (const [id, n] of claimTiers(g.s, week, depth)) g.give(id, n);
     ui.save();
+  });
+}
+// ---------- 世界首領 ----------
+async function openRaid(player: number) {
+  const g = game!;
+  if (g.s.week !== undefined) return;
+  g.keys.clear(); g.paused = true;
+  const close = () => { closeModal(); g.paused = false; };
+  let st: RaidStatus;
+  modal('<div class="card"><p>讀取世界首領…</p></div>');
+  try { st = await raids.status(player); } catch (e) { close(); ui.toast(`無法讀取世界首領：${msg(e)}`, 'bad'); return; }
+  const show = (note = '') => raidPanel(g.s, st, trialLock(g), { close, start: () => {
+    sync?.save(g.s); real = g; closeModal();
+    const t = new Game(raidSave(g.s, st.week), view, ui), run = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    t.trial.end = () => void endRaid(player, st.week, run);
+    use(t); t.startRaid(st.hp, st.hp - st.total);
+  }, claim: () => {
+    const got = claimRaid(g.s, st);
+    for (const [id, n] of got.items) g.give(id, n);
+    sfx.level(); ui.save(); show('獎勵已放進背包，放不下的會掉在腳邊。');
+  } }, note);
+  show();
+}
+/** 送出這一場的傷害；同一場重送不會重複計算 */
+async function endRaid(player: number, week: number, run: string) {
+  const t = game!, dmg = t.raidHit.dmg;
+  t.paused = true; menuOpen = false;
+  modal('<div class="card"><p>送出傷害…</p></div>');
+  let st: RaidStatus | null = null, err = '';
+  try { st = await raids.hit(player, week, dmg, run); } catch (e) { err = `傷害送出失敗：${msg(e)}`; }
+  raidResult(dmg, st, err, () => void endRaid(player, week, run), () => {
+    const g = real!;
+    t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false; ui.save();
+    if (st) void openRaid(player);
   });
 }
 // ---------- 特殊地圖：防衛戰 ----------
@@ -290,8 +340,9 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
+  $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
   $('mute').textContent = '聲音設定';
   $('mute').onclick = () => soundMenu(menu);
@@ -301,6 +352,7 @@ function menu() {
   $('diff').hidden = !!real; $('quit').hidden = !!real;
   $('wk').textContent = real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
   $('wk').onclick = () => { if (real) game!.trial.end(); else { closeMenu(); ui.onWeekly(); } };
+  $('rd').hidden = !!real; $('rd').onclick = () => { closeMenu(); ui.onRaid(); };
   $('diff').onclick = diffMenu;
   $('resume').onclick = closeMenu;
   $('quit').onclick = () => {
@@ -320,9 +372,18 @@ function codeMenu(back: () => void) {
   const g = game!, m = modal('<div class="card"><h2>🗝️ 輸入密語</h2><p>說出正確的密語，就會收到一份物資。每份存檔每組密語只能領一次。</p><form><label for="secret">密語</label><input id="secret" maxlength="40" autocomplete="off" required><p class="err" role="status"></p><div class="row"><button class="main">送出</button><button type="button" id="cdback">返回</button></div></form></div>');
   const input = $<HTMLInputElement>('secret'), out = m.querySelector<HTMLElement>('.err')!;
   input.focus(); $('cdback').onclick = back;
-  m.querySelector('form')!.onsubmit = (e) => {
+  m.querySelector('form')!.onsubmit = async (e) => {
     e.preventDefault();
-    const r = redeem(g.s, input.value), ok = typeof r !== 'string';
+    const text = input.value, send = m.querySelector<HTMLButtonElement>('button.main')!;
+    let more: Gift | undefined, wrong = '';
+    // 內建密語直接兌換，其他的再向 Server 查詢
+    if (!codeLock(g.s, text) && !Object.hasOwn(GIFTS, codeKey(text))) {
+      send.disabled = true;
+      try { more = await codes.find(who, text); } catch (x) { wrong = msg(x); }
+      send.disabled = false;
+      if (!out.isConnected) return;
+    }
+    const r = wrong || redeem(g.s, text, GIFTS, more), ok = typeof r !== 'string';
     out.classList.toggle('good', ok);
     if (!ok) { sfx.error(); out.textContent = r; input.select(); return; }
     for (const [id, n] of r.items) g.give(id, n);
@@ -335,7 +396,7 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['code', '🗝️', '密語'] as [string, string, string]]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
@@ -343,8 +404,10 @@ function sheet() {
     if (c === 'zoom') { view.zoom = [0.75, 1, 1.35][(at + 1) % 3]; view.render(); return sheet(); }
     if (c === 'screen') return displayMenu(view, sheet);
     if (c === 'sound') return soundMenu(sheet);
+    if (c === 'pad') return padMenu(sheet, true);
     if (c === 'rank') return ranksMenu(sheet);
     if (c === 'code') return codeMenu(sheet);
+    if (c === 'raid') { closeMenu(); return ui.onRaid(); }
     if (c === 'Escape') return menu();
     closeMenu(); command(c);
   }; });
@@ -438,7 +501,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
   view.setTime(18.6 * 60);
   for (const n of w.nodes) { const o = mesh(nodeGeo(n.t)); o.position.set(n.x, 0, n.z); o.rotation.y = n.rot; view.world.add(o); }
 }
-const music = new Music();
+const music = new Music(), guide = new Guide(ui);
 setInterval(() => {
   if (td) music.update({ zone: 'td', dark: false, night: false, horde: true, boss: false, rain: false, snow: false });
   else if (game) music.update(game.sound());
@@ -450,7 +513,7 @@ view.renderer.setAnimationLoop((now: number) => {
   const raw = now - last, dt = Math.min(0.05, raw / 1000);
   last = now;
   if (td) { view.tune(raw); td.update(dt); return; }
-  if (game) { if (!game.paused) view.tune(raw); game.update(dt); ui.frame(dt); return; }
+  if (game) { if (!game.paused) view.tune(raw); game.update(dt); ui.frame(dt); guide.frame(td ? null : game); return; }
   t0 += dt;
   view.follow(Math.sin(t0 * 0.06) * 12, Math.cos(t0 * 0.05) * 10 + 6, dt);
   view.render();

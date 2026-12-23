@@ -10,6 +10,7 @@ import type { BuildType, Recipe } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
 import { setBonus } from './sets.ts';
+import { gemSum } from './gem.ts';
 import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
@@ -35,11 +36,11 @@ export const clock = (t: number) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
-export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality');
+export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality') + gemSum(s.equip, 'hp');
 export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
 /** 裝備、套裝、天賦與祝福合計的減傷比例；最多 80%，避免後期幾乎不受傷 */
 export const GUARD_CAP = 0.8;
-export const guardAll = (s: SaveData) => Math.min(GUARD_CAP, 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - extra(s, 'guard')));
+export const guardAll = (s: SaveData) => Math.min(GUARD_CAP, 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - extra(s, 'guard')) * (1 - Math.min(0.5, gemSum(s.equip, 'guard'))));
 /** 增加經驗，回傳升了幾級 */
 export function gainXp(s: SaveData, n: number): number {
   const p = s.player;
@@ -59,7 +60,7 @@ export function tickNeeds(s: SaveData, min: number) {
   p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
-  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen')), maxHp(s));
+  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen') + gemSum(s.equip, 'regen')), maxHp(s));
 }
 
 /** 使用後實際恢復的生命；醫療品受套裝加成 */

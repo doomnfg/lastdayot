@@ -33,7 +33,7 @@ export function yields(st: Stack): [string, number][] | null {
   const out = Object.entries(cost).map(([id, n]): [string, number] => [id, Math.floor(n * st.n * RATE * keep + 1e-9)]).filter(([, n]) => n > 0);
   // 單件裝備至少退 1 個主要材料；可堆疊的不保底，避免拆成小堆刷材料
   if (!out.length && d.stack === 1) out.push([Object.keys(cost)[0], 1]);
-  for (const m of st.m ?? []) out.push([m, 1]); // 武器配件原樣退回
+  for (const m of [...(st.m ?? []), ...(st.g ?? [])]) out.push([m, 1]); // 武器配件與寶石原樣退回
   return out;
 }
 export function preview(box: Slot[]): [string, number][] {
@@ -42,7 +42,7 @@ export function preview(box: Slot[]): [string, number][] {
   return [...sum];
 }
 /** 強化過、有詞綴或傳說武器，分解前要再確認一次 */
-export const precious = (st: Slot) => !!st && !!(st.u || st.a?.length || item(st.id).weapon?.legend);
+export const precious = (st: Slot) => !!st && !!(st.u || st.h || st.a?.length || item(st.id).weapon?.legend);
 /** 分解機器內所有能分解的物品；材料放進背包，放不下的放儲物箱，仍放不下就完全不動 */
 export function recycle(s: SaveData, box: Slot[]): [string, number][] | string {
   const out = preview(box);

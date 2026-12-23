@@ -25,7 +25,7 @@ const WEEK = 7 * 864e5;
 export const weekOf = (ms: number) => Math.floor((ms + 8 * 36e5 - 4 * 864e5) / WEEK);
 export const weekEnd = (week: number) => (week + 1) * WEEK + 4 * 864e5 - 8 * 36e5;
 export const weekRule = (week: number) => RULES[week * 3 % RULES.length];
-export const ruleOf = (s: SaveData): Rule | undefined => (s.week === undefined ? undefined : weekRule(s.week));
+export const ruleOf = (s: SaveData): Rule | undefined => (s.week === undefined || s.arena ? undefined : weekRule(s.week));
 /** 同一週同一層的地形對每個人都一樣 */
 export const weekSeed = (week: number, d: number) => hash(`week${week}:${d}`) >>> 1;
 export const KIT_LV = 20;

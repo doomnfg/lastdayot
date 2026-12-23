@@ -5,6 +5,10 @@ import type { SaveData } from '../shared/save.ts';
 import type { Board, Rank } from '../shared/weekly.ts';
 import { RANK_FILL, RANK_READ, RANK_TABLE, rankings, TOP } from '../shared/rank.ts';
 import type { RankRow, Ranks } from '../shared/rank.ts';
+import { CODE_ADD, CODE_FIND, CODE_LIST, CODE_TABLE, codeRow } from '../shared/code.ts';
+import type { CodeRow } from '../shared/code.ts';
+import { RAID_ADD, RAID_READ, RAID_RUN, RAID_TABLE, raidStatus } from '../shared/raid.ts';
+import type { RaidRow, RaidStatus } from '../shared/raid.ts';
 
 const BACKUP_KEEP = 5;
 const BACKUP_EVERY = 5 * 60_000;
@@ -29,6 +33,14 @@ export interface Store {
   board(player: number, week: number): Board;
   /** 登入頁的排行榜 */
   ranks(week: number): Ranks;
+  /** 世界首領：記錄一場的傷害；當天場數用完時回傳 false */
+  hit(player: number, week: number, dmg: number, day: number, run: string): boolean;
+  raid(player: number, week: number, day: number): RaidStatus;
+  /** 管理頁自訂的密語 */
+  codes(): CodeRow[];
+  code(key: number): CodeRow | null;
+  addCode(c: CodeRow): boolean;
+  removeCode(key: number): boolean;
   close(): void;
 }
 
@@ -50,7 +62,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
-    ${RANK_TABLE};
+    ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
     ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {
@@ -70,6 +82,9 @@ export function openStore(file: string, now: () => number = Date.now): Store {
     backup: db.prepare('SELECT data FROM save_backups WHERE player_id = ? AND slot = ? AND id = ?'),
   };
   const rank = db.prepare(`${RANK_FILL} WHERE player_id = ? AND slot = ?`), rankAll = db.prepare(RANK_READ);
+  const x = { hit: db.prepare(RAID_ADD), run: db.prepare(RAID_RUN), raid: db.prepare(RAID_READ), codes: db.prepare(CODE_LIST), code: db.prepare(CODE_FIND), add: db.prepare(CODE_ADD), del: db.prepare('DELETE FROM codes WHERE key = ?') };
+  const raid = (p: number, week: number, day: number) => raidStatus(x.raid.all(week - 2, week) as unknown as RaidRow[], p, week, day);
+  type Code = Parameters<typeof codeRow>[0];
   const w = {
     set: db.prepare(`INSERT INTO weekly VALUES (?, ?, ?, ?, ?) ON CONFLICT (week, player_id) DO UPDATE SET depth = excluded.depth, seconds = excluded.seconds, at = excluded.at
       WHERE excluded.depth > weekly.depth OR (excluded.depth = weekly.depth AND excluded.seconds < weekly.seconds)`),
@@ -130,7 +145,13 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       const row = ({ name, depth, seconds }: typeof all[number]) => ({ name, depth, seconds });
       return { week, rows: all.slice(0, 10).map(row), me: i < 0 ? null : { ...row(all[i]), rank: i + 1 } };
     },
-    ranks: (week) => ({ at: now(), boards: rankings(rankAll.all() as unknown as RankRow[]), weekly: (w.all.all(week) as unknown as Rank[]).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds })) }),
+    ranks: (week) => ({ at: now(), boards: rankings(rankAll.all() as unknown as RankRow[]), weekly: (w.all.all(week) as unknown as Rank[]).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds })), raid: (({ hp, total, rows }) => ({ hp, total, rows }))(raid(0, week, 0)) }),
+    hit: (p, week, dmg, day, run) => x.hit.run(week, p, dmg, day, run).changes === 1 || !!x.run.get(week, p, run),
+    raid,
+    codes: () => (x.codes.all() as Code[]).map(codeRow),
+    code: (key) => { const r = x.code.get(key, now()) as Code | undefined; return r ? codeRow(r) : null; },
+    addCode: (c) => x.add.run(c.key, c.text, c.name, JSON.stringify(c.items), c.expires, now()).changes === 1,
+    removeCode: (key) => x.del.run(key).changes === 1,
     close: () => db.close(),
   };
 }

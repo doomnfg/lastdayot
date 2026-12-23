@@ -4,6 +4,9 @@ import { weekOf } from '../shared/weekly.ts';
 import type { Board, Rank } from '../shared/weekly.ts';
 import { RANK_FILL, RANK_READ, rankings, TOP } from '../shared/rank.ts';
 import type { RankRow, Ranks } from '../shared/rank.ts';
+import { CODE_ADD, CODE_FIND, CODE_LIST, codeKey, codeRow, parseCode, WRONG } from '../shared/code.ts';
+import { RAID_ADD, RAID_MAX, RAID_READ, RAID_RUN, raidDay, raidStatus, validRaidRun } from '../shared/raid.ts';
+import type { RaidRow } from '../shared/raid.ts';
 import { begin, finish, logout, whoami } from './auth.ts';
 import type { Me } from './auth.ts';
 import { body, empty, Fail, int, json, raw } from './http.ts';
@@ -37,6 +40,13 @@ async function route(c: Ctx): Promise<Response> {
   if (m === 'GET' && path === '/api/me') return json({ mode: 'google', me });
   if (!me) throw new Fail(401, '請先登入');
   if (path === '/api/me') return account(c, me);
+  const adm = /^\/api\/admin\/codes(?:\/(\d+))?$/.exec(path);
+  if (adm) return codes(c, me, adm[1]);
+  const own = /^\/api\/players\/(\d+)\/(raid|code)$/.exec(path);
+  if (own) {
+    if (Number(own[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
+    return own[2] === 'raid' ? raid(c, me) : code(c);
+  }
 
   const hit = /^\/api\/players\/(\d+)\/(saves|weekly)(?:\/(\d+)(?:\/(backups|restore))?)?$/.exec(path);
   if (!hit) throw new Fail(404, '沒有這個頁面');
@@ -52,8 +62,10 @@ const RANKS_KEEP = 30_000, ranksMemo = new WeakMap<object, Ranks>();
 async function ranks(c: Ctx): Promise<Ranks> {
   const db = c.env.DB, old = ranksMemo.get(db);
   if (old && c.now - old.at < RANKS_KEEP) return old;
-  const [all, top] = await Promise.all([db.prepare(RANK_READ).all<RankRow>(), db.prepare(`SELECT coalesce(p.name, '無名倖存者') AS name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at LIMIT ${TOP}`).bind(weekOf(c.now)).all<Rank>()]);
-  const out = { at: c.now, boards: rankings(all.results), weekly: top.results };
+  const week = weekOf(c.now);
+  const [all, top, hits] = await Promise.all([db.prepare(RANK_READ).all<RankRow>(), db.prepare(`SELECT coalesce(p.name, '無名倖存者') AS name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at LIMIT ${TOP}`).bind(week).all<Rank>(), db.prepare(RAID_READ).bind(week - 2, week).all<RaidRow>()]);
+  const { hp, total, rows } = raidStatus(hits.results, 0, week, 0);
+  const out = { at: c.now, boards: rankings(all.results), weekly: top.results, raid: { hp, total, rows } };
   ranksMemo.set(db, out);
   return out;
 }
@@ -70,7 +82,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
     return json({ id: me.id, name });
   }
   if (c.req.method === 'DELETE') {
-    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
+    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
   throw new Fail(405, '不支援的操作');
@@ -152,6 +164,44 @@ const trim = (c: Ctx, p: number, s: number) => c.env.DB.prepare(`DELETE FROM sav
 function writer(v: unknown): string {
   if (typeof v !== 'string' || v.length < 8 || v.length > 64) throw new Fail(400, '寫入者錯誤');
   return v;
+}
+
+/** 世界首領：讀取本週狀況，或送出一場的傷害 */
+async function raid(c: Ctx, me: Me): Promise<Response> {
+  const db = c.env.DB, cur = weekOf(c.now), day = raidDay(c.now);
+  if (c.req.method === 'POST') {
+    const b = await body(c.req), week = int(b.week, 0, 1e6, '週次'), dmg = int(b.dmg, 0, RAID_MAX, '傷害');
+    if (week !== cur && week !== cur - 1) throw new Fail(400, '這一週的首領已經離開');
+    if (!validRaidRun(b.run)) throw new Fail(400, '場次錯誤');
+    const r = await db.prepare(RAID_ADD).bind(week, me.id, dmg, day, b.run).run();
+    if (!r.meta.changes && !await db.prepare(RAID_RUN).bind(week, me.id, b.run).first()) throw new Fail(409, '今天的挑戰次數已用完');
+  } else if (c.req.method !== 'GET') throw new Fail(405, '不支援的操作');
+  const { results } = await db.prepare(RAID_READ).bind(cur - 2, cur).all<RaidRow>();
+  return json(raidStatus(results, me.id, cur, day));
+}
+type Code = Parameters<typeof codeRow>[0];
+/** 查詢站方自訂的密語 */
+async function code(c: Ctx): Promise<Response> {
+  if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
+  const text = (await body(c.req)).text;
+  if (typeof text !== 'string' || text.length > 80) throw new Fail(400, '格式錯誤');
+  const r = await c.env.DB.prepare(CODE_FIND).bind(codeKey(text), c.now).first<Code>();
+  if (!r) throw new Fail(404, WRONG);
+  const { name, items } = codeRow(r);
+  return json({ name, items });
+}
+/** 密語管理：只有管理者能看到與修改 */
+async function codes(c: Ctx, me: Me, key?: string): Promise<Response> {
+  const db = c.env.DB, m = c.req.method;
+  if (me.admin !== 1) throw new Fail(403, '沒有管理權限');
+  if (m === 'POST' && !key) {
+    const x = parseCode(await body(c.req), c.now);
+    if (typeof x === 'string') throw new Fail(400, x);
+    if (!(await db.prepare(CODE_ADD).bind(x.key, x.text, x.name, JSON.stringify(x.items), x.expires, c.now).run()).meta.changes) throw new Fail(409, '這組密語已經存在，或數量已滿');
+  } else if (m === 'DELETE' && key) {
+    if (!(await db.prepare('DELETE FROM codes WHERE key = ?').bind(Number(key)).run()).meta.changes) throw new Fail(404, '沒有這組密語');
+  } else if (m !== 'GET' || key) throw new Fail(405, '不支援的操作');
+  return json((await db.prepare(CODE_LIST).all<Code>()).results.map(codeRow), m === 'POST' ? 201 : 200);
 }
 
 async function weekly(c: Ctx, me: Me): Promise<Response> {

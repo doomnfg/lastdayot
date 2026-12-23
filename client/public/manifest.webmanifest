@@ -1,0 +1,10 @@
+{
+  "id": "/", "name": "末日黎明", "short_name": "末日黎明", "description": "搜刮、製作、築牆，撐過下一個夜晚。", "lang": "zh-Hant",
+  "start_url": "/", "scope": "/", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",
+  "background_color": "#0f0e0c", "theme_color": "#0f0e0c", "categories": ["games"],
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

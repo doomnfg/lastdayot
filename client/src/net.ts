@@ -1,6 +1,8 @@
 import { upgradeSave, validateSave } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
 import type { Ranks } from '../../shared/rank.ts';
+import type { CodeRow, Gift } from '../../shared/code.ts';
+import type { RaidStatus } from '../../shared/raid.ts';
 import type { SaveData } from '../../shared/save.ts';
 
 export interface Summary { slot: number; rev: number; updatedAt: number; level: number; time: number; zone: string; kills: number }
@@ -30,7 +32,7 @@ const newWriter = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (
 export const clearPending = (p: number, s: number) => localStorage.removeItem(pendKey(p, s));
 
 /** name：本機以暱稱登入；google：正式站 */
-export interface Session { mode: 'name' | 'google'; me: { id: number; name: string | null } | null }
+export interface Session { mode: 'name' | 'google'; me: { id: number; name: string | null; admin?: number } | null }
 export const api = {
   session: () => call<Session>('GET', '/api/me'),
   rename: (name: string) => call<{ id: number; name: string }>('POST', '/api/me', { name }),
@@ -51,6 +53,17 @@ export const ranks = () => call<Ranks>('GET', '/api/ranks');
 export const weekly = {
   board: (p: number) => call<Board>('GET', `/api/players/${p}/weekly`),
   score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/weekly`, { week, depth, seconds }),
+};
+
+export const raids = {
+  status: (p: number) => call<RaidStatus>('GET', `/api/players/${p}/raid`),
+  hit: (p: number, week: number, dmg: number, run: string) => call<RaidStatus>('POST', `/api/players/${p}/raid`, { week, dmg, run }),
+};
+export const codes = {
+  find: (p: number, text: string) => call<Gift>('POST', `/api/players/${p}/code`, { text }),
+  list: () => call<CodeRow[]>('GET', '/api/admin/codes'),
+  add: (c: Omit<CodeRow, 'key'>) => call<CodeRow[]>('POST', '/api/admin/codes', c),
+  remove: (key: number) => call<CodeRow[]>('DELETE', `/api/admin/codes/${key}`),
 };
 
 export type SaveStatus = 'saved' | 'saving' | 'offline' | 'conflict' | 'error' | 'expired';

@@ -138,8 +138,8 @@ button.danger { color: #ffb3a6; }
 .card h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: .08em; }
 .card h2 { margin: 0 0 10px; font-size: 21px; }
 .card p { color: #c9bfae; margin: 6px 0 16px; }
-.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.foot button { padding: 4px 12px; font-size: 14px; white-space: nowrap; flex: none; } .foot .version { flex: 1; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.foot button { padding: 4px 12px; font-size: 14px; white-space: nowrap; flex: none; } .foot .version { flex: 1 1 150px; }
 .notes { width: min(600px, 94vw); display: flex; flex-direction: column; }
 .notes .list { overflow-y: auto; min-height: 0; margin-bottom: 16px; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #5a5248 transparent; }
 .notes section { padding: 12px 0; border-bottom: 1px solid var(--line); } .notes section:last-child { border: 0; }
@@ -379,3 +379,31 @@ body.touch { --l: max(10px, env(safe-area-inset-left)); --r: max(10px, env(safe-
 .card .err.good { color: var(--good); }
 @media (max-width: 760px) { #modal:has(.duo) { display: block; overflow-y: auto; padding: 12px 0; } .duo { flex-direction: column; align-items: center; } .duo > .card { flex: none; width: min(480px, 100%); max-height: none; } .rankbox ol { min-height: 0; } }
 @media (orientation: landscape) and (max-height: 520px) { .rankbox .tabs button { padding: 2px 8px; min-height: 32px; } }
+
+/* 操作與字體設定、按鈕位置編輯、新手引導 */
+.card > *, #window .right > *, #window .left > .info, #toasts > div, #prompt, #goal, #guide { zoom: var(--ts, 1); }
+.padcard h3 { margin: 12px 0 6px; font-size: 15px; color: var(--accent); } .steps { padding-left: 22px; line-height: 1.9; }
+.touch #stick, .touch #acts, .touch #buildpad, .touch #powers { zoom: var(--ps, 1); } .touch #powers { bottom: calc(var(--b) + 152px + var(--up) / var(--ps, 1)); }
+.touch #aim { bottom: calc(var(--b) + 156px * var(--ps, 1) + var(--up)); }
+.lefty.touch #stick { left: auto; right: calc(var(--r) + 26px); } .lefty.touch #aim { left: auto; right: var(--r); } .lefty.touch #powers { right: auto; left: var(--l); }
+.lefty.touch #acts .atk { right: auto; left: var(--l); } .lefty.touch #acts .use { right: auto; left: calc(var(--l) + 88px); } .lefty.touch #acts .roll { right: auto; left: calc(var(--l) + 4px); }
+.lefty.touch #acts .sneak { right: auto; left: calc(var(--l) + 66px); } .lefty.touch #acts .auto { right: auto; left: calc(var(--l) + 126px); } .lefty.touch #acts .fill { right: auto; left: calc(var(--l) + 158px); }
+.lefty.touch #buildpad button { right: auto; left: calc(var(--l) + 162px); } .lefty.touch #buildpad #pturn { left: calc(var(--l) + 90px); } .lefty.touch #pad #buildpad .main { right: auto; left: var(--l); }
+#modal.clear { background: none; pointer-events: none; } .padbar { pointer-events: auto; display: grid; justify-items: center; gap: 4px; padding: 12px 18px; background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; text-align: center; } .padbar small { color: var(--dim); } .padbar .row { margin-top: 4px; }
+.padedit #pad button[hidden] { display: grid !important; } .padedit #stick, .padedit #acts button, .padedit #powers, .padedit #aim, .padedit #hotbar, .padedit #tools { outline: 2px dashed var(--accent); outline-offset: 2px; } .padedit .moving { outline-style: solid !important; opacity: .8; } .padedit #hud { touch-action: none; }
+#guide { position: fixed; z-index: 7; left: 50%; bottom: 170px; transform: translateX(-50%); width: min(380px, 80vw); padding: 10px 16px 12px; background: #171512f2; border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 20px #000a; pointer-events: none; }
+#guide small { color: var(--accent); } #guide b { display: block; font-size: 17px; } #guide p { margin: 2px 0 8px; font-size: 14px; } #guide button { pointer-events: auto; padding: 3px 12px; font-size: 13px; }
+#guidemark { position: fixed; z-index: 1; translate: -50% -100%; font-size: 34px; line-height: 1; color: var(--accent); text-shadow: 0 0 6px #000, 0 2px 3px #000; pointer-events: none; animation: bob .7s infinite alternate ease-in-out; }
+@keyframes bob { from { margin-top: -10px; } } .guidehi { outline: 3px solid var(--accent) !important; outline-offset: 2px; animation: hi .8s infinite alternate; } @keyframes hi { to { box-shadow: 0 0 0 7px #e08a3c55; } }
+@media (prefers-reduced-motion: reduce) { #guidemark, .guidehi { animation: none; } }
+body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; transform: none; width: min(320px, 60vw); }
+.touch #guide { width: min(300px, 74vw); padding: 7px 12px 9px; } .touch #guide b { font-size: 15px; } .touch #guide p { font-size: 13px; line-height: 1.4; margin-bottom: 5px; }
+@media (orientation: portrait) { .touch #guide { bottom: calc(var(--b) + 262px); } .touch.winopen #guide { left: 50%; transform: translateX(-50%); bottom: var(--b); width: min(360px, 92vw); } }
+@media (orientation: landscape) and (max-height: 520px) { .touch #guide { left: calc(var(--l) + 150px); transform: none; bottom: auto; top: 98px; width: 230px; } .touch #hud:has(#buildbar:not([hidden])) ~ #guide { left: 47%; transform: translateX(-50%); top: auto; bottom: var(--b); width: 300px; } .touch.winopen #guide { left: auto; right: var(--r); top: auto; bottom: var(--b); transform: none; width: 250px; } }
+@media (min-width: 740px) and (min-height: 600px) { .touch #stick, .touch #acts, .touch #buildpad, .touch #powers { zoom: calc(1.2 * var(--ps, 1)); } .touch #powers { bottom: calc(var(--b) + 158px + var(--up) / 1.2 / var(--ps, 1)); } .touch #powers button { width: 52px; height: 52px; } .touch #aim { bottom: calc(var(--b) + 200px * var(--ps, 1) + var(--up)); } }
+.slot .gm { position: absolute; left: 3px; bottom: 8px; font: 700 9px/1 system-ui; letter-spacing: 1px; color: #ff9ad8; text-shadow: 0 0 3px #000, 0 0 3px #000; } .gems svg.gun { width: 26px; height: 20px; vertical-align: middle; }
+/* 世界首領與密語管理 */
+.raidhp { position: relative; height: 26px; border: 1px solid var(--line); background: #0008; } .raidhp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#c2463c, #8a2a24); } .raidhp span { position: relative; display: grid; height: 100%; place-items: center; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.raid summary { cursor: pointer; } .raid .rule button { justify-self: start; }
+.codes .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .codes label { display: grid; gap: 4px; } .codes .giftbox { display: grid; gap: 6px; margin: 10px 0; } .giftrow { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 6px; } .giftrow select, .giftrow input, .codes input { width: 100%; padding: 8px; font: inherit; color: inherit; background: #14120f; border: 1px solid var(--line); border-radius: 4px; color-scheme: dark; }
+@media (max-width: 560px) { .codes .two { grid-template-columns: 1fr; } }
