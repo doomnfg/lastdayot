@@ -12,7 +12,7 @@ import type { Enemy, Game } from './game.ts';
 import { Actor, bombGeo, droneGeo, heldGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { blocked, resolve } from './physics.ts';
 
-type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb' | 'blade' | 'array' | 'soul' | 'bone' | 'fx';
+type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb' | 'blade' | 'array' | 'soul' | 'bone' | 'fx' | 'bolt';
 interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number; /** 召喚物的角色與隊形位置 */ actor?: Actor; i?: number }
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const puffGeo = new THREE.IcosahedronGeometry(0.8, 1);
@@ -186,6 +186,11 @@ export class Powers {
     this.g.view.world.add(this.puffs);
   }
   private unbolt(b: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> }) { b.o.removeFromParent(); b.o.geometry.dispose(); b.o.material.dispose(); }
+  /** 從天上打下來的閃電 */
+  private strike(x: number, z: number) {
+    const n = 9, o = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x + (i === n ? 0 : (Math.random() - 0.5) * 1.1), 12 * (1 - i / n), z + (i === n ? 0 : (Math.random() - 0.5) * 1.1)))), new THREE.LineBasicMaterial({ color: '#eaf6ff', transparent: true }));
+    this.g.view.world.add(o); this.bolts.push({ o, t: 0.35 });
+  }
   /** 兩點間一閃而過的電弧 */
   bolt(x1: number, z1: number, x2: number, z2: number, color = '#bfe6ff') {
     const n = 7, j = (i: number) => (i && i < n ? (Math.random() - 0.5) * 0.6 : 0);
@@ -204,8 +209,8 @@ export class Powers {
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
     for (const s of [...this.put]) {
-      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.break(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
-      if (s.k === 'shell' || s.k === 'bomb' || s.k === 'fx') continue;
+      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.break(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if (s.k === 'shell' || s.k === 'bomb' || s.k === 'fx' || s.k === 'bolt') continue;
       if (s.k === 'blade') { this.fly(s, dt); continue; }
       if (s.k === 'soul' || s.k === 'bone') { this.march(s, dt); continue; }
       if (s.k === 'array') {
@@ -301,6 +306,11 @@ export class Powers {
   bomb(x: number, z: number, dmg: number, sec: number) {
     const o = new THREE.Group(), ring = flat(ringGeo, '#ff3a5a', 0.9), disc = flat(discGeo, '#ff3a5a', 0.25), ball = mesh(bombGeo());
     ring.scale.setScalar(1.9); disc.scale.setScalar(1.9); o.add(ring, disc, ball); o.position.y = 0.09; this.place('bomb', x, z, sec, o); this.put.at(-1)!.dmg = dmg;
+  }
+  /** 暴風雨的閃電：紅圈提示後打在地上 */
+  lightning(x: number, z: number, dmg: number) {
+    const o = new THREE.Group(), ring = flat(ringGeo, '#bfe0ff', 0.95), disc = flat(discGeo, '#ff5a5a', 0.3);
+    ring.scale.setScalar(1.8); disc.scale.setScalar(1.8); o.add(ring, disc); o.position.y = 0.09; this.place('bolt', x, z, 1.1, o); this.put.at(-1)!.dmg = dmg;
   }
   private boom(x: number, z: number) {
     const g = this.g;

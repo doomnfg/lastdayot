@@ -444,6 +444,7 @@ addEventListener('keydown', (e) => {
     if (ui.outfitOpen) return ui.closeOutfit();
     if (game.paused) return;
     if (ui.open) return ui.closePanel();
+    if (game.toss.aim) return game.toss.cancel();
     if (game.buildTool) return ui.toggleBuild();
     return menu();
   }
@@ -477,11 +478,12 @@ function command(code: string, held = false) {
   else if (code === 'KeyC') game.sneak = !game.sneak;
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
-  else if (/^Digit[1-6]$/.test(code)) game.pressSlot(Number(code[5]) - 1);
+  else if (/^Digit[1-6]$/.test(code)) game.pressSlot(Number(code[5]) - 1, code);
+  else if (code === 'KeyN') { if (!ui.open) game.toss.begin(code); }
 }
-addEventListener('keyup', (e) => { const code = codeOf(e); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
+addEventListener('keyup', (e) => { const code = codeOf(e); if (code) game?.toss.release(code); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
 addEventListener('compositionstart', () => game?.keys.clear());
-addEventListener('blur', () => { if (game) game.keys.clear(); });
+addEventListener('blur', () => { if (game) { game.keys.clear(); game.toss.cancel(); } });
 // 手指點擊後瀏覽器會補送滑鼠事件，觸控時一律忽略
 addEventListener('mousemove', (e) => { if (game && !touch.on) { game.mouse.x = e.clientX; game.mouse.y = e.clientY; } });
 // 點過按鈕後移開焦點，避免空白鍵攻擊時誤觸
@@ -489,10 +491,10 @@ addEventListener('click', () => { if (game && !game.paused && document.activeEle
 $('view').addEventListener('mousedown', (e) => {
   if (!game || game.paused || touch.on || e.button !== 0) return;
   game.mouse = { x: e.clientX, y: e.clientY };
-  if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');
+  if (game.toss.aim) game.toss.go(); else if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');
 });
 addEventListener('mouseup', () => game?.keys.release('Mouse'));
-$('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.buildTool) ui.toggleBuild(); });
+$('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.toss.aim) game.toss.cancel(); else if (game?.buildTool) ui.toggleBuild(); });
 $('view').addEventListener('wheel', (e) => { zoom(view.zoom + Math.sign(e.deltaY) * 0.08); }, { passive: true });
 const zoom = (z: number) => { view.zoom = Math.max(0.65, Math.min(1.35, z)); };
 initTouch($('view'), { game: () => game, busy: () => !!td || !game || game.paused || ui.open, command, more: sheet, zoom: (r) => zoom(view.zoom * r), changed: () => { game?.keys.clear(); if (game) ui.dirty(); } });

@@ -1,3 +1,5 @@
+import { count } from '../../shared/inventory.ts';
+import { item } from '../../shared/items.ts';
 import type { Game } from './game.ts';
 import { touchText } from './keys.ts';
 import { buzz, pad } from './pad.ts';
@@ -101,6 +103,30 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
   };
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 
+  // 投擲鈕：按住拖曳決定方向與距離，拖回原位取消，點一下自動瞄準
+  const FAR = 78, NEAR = 16, tossBtn = $('ptoss');
+  let throwing: { id: number; x: number; y: number; out: boolean } | null = null;
+  tossBtn.addEventListener('pointerdown', (e) => {
+    const g = host.game();
+    if (!g || host.busy() || !touch.on || throwing) return;
+    e.preventDefault(); buzz(8);
+    if (g.toss.begin('pad')) { throwing = { id: e.pointerId, x: e.clientX, y: e.clientY, out: false }; tossBtn.classList.add('down'); }
+  });
+  addEventListener('pointermove', (e) => {
+    const t = throwing, g = host.game();
+    if (!t || t.id !== e.pointerId || !g) return;
+    const dx = e.clientX - t.x, dy = e.clientY - t.y, d = Math.hypot(dx, dy), on = d > NEAR;
+    if (on) t.out = true;
+    tossBtn.classList.toggle('off', t.out && !on); g.toss.drag(dx / (d || 1), dy / (d || 1), on ? Math.min(1, d / FAR) : 0);
+  });
+  const toss = (e: PointerEvent) => {
+    const t = throwing, g = host.game();
+    if (!t || t.id !== e.pointerId) return;
+    throwing = null; tossBtn.classList.remove('down', 'off');
+    if (e.type === 'pointercancel' || (t.out && !g?.toss.aim?.pad)) g?.toss.cancel(); else g?.toss.release('pad');
+  };
+  addEventListener('pointerup', toss); addEventListener('pointercancel', toss);
+
   // 按住型按鈕（攻擊、互動）與單次指令
   $('hud').addEventListener('pointerdown', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hold],[data-now]'), g = host.game();
@@ -123,6 +149,9 @@ export function padFrame(g: Game, news: boolean) {
   if (!touch.on) return;
   const on = (id: string, v: boolean) => $(id).classList.toggle('on', v);
   on('psneak', g.sneak); on('pauto', g.auto.on); on('puse', !!g.target); on('pmore', news);
+  const id = g.toss.current, b = $('ptoss'), key = id ? `${id}:${count(g.s.inv, id)}` : '';
+  b.hidden = !id;
+  if (id && b.dataset.key !== key) { b.dataset.key = key; b.innerHTML = `${item(id).icon}<small>投擲 ${count(g.s.inv, id)}</small>`; }
   $('phome').hidden = g.p.zone !== 'home';
   $('pfill').hidden = g.target?.k !== 'pond' || !!g.target.sea;
   $('pturn').hidden = !g.canTurn;

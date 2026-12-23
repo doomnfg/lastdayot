@@ -71,6 +71,8 @@ export const sfx = {
   build: () => { noise(0.08, 0.35, 1200); tone('triangle', 240, 160, 0.1, 0.2, 0.05); },
   level: () => [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.2, 0.12, i * 0.1)),
   break: () => { noise(0.2, 0.3, 2000); tone('square', 300, 80, 0.2, 0.08); },
+  alarm: () => { tone('square', 1500, 1500, 0.07, 0.05); tone('square', 1900, 1900, 0.07, 0.05, 0.1); tone('square', 1500, 1500, 0.07, 0.05, 0.2); },
+  thunder: () => { noise(0.9, 0.5, 320); tone('sawtooth', 90, 30, 0.8, 0.16); },
   eat: () => { noise(0.06, 0.2, 1000); tone('sine', 300, 380, 0.1, 0.08, 0.06); },
   error: () => tone('square', 160, 120, 0.12, 0.05),
 };

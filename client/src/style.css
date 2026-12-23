@@ -317,6 +317,7 @@ body.touch { --l: max(10px, env(safe-area-inset-left)); --r: max(10px, env(safe-
 #acts .roll { right: calc(var(--r) + 4px); bottom: calc(var(--b) + 92px + var(--up)); }
 #acts .sneak { right: calc(var(--r) + 66px); bottom: calc(var(--b) + 78px + var(--up)); }
 #acts .auto { right: calc(var(--r) + 126px); bottom: calc(var(--b) + 68px + var(--up)); }
+#acts .toss { right: calc(var(--r) + 186px); bottom: calc(var(--b) + 62px + var(--up)); touch-action: none; } #acts .toss.off { opacity: .45; } #acts .toss svg { width: 26px; height: 26px; }
 #acts .fill { right: calc(var(--r) + 158px); bottom: calc(var(--b) + 4px + var(--up)); }
 #tools { position: absolute; right: calc(var(--r) + 94px); top: var(--t); width: 92px; height: 92px; }
 #tools button { width: 44px; height: 44px; border-radius: 8px; font-size: 21px; } #tools button:nth-child(1) { left: 0; top: 0; } #tools button:nth-child(2) { right: 0; top: 0; } #tools button:nth-child(3) { left: 0; bottom: 0; } #tools button:nth-child(4) { right: 0; bottom: 0; }
@@ -390,7 +391,7 @@ body.touch { --l: max(10px, env(safe-area-inset-left)); --r: max(10px, env(safe-
 .touch #aim { bottom: calc(var(--b) + 156px * var(--ps, 1) + var(--up)); }
 .lefty.touch #stick { left: auto; right: calc(var(--r) + 26px); } .lefty.touch #aim { left: auto; right: var(--r); } .lefty.touch #powers { right: auto; left: var(--l); }
 .lefty.touch #acts .atk { right: auto; left: var(--l); } .lefty.touch #acts .use { right: auto; left: calc(var(--l) + 88px); } .lefty.touch #acts .roll { right: auto; left: calc(var(--l) + 4px); }
-.lefty.touch #acts .sneak { right: auto; left: calc(var(--l) + 66px); } .lefty.touch #acts .auto { right: auto; left: calc(var(--l) + 126px); } .lefty.touch #acts .fill { right: auto; left: calc(var(--l) + 158px); }
+.lefty.touch #acts .sneak { right: auto; left: calc(var(--l) + 66px); } .lefty.touch #acts .auto { right: auto; left: calc(var(--l) + 126px); } .lefty.touch #acts .toss { right: auto; left: calc(var(--l) + 186px); } .lefty.touch #acts .fill { right: auto; left: calc(var(--l) + 158px); }
 .lefty.touch #buildpad button { right: auto; left: calc(var(--l) + 162px); } .lefty.touch #buildpad #pturn { left: calc(var(--l) + 90px); } .lefty.touch #pad #buildpad .main { right: auto; left: var(--l); }
 #modal.clear { background: none; pointer-events: none; } .padbar { pointer-events: auto; display: grid; justify-items: center; gap: 4px; padding: 12px 18px; background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; text-align: center; } .padbar small { color: var(--dim); } .padbar .row { margin-top: 4px; }
 .padedit #pad button[hidden] { display: grid !important; } .padedit #stick, .padedit #acts button, .padedit #powers, .padedit #aim, .padedit #hotbar, .padedit #tools { outline: 2px dashed var(--accent); outline-offset: 2px; } .padedit .moving { outline-style: solid !important; opacity: .8; } .padedit #hud { touch-action: none; }
@@ -479,3 +480,13 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 .fighter { background: var(--cell); border-radius: 8px; padding: 10px; align-self: stretch; display: flex; flex-direction: column; } .fighter p { font-size: 13px; color: #cfc5b4; min-height: 3.6em; margin: 6px 0; } .fighter button { margin-top: auto; } .fighter button small { display: block; font-weight: 400; }
 .pst { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 4px; white-space: nowrap; } .pst i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d8693c var(--v), #0006 var(--v)); }
 #clock .parts.duel span { min-width: 130px; } #clock .parts.duel u { text-decoration: none; }
+
+/* 傷勢標籤、派遣與航海 */
+.wound { display: inline-flex; align-items: center; gap: 5px; margin: 2px 5px 2px 0; padding: 2px 8px; font-size: 13px; line-height: 1.5; pointer-events: auto; background: #6d1f22e6; border: 1px solid #e0705f; color: #fff; } .wound i { font-style: normal; } .wound b { font-weight: 400; } .wound small { color: #ffd9a0; } .wound.none { background: #35211fe6; border-color: #8a5a50; } .wound.none small { color: #d8b0a4; }
+.touch .wound { padding: 5px 8px; font-size: 12px; }
+.crew.away { opacity: .75; } .trips { margin: 6px 0; } .trips > small { color: var(--dim); display: block; margin-bottom: 4px; } .got span { display: inline-block; margin: 2px 8px 2px 0; font-size: 14px; } .got svg { width: 18px; height: 18px; vertical-align: -4px; } .got > small { display: block; color: var(--dim); } .got button { display: block; margin-top: 6px; }
+.voyage .sea { text-align: center; margin: 10px 0 14px; } .voyage .sea b { font-size: 46px; line-height: 1.2; } .voyage .sea h3 { margin: 4px 0; font-size: 20px; color: var(--accent); } .voyage .sea p { margin: 0; } .voyage .said { padding: 8px 12px; background: #ffffff10; border-left: 3px solid var(--accent); } .voyage .no { color: var(--bad); } .voyage button[disabled] { opacity: .5; }
+@media (max-width: 560px) { .voyage .pair { flex-direction: column; display: flex; } .voyage .pair button { width: 100%; } }
+@media (orientation: portrait) and (max-width: 420px) { .touch #acts .toss { bottom: calc(var(--b) + 126px + var(--up)); } }
+/* 視窗上方空間有限，傷勢只留圖示 */
+#winbar .wound { flex: none; width: 30px; height: 26px; margin: 0; padding: 0; justify-content: center; } #winbar .wound small, #winbar .wound b { display: none; }

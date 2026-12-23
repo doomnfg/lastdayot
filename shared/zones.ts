@@ -1,16 +1,16 @@
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | SiteId;
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | SiteId;
 export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
-  | 'finner' | 'crab' | 'jelly' | 'kraken';
+  | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest';
+export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -20,8 +20,9 @@ export interface ZoneDef {
   nodes: Partial<Record<NodeType, number>>;
   boxes: Partial<Record<BoxType, number>>;
   enemies: Partial<Record<EnemyType, number>>;
-  pond?: boolean; layout?: 'station' | 'hospital' | 'ward' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze' | 'realm' | 'pit' | SiteId;
+  pond?: boolean; layout?: 'station' | 'hospital' | 'ward' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze' | 'realm' | 'pit' | 'island' | SiteId;
   /** 地下樓層：只能從這個區域搭電梯進出，不列在世界地圖 */ up?: ZoneId;
+  /** 有 up 但位於戶外：受天氣影響，只能搭船進出 */ isle?: boolean;
   /** 需要的玩家等級 */ lv?: number;
   /** 不見天日，也不受天氣影響 */ dark?: boolean;
 }
@@ -118,6 +119,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     nodes: { grass: 6, pebble: 6, tree: 4 }, boxes: { icebox: 6, seachest: 2, crate: 4, cabinet: 3, military: 2, medcab: 1, vending: 1, car: 2, skillchest: 1 },
     enemies: { finner: 11, crab: 4, jelly: 5, walker: 6, runner: 2, bloater: 1, stalker: 1, screamer: 1, kraken: 1 }, layout: 'harbor',
   },
+  island: {
+    name: '外海孤島', danger: 5, desc: '沉船擱淺在岸邊，船員還守著牠們的寶藏。小心別待太久，海上的暴風雨說來就來。', half: 36, map: [18, 18], up: 'harbor', isle: true,
+    travel: { minutes: 60, food: 5, water: 6 }, ground: ['#cdb98a', '#d8c799'],
+    nodes: { rock: 5, bush: 6, branch: 8, pebble: 6, grass: 8 }, boxes: { wreckbox: 3, skillchest: 1, military: 1, seachest: 1, crate: 4 },
+    enemies: { pirate: 9, finner: 5, crab: 3, captain: 1 }, layout: 'island',
+  },
   // 內容依樓層產生，見 shared/maze.ts
   maze: {
     name: '無盡地下迷宮', danger: 5, desc: '沒有盡頭的迷宮，愈往下敵人愈強、物資愈多。每 3 層有一座傳送門，可以直接回家，下次也能從那裡出發。', half: 30, map: [14, 13], lv: 5,
@@ -202,6 +209,8 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   finner: { name: '魚人', hp: 72, dmg: 13, speed: 3.4, sight: 11, range: 1.4, cd: 1, scale: 1.02, xp: 24, drops: [['token', 1, 3, 0.45], ['mackerel', 1, 2, 0.35], ['bait', 1, 2, 0.25], ['rope', 1, 2, 0.25], ['hide', 1, 1, 0.2]], rare: 0.03 },
   crab: { name: '鐵甲蟹', hp: 210, dmg: 19, speed: 1.9, sight: 9, range: 1.7, cd: 1.5, scale: 1.3, xp: 48, drops: [['token', 3, 6, 1], ['iron_bar', 1, 3, 0.6], ['scrap', 2, 4, 0.6], ['parts', 1, 2, 0.5]], smash: 2, rare: 0.12, tier: 'big' },
   jelly: { name: '毒水母', hp: 46, dmg: 12, speed: 1.8, sight: 13, range: 8.5, cd: 2.3, scale: 1, xp: 24, drops: [['token', 1, 3, 0.5], ['bait', 1, 3, 0.4], ['painkiller', 1, 1, 0.2], ['gunpowder', 1, 2, 0.2]] },
+  pirate: { name: '溺斃的海盜', hp: 88, dmg: 15, speed: 3, sight: 11, range: 1.7, cd: 1, scale: 1.03, xp: 28, drops: [['token', 1, 4, 0.5], ['cloth', 1, 3, 0.35], ['rope', 1, 2, 0.3], ['gunpowder', 1, 2, 0.2]], rare: 0.03 },
+  captain: { name: '幽靈船長', hp: 1450, dmg: 32, speed: 3.1, sight: 13, range: 2.2, cd: 1.3, scale: 1.55, xp: 350, drops: [['treasure_map', 1, 1, 1], ['token', 30, 45, 1], ['blueprint', 2, 3, 1], ['parts', 5, 8, 1], ['cutlass', 1, 1, 0.2]], tier: 'boss' },
   kraken: { name: '深海巨妖', hp: 1350, dmg: 31, speed: 2.7, sight: 13, range: 2.4, cd: 1.6, scale: 1.9, xp: 330, drops: [['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['tuna', 1, 2, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['harpoon', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
@@ -213,27 +222,28 @@ export const isBig = (t: EnemyType) => !!ENEMIES[t].tier;
 export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId }
 /** table: [物品, 權重, 最少, 最多] */
 export const LOOT: Record<BoxType, LootTable> = {
-  crate: { name: '木箱', rolls: [2, 4], table: [['token', 6, 1, 4], ['cloth', 10, 1, 3], ['rope', 8, 1, 3], ['canned', 8, 1, 2], ['water', 8, 1, 2], ['scrap', 9, 1, 3], ['tape', 5, 1, 2], ['bandage', 6, 1, 2], ['seeds', 5, 1, 2], ['empty_bottle', 5, 1, 2], ['nails', 5, 3, 8]] },
+  crate: { name: '木箱', rolls: [2, 4], table: [['molotov', 2, 1, 1], ['token', 6, 1, 4], ['cloth', 10, 1, 3], ['rope', 8, 1, 3], ['canned', 8, 1, 2], ['water', 8, 1, 2], ['scrap', 9, 1, 3], ['tape', 5, 1, 2], ['bandage', 6, 1, 2], ['seeds', 5, 1, 2], ['empty_bottle', 5, 1, 2], ['nails', 5, 3, 8]] },
   cabinet: { name: '置物櫃', rolls: [2, 4], table: [['token', 6, 2, 5], ['canned', 9, 1, 2], ['soda', 9, 1, 2], ['cloth', 7, 2, 4], ['tape', 7, 1, 2], ['scrap', 8, 2, 4], ['bandage', 7, 1, 2], ['parts', 4, 1, 2], ['gunpowder', 4, 1, 3], ['medkit', 2, 1, 1]] },
   car: { name: '廢棄車輛', rolls: [2, 3], table: [['token', 4, 1, 4], ['scrap', 14, 2, 5], ['parts', 6, 1, 2], ['tape', 7, 1, 2], ['soda', 6, 1, 2], ['cloth', 5, 1, 3], ['nails', 5, 4, 10]] },
-  medcab: { name: '藥櫃', rolls: [2, 3], table: [['token', 3, 1, 3], ['bandage', 12, 1, 3], ['alcohol', 10, 1, 2], ['painkiller', 9, 1, 2], ['medkit', 5, 1, 1], ['adrenaline', 2, 1, 1], ['medic_cap', 1, 1, 1], ['medic_coat', 1, 1, 1], ['medic_gloves', 1, 1, 1], ['medic_shoes', 1, 1, 1]] },
-  pharma: { name: '管制藥櫃', rolls: [3, 4], table: [['token', 5, 3, 7], ['medkit', 10, 1, 2], ['adrenaline', 6, 1, 2], ['painkiller', 8, 1, 3], ['alcohol', 6, 2, 3], ['bandage', 5, 2, 4], ['medic_cap', 2, 1, 1], ['medic_coat', 2, 1, 1], ['medic_gloves', 2, 1, 1], ['medic_shoes', 2, 1, 1]] },
-  sickbed: { name: '病床', rolls: [1, 2], table: [['cloth', 11, 2, 4], ['bandage', 9, 1, 2], ['painkiller', 5, 1, 1], ['water', 5, 1, 1], ['alcohol', 3, 1, 1]] },
+  medcab: { name: '藥櫃', rolls: [2, 3], table: [['splint', 7, 1, 2], ['antidote', 6, 1, 2], ['token', 3, 1, 3], ['bandage', 12, 1, 3], ['alcohol', 10, 1, 2], ['painkiller', 9, 1, 2], ['medkit', 5, 1, 1], ['adrenaline', 2, 1, 1], ['medic_cap', 1, 1, 1], ['medic_coat', 1, 1, 1], ['medic_gloves', 1, 1, 1], ['medic_shoes', 1, 1, 1]] },
+  pharma: { name: '管制藥櫃', rolls: [3, 4], table: [['antidote', 6, 1, 3], ['splint', 5, 1, 3], ['token', 5, 3, 7], ['medkit', 10, 1, 2], ['adrenaline', 6, 1, 2], ['painkiller', 8, 1, 3], ['alcohol', 6, 2, 3], ['bandage', 5, 2, 4], ['medic_cap', 2, 1, 1], ['medic_coat', 2, 1, 1], ['medic_gloves', 2, 1, 1], ['medic_shoes', 2, 1, 1]] },
+  sickbed: { name: '病床', rolls: [1, 2], table: [['splint', 4, 1, 1], ['cloth', 11, 2, 4], ['bandage', 9, 1, 2], ['painkiller', 5, 1, 1], ['water', 5, 1, 1], ['alcohol', 3, 1, 1]] },
   skillchest: { name: '技能書寶箱', rolls: [2, 3], always: 'skill_book', table: [['token', 9, 8, 15], ['parts', 8, 2, 4], ['medkit', 5, 1, 1], ['adrenaline', 4, 1, 1], ['ammo_9mm', 7, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 4, 8]] },
   stash: { name: '藏匿箱', rolls: [4, 5], table: [['token', 9, 6, 12], ['parts', 9, 2, 4], ['iron_bar', 8, 4, 8], ['medkit', 7, 1, 2], ['ammo_9mm', 8, 12, 24], ['ammo_rifle', 5, 5, 10], ['whetstone', 3, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['machete', 4, 1, 1], ['pistol', 3, 1, 1], ['bow', 2, 1, 1], ['rifle', 1, 1, 1]] },
-  armory: { name: '武器櫃', rolls: [2, 3], table: [['ammo_9mm', 9, 12, 24], ['ammo_rifle', 8, 6, 12], ['shell', 7, 6, 12], ['pistol', 4, 1, 1], ['shotgun', 3, 1, 1], ['smg', 3, 1, 1], ['rifle', 2, 1, 1], ['machete', 2, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
+  armory: { name: '武器櫃', rolls: [2, 3], table: [['grenade', 5, 2, 4], ['ammo_9mm', 9, 12, 24], ['ammo_rifle', 8, 6, 12], ['shell', 7, 6, 12], ['pistol', 4, 1, 1], ['shotgun', 3, 1, 1], ['smg', 3, 1, 1], ['rifle', 2, 1, 1], ['machete', 2, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
   safe: { name: '指揮官保險箱', rolls: [2, 3], always: 'keycard', table: [['token', 9, 10, 20], ['parts', 7, 3, 5], ['medkit', 5, 1, 2], ['adrenaline', 4, 1, 1], ['whetstone', 4, 1, 1], ['ammo_rifle', 5, 6, 12]] },
   vending: { name: '販賣機', rolls: [2, 3], table: [['soda', 12, 1, 3], ['water', 10, 1, 3], ['canned', 6, 1, 2], ['token', 9, 3, 8], ['empty_bottle', 3, 1, 3]] },
-  luggage: { name: '遺失行李', rolls: [2, 4], table: [['cloth', 9, 2, 5], ['token', 7, 3, 9], ['bandage', 6, 1, 2], ['tape', 6, 1, 3], ['soda', 5, 1, 2], ['parts', 4, 1, 2], ['painkiller', 4, 1, 2], ['headlamp', 3, 1, 1], ['large_bag', 1, 1, 1]] },
+  luggage: { name: '遺失行李', rolls: [2, 4], table: [['decoy', 4, 1, 1], ['cloth', 9, 2, 5], ['token', 7, 3, 9], ['bandage', 6, 1, 2], ['tape', 6, 1, 3], ['soda', 5, 1, 2], ['parts', 4, 1, 2], ['painkiller', 4, 1, 2], ['headlamp', 3, 1, 1], ['large_bag', 1, 1, 1]] },
   jewel: { name: '珠寶櫃', rolls: [1, 2], always: 'token', table: [['token', 12, 12, 26], ['parts', 5, 2, 3], ['iron_bar', 4, 2, 4], ['whetstone', 1, 1, 1]] },
   rack: { name: '服飾架', rolls: [1, 3], table: [['cloth', 12, 3, 7], ['leather', 7, 1, 4], ['sneakers', 3, 1, 1], ['fur_cap', 2, 1, 1], ['fur_coat', 2, 1, 1], ['boots', 2, 1, 1], ['combat_gloves', 1, 1, 1]] },
-  evidence: { name: '證物箱', rolls: [2, 4], table: [['token', 8, 5, 14], ['ammo_9mm', 9, 10, 22], ['shell', 6, 4, 9], ['gunpowder', 6, 2, 5], ['parts', 7, 2, 4], ['adrenaline', 3, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['riot_shield', 3, 1, 1], ['swat_vest', 1, 1, 1]] },
+  evidence: { name: '證物箱', rolls: [2, 4], table: [['molotov', 5, 1, 3], ['grenade', 3, 1, 2], ['token', 8, 5, 14], ['ammo_9mm', 9, 10, 22], ['shell', 6, 4, 9], ['gunpowder', 6, 2, 5], ['parts', 7, 2, 4], ['adrenaline', 3, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['riot_shield', 3, 1, 1], ['swat_vest', 1, 1, 1]] },
   airdrop: { name: '空投補給', rolls: [5, 7], table: [['ammo_9mm', 10, 15, 30], ['ammo_rifle', 7, 8, 15], ['shell', 7, 8, 15], ['medkit', 9, 1, 2], ['adrenaline', 5, 1, 2], ['parts', 9, 3, 6], ['canned', 6, 2, 4], ['blueprint', 5, 1, 2], ['smg', 2, 1, 1], ['rifle', 2, 1, 1], ['shotgun', 2, 1, 1], ['scope', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
-  warchest: { name: '掠奪者物資箱', rolls: [4, 6], always: 'token', table: [['token', 12, 10, 22], ['ammo_9mm', 9, 12, 24], ['shell', 6, 6, 12], ['iron_bar', 7, 4, 8], ['parts', 7, 2, 5], ['medkit', 6, 1, 1], ['gunpowder', 6, 3, 6], ['blueprint', 4, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['machete', 3, 1, 1], ['whetstone', 2, 1, 1], ['silencer', 2, 1, 1]] },
+  warchest: { name: '掠奪者物資箱', rolls: [4, 6], always: 'token', table: [['molotov', 5, 2, 4], ['grenade', 4, 1, 3], ['token', 12, 10, 22], ['ammo_9mm', 9, 12, 24], ['shell', 6, 6, 12], ['iron_bar', 7, 4, 8], ['parts', 7, 2, 5], ['medkit', 6, 1, 1], ['gunpowder', 6, 3, 6], ['blueprint', 4, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['machete', 3, 1, 1], ['whetstone', 2, 1, 1], ['silencer', 2, 1, 1]] },
   relicbox: { name: '異界寶箱', rolls: [3, 4], always: 'token', table: [['token', 10, 8, 18], ['medkit', 8, 1, 1], ['parts', 7, 2, 4], ['iron_bar', 6, 3, 6], ['ammo_9mm', 6, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['adrenaline', 4, 1, 1], ['blueprint', 4, 1, 1], ['skill_book', 2, 1, 1], ['whetstone', 2, 1, 1]] },
   icebox: { name: '漁獲冷藏箱', rolls: [2, 3], table: [['mackerel', 11, 1, 3], ['squid', 8, 1, 2], ['grouper', 5, 1, 2], ['tuna', 1, 1, 1], ['bait', 6, 2, 4], ['token', 5, 2, 6], ['water', 4, 1, 2], ['rope', 4, 1, 3]] },
-  seachest: { name: '船長寶箱', rolls: [3, 4], always: 'token', table: [['token', 10, 12, 24], ['parts', 7, 2, 5], ['iron_bar', 6, 3, 6], ['medkit', 5, 1, 2], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['blueprint', 4, 1, 1], ['whetstone', 2, 1, 1], ['harpoon', 4, 1, 1], ['deep_rod', 3, 1, 1]] },
-  military: { name: '軍用箱', rolls: [3, 5], table: [['token', 6, 4, 9], ['ammo_9mm', 12, 8, 18], ['shell', 6, 4, 8], ['parts', 9, 2, 4], ['medkit', 6, 1, 1], ['gunpowder', 7, 2, 4], ['ammo_rifle', 4, 3, 7], ['pistol', 3, 1, 1], ['smg', 1, 1, 1], ['shotgun', 1, 1, 1], ['rifle', 1, 1, 1], ['machete', 2, 1, 1], ['helmet', 2, 1, 1], ['iron_bar', 7, 2, 5]] },
+  seachest: { name: '船長寶箱', rolls: [3, 4], always: 'token', table: [['treasure_map', 2, 1, 1], ['token', 10, 12, 24], ['parts', 7, 2, 5], ['iron_bar', 6, 3, 6], ['medkit', 5, 1, 2], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['blueprint', 4, 1, 1], ['whetstone', 2, 1, 1], ['harpoon', 4, 1, 1], ['deep_rod', 3, 1, 1]] },
+  wreckbox: { name: '沉船寶箱', rolls: [3, 5], always: 'token', table: [['token', 10, 10, 22], ['treasure_map', 3, 1, 1], ['cutlass', 1, 1, 1], ['grenade', 5, 1, 3], ['blueprint', 3, 1, 1], ['iron_bar', 6, 3, 7], ['parts', 6, 2, 4], ['medkit', 5, 1, 2], ['alcohol', 6, 2, 4], ['shell', 5, 5, 10], ['whetstone', 2, 1, 1]] },
+  military: { name: '軍用箱', rolls: [3, 5], table: [['grenade', 4, 1, 3], ['decoy', 2, 1, 2], ['token', 6, 4, 9], ['ammo_9mm', 12, 8, 18], ['shell', 6, 4, 8], ['parts', 9, 2, 4], ['medkit', 6, 1, 1], ['gunpowder', 7, 2, 4], ['ammo_rifle', 4, 3, 7], ['pistol', 3, 1, 1], ['smg', 1, 1, 1], ['shotgun', 1, 1, 1], ['rifle', 1, 1, 1], ['machete', 2, 1, 1], ['helmet', 2, 1, 1], ['iron_bar', 7, 2, 5]] },
 };
 
 /** 拆解空箱得到的材料：[物品, 最少, 最多] */
@@ -257,6 +267,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   warchest: [['scrap', 3, 5], ['iron_bar', 1, 2]],
   relicbox: [['plank', 2, 4], ['iron_bar', 1, 3]],
   icebox: [['scrap', 2, 4], ['cloth', 1, 2]],
+  wreckbox: [['plank', 3, 6], ['nails', 4, 8]],
   seachest: [['plank', 2, 4], ['iron_bar', 1, 3]],
   skillchest: [['plank', 2, 4], ['iron_bar', 1, 3]],
 };

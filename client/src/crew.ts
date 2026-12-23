@@ -2,6 +2,8 @@ import type * as THREE from 'three';
 import { count } from '../../shared/inventory.ts';
 import { GUARD_DMG, GUARD_RANGE, runCrew } from '../../shared/crew.ts';
 import type { Worker } from '../../shared/crew.ts';
+import { CREW_NAMES } from '../../shared/crew.ts';
+import { away, injured } from '../../shared/trips.ts';
 import type { Building } from '../../shared/save.ts';
 import { ENEMIES, isAnimal } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
@@ -41,10 +43,10 @@ export class CrewUnit {
     g.view.world.add(this.actor.root);
   }
   update(g: Game, dt: number) {
-    const w = this.w, r = this.actor.root;
+    const w = this.w, r = this.actor.root, idle = injured(g.s, w);
     this.cd -= dt; this.aim -= dt; this.wait -= dt;
-    this.actor.hold(w.job === 'guard' ? 'bow' : w.job === 'gather' ? 'hatchet' : '');
-    const foe = w.job === 'guard' && w.food > 0 ? foeNear(g, this.x, this.z, GUARD_RANGE) : null;
+    this.actor.hold(idle ? '' : w.job === 'guard' ? 'bow' : w.job === 'gather' ? 'hatchet' : '');
+    const foe = !idle && w.job === 'guard' && w.food > 0 ? foeNear(g, this.x, this.z, GUARD_RANGE) : null;
     let speed = 0, dir = r.rotation.y;
     if (foe) {
       dir = aimAt(this.x, this.z, foe);
@@ -62,7 +64,7 @@ export class CrewUnit {
           this.wait = 4 + Math.random() * 5;
         }
       } else {
-        speed = 1.6; dir = Math.atan2(dx, dz);
+        speed = idle ? 0.8 : 1.6; dir = Math.atan2(dx, dz);
         const q = resolve(g.cs, this.x + dx / d * speed * dt, this.z + dz / d * speed * dt, 0.34);
         this.x = q.x; this.z = q.z;
       }
@@ -83,10 +85,13 @@ export class Defense {
   update(g: Game, dt: number) {
     if ((this.tick -= dt) <= 0) {
       this.tick = 0.5;
+      const out = g.s.crew.filter(away);
       if (runCrew(g.s)) g.ui.dirty();
-      for (const u of this.units) if (!g.s.crew.includes(u.w)) u.actor.dispose();
-      this.units = this.units.filter((u) => g.s.crew.includes(u.w));
-      for (const w of g.s.crew) if (!this.units.some((u) => u.w === w)) this.units.push(new CrewUnit(g, w));
+      for (const w of out) if (!w.trip) { sfx.craft(); g.ui.toast(`${CREW_NAMES[w.who]}回來了${injured(g.s, w) ? '，但受了傷' : ''}！去找對方收下物資`, injured(g.s, w) ? 'bad' : 'good'); g.checkCodex(); g.ui.save(); }
+      const here = (w: Worker) => g.s.crew.includes(w) && !away(w);
+      for (const u of this.units) if (!here(u.w)) u.actor.dispose();
+      this.units = this.units.filter((u) => here(u.w));
+      for (const w of g.s.crew) if (!away(w) && !this.units.some((u) => u.w === w)) this.units.push(new CrewUnit(g, w));
     }
     for (const u of this.units) u.update(g, dt);
     const turrets = g.s.builds.filter((b) => b.t === 'turret');

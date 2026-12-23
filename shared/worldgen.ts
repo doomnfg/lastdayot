@@ -9,6 +9,7 @@ import type { ShopId } from './village.ts';
 import { LOOT, NODES, SALVAGE, ZONES } from './zones.ts';
 import type { BoxType, EnemyType, NodeType, ZoneId } from './zones.ts';
 import { buildSite } from './sites.ts';
+import { isle } from './isle.ts';
 import { isBoss } from './zones.ts';
 import type { Rite } from './realmmap.ts';
 import type { RealmId } from './realm.ts';
@@ -34,9 +35,9 @@ const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
 /** 村莊的房屋；大門朝南 */
 export interface House extends Rect { id: ShopId }
-export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower' | 'optable' | 'rsword' | 'rbanner' | 'rgrave' | 'rcrystal' | 'bench' | 'cargo' | 'cargoz' | 'crane' | 'bridge' | 'bollard' | 'boat' | 'nets' | 'stall' | 'depot' | 'crowd' | 'crowdz'; x: number; z: number; rot: number }
+export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower' | 'optable' | 'rsword' | 'rbanner' | 'rgrave' | 'rcrystal' | 'bench' | 'cargo' | 'cargoz' | 'crane' | 'bridge' | 'bollard' | 'boat' | 'nets' | 'stall' | 'depot' | 'crowd' | 'crowdz' | 'skiff' | 'wreck' | 'palm'; x: number; z: number; rot: number }
 /** 裝飾的碰撞尺寸；沒有列出的可以穿過 */
-export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { rsword: [0.8, 0.8], rbanner: [0.4, 0.4], rgrave: [1, 0.6], rcrystal: [1, 1], optable: [1.2, 2.4], desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5], train: [13, 2.8], turnstile: [0.5, 1.4], fountain: [4, 4], mannequin: [0.5, 0.5], tower: [3, 3], bench: [2, 1.1], cargo: [6, 2.5], cargoz: [2.5, 6], crane: [2.2, 2.2], bridge: [7.6, 3.6], bollard: [0.5, 0.5], crowd: [5.6, 2.2], crowdz: [2.2, 5.6], stall: [2.4, 1.1], depot: [2.4, 1.2] };
+export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { rsword: [0.8, 0.8], rbanner: [0.4, 0.4], rgrave: [1, 0.6], rcrystal: [1, 1], optable: [1.2, 2.4], desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5], train: [13, 2.8], turnstile: [0.5, 1.4], fountain: [4, 4], mannequin: [0.5, 0.5], tower: [3, 3], bench: [2, 1.1], cargo: [6, 2.5], cargoz: [2.5, 6], crane: [2.2, 2.2], bridge: [7.6, 3.6], bollard: [0.5, 0.5], wreck: [11, 4.6], palm: [0.6, 0.6], crowd: [5.6, 2.2], crowdz: [2.2, 5.6], stall: [2.4, 1.1], depot: [2.4, 1.2] };
 /** 點到海面邊緣的距離；在海裡為 0，沒有海則為無限大 */
 export const seaGap = (w: World, x: number, z: number) => Math.min(Infinity, ...(w.sea ?? []).map((r) => Math.hypot(Math.max(0, Math.abs(r.x - x) - r.w / 2), Math.max(0, Math.abs(r.z - z) - r.d / 2))));
 /** 最近的水面位置 */
@@ -46,11 +47,11 @@ export function seaAt(w: World, x: number, z: number): { x: number; z: number } 
 }
 /** 電梯位置與出電梯時的位置；三層相同 */
 export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
-export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up ? LIFT.z + 2.8 : ZONES[z].half - 5 });
+export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up && !ZONES[z].isle ? LIFT.z + 2.8 : ZONES[z].half - 5 });
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -277,6 +278,7 @@ export function generate(zone: ZoneId, seed: number): World {
   if (def.layout === 'ward') ward(w, used);
   if (def.layout === 'base' || def.layout === 'bunker' || def.layout === 'lab') base(w, used, def.layout);
   if (def.layout === 'subway' || def.layout === 'mall' || def.layout === 'prison' || def.layout === 'harbor') buildSite(w, used, def.layout);
+  if (def.layout === 'island') isle(w, R, used);
   if (def.layout === 'station') {
     // 商店建築：南側留出入口，東側留後門
     const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
@@ -293,7 +295,7 @@ export function generate(zone: ZoneId, seed: number): World {
   const place = (r: number, edge = 3): { x: number; z: number } | null => {
     for (let k = 0; k < 40; k++) {
       const x = (R() * 2 - 1) * (h - edge), z = (R() * 2 - 1) * (h - edge);
-      if (used.every((u) => Math.hypot(u.x - x, u.z - z) > u.r + r)) { used.push({ x, z, r }); return { x, z }; }
+      if (used.every((u) => Math.hypot(u.x - x, u.z - z) > u.r + r) && (!def.isle || seaGap(w, x, z) > r + 0.4)) { used.push({ x, z, r }); return { x, z }; }
     }
     return null;
   };

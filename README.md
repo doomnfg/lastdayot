@@ -109,6 +109,10 @@ npm run typecheck
 - **村莊倉庫**：租金與天數在 `shared/depot.ts`；哪些地點用得到家裡的箱櫃由 `shared/stock.ts` 的 `pooled` 決定。
 - **廢棄漁港與漁販**：佈局與海面在 `shared/sites.ts`（`sea`），海釣漁獲在 `shared/fishing.ts`，收購價與釣具在 `shared/fisher.ts`。
 - **地下競技場**：入口在河谷村東南角。選手、賠率、每日場次與獎勵在 `shared/pit.ts` 與 `shared/fighters.ts`，演出與面板在 `client/src/pit.ts`；只使用遊戲內代幣，對戰倒下不會掉落物品。
+- **投擲武器**：數值在 `shared/toss.ts`，瞄準、飛行、火海與誘餌在 `client/src/toss.ts`。
+- **傷勢**：種類、各敵人的機率與治療品在 `shared/wounds.ts`。
+- **派遣**：地點、時數、風險與戰利品在 `shared/trips.ts`，結果在出發時由種子決定；面板在 `client/src/sea.ts`。
+- **出海與外海孤島**：修船、航程事件與寶藏在 `shared/boat.ts`，島的佈局在 `shared/isle.ts`；`ZoneDef.isle` 代表有 `up` 但屬於戶外，只能搭船進出。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。
 - **酒館德州撲克**：和三位電腦對手打無限注德州撲克，每天可入座 3 次。牌型比較在 `shared/cards.ts`，下注流程、邊池與電腦判斷在 `shared/poker.ts`；桌上籌碼記在存檔的 `poker`，沒有正常離桌時下次載入會退回。

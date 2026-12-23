@@ -1,4 +1,5 @@
 import { titleBonus } from './title.ts';
+import { curable, cure, noRegen, tickWounds } from './wounds.ts';
 import { ruleOf } from './weekly.ts';
 import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove, roomFor, wear } from './inventory.ts';
 import type { Cost } from './recipes.ts';
@@ -61,7 +62,8 @@ export function tickNeeds(s: SaveData, min: number) {
   p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
-  else if (p.food > 40 && p.water > 40) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen') + gemSum(s.equip, 'regen')), maxHp(s));
+  else if (p.food > 40 && p.water > 40 && !noRegen(s)) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen') + gemSum(s.equip, 'regen')), maxHp(s));
+  tickWounds(s, min);
 }
 
 /** 使用後實際恢復的生命；醫療品受套裝加成 */
@@ -72,12 +74,12 @@ export function useItem(s: SaveData, i: number): string | null {
   const u = st && item(st.id).use;
   if (!st || !u) return '這個物品不能使用';
   const p = s.player, mhp = maxHp(s);
-  const useful = u.points || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90);
+  const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90);
   if (!useful) return '現在不需要';
   if (u.hp && u.hp < 0 && p.hp + u.hp <= 0) return '你太虛弱了，這會要你的命';
   p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + healOf(s, st.id), mhp);
   if (HOT_FOOD[st.id]) p.warm = clamp(warmOf(s) + HOT_FOOD[st.id]);
-  s.books += u.points ?? 0;
+  cure(s, wounds); s.books += u.points ?? 0;
   if (--st.n <= 0) s.inv[i] = null;
   if (u.returns) giveItem(s, u.returns);
   return null;
@@ -393,6 +395,7 @@ export function die(s: SaveData) {
   p.xp = Math.round(p.xp * (1 - d.lose));
   if (s.horde.wave) endHorde(s, false);
   s.stats.deaths++;
+  delete s.wounds; if (s.boat) { delete s.boat.trip; delete s.boat.storm; }
   endRun(s); fallRealm(s);
   Object.assign(p, { zone: 'home', x: 0, z: 3, hp: Math.round(maxHp(s) * 0.7), food: Math.max(p.food, 55), water: Math.max(p.water, 55) });
 }

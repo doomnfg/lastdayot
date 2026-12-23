@@ -164,7 +164,7 @@ export class View {
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.world.clear();
-    this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up || !!ZONES[zone].dark || zone === 'maze';
+    this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', pit: '#ffe0a0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
@@ -272,6 +272,20 @@ export class View {
       }
       for (const r of w.walls) { const o = mesh(bunkerWall(r.w, r.d, lab)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       const o = mesh(liftGeo()); o.position.set(w.lift.x, 0, w.lift.z); this.world.add(o);
+    } else if (def.layout === 'island') {
+      const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
+      };
+      const disc = (r: number, color: string, y: number) => {
+        const bg = new THREE.CircleGeometry(r, 26).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        o.position.y = y; o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
+      };
+      disc(17.5, '#a3a868', 0.012); disc(15.5, '#8a9a56', 0.016);
+      // 浪花邊緣墊在海面下方，沿著海岸線露出一圈
+      for (const r of w.sea!) slab(r.x, r.z, r.w + 1.1, r.d + 1.1, '#b9dcd8', 0.02);
+      for (const r of w.sea!) slab(r.x, r.z, r.w, r.d, '#2f7f92', 0.026);
+      slab(0, 30, 3, 11, '#8a6a44', 0.05); for (let z = 25; z < 35.5; z += 1.4) slab(0, z, 3, 0.12, '#5f472c', 0.055);
     } else if (w.lair) {
       const look = SITE_LOOK[def.layout as SiteId];
       for (const [x, z, ww, d, color, y] of look.slabs) {

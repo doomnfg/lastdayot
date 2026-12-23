@@ -48,6 +48,11 @@ import type { RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { validDream } from './dream.ts';
+import { validWounds } from './wounds.ts';
+import type { WoundId } from './wounds.ts';
+import { validTrip } from './trips.ts';
+import { validBoat } from './boat.ts';
+import type { Boat } from './boat.ts';
 import { validPit } from './pit.ts';
 import type { PitState } from './pit.ts';
 import { validSets } from './loadout.ts';
@@ -139,6 +144,10 @@ export interface SaveData {
   sets?: (Loadout | null)[];
   /** 旅店的夢帶來的增益 */
   dream?: { id: number; until: number };
+  /** 傷勢與自然痊癒的時間 */
+  wounds?: Partial<Record<WoundId, number>>;
+  /** 漁船與航程 */
+  boat?: Boat;
   /** 染色與外觀 */
   look?: LookState;
   /** 與 NPC 的好感 */
@@ -284,7 +293,7 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
   if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
-    && ['guard', 'gather', 'cook', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0)))) return 'crew 錯誤';
+    && ['guard', 'gather', 'cook', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
@@ -304,6 +313,8 @@ export function validateSave(d: unknown): string | null {
   if (d.sets !== undefined && !validSets(d.sets)) return '裝備預設組錯誤';
   if (d.pit !== undefined && !validPit(d.pit)) return '競技場紀錄錯誤';
   if (d.dream !== undefined && !validDream(d.dream)) return '夢境錯誤';
+  if (d.wounds !== undefined && !validWounds(d.wounds)) return '傷勢錯誤';
+  if (d.boat !== undefined && !validBoat(d.boat, (x) => validSlot(x, 1))) return '漁船錯誤';
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';

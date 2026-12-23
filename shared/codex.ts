@@ -16,7 +16,7 @@ import { ENEMIES, MAP_IDS, isAnimal, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 事件次數；沒有其他存檔欄位可推算的成就用 */
-export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event'] as const;
+export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
 export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string }
@@ -40,7 +40,7 @@ export function discover(s: SaveData) {
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
 export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
-  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2 };
+  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
@@ -49,6 +49,7 @@ export const TIPS: Record<EnemyType, string> = {
   rat: '成群撲上來，退到門口或用霰彈槍一次清掉。', butcher: '會提刀直衝，引他撞上柱子；血量下降時會召來鼠群。', mannequin: '站著不動時與真的假人一模一樣，也不會出現在小地圖上。走近前先用遠程或背刺試探。', clown: '地上出現紅圈就快離開，炸彈馬上會落下；血少時丟得更多。',
   inmate: '附近有同伴一起追擊時會愈跑愈快，分批引開再打。', warden: '會衝撞，也會吹哨召來囚犯，帶足彈藥並善用柱子。',
   finner: '成群從岸邊撲上來，退到舷梯或倉庫門口，一次面對一隻。', crab: '甲殼擋下正面一半的傷害，繞到背後或趁牠暈眩時打。', jelly: '在遠處噴毒液，躲到貨櫃後面再靠近，血很少。', kraken: '潛入船底後會從你腳下浮出，看到圓圈就離開；打斷手臂就不能橫掃。半血後連放兩道巨浪，各翻一次。',
+  pirate: '成群守在沉船邊，用誘餌鬧鐘引開再逐一背刺最省力。', captain: '拔刀衝刺走直線，火砲齊射落在你周圍，看到圓圈就離開；半血後會喚起兩圈巨浪，各翻一次。',
   raider: '動作快又會成群包夾，退到轉角逐一解決。', gunner: '會在遠處開槍，躲到樹或牆後面再繞近；身上常有彈藥。', raidlord: '耐打的老大，先清掉周圍的手下。',
   eden: '科技世界的主線首領。雷射走直線，看到標示就橫移；半血後連放兩圈電磁脈衝，各翻一次。', mora: '魔法世界的主線首領。影步會落在你腳下，看到圓圈馬上離開；打斷手臂就不能再放星屑。',
   krampus: '聖誕節限定，在松樹林出沒。雪橇衝撞走直線，往旁邊閃；打斷腿就衝不了。', chrono: '新年限定。倒數時會連放三圈光環，數著節奏逐一翻過去。', nian: '農曆新年限定。衝撞前會低頭，繞到側面打腿；半血後會震天吼。',
@@ -82,6 +83,8 @@ export const ACHS: Ach[] = [
   { id: 'clown', group: '戰鬥', icon: '🤡', name: '散場', desc: '擊倒購物中心的小丑', n: 1, val: (s) => killsOf(s, 'clown'), token: 30, item: ['skill_book', 1], title: '最後的觀眾' },
   { id: 'warden', group: '戰鬥', icon: '🔒', name: '越獄', desc: '擊倒監獄的典獄長', n: 1, val: (s) => killsOf(s, 'warden'), token: 35, item: ['skill_book', 1], title: '越獄者' },
   { id: 'kraken', group: '戰鬥', icon: '🐙', name: '風平浪靜', desc: '擊倒漁港貨輪上的深海巨妖', n: 1, val: (s) => killsOf(s, 'kraken'), token: 35, item: ['skill_book', 1], title: '獵海人' },
+  { id: 'captain', group: '戰鬥', icon: '🏴‍☠️', name: '新任船長', desc: '擊倒外海孤島的幽靈船長', n: 1, val: (s) => killsOf(s, 'captain'), token: 40, item: ['skill_book', 1], title: '新任船長' },
+  { id: 'lure', group: '戰鬥', icon: '⏰', name: '調虎離山', desc: '用誘餌鬧鐘引開 30 隻敵人', n: 30, val: (s) => s.codex.tally.lure ?? 0, token: 20, item: ['decoy', 5] },
   { id: 'pit1', group: '戰鬥', icon: '🥊', name: '擂台新人', desc: '在地下競技場擊敗 3 位選手', n: 3, val: (s) => s.pit?.best ?? 0, token: 12 },
   { id: 'pit2', group: '戰鬥', icon: '👑', name: '地下拳王', desc: '擊敗衛冕者無名，成為競技場冠軍', n: FIGHTERS.length, val: (s) => s.pit?.best ?? 0, token: 60, item: ['skill_book', 1], title: '地下拳王' },
   { id: 'fate', group: '戰鬥', icon: '🎭', name: '宿命對決', desc: '擊敗三條主線的首領', n: 3, val: (s) => (['zero', 'siren', 'raven'] as const).filter((t) => killsOf(s, t)).length, token: 80, item: ['skill_book', 2], title: '終結宿命' },
@@ -93,6 +96,8 @@ export const ACHS: Ach[] = [
   { id: 'horde1', group: '生存', icon: '🌊', name: '屍潮倖存者', desc: '守住 3 次屍潮', n: 3, val: (s) => s.horde.n, token: 20, item: ['shell', 12] },
   { id: 'horde2', group: '生存', icon: '🏰', name: '銅牆鐵壁', desc: '守住 10 次屍潮', n: 10, val: (s) => s.horde.n, token: 50, item: ['skill_book', 1], title: '銅牆鐵壁' },
   { id: 'crew', group: '生存', icon: '🏠', name: '新的家園', desc: '避難所同時住 3 位倖存者', n: 3, val: (s) => s.crew.length, token: 20 },
+  { id: 'trip', group: '生存', icon: '🎒', name: '調度有方', desc: '派遣倖存者搜刮 10 次', n: 10, val: (s) => s.codex.tally.trip ?? 0, token: 25, item: ['medkit', 3], title: '調度官' },
+  { id: 'dig', group: '收藏', icon: '💰', name: '藏寶圖的盡頭', desc: '在孤島挖出 3 次寶藏', n: 3, val: (s) => s.codex.tally.dig ?? 0, token: 40, item: ['skill_book', 1], title: '尋寶人' },
   { id: 'build', group: '生存', icon: '🔨', name: '建築師', desc: '建造 100 個建築或家具', n: 100, val: (s) => sum(s.stats.built), token: 20, item: ['iron_bar', 10], title: '建築師' },
   { id: 'fish', group: '生存', icon: '🎣', name: '釣魚達人', desc: '釣到 30 條魚', n: 30, val: (s) => s.stats.crafted.raw_fish ?? 0, token: 15, title: '釣魚達人' },
   { id: 'sea', group: '生存', icon: '🌊', name: '討海人', desc: '在漁港釣到全部 6 種海魚', n: SEA_FISH.length, val: seaKinds, token: 50, item: ['skill_book', 1], title: '討海人' },

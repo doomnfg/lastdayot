@@ -8,6 +8,8 @@ import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { irand, rng } from './worldgen.ts';
 import type { ZoneId } from './zones.ts';
+import { finishTrip } from './trips.ts';
+import type { Stack } from './inventory.ts';
 
 export const JOBS = {
   guard: { name: '守衛', icon: '🏹', desc: '在避難所巡邏，射擊附近的喪屍' },
@@ -17,7 +19,7 @@ export const JOBS = {
 } as const;
 export type Job = keyof typeof JOBS;
 /** who：姓名編號；last：上次結算的遊戲時間 */
-export interface Worker { id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest'> }
+export interface Worker { id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest'>; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[] }
 export const CREW_MAX = 4;
 export const CREW_NAMES = ['阿哲', '小雨', '老周', '美玲', '建宏', '怡君', '阿土', '淑芬', '志明', '雅婷', '大頭', '小安'];
 export const RECRUIT_COST: Cost = { bandage: 2, water: 1 };
@@ -50,9 +52,12 @@ export const hasFire = (s: SaveData) => s.builds.some((b) => b.t === 'campfire' 
 export function runCrew(s: SaveData, roll = Math.random): boolean {
   let moved = false;
   for (const w of s.crew) {
+    if (w.trip) { if (s.time < w.trip.to) continue; finishTrip(s, w); moved = true; }
+    if (w.hurt !== undefined && w.hurt <= s.time) { delete w.hurt; moved = true; }
     while (w.last + 60 <= s.time) {
       w.last += 60; moved = true;
-      w.food = Math.max(0, w.food - (w.job === 'rest' ? 1 : 2));
+      const job = (w.hurt ?? 0) > w.last ? 'rest' : w.job;
+      w.food = Math.max(0, w.food - (job === 'rest' ? 1 : 2));
       while (w.food < 60) {
         const f = CREW_FOOD.find((id) => stores(s).some((x) => count(x.slots, id)));
         if (!f) break;
@@ -61,11 +66,11 @@ export function runCrew(s: SaveData, roll = Math.random): boolean {
       }
       const h = hourOf(w.last);
       if (w.food <= 0 || h < 7 || h >= 19) continue;
-      if (w.job === 'gather') {
+      if (job === 'gather') {
         let r = roll() * 100;
         const g = GATHER.find((x) => (r -= x[1]) < 0) ?? GATHER[0];
         putStores(s, g[0], irand(roll, g[2], g[3]) * (w.sp === 'gather' ? 2 : 1));
-      } else if (w.job === 'cook' && hasFire(s)) {
+      } else if (job === 'cook' && hasFire(s)) {
         for (let k = 0; k < (w.sp === 'cook' ? 4 : 2); k++) {
           const c = COOK.find((x) => payStores(s, x.cost));
           if (!c) break;

@@ -18,11 +18,11 @@ export const WORLDS: Record<WorldId, WorldDef> = {
   tech: { name: '科技世界', icon: '🤖', color: '#7fe6ff', desc: '人工智慧接管了城市，屍體被裝上義體，繼續執行沒有人下達的命令。',
     rules: ['弓與槍械傷害 +15%', '敵人裝有護甲，生命 +10%', '擊倒敵人會掉落能源電池，並有機率過載爆炸、波及附近敵人', '可製作電漿步槍'],
     bonus: { ranged: 0.15 }, foe: { hp: 1.1, dmg: 1 }, drop: 'energy_cell', weapon: 'plasma_rifle',
-    names: { walker: '失控義體', runner: '高速義體', bloater: '酸液機兵', brute: '重裝機兵', nurse: '醫療仿生人', crawler: '維修蛛', boss: '採掘巨像', screamer: '警報機', stalker: '光學迷彩機', breaker: '破城機', soldier: '巡邏機兵', titan: '原型機', rat: '機械鼠', butcher: '隧道清掃者', mannequin: '展示仿生人', clown: '娛樂仿生人', inmate: '改造囚犯', warden: '典獄主機', finner: '水下維修機', crab: '甲殼機兵', jelly: '感測水母', kraken: '深潛主機' } },
+    names: { walker: '失控義體', runner: '高速義體', bloater: '酸液機兵', brute: '重裝機兵', nurse: '醫療仿生人', crawler: '維修蛛', boss: '採掘巨像', screamer: '警報機', stalker: '光學迷彩機', breaker: '破城機', soldier: '巡邏機兵', titan: '原型機', rat: '機械鼠', butcher: '隧道清掃者', mannequin: '展示仿生人', clown: '娛樂仿生人', inmate: '改造囚犯', warden: '典獄主機', finner: '水下維修機', crab: '甲殼機兵', jelly: '感測水母', kraken: '深潛主機', pirate: '沉船機兵', captain: '幽靈艦長' } },
   magic: { name: '魔法世界', icon: '🔮', color: '#d5a8ff', desc: '天空裂開一道門，魔力湧入大地。死者因咒語起身，活著的人開始學會施法。',
     rules: ['醫療品效果 +25%，自然恢復速度 +50%', '敵人受魔力強化，傷害 +10%', '擊倒敵人會掉落魔晶，並有機率釋放靈魂、恢復你的生命', '可製作星辰法杖'],
     bonus: { heal: 0.25, regen: 0.5 }, foe: { hp: 1, dmg: 1.1 }, drop: 'mana_crystal', weapon: 'star_staff',
-    names: { walker: '亡骸', runner: '血僕', bloater: '毒沼術士', brute: '石像鬼', nurse: '墮落治療師', crawler: '洞窟魔', boss: '岩石巨魔', screamer: '報喪女妖', stalker: '暗影', breaker: '攻城魔像', soldier: '骸骨騎士', titan: '遠古惡魔', rat: '詛咒鼠', butcher: '牛頭人', mannequin: '活化雕像', clown: '瘋狂弄臣', inmate: '亡靈囚徒', warden: '死靈典獄長', finner: '墮落人魚', crab: '岩甲蟹', jelly: '幽光水母', kraken: '海妖克拉肯' } },
+    names: { walker: '亡骸', runner: '血僕', bloater: '毒沼術士', brute: '石像鬼', nurse: '墮落治療師', crawler: '洞窟魔', boss: '岩石巨魔', screamer: '報喪女妖', stalker: '暗影', breaker: '攻城魔像', soldier: '骸骨騎士', titan: '遠古惡魔', rat: '詛咒鼠', butcher: '牛頭人', mannequin: '活化雕像', clown: '瘋狂弄臣', inmate: '亡靈囚徒', warden: '死靈典獄長', finner: '墮落人魚', crab: '岩甲蟹', jelly: '幽光水母', kraken: '海妖克拉肯', pirate: '溺亡海盜', captain: '詛咒船長' } },
 };
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
 export const PLOT_WORLD: Record<PlotId, WorldId> = { cure: 'doom', signal: 'doom', raven: 'doom', eden: 'tech', rift: 'magic' };

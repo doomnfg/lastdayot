@@ -1,3 +1,4 @@
+import { cure, WOUND_IDS, woundsOf } from './wounds.ts';
 import { titleBonus } from './title.ts';
 import { foeName } from './world.ts';
 import { CREW_MAX, CREW_NAMES } from './crew.ts';
@@ -112,7 +113,7 @@ export const STORE: { pick: number; stock: number; goods: Good[] }[] = [
 ];
 const CLINIC: Offer[] = [
   { id: 'bandage', n: 3, price: 6, stock: 3, rank: 0 }, { id: 'alcohol', n: 2, price: 6, stock: 2, rank: 0 }, { id: 'painkiller', n: 3, price: 10, stock: 2, rank: 0 },
-  { id: 'medkit', n: 1, price: 9, stock: 2, rank: 1 }, { id: 'adrenaline', n: 1, price: 15, stock: 1, rank: 2 },
+  { id: 'medkit', n: 1, price: 9, stock: 2, rank: 1 }, { id: 'adrenaline', n: 1, price: 15, stock: 1, rank: 2 }, { id: 'splint', n: 2, price: 6, stock: 2, rank: 0 }, { id: 'antidote', n: 2, price: 6, stock: 2, rank: 0 },
 ];
 /** 雜貨店投資後追加的貨品 */
 const EXTRA: Good[] = [['leather_cap', 1, 14], ['leather_vest', 1, 26], ['leather_gloves', 1, 16], ['boots', 1, 18], ['helmet', 1, 34], ['combat_gloves', 1, 32], ['steel_boots', 1, 34], ['iron_shield', 1, 32], ['pistol', 1, 48]];
@@ -186,14 +187,14 @@ export function donate(s: SaveData, i: number): { err?: string; up?: string; rep
 /** 完成這個劇情後治療費減半 */
 const CHEAP_AFTER = 5, FORGE_AFTER = 1;
 export function healPrice(s: SaveData): number {
-  const miss = maxHp(s) - s.player.hp;
+  const miss = maxHp(s) - s.player.hp + woundsOf(s).length * 30; // 每種傷勢折算 30 點生命
   return miss < 1 ? 0 : Math.max(1, Math.ceil(miss / 10 * heartOff(s, 'clinic') * (s.village.story >= CHEAP_AFTER ? 0.5 : 1) * (1 - shopLv(s, 'clinic') * 0.3)));
 }
 export function heal(s: SaveData): string | null {
   const n = healPrice(s);
   if (!n) return '你很健康';
   if (!hasEnd(s, 'cure:blood') && !pay(s, { token: n })) return POOR;
-  s.player.hp = maxHp(s);
+  s.player.hp = maxHp(s); cure(s, WOUND_IDS);
   return null;
 }
 

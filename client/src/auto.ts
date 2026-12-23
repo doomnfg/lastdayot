@@ -3,6 +3,7 @@ import type { Stack } from '../../shared/inventory.ts';
 import { item, RIGHT } from '../../shared/items.ts';
 import { weaponOf } from '../../shared/mods.ts';
 import { healSlot, maxHp } from '../../shared/rules.ts';
+import { cureSlot, WOUNDS, woundsOf } from '../../shared/wounds.ts';
 import { ENEMIES, isAnimal, NODES } from '../../shared/zones.ts';
 import type { GNode } from '../../shared/worldgen.ts';
 import type { Enemy, Game } from './game.ts';
@@ -69,6 +70,9 @@ export class Auto {
   private heal(dt: number): boolean {
     const g = this.g, p = g.p;
     this.healT -= dt;
+    // 有對應的醫療品就順便治療傷勢
+    const w = this.healT > 0 ? undefined : woundsOf(g.s).find((k) => cureSlot(g.s, k) >= 0);
+    if (w) { this.healT = HEAL_CD; g.consume(cureSlot(g.s, w)); g.ui.float(`${WOUNDS[w].name}治好了`, p.x, p.z, 'gain'); return true; }
     if (p.hp >= maxHp(g.s) * HEAL_HP) return true;
     const i = healSlot(g.s);
     if (i < 0) return false;
