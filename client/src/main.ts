@@ -19,6 +19,7 @@ import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficult
 import { newPlot } from '../../shared/plot.ts';
 import type { PlotId } from '../../shared/plot.ts';
 import { pickPlot, plotCards } from './plot.ts';
+import { PART_NAME, PART_TIP, PARTS } from '../../shared/fight.ts';
 import type { Difficulty } from '../../shared/difficulty.ts';
 
 const view = new View($<HTMLCanvasElement>('view'));
@@ -254,6 +255,8 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyR') game.fillBottles();
   else if (e.code === 'KeyQ') game.auto.toggle();
   else if (e.code === 'KeyC') game.sneak = !game.sneak;
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
+  else if (e.code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
   else if (/^Digit[1-6]$/.test(e.code)) game.pressSlot(Number(e.code[5]) - 1);
 });
 addEventListener('keyup', (e) => game?.keys.release(e.code));

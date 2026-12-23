@@ -453,6 +453,18 @@ export class Actor {
     this.parts.armL.add(this.off);
   }
   hit() { this.flash = 0.14; }
+  /** 斷臂或斷腿的外觀 */
+  private limp = false;
+  maim(part: 'arm' | 'leg') {
+    if (part === 'arm') { if (this.parts.armL) this.parts.armL.scale.setScalar(0.45); } else { this.limp = true; if (this.parts.legL) this.parts.legL.scale.y = 0.72; }
+  }
+  /** 翻滾一圈；k 為 0 到 1，以身體中心為軸 */
+  tumble(k: number) {
+    const a = k * Math.PI * 2, c = 0.6, y = this.root.rotation.y, back = -c * Math.sin(a);
+    this.root.rotation.order = 'YXZ'; this.root.rotation.x = a;
+    if (!k) return;
+    this.root.position.y = c - c * Math.cos(a); this.root.position.x += Math.sin(y) * back; this.root.position.z += Math.cos(y) * back;
+  }
   attack() { this.swing = 0.3; }
   /** 潛伏者的隱身程度，1 為完全可見 */
   fade(v: number) { if (!this.mat.transparent) { this.mat.transparent = true; this.mat.needsUpdate = true; } this.mat.opacity = v; }
@@ -464,6 +476,7 @@ export class Actor {
     const amp = speed > 0.1 ? Math.min(0.9, 0.3 + speed * 0.12) : 0, s = Math.sin(this.phase) * amp;
     const { torso, head, armL, armR, legL, legR } = this.parts;
     legL.rotation.x = s; legR.rotation.x = -s;
+    if (this.limp) this.root.rotation.z = Math.sin(this.phase) * 0.12;
     if (this.deer) { armL.rotation.x = -s; armR.rotation.x = s; torso.rotation.x = this.swing > 0 ? 0.35 : 0; return; }
     const breathe = Math.sin(this.phase * 0.7) * 0.03, sneak = opt.sneak || this.low, low = sneak ? -0.34 : 0;
     torso.position.y = 1.08 + low + breathe * 0.4; torso.rotation.x = sneak ? 0.72 : this.zombie ? 0.14 : 0;
