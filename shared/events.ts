@@ -5,6 +5,7 @@ import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { dayOf, hourOf } from './rules.ts';
 import type { SaveData } from './save.ts';
+import { pay, snapshot } from './stock.ts';
 import { bonus } from './skills.ts';
 import { irand, rng } from './worldgen.ts';
 import type { EnemyType } from './zones.ts';
@@ -168,14 +169,15 @@ export function tradeOffers(day: number): Offer[] {
   return out;
 }
 export const tradeUsed = (s: SaveData, i: number) => (s.trade.day === dayOf(s.time) ? s.trade.used[i] ?? 0 : 0);
+/** 與商人交易；付出的物品以背包加避難所的箱櫃合計，優先使用背包 */
 export function doTrade(s: SaveData, i: number): string | null {
   if (!traderHere(s.time) && !gamblerHere(s.time)) return '商人已經離開了';
   const day = dayOf(s.time), o = tradeOffers(day)[i];
   if (!o) return '沒有這筆交易';
   if (tradeUsed(s, i) >= o.stock) return '已換完';
-  const backup = structuredClone(s.inv);
-  if (!payCost(s.inv, { [o.give]: o.giveN })) return `${item(o.give).name}不足`;
-  if (giveItem(s, o.get, o.getN)) { s.inv = backup; return '背包已滿'; }
+  const undo = snapshot(s);
+  if (!pay(s, { [o.give]: o.giveN })) return `${item(o.give).name}不足`;
+  if (giveItem(s, o.get, o.getN)) { undo(); return '背包已滿'; }
   if (s.trade.day !== day) Object.assign(s.trade, { day, used: [] });
   while (s.trade.used.length <= i) s.trade.used.push(0);
   s.trade.used[i]++; s.trade.total++;

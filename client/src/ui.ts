@@ -692,7 +692,7 @@ export class UI implements Hooks {
     if (who && this.bondOn) return `<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`;
     if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return tabs + villagePanel(g.s, p.shop, (c) => this.cost(c)); }
     if (p?.slot !== undefined) {
-      const m = MACHINES[p.slot], have = count(g.s.inv, 'token'), last = this.lastSpin;
+      const m = MACHINES[p.slot], have = stock(g.s, 'token'), last = this.lastSpin;
       const pc = (n: number) => `${Math.round(n * 100)}%`, pool = (l: Prize[]) => l.map(([id, n]) => `<span>${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('');
       const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : last.kind === 'none' ? '沒中，再接再厲' : `${{ jackpot: '大獎！', rare: '中獎！', back: '小獎：' }[last.kind]}${item(last.id!).name} ×${last.n}`;
       return `<h2>${m.name}</h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces().map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
@@ -719,10 +719,10 @@ export class UI implements Hooks {
     if (p?.trader) {
       const gambler = g.visitor?.k === 'gambler';
       const rows = EV.tradeOffers(R.dayOf(g.s.time)).map((o, i) => {
-        const left = o.stock - EV.tradeUsed(g.s, i), have = count(g.s.inv, o.give);
+        const left = o.stock - EV.tradeUsed(g.s, i), have = stock(g.s, o.give);
         return `<div class="recipe ${left ? '' : 'locked'}"><div class="ic">${item(o.get).icon}</div><div>${item(o.get).name}${o.getN > 1 ? ` ×${o.getN}` : ''}<small>用 ${item(o.give).icon} <span class="${have < o.giveN ? 'no' : ''}">${item(o.give).name} ${have}/${o.giveN}</span>・剩 ${left} 次</small></div><button data-act="trade" data-v="${i}" ${left && have >= o.giveN ? '' : 'disabled'}>${left ? '交換' : '換完'}</button></div>`;
       }).join('');
-      return `<h2>${p.title}</h2><p class="note">${gambler ? `以代幣交易稀有物資，也收購你的東西。19:00 離開。持有 🪙 ${count(g.s.inv, 'token')}` : '只收物資，不收錢。每 3 天帶新貨來，18:00 離開。'}</p><div class="scroll">${rows}</div>`;
+      return `<h2>${p.title}</h2><p class="note">${gambler ? `以代幣交易稀有物資，也收購你的東西。19:00 離開。持有 🪙 ${stock(g.s, 'token')}。` : '只收物資，不收錢。每 3 天帶新貨來，18:00 離開。'}數量以背包加避難所箱櫃合計，先用背包的。</p><div class="scroll">${rows}</div>`;
     }
     const pet = p?.pet && g.s.pet;
     const petHead = pet ? `<div class="job">等級 ${pet.level}・攻擊 ${EV.petDamage(g.s)}${pet.level < EV.PET_MAX_LEVEL ? `・經驗 ${pet.xp}/${EV.petXpNeed(pet)}` : ''}<div class="bar" style="--c:#b8443a"><i style="width:${pet.hp / EV.petMaxHp(pet) * 100}%"></i><span>生命 ${Math.ceil(pet.hp)} / ${EV.petMaxHp(pet)}</span></div><div class="bar" style="--c:#b57f35"><i style="width:${pet.food}%"></i><span>飽足 ${Math.ceil(pet.food)}${pet.food <= 0 ? '（太餓，不肯戰鬥）' : ''}</span></div><div class="row"><button data-act="petfeed">餵食（肉或罐頭）</button><button data-act="petmode">${pet.mode === 'follow' ? '改為留守避難所' : '改為跟隨'}</button></div></div><h2>馱袋</h2>` : '';

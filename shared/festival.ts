@@ -1,7 +1,7 @@
-import { giveItem, removeItem, count } from './inventory.ts';
+import { giveItem } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
-import { snapshot } from './stock.ts';
+import { pay, snapshot, stock } from './stock.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 節慶活動：依現實的台灣日期自動開始與結束 */
@@ -81,13 +81,14 @@ export const waresOf = (d: FestDef): Ware[] => [
   { id: d.hat, n: 1, price: 40, max: 1 }, { id: d.food, n: 2, price: 8, max: 20 }, { id: 'medkit', n: 2, price: 12, max: 5 },
   { id: 'blueprint', n: 2, price: 25, max: 3 }, { id: 'skill_book', n: 1, price: 45, max: 2 }, { id: 'token', n: 15, price: 15, max: 10 },
 ];
+/** 兌換商品；代幣以背包加避難所的箱櫃合計，優先使用背包 */
 export function festBuy(s: SaveData, i: number): string | null {
   const d = festOf(s), w = d && waresOf(d)[i];
   if (!d || !w) return '活動已經結束';
   if ((s.fest!.used[i] ?? 0) >= w.max) return '已經換完了';
-  if (count(s.inv, d.coin) < w.price) return '數量不足';
+  if (stock(s, d.coin) < w.price) return '數量不足';
   const undo = snapshot(s);
-  removeItem(s.inv, d.coin, w.price);
+  pay(s, { [d.coin]: w.price });
   if (giveItem(s, w.id, w.n)) { undo(); return '背包已滿'; }
   while (s.fest!.used.length <= i) s.fest!.used.push(0);
   s.fest!.used[i]++;

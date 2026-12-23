@@ -1,8 +1,11 @@
+import { doTrade, tradeOffers } from '../shared/events.ts';
+import { MACHINES, spin } from '../shared/slots.ts';
 import { expect, test } from 'vitest';
 import * as F from '../shared/festival.ts';
 import { addItem, count } from '../shared/inventory.ts';
 import { item } from '../shared/items.ts';
 import { MOVES } from '../shared/moves.ts';
+import { stock } from '../shared/stock.ts';
 import { newSave, validateSave } from '../shared/save.ts';
 import { bonus, extra } from '../shared/skills.ts';
 import { ENEMIES } from '../shared/zones.ts';
@@ -21,4 +24,24 @@ test('每日禮物、兌換上限、加成與跨年度重置', () => {
   const full = structuredClone(s); full.inv = full.inv.map((x) => x ?? { id: 'wood', n: 20 }); full.fest!.gift = 0; full.inv = full.inv.map((x) => (x!.id === 'medkit' || x!.id === 'gingerbread' ? { id: 'wood', n: 20 } : x)); const before = structuredClone(full.inv); expect(F.claimGift(full, t, 0)).toBe('背包已滿'); expect(full.inv).toEqual(before);
   F.syncFest(s, tw(2026, 12, 30)); expect(s.fest!.id).toBe('newyear'); expect(bonus(s, 'ranged')).toBeCloseTo(0.15); F.syncFest(s, tw(2027, 1, 20)); expect(extra(s, 'ranged')).toBe(0); expect(F.festBuy(s, 1)).toMatch('結束');
   F.syncFest(s, tw(2027, 12, 20)); expect(s.fest!.used).toEqual([]); expect(validateSave(s)).toBeNull();
+});
+test('活動代幣以背包加儲物箱合計，先用背包，失敗時全部退回', () => {
+  const s = newSave(); s.inv.fill(null); F.syncFest(s, tw(2026, 12, 23));
+  const box = Array(20).fill(null); s.builds.push({ id: 1, t: 'chest', x: 0, z: 0, dir: 0, tier: 0, hp: 100, box });
+  addItem(s.inv, 'candy_cane', 10); addItem(box, 'candy_cane', 35); expect(stock(s, 'candy_cane')).toBe(45);
+  const full = structuredClone(s); full.inv = full.inv.map((x) => x ?? { id: 'wood', n: 20 }); full.inv[0]!.n = 50; const was = structuredClone(full); expect(F.festBuy(full, 0)).toBe('背包已滿'); expect(full).toEqual(was);
+  expect(F.festBuy(s, 0)).toBeNull(); expect([count(s.inv, 'candy_cane'), count(box, 'candy_cane'), count(s.inv, 'santa_hat')]).toEqual([0, 5, 1]); expect(F.festBuy(s, 1)).toBe('數量不足');
+  expect(validateSave(s)).toBeNull();
+});
+test('商人與拉霸機也以背包加儲物箱合計；不在避難所時只算背包', () => {
+  const s = newSave(); s.inv.fill(null); s.time = 2 * 1440 + 12 * 60;
+  const box = Array(20).fill(null); s.builds.push({ id: 1, t: 'chest', x: 0, z: 0, dir: 0, tier: 0, hp: 100, box });
+  const day = [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => { s.time = (d - 1) * 1440 + 12 * 60; return doTrade(s, 0) !== '商人已經離開了'; }); expect(day.length).toBeGreaterThan(1);
+  for (const d of day) {
+    s.time = (d - 1) * 1440 + 12 * 60; s.inv.fill(null); box.fill(null);
+    const o = tradeOffers(d)[0]; addItem(s.inv, o.give, 1); addItem(box, o.give, o.giveN - 1);
+    expect(doTrade(s, 0), `${d}`).toBeNull(); expect([count(s.inv, o.give), count(box, o.give), count(s.inv, o.get)]).toEqual([0, 0, o.getN]);
+  }
+  s.inv.fill(null); box.fill(null); addItem(box, 'token', 10); expect(typeof spin(s, 2, 0.99)).toBe('object'); expect(count(box, 'token')).toBe(0);
+  addItem(box, 'token', 10); s.player.zone = 'village'; expect(spin(s, 2, 0.99)).toBe(`需要 ${MACHINES[2].bet} 枚代幣`); expect(validateSave(s)).toBeNull();
 });

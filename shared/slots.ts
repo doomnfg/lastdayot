@@ -1,6 +1,6 @@
-import { removeItem } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
+import { pay } from './stock.ts';
 
 /** 遊戲內代幣拉霸機；代幣只能在遊戲中取得與使用 */
 export type Prize = [ItemId, number, number];
@@ -25,7 +25,7 @@ export function pickPrize(pool: Prize[], roll: number): { id: ItemId; n: number 
 export function spin(s: SaveData, i: number, roll = Math.random(), pick = Math.random()): Spin | string {
   const m = MACHINES[i];
   if (!m) return '沒有這台機器';
-  if (!removeItem(s.inv, 'token', m.bet)) return `需要 ${m.bet} 枚代幣`;
+  if (!pay(s, { token: m.bet })) return `需要 ${m.bet} 枚代幣`;
   if (roll < m.jackpot) return { kind: 'jackpot', ...pickPrize(JACKPOT, pick) };
   if (roll < m.jackpot + m.rare) return { kind: 'rare', ...pickPrize(RARE, pick) };
   if (roll < m.jackpot + m.rare + m.back) return { kind: 'back', id: 'token', n: m.tokens };
