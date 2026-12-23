@@ -24,7 +24,7 @@ export const TALENTS: Record<string, TalentDef> = {
 };
 export interface Talent { id: string; g: Grade }
 /** has：目前的天賦；next：剛抽到、尚未決定是否更換；miss：連續沒抽到 S 以上的次數；total：總抽取次數 */
-export interface TalentState { has?: Talent; next?: Talent; miss: number; total: number }
+export interface TalentState { has?: Talent; next?: Talent; /** 備用天賦，隨時可與目前的對調 */ alt?: Talent; /** 天賦庫：沒在用的天賦，供合成 */ bag?: Talent[]; miss: number; total: number }
 export const newTalent = (): TalentState => ({ miss: 0, total: 0 });
 export const ROLL_COST = 30;
 /** 第幾次保底 S 以上 */
@@ -51,6 +51,7 @@ export const rollCost = (s: SaveData) => (s.talent.total ? ROLL_COST : 0);
 export function rollTalent(s: SaveData, r: () => number = Math.random): Talent | string {
   const t = s.talent, cost = rollCost(s);
   if (t.next) return '請先決定要不要更換天賦';
+  if (t.has && bankOf(s).length >= BANK_MAX) return '天賦庫已滿，請先合成或丟棄';
   if (cost && count(s.inv, 'token') < cost) return `代幣不足，需要 ${cost} 枚`;
   if (cost) removeItem(s.inv, 'token', cost);
   const g = rollGrade(r(), t.miss >= PITY - 1), ids = Object.keys(TALENTS), got = { id: ids[Math.floor(r() * ids.length)], g };
@@ -58,12 +59,51 @@ export function rollTalent(s: SaveData, r: () => number = Math.random): Talent |
   if (t.has) t.next = got; else t.has = got;
   return got;
 }
-/** 決定是否換成剛抽到的天賦 */
+/** 決定是否換成剛抽到的天賦；沒選的收進天賦庫 */
 export function settleTalent(s: SaveData, take: boolean) {
-  if (s.talent.next && take) s.talent.has = s.talent.next;
-  delete s.talent.next;
+  const t = s.talent;
+  if (!t.next) return;
+  store(s, take ? t.has! : t.next);
+  if (take) t.has = t.next;
+  delete t.next;
 }
+// ---------- 備用天賦、天賦庫與合成 ----------
+export const BANK_MAX = 12, FUSE = 3;
+export const bankOf = (s: SaveData) => s.talent.bag ?? [];
+function store(s: SaveData, t: Talent) { (s.talent.bag ??= []).push(t); s.talent.bag.sort((a, b) => GRADES.indexOf(b.g) - GRADES.indexOf(a.g) || a.id.localeCompare(b.id)); }
+/** 目前與備用的天賦對調；沒有備用時不動作 */
+export function swapTalent(s: SaveData): string | null {
+  const t = s.talent;
+  if (!t.alt || !t.has) return '還沒有備用天賦';
+  [t.has, t.alt] = [t.alt, t.has];
+  return null;
+}
+/** 從天賦庫取出放到目前或備用欄；原本的收回庫中 */
+export function useTalent(s: SaveData, i: number, to: 'has' | 'alt'): string | null {
+  const t = s.talent, got = bankOf(s)[i];
+  if (!got || t.next) return '無法更換';
+  t.bag!.splice(i, 1);
+  const old = t[to]; t[to] = got;
+  if (old) store(s, old);
+  return null;
+}
+export function fuseLock(s: SaveData, pick: number[]): string | null {
+  const l = pick.map((i) => bankOf(s)[i]);
+  if (new Set(pick).size !== FUSE || l.length !== FUSE || l.some((x) => !x)) return `選 ${FUSE} 個同級天賦才能合成`;
+  if (l.some((x) => x.g !== l[0].g)) return '必須是相同等級';
+  return l[0].g === 'SSS' ? '已是最高等級' : null;
+}
+/** 三個同級合成一個高一級的隨機天賦 */
+export function fuseTalent(s: SaveData, pick: number[], r: () => number = Math.random): Talent | string {
+  const err = fuseLock(s, pick);
+  if (err) return err;
+  const g = GRADES[GRADES.indexOf(bankOf(s)[pick[0]].g) + 1], ids = Object.keys(TALENTS), got = { id: ids[Math.floor(r() * ids.length)], g };
+  s.talent.bag = bankOf(s).filter((_, i) => !pick.includes(i));
+  store(s, got);
+  return got;
+}
+export function dropTalent(s: SaveData, i: number) { s.talent.bag?.splice(i, 1); }
 export function validTalent(x: unknown): boolean {
   const t = x as TalentState, one = (v: unknown) => v === undefined || (typeof v === 'object' && v !== null && Object.hasOwn(TALENTS, (v as Talent).id) && GRADES.includes((v as Talent).g));
-  return typeof t === 'object' && t !== null && one(t.has) && one(t.next) && (!t.next || !!t.has) && [t.miss, t.total].every((n) => Number.isInteger(n) && n >= 0 && n <= 1e7);
+  return typeof t === 'object' && t !== null && one(t.has) && one(t.next) && one(t.alt) && (!t.next && !t.alt || !!t.has) && (t.bag === undefined || (Array.isArray(t.bag) && t.bag.length <= BANK_MAX && t.bag.every((x) => x && one(x)))) && [t.miss, t.total].every((n) => Number.isInteger(n) && n >= 0 && n <= 1e7);
 }

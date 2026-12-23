@@ -2,27 +2,50 @@
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem('lastdawn:mute') === '1';
 export const isMuted = () => muted;
-export const setMuted = (m: boolean) => { muted = m; localStorage.setItem('lastdawn:mute', m ? '1' : '0'); };
-export const unlockAudio = () => { ctx ??= new AudioContext(); void ctx.resume(); };
+export const setMuted = (m: boolean) => { muted = m; store('mute', m ? '1' : '0'); apply(); };
+/** 三個獨立音量，0–100 */
+export const CHANNELS = ['sfx', 'music', 'amb'] as const;
+export type Channel = (typeof CHANNELS)[number];
+export const CHANNEL_NAME: Record<Channel, string> = { sfx: '音效', music: '背景音樂', amb: '環境音（雨、風、蟲鳴）' };
+const saved = (k: Channel, def: number) => { const v = localStorage.getItem(`lastdawn:vol:${k}`), n = Number(v); return v !== null && n >= 0 && n <= 100 ? n : def; };
+const store = (k: string, v: string) => { try { localStorage.setItem(`lastdawn:${k}`, v); } catch { /* 無法儲存時只在這次有效 */ } };
+const volumes: Record<Channel, number> = { sfx: saved('sfx', 100), music: saved('music', 60), amb: saved('amb', 70) };
+let buses: Record<Channel, GainNode> | null = null;
+const apply = () => { if (ctx && buses) for (const k of CHANNELS) buses[k].gain.setTargetAtTime(muted ? 0 : volumes[k] / 100, ctx.currentTime, 0.03); };
+export const volumeOf = (k: Channel) => volumes[k];
+export const setVolume = (k: Channel, v: number) => { volumes[k] = v; store(`vol:${k}`, String(v)); apply(); };
+export const audioNow = () => ctx;
+export const musicBus = () => buses?.music;
+export const ambBus = () => buses?.amb;
+export const unlockAudio = () => {
+  if (!ctx) {
+    ctx = new AudioContext();
+    const c = ctx, bus = () => { const g = c.createGain(); g.gain.value = 0; g.connect(c.destination); return g; };
+    buses = { sfx: bus(), music: bus(), amb: bus() }; apply();
+  }
+  void ctx.resume();
+};
+/** 切到別的分頁時安靜下來 */
+document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx?.suspend(); else void ctx?.resume(); });
 
 function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
-  if (!ctx || muted) return;
+  if (!ctx || muted || !volumes.sfx) return;
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
   o.frequency.setValueAtTime(f0, t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(buses!.sfx);
   o.start(t); o.stop(t + dur);
 }
 function noise(dur: number, vol: number, freq: number) {
-  if (!ctx || muted) return;
+  if (!ctx || muted || !volumes.sfx) return;
   const n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
-  s.connect(f).connect(g).connect(ctx.destination);
+  s.connect(f).connect(g).connect(buses!.sfx);
   s.start();
 }
 export const sfx = {

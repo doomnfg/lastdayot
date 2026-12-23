@@ -22,7 +22,7 @@ import { shopOpen, storyOf, storyReady, storyText } from '../../shared/village.t
 import { villageAct, villagePanel } from './village.ts';
 import { raidNow } from '../../shared/siege.ts';
 import { achReady, count1, titleOf } from '../../shared/codex.ts';
-import { GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
+import { BANK_MAX, bankOf, dropTalent, FUSE, fuseLock, fuseTalent, swapTalent, useTalent, GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
 import type { Talent } from '../../shared/talent.ts';
 import { activeSets, setCount, setOf } from '../../shared/sets.ts';
 import { eventNow, EVENTS } from '../../shared/happen.ts';
@@ -259,12 +259,27 @@ export class UI implements Hooks {
     const g = this.g, s = g.s, t = s.talent;
     this.talentOpen = true; g.paused = true;
     const card = (x: Talent, note: string) => `<div class="talent g${x.g}"><small>${note}</small><b class="grade">${x.g}</b><strong>${TALENTS[x.id].icon} ${TALENTS[x.id].name}</strong><span>${talentText(x)}</span></div>`;
+    let pick: number[] = [], sure = false;
     const draw = (err = '') => {
-      const cost = rollCost(s), own = count(s.inv, 'token');
-      const body = t.next ? `${card(t.has!, '目前')}${card(t.next, '新抽到')}` : t.has ? card(t.has, '目前的天賦') : '<div class="talent none"><b class="grade">？</b><span>尚未覺醒天賦</span></div>';
+      const cost = rollCost(s), own = count(s.inv, 'token'), bank = bankOf(s);
+      const alt = t.alt ? card(t.alt, '備用天賦（不生效）') : '<div class="talent none"><small>備用天賦</small><b class="grade">＋</b><span>從下方天賦庫選一個設為備用</span></div>';
+      const lock = fuseLock(s, pick), one = pick.length === 1 && !t.next;
+      const store = t.next || !t.has ? '' : `<h3>天賦庫 ${bank.length}/${BANK_MAX}<small>沒在用的天賦存放在這裡；${FUSE} 個同級可合成高一級</small></h3><div class="bank">${bank.map((x, i) => `<button data-bank="${i}" class="g${x.g} ${pick.includes(i) ? 'on' : ''}" aria-pressed="${pick.includes(i)}"><b>${x.g}</b> ${TALENTS[x.id].icon} ${TALENTS[x.id].name}<small>${talentText(x)}</small></button>`).join('') || '<p>重抽後沒選的天賦會收進來。</p>'}</div>
+        ${bank.length ? `<div class="row"><button data-tl="fuse" class="${lock ? '' : 'main'}" ${lock ? 'disabled' : ''} title="${lock ?? ''}">合成（已選 ${pick.length}/${FUSE}）</button><button data-tl="has" ${one ? '' : 'disabled'}>設為目前</button><button data-tl="alt" ${one ? '' : 'disabled'}>設為備用</button><button data-tl="drop" ${one ? '' : 'disabled'}>${sure ? '確定丟棄？' : '丟棄'}</button></div>` : ''}`;
+      const body = t.next ? `${card(t.has!, '目前')}${card(t.next, '新抽到')}` : t.has ? card(t.has, '目前的天賦') + alt : '<div class="talent none"><b class="grade">？</b><span>尚未覺醒天賦</span></div>';
       const acts = t.next ? '<button class="main" id="tltake">換成新天賦</button><button id="tlkeep">保留原本的</button>'
-        : `<button class="main" id="tlroll" ${own < cost ? 'disabled' : ''}>${cost ? `重抽（代幣 ${own}/${cost}）` : '免費抽取天賦'}</button><button id="tldone">關閉（T）</button>`;
-      const m = modal(`<div class="card talents"><h2>角色天賦</h2><div class="pair">${body}</div><table><tr>${[...GRADES].reverse().map((x) => `<th class="g${x}">${x}</th>`).join('')}</tr><tr>${[...GRADES].reverse().map((x) => `<td>${ODDS[x]}%</td>`).join('')}</tr></table><p>共 ${Object.keys(TALENTS).length} 種天賦，同時只能擁有一種。再抽 ${PITY - t.miss} 次內必得 S 級以上。</p><p class="err" role="alert">${err}</p><div class="row">${acts}</div></div>`);
+        : `${t.alt ? '<button data-tl="swap">切換到備用天賦</button>' : ''}<button class="main" id="tlroll" ${own < cost ? 'disabled' : ''}>${cost ? `重抽（代幣 ${own}/${cost}）` : '免費抽取天賦'}</button><button id="tldone">關閉（T）</button>`;
+      const m = modal(`<div class="card talents"><h2>角色天賦</h2><div class="pair">${body}</div><table><tr>${[...GRADES].reverse().map((x) => `<th class="g${x}">${x}</th>`).join('')}</tr><tr>${[...GRADES].reverse().map((x) => `<td>${ODDS[x]}%</td>`).join('')}</tr></table><p>共 ${Object.keys(TALENTS).length} 種天賦，同時只有一種生效。再抽 ${PITY - t.miss} 次內必得 S 級以上。</p><p class="err" role="alert">${err}</p><div class="row">${acts}</div>${store}</div>`);
+      m.querySelectorAll<HTMLElement>('[data-bank]').forEach((b) => { b.onclick = () => { const i = Number(b.dataset.bank); sure = false; pick = pick.includes(i) ? pick.filter((x) => x !== i) : [...pick, i].slice(-FUSE); sfx.pick(); draw(); }; });
+      m.querySelectorAll<HTMLElement>('[data-tl]').forEach((b) => { b.onclick = () => {
+        const k = b.dataset.tl!;
+        if (k === 'drop' && !sure) { sure = true; return draw(); }
+        const out = k === 'swap' ? swapTalent(s) : k === 'fuse' ? fuseTalent(s, pick) : k === 'drop' ? (dropTalent(s, pick[0]), null) : useTalent(s, pick[0], k as 'has' | 'alt');
+        if (typeof out === 'string') { sfx.error(); return draw(out); }
+        g.p.hp = Math.min(g.p.hp, R.maxHp(s)); g.checkCodex(); this.save(); sure = false; pick = [];
+        if (out) { sfx.level(); this.toast(`合成出 ${out.g} 級「${TALENTS[out.id].name}」：${talentText(out)}`, 'good'); } else sfx.pick();
+        draw();
+      }; });
       const on = (id: string, f: () => void) => { const b = m.querySelector<HTMLElement>(`#${id}`); if (b) b.onclick = f; };
       const settle = (take: boolean) => { settleTalent(s, take); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); g.checkCodex(); sfx.pick(); this.save(); draw(); };
       on('tltake', () => settle(true)); on('tlkeep', () => settle(false)); on('tldone', () => this.closeTalent());

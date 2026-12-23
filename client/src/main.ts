@@ -3,7 +3,9 @@ import { clock, dayOf } from '../../shared/rules.ts';
 import { generate } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
-import { isMuted, setMuted, unlockAudio } from './audio.ts';
+import { unlockAudio } from './audio.ts';
+import { Music } from './music.ts';
+import { soundMenu } from './sound.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
@@ -196,9 +198,8 @@ function menu() {
   menuOpen = true; game.paused = true;
   modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
-  const label = () => { $('mute').textContent = `音效：${isMuted() ? '關' : '開'}`; };
-  label();
-  $('mute').onclick = () => { setMuted(!isMuted()); label(); };
+  $('mute').textContent = '聲音設定';
+  $('mute').onclick = () => soundMenu(menu);
   $('quality').textContent = `畫面設定：${view.size.join(' × ')}`;
   $('quality').onclick = () => displayMenu(view, menu);
   $('diff').textContent = `難度：${difficultyOf(game.s).name}`;
@@ -281,6 +282,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
   view.setTime(18.6 * 60);
   for (const n of w.nodes) { const o = mesh(nodeGeo(n.t)); o.position.set(n.x, 0, n.z); o.rotation.y = n.rot; view.world.add(o); }
 }
+const music = new Music();
+setInterval(() => {
+  if (td) music.update({ zone: 'td', dark: false, night: false, horde: true, boss: false, rain: false, snow: false });
+  else if (game) music.update(game.sound());
+}, 400);
 let last = performance.now(), t0 = 0;
 view.renderer.setAnimationLoop((now: number) => {
   if (!game && now - last < 48) return; // 標題背景約 20 FPS 即可

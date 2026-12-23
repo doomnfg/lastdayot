@@ -37,6 +37,7 @@ import { advancePlot, beatBoss, bossIn, clueIn, findClue, plotKill, plotReady } 
 import { chenFix, dueGifts, hasEnd } from '../../shared/after.ts';
 import { bondKill, bondOf, errandReady, errandText, isBond } from '../../shared/bond.ts';
 import type { BondId } from '../../shared/bond.ts';
+import type { Scene as Sound } from './music.ts';
 import type { BossSpot, Clue } from '../../shared/plot.ts';
 import { LX } from '../../shared/legend.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
@@ -333,6 +334,13 @@ export class Game {
   }
   /** 選好主線後，馬上放出這張地圖上的線索 */
   plotStarted() { this.syncClue(); this.ui.dirty(); this.ui.save(); }
+  /** 目前的場景，供配樂與環境音使用 */
+  sound(): Sound {
+    const s = this.s, def = ZONES[this.p.zone];
+    return { zone: this.p.zone, dark: this.view.dark, night: R.isNight(s.time), horde: s.horde.wave > 0 || !!this.siege,
+      boss: this.enemies.some((e) => e.mode === 'chase' && isBoss(e.t) && Math.hypot(e.x - this.p.x, e.z - this.p.z) < 26),
+      rain: !def.up && this.weather === 'rain', snow: !def.up && this.weather === 'snow' };
+  }
   /** 結局後續：送到避難所的物資與阿辰的修補 */
   private aftermath() {
     if (this.p.zone !== 'home') return;

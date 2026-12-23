@@ -21,7 +21,7 @@ test('第一次免費直接獲得，之後扣代幣並可選擇', () => {
   T.rollTalent(s, () => 0.99); T.settleTalent(s, false); expect(s.talent.has).toEqual(b);
 });
 test('第 20 次保底 S 以上', () => {
-  const s = newSave(); for (let i = 0; i < 19; i++) { addItem(s.inv, 'token', 30); expect((T.rollTalent(s, () => 0.99) as T.Talent).g).toBe('C'); T.settleTalent(s, false); }
+  const s = newSave(); for (let i = 0; i < 19; i++) { addItem(s.inv, 'token', 30); expect((T.rollTalent(s, () => 0.99) as T.Talent).g).toBe('C'); (T.settleTalent(s, false), delete s.talent.bag); }
   addItem(s.inv, 'token', 30); expect((T.rollTalent(s, () => 0.99) as T.Talent).g).toBe('S'); expect(s.talent.miss).toBe(0);
 });
 test('每種天賦都有效果，等級愈高愈強', () => {
@@ -33,4 +33,17 @@ test('每種天賦都有效果，等級愈高愈強', () => {
 test('舊存檔補上天賦欄位；拒絕錯誤資料', () => {
   const s = newSave(); delete (s as Partial<typeof s>).talent; expect(validateSave(s)).toBeNull(); upgradeSave(s); expect(s.talent).toEqual(T.newTalent());
   for (const t of [{ miss: 0, total: 0, has: { id: 'x', g: 'S' } }, { miss: 0, total: 0, has: { id: 'wind', g: 'Z' } }, { miss: 0, total: 0, next: { id: 'wind', g: 'S' } }, { miss: -1, total: 0 }]) { const b = newSave(); b.talent = t as T.TalentState; expect(validateSave(b)).toBe('talent 錯誤'); }
+});
+test('沒選的天賦進天賦庫，可備用、切換與合成', () => {
+  const s = newSave(), C = (id: string): T.Talent => ({ id, g: 'C' });
+  s.talent = { miss: 0, total: 3, has: C('wind'), next: { id: 'giant', g: 'A' } };
+  T.settleTalent(s, true); expect(s.talent.has?.id).toBe('giant'); expect(T.bankOf(s)).toEqual([C('wind')]);
+  expect(T.swapTalent(s)).toMatch('還沒有'); expect(T.useTalent(s, 0, 'alt')).toBeNull(); expect(T.bankOf(s)).toEqual([]);
+  T.swapTalent(s); expect(s.talent.has?.id).toBe('wind'); expect(s.talent.alt?.id).toBe('giant'); expect(validateSave(s)).toBeNull();
+  s.talent.bag = [C('lucky'), C('lucky'), { id: 'wind', g: 'B' }, C('earth')];
+  expect(T.fuseTalent(s, [0, 1, 2])).toMatch('相同等級'); expect(T.fuseTalent(s, [0, 0, 1])).toMatch('選 3 個');
+  expect(T.fuseTalent(s, [0, 1, 3], () => 0)).toEqual({ id: 'warlord', g: 'B' }); expect(T.bankOf(s)).toHaveLength(2); expect(validateSave(s)).toBeNull();
+  s.talent.bag = Array(3).fill({ id: 'wind', g: 'SSS' }); expect(T.fuseTalent(s, [0, 1, 2])).toMatch('最高');
+  s.talent.bag = Array(12).fill(C('wind')); addItem(s.inv, 'token', 99); expect(T.rollTalent(s)).toMatch('已滿'); expect(count(s.inv, 'token')).toBe(99);
+  s.talent.bag.push(C('wind')); expect(validateSave(s)).toBe('talent 錯誤');
 });
