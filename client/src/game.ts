@@ -47,6 +47,7 @@ import * as W from '../../shared/weather.ts';
 import { difficultyOf, foePower } from '../../shared/difficulty.ts';
 import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
+import { powerMul } from '../../shared/mastery.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
 import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
 import { Drones } from './drone.ts';
@@ -802,8 +803,8 @@ export class Game {
       this.actor.attack();
       sfx.swing();
       if (foe && Math.hypot(foe.x - this.p.x, foe.z - this.p.z) <= w.range + 0.3 && !blocked(this.cs, this.p.x, this.p.z, foe.x, foe.z)) {
-        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee : 0)), sneak, false, me);
-        if (w.legend === 'reap') this.sweep(foe, w.range + 0.4, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee : 0)), me);
+        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee * powerMul(this.s, 'roar') : 0)), sneak, false, me);
+        if (w.legend === 'reap') this.sweep(foe, w.range + 0.4, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee * powerMul(this.s, 'roar') : 0)), me);
         this.wearHand();
       }
     }

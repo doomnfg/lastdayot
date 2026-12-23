@@ -20,6 +20,9 @@ import type { PlotState } from './plot.ts';
 import type { Happening } from './happen.ts';
 import { BRANCHES, isBranch } from './branch.ts';
 import type { BranchId } from './branch.ts';
+import { validMastery } from './mastery.ts';
+import type { Mastery } from './mastery.ts';
+import type { PowerId } from './job.ts';
 import { isDifficulty } from './difficulty.ts';
 import type { Difficulty } from './difficulty.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
@@ -89,6 +92,8 @@ export interface SaveData {
   ends?: string[];
   /** 職業進階的分支 */
   branch?: BranchId;
+  /** 各職業技能的熟練度 */
+  mastery?: Partial<Record<PowerId, Mastery>>;
   /** 角色天賦 */
   talent: TalentState;
   /** 無盡地下迷宮的進度 */
@@ -239,6 +244,7 @@ export function validateSave(d: unknown): string | null {
   if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
+  if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.maze !== undefined) {

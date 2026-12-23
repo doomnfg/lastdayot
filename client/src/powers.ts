@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { count1 } from '../../shared/codex.ts';
 import { BARRAGE, BASTION, DASH, DMG, DRONE, FIELD, firstAid, GAS, JOBS4, POWERS, PULSE, RESCUE, ROAR, SNIPE, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
+import { coolOf, powerMul, practice } from '../../shared/mastery.ts';
 import { BRANCHES } from '../../shared/branch.ts';
 import { maxHp } from '../../shared/rules.ts';
 import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
-import { isBig } from '../../shared/zones.ts';
+import { isAnimal, isBig } from '../../shared/zones.ts';
 import type { Enemy, Game } from './game.ts';
 import { bombGeo, droneGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { resolve } from './physics.ts';
@@ -40,6 +41,8 @@ export class Powers {
   private shield = flat(ringGeo, '#8fd8ff', 0.8);
   constructor(g: Game) { this.g = g; this.aura.scale.setScalar(0.9); }
   get list(): PowerId[] { const { job, branch } = this.g.s; return job ? [...JOBS4[job].powers, ...(branch ? [BRANCHES[branch].power] : [])] : []; }
+  /** 技能傷害，計入等級與熟練度 */
+  private hit(id: keyof typeof DMG) { return Math.round(DMG[id](this.g.p.level) * powerMul(this.g.s, id)); }
   get dashing() { return !!this.rush; }
   /** 換區時清掉場上的東西，冷卻保留 */
   clear() {
@@ -56,7 +59,7 @@ export class Powers {
   revive(): boolean {
     const g = this.g;
     if (this.rescue <= 0) return false;
-    this.rescue = 0; g.p.hp = Math.round(maxHp(g.s) * RESCUE.hp); sfx.level(); this.wave('#7dffa0', 5); g.ui.toast('起死回生！', 'good');
+    this.rescue = 0; g.p.hp = Math.round(maxHp(g.s) * RESCUE.hp * powerMul(g.s, 'rescue')); sfx.level(); this.wave('#7dffa0', 5); g.ui.toast('起死回生！', 'good');
     for (const e of g.enemies) if (Math.hypot(e.x - g.p.x, e.z - g.p.z) < 5) e.stun = Math.max(e.stun, 2);
     g.ui.save(); return true;
   }
@@ -65,9 +68,11 @@ export class Powers {
     if (!id) return no('還沒有職業，按 G 選擇');
     if (this.cd[i] > 0) return no(`${POWERS[id].name}還要 ${Math.ceil(this.cd[i])} 秒`);
     if (g.p.zone === 'village' && !g.siege && id !== 'aid' && id !== 'field' && id !== 'rescue') return no('村莊裡不能動武');
-    const { x, z } = g.p, lv = g.p.level, near = (r: number) => g.enemies.filter((e) => Math.hypot(e.x - x, e.z - z) < r);
+    const { x, z } = g.p, k = powerMul(g.s, id), near = (r: number) => g.enemies.filter((e) => Math.hypot(e.x - x, e.z - z) < r);
+    // 附近有敵人才累積熟練度；急救要真的補到血才會走到最後，一律計入
+    const fight = id === 'aid' || near(14).some((e) => !isAnimal(e.t));
     if (id === 'aid') {
-      const n = firstAid(g.s);
+      const n = firstAid(g.s, k);
       if (n < 1) return no('生命已滿');
       sfx.eat(); g.ui.float(`+${n}`, x, z, 'gain'); this.wave('#7dffa0', 1.8);
     } else if (id === 'dash') {
@@ -78,10 +83,10 @@ export class Powers {
       for (const e of near(ROAR.slow)) { e.slow = 4; g.wake(e); }
     } else if (id === 'pulse') {
       sfx.shot(); sfx.mine(); g.view.shake = 0.6; this.wave('#8fd8ff', PULSE.r);
-      for (const e of near(PULSE.r)) { e.stun = Math.max(e.stun, stunOf(e, PULSE.stun)); g.damage(e, DMG.pulse(lv), false, false, []); }
+      for (const e of near(PULSE.r)) { e.stun = Math.max(e.stun, stunOf(e, PULSE.stun)); g.damage(e, this.hit('pulse'), false, false, []); }
     } else if (id === 'volley') {
       const a = g.aimAngle(VOLLEY.range); sfx.bow();
-      for (let k = 0; k < VOLLEY.n; k++) { const b = a + (k / (VOLLEY.n - 1) - 0.5) * 0.9; g.shoot(x + Math.sin(b) * 0.5, z + Math.cos(b) * 0.5, b, 24, VOLLEY.range / 24, DMG.volley(lv), true, 'arrow', false, ['slow']); }
+      for (let k = 0; k < VOLLEY.n; k++) { const b = a + (k / (VOLLEY.n - 1) - 0.5) * 0.9; g.shoot(x + Math.sin(b) * 0.5, z + Math.cos(b) * 0.5, b, 24, VOLLEY.range / 24, this.hit('volley'), true, 'arrow', false, ['slow']); }
     } else if (id === 'trap') {
       const old = this.put.filter((p) => p.k === 'trap');
       if (old.length >= TRAP.max) this.remove(old[0]);
@@ -92,12 +97,12 @@ export class Powers {
     } else if (id === 'whirl') {
       this.whirl = WHIRL.sec; this.spin = 0; sfx.swing();
     } else if (id === 'bastion') {
-      this.bastion = BASTION.sec; sfx.build(); this.wave('#8fd8ff', 3);
+      this.bastion = BASTION.sec * k; sfx.build(); this.wave('#8fd8ff', 3);
     } else if (id === 'snipe') {
       const a = g.aimAngle(SNIPE.range); sfx.shot(); g.view.shake = 0.9;
-      g.shoot(x + Math.sin(a) * 0.5, z + Math.cos(a) * 0.5, a, 55, SNIPE.range / 55, DMG.snipe(lv), true, 'bullet', this.hidden > 0, []).pierce = new Set();
+      g.shoot(x + Math.sin(a) * 0.5, z + Math.cos(a) * 0.5, a, 55, SNIPE.range / 55, this.hit('snipe'), true, 'bullet', this.hidden > 0, []).pierce = new Set();
     } else if (id === 'vanish') {
-      this.hidden = VANISH.sec; g.actor.fade(0.3); sfx.swing(); this.wave('#6a5a8a', 2.5);
+      this.hidden = VANISH.sec * k; g.actor.fade(0.3); sfx.swing(); this.wave('#6a5a8a', 2.5);
     } else if (id === 'rescue') {
       this.rescue = RESCUE.sec; sfx.level(); this.wave('#7dffa0', 2);
     } else if (id === 'gas') {
@@ -118,7 +123,11 @@ export class Powers {
       o.position.y = 0.45; this.place('turret', q.x, q.z, TURRET.sec, o); sfx.build();
     }
     if (id !== 'vanish' && id !== 'aid' && id !== 'field' && id !== 'rescue') this.reveal(true);
-    this.cd[i] = POWERS[id].cd; count1(g.s, 'power'); g.ui.dirty();
+    this.cd[i] = coolOf(g.s, id); if (fight) this.train(id); count1(g.s, 'power'); g.ui.dirty();
+  }
+  private train(id: PowerId) {
+    const up = practice(this.g.s, id);
+    if (up) { sfx.level(); this.g.ui.toast(`${POWERS[id].name}熟練度升到 ${up} 級！按 G 選擇強化`, 'good'); this.g.ui.save(); }
   }
   private place(k: Kind, x: number, z: number, t: number, o: THREE.Object3D) {
     o.position.x = x; o.position.z = z; this.g.view.world.add(o); this.put.push({ k, x, z, t, cd: 0, o });
@@ -146,27 +155,27 @@ export class Powers {
     this.g.view.world.add(o); this.waves.push({ o, t: 0, r });
   }
   update(dt: number) {
-    const g = this.g, p = g.p, lv = p.level;
+    const g = this.g, p = g.p;
     this.cd = this.cd.map((c) => Math.max(0, c - dt)); this.roar = Math.max(0, this.roar - dt);
     if (this.roar > 0) { if (!this.aura.parent) g.view.world.add(this.aura); this.aura.position.set(p.x, 0.08, p.z); } else if (this.aura.parent) this.aura.removeFromParent();
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
     for (const s of [...this.put]) {
-      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'shell') this.boom(s.x, s.z, lv); else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
       if (s.k === 'shell' || s.k === 'bomb') continue;
       if (s.k === 'gas') {
         s.cd -= dt; const tick = s.cd <= 0; if (tick) s.cd = 0.5;
-        for (const e of [...g.enemies]) if (Math.hypot(e.x - s.x, e.z - s.z) < GAS.r) { e.slow = Math.max(e.slow, 0.6); if (tick) g.damage(e, DMG.gas(lv) / 2, false, false, []); }
+        for (const e of [...g.enemies]) if (Math.hypot(e.x - s.x, e.z - s.z) < GAS.r) { e.slow = Math.max(e.slow, 0.6); if (tick) g.damage(e, this.hit('gas') / 2, false, false, []); }
         continue;
       }
       if (s.k === 'trap') {
         const e = g.enemies.find((e) => Math.hypot(e.x - s.x, e.z - s.z) < 1.5); // 比敵人的攻擊距離略大，站在陷阱上也抓得到
-        if (e) { this.remove(s); e.stun = Math.max(e.stun, stunOf(e, TRAP.stun)); sfx.break(); g.damage(e, DMG.trap(lv), false, false, []); }
+        if (e) { this.remove(s); e.stun = Math.max(e.stun, stunOf(e, TRAP.stun)); sfx.break(); g.damage(e, this.hit('trap'), false, false, []); }
       } else if (s.k === 'field') {
-        if (Math.hypot(p.x - s.x, p.z - s.z) < FIELD.r && p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + maxHp(g.s) * FIELD.heal * dt);
+        if (Math.hypot(p.x - s.x, p.z - s.z) < FIELD.r && p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + maxHp(g.s) * FIELD.heal * powerMul(g.s, 'field') * dt);
         for (const e of g.enemies) if (Math.hypot(e.x - s.x, e.z - s.z) < FIELD.r) e.slow = Math.max(e.slow, 0.3);
       } else {
-        const fly = s.k === 'drone', def = fly ? DRONE : TURRET, dmg = fly ? DMG.drone(lv) : DMG.turret(lv);
+        const fly = s.k === 'drone', def = fly ? DRONE : TURRET, dmg = fly ? this.hit('drone') : this.hit('turret');
         if (fly) { const k = Math.min(1, dt * 4); s.x += (p.x + 1.1 - s.x) * k; s.z += (p.z - 0.8 - s.z) * k; s.o.position.set(s.x, 2.3 + Math.sin(s.t * 4) * 0.1, s.z); }
         const foe = foeNear(g, s.x, s.z, def.range); s.cd -= dt;
         if (!foe) { s.o.rotation.y += dt * 0.4; continue; }
@@ -190,11 +199,11 @@ export class Powers {
     const g = this.g, p = g.p;
     if (this.whirl > 0) {
       this.whirl -= dt; this.spin -= dt; g.face += dt * 16;
-      if (this.spin <= 0) { this.spin = WHIRL.tick; sfx.swing(); g.actor.attack(); this.wave('#ffd0a0', WHIRL.r); g.blast(p.x, p.z, WHIRL.r, DMG.whirl(p.level)); }
+      if (this.spin <= 0) { this.spin = WHIRL.tick; sfx.swing(); g.actor.attack(); this.wave('#ffd0a0', WHIRL.r); g.blast(p.x, p.z, WHIRL.r, this.hit('whirl')); }
     }
     this.bastion = Math.max(0, this.bastion - dt);
     if (this.hidden > 0 && (this.hidden -= dt) <= 0) { this.hidden = 0.001; this.reveal(true); }
-    if (this.rescue > 0 && (this.rescue -= dt) <= 0) { const n = Math.min(maxHp(g.s) - p.hp, maxHp(g.s) * RESCUE.end); if (n >= 1 && p.hp > 0) { p.hp += n; g.ui.float(`+${Math.round(n)}`, p.x, p.z, 'gain'); } }
+    if (this.rescue > 0 && (this.rescue -= dt) <= 0) { const n = Math.min(maxHp(g.s) - p.hp, maxHp(g.s) * RESCUE.end * powerMul(g.s, 'rescue')); if (n >= 1 && p.hp > 0) { p.hp += n; g.ui.float(`+${Math.round(n)}`, p.x, p.z, 'gain'); } }
     const on = this.bastion > 0 || this.rescue > 0;
     if (on) {
       if (!this.shield.parent) g.view.world.add(this.shield);
@@ -206,9 +215,9 @@ export class Powers {
     const o = new THREE.Group(), ring = flat(ringGeo, '#ff3a5a', 0.9), disc = flat(discGeo, '#ff3a5a', 0.25), ball = mesh(bombGeo());
     ring.scale.setScalar(1.9); disc.scale.setScalar(1.9); o.add(ring, disc, ball); o.position.y = 0.09; this.place('bomb', x, z, sec, o); this.put.at(-1)!.dmg = dmg;
   }
-  private boom(x: number, z: number, lv: number) {
+  private boom(x: number, z: number) {
     const g = this.g;
-    sfx.shot(); sfx.break(); g.view.shake = Math.max(g.view.shake, 0.8); this.wave('#ffb04a', BARRAGE.r, x, z); g.blast(x, z, BARRAGE.r, DMG.barrage(lv));
+    sfx.shot(); sfx.break(); g.view.shake = Math.max(g.view.shake, 0.8); this.wave('#ffb04a', BARRAGE.r, x, z); g.blast(x, z, BARRAGE.r, this.hit('barrage'));
   }
   /** 分小步移動，才不會穿牆；停在地圖邊緣前，避免誤開世界地圖 */
   private dash(r: NonNullable<Powers['rush']>, dt: number) {
@@ -218,7 +227,7 @@ export class Powers {
       p.x = Math.max(-lim, Math.min(lim, q.x)); p.z = Math.max(-lim, Math.min(lim, q.z)); r.left -= step;
       if (moved < step * 0.4) r.left = 0;
       for (const e of [...g.enemies]) if (!r.hit.has(e) && Math.hypot(e.x - p.x, e.z - p.z) < 1.3) {
-        r.hit.add(e); e.stun = Math.max(e.stun, stunOf(e, DASH.stun)); g.damage(e, DMG.dash(p.level), false, false, ['knock']);
+        r.hit.add(e); e.stun = Math.max(e.stun, stunOf(e, DASH.stun)); g.damage(e, this.hit('dash'), false, false, ['knock']);
       }
       if (r.left <= 0) break;
     }
