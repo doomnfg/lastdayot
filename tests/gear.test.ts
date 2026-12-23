@@ -1,9 +1,10 @@
+import { ITEMS, item } from '../shared/items.ts';
+import type { ItemId } from '../shared/items.ts';
 import { expect, test } from 'vitest';
 import { AFFIX_IDS, rollAffix, validAffix } from '../shared/affix.ts';
 import { hordeType } from '../shared/events.ts';
 import { gearName } from '../shared/forge.ts';
 import { addItem, newStack, sortSlots, validSlot } from '../shared/inventory.ts';
-import { ITEMS } from '../shared/items.ts';
 import { weaponOf } from '../shared/mods.ts';
 import { healOf, hurtPlayer, tickNeeds, useItem } from '../shared/rules.ts';
 import { newSave, validateSave } from '../shared/save.ts';
@@ -39,4 +40,9 @@ test('套裝：2 件與 4 件效果', () => {
 test('特殊喪屍在後面幾次屍潮才出現', () => {
   const kinds = (n: number) => new Set(Array.from({ length: 1000 }, (_, i) => hordeType(n, 2, i / 1000)));
   expect(kinds(0).has('screamer')).toBe(false); expect(kinds(1).has('screamer')).toBe(true); expect(kinds(1).has('breaker')).toBe(false); expect(kinds(3)).toEqual(new Set(['walker', 'runner', 'bloater', 'screamer', 'breaker', 'stalker']));
+});
+test('每雙鞋都會提升移動速度，跑鞋最快', () => {
+  const shoes = (Object.keys(ITEMS) as ItemId[]).map(item).filter((d) => d.equip === 'feet');
+  for (const d of shoes) expect(d.speed, d.name).toBeGreaterThan(0);
+  expect(Math.max(...shoes.map((d) => d.speed!))).toBe(item('sneakers').speed);
 });

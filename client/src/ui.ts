@@ -614,6 +614,7 @@ export class UI implements Hooks {
     if (d.twoHanded) t.push('雙手武器');
     if (d.endless) t.push('單格數量無上限');
     if (d.armor) t.push(`防護 ${armorVal(st)}`);
+    if (d.speed) t.push(`移動速度 +${Math.round(d.speed * 100)}%`);
     if (W.WARM[st.id]) t.push(`保暖 ${W.WARM[st.id]}`);
     if (W.HOT_FOOD[st.id]) t.push(`體溫 +${W.HOT_FOOD[st.id]}`);
     if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`);
