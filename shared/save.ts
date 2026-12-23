@@ -17,6 +17,8 @@ import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
 import { validEnds, validPlot } from './plot.ts';
 import type { PlotId, PlotState } from './plot.ts';
+import { validFest } from './festival.ts';
+import type { FestState } from './festival.ts';
 import { validWeekly } from './weekly.ts';
 import { validLook } from './look.ts';
 import type { LookState } from './look.ts';
@@ -99,6 +101,8 @@ export interface SaveData {
   ends?: string[];
   /** 各主線結局的後續影響 */
   after?: Partial<Record<PlotId, After>>;
+  /** 節慶活動進度 */
+  fest?: FestState;
   /** 輪迴次數 */
   loop?: number;
   /** 每週挑戰已領取的獎勵階段 */
@@ -263,6 +267,7 @@ export function validateSave(d: unknown): string | null {
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
   if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';
   if (d.after !== undefined && !validAfter(d.after)) return '結局影響錯誤';
+  if (d.fest !== undefined && !validFest(d.fest)) return '節慶活動錯誤';
   if (d.week !== undefined) return '挑戰角色不能存檔';
   if (d.loop !== undefined && (!num(d.loop, 0, 10) || !Number.isInteger(d.loop))) return '輪迴錯誤';
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';

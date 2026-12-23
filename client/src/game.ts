@@ -23,7 +23,7 @@ import { pay, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
-import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, irand, LIFT, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
+import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, rollLoot, salvage } from '../../shared/worldgen.ts';
 import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
@@ -37,6 +37,9 @@ import { advancePlot, beatBoss, bossIn, clueIn, findClue, plotKill, plotReady } 
 import { chenFix, dueGifts, hasEnd } from '../../shared/after.ts';
 import { bondKill, bondOf, errandReady, errandText, isBond } from '../../shared/bond.ts';
 import type { BondId } from '../../shared/bond.ts';
+import { BOSS_ZONE, bossReady, dayKey, DROP as FEST_DROP, FEST_IDS, festOf, FESTS, giftReady, syncFest } from '../../shared/festival.ts';
+import { Fireworks } from './festival.ts';
+import { festGeo } from './models.ts';
 import { LOOP } from '../../shared/loop.ts';
 import { ruleOf, trialWorld } from '../../shared/weekly.ts';
 import { outfitOf } from '../../shared/look.ts';
@@ -90,12 +93,12 @@ export type Target =
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
   ...(Object.fromEntries(SHOP_IDS.map((k) => [k, [SHOPS[k].who, SHOPS[k].color]])) as Record<ShopId, [string, string]>),
-  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
+  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
 const MARK_Y = 2.8;
-export interface Npc { k: 'chen' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
+export interface Npc { k: 'chen' | 'host' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
 export type BuildTool = BuildType | 'upgrade' | 'demolish';
 /** 開啟中的容器或設施 */
-export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
+export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
 export interface Hooks {
   openPlot(found?: string): void;
@@ -193,7 +196,7 @@ export class Game {
 
   // ---------- 區域 ----------
   load() {
-    this.auto.stop(); this.powers.clear(); this.moves.clear(); this.rollMove = null;
+    this.auto.stop(); this.powers.clear(); this.moves.clear(); this.fireworks.clear(); this.rollMove = null; this.festBoss = null;
     const z = this.p.zone;
     if (z !== 'maze') endRun(this.s);
     this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
@@ -399,15 +402,36 @@ export class Game {
       this.view.world.add(actor.root);
       this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
     };
-    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); }
+    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 22.5, 0.6); }
     else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); }
     else {
       if (mailHere(s, z) && !has('tenant')) { add('tenant', side * (h - 7), -h * 0.3, 0.8); this.ui.toast('收信的倖存者在地圖上的藍點', 'good'); }
       const who = stranded(s, z, this.zone);
       if (who !== null && !has('captive')) { add('captive', -side * (h - 7), -h * 0.45, 0.8, who); this.ui.toast('有人在求救！位置是地圖上的紫點', 'good'); }
     }
+    if (z !== 'home') this.syncFest();
     if (this.scene?.who !== undefined && eventNow(s) && !has('survivor')) add('survivor', this.scene.x, this.scene.z, 0.6, this.scene.who);
-    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
+    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
+  }
+  /** 今天的節慶首領 */
+  festBoss: Enemy | null = null;
+  private fireworks = new Fireworks();
+  /** 依現實日期開始或結束節慶活動，並佈置避難所與首領 */
+  private syncFest() {
+    const s = this.s, z = this.p.zone;
+    if (s.week !== undefined) return;
+    if (syncFest(s, Date.now())) { const d = festOf(s)!; sfx.level(); this.ui.toast(`${d.icon} ${d.name}活動開始！回避難所找節慶使者領禮物`, 'good'); this.ui.save(); }
+    const d = festOf(s);
+    if (z === 'home') {
+      if (d && !this.objs.has(`fest${s.fest!.id}`)) this.put(`fest${s.fest!.id}`, mesh(festGeo(s.fest!.id)), -10.5, 22, s.fest!.id === 'dragon' ? 1.2 : 0);
+      if (!d) { for (const id of FEST_IDS) this.drop(`fest${id}`); const n = this.npcs.find((x) => x.k === 'host'); if (n) { n.actor.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); this.target = null; if (this.panel?.fest) this.ui.closePanel(); } }
+    }
+    if (this.festBoss && !this.enemies.includes(this.festBoss)) this.festBoss = null;
+    if (d && z === BOSS_ZONE && !this.festBoss && bossReady(s, Date.now())) {
+      const at = openSpot(z, this.world, hash(`fest${dayKey(Date.now())}`), 3) ?? { x: 0, z: 0 };
+      this.spawn(d.boss, at.x, at.z, 'festboss'); this.festBoss = this.enemies.at(-1)!;
+      this.ui.toast(`${d.bossName}在這附近出沒，小地圖上標出了位置`, 'bad');
+    }
   }
   private rescue(n: Npc) {
     const err = recruit(this.s, n.who, this.zone);
@@ -1021,7 +1045,7 @@ export class Game {
     this.removeEnemy(e);
     if (e.id.startsWith('horde')) this.s.horde.left--;
     else if (e.id.startsWith('event')) eventKill(this.s, e.id);
-    else if (!e.id.startsWith('night') && !e.id.startsWith('siege') && e.id !== 'plotboss') this.zone.killed.push(e.id);
+    else if (!e.id.startsWith('night') && !e.id.startsWith('siege') && e.id !== 'plotboss' && e.id !== 'festboss') this.zone.killed.push(e.id);
     if (byPet && EV.petXp(this.s.pet!, def.xp)) { sfx.level(); this.ui.toast(`${EV.PET_NAME}升到等級 ${this.s.pet!.level}！`, 'good'); }
     if (!isAnimal(e.t) && !isHuman(e.t)) this.s.stats.kills++;
     this.quest({ k: 'kill', t: e.t });
@@ -1037,6 +1061,9 @@ export class Game {
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     this.xp(Math.round(def.xp * Math.max(1, e.max / def.hp))); this.goals();
+    const fest = festOf(this.s);
+    if (e.id === 'festboss' && fest) { this.s.fest!.boss = dayKey(Date.now()); this.festBoss = null; this.moves.clear(); this.give(fest.coin, FEST_DROP.boss, e.x, e.z); this.ui.toast('今天的節慶首領已擊敗，明天會再出現', 'good'); this.ui.save(); }
+    else if (fest && !isAnimal(e.t) && !isHuman(e.t) && Math.random() < FEST_DROP.p) this.give(fest.coin, irand(Math.random, 1, 2), e.x, e.z);
     if (this.boss?.e === e) {
       const got = this.boss.spot.got; beatBoss(this.s, this.boss.spot); this.boss = null;
       this.moves.clear(); this.keys.clear(); this.ui.save(); this.ui.openPlot(got);
@@ -1352,6 +1379,7 @@ export class Game {
     if (t.k === 'npc' && t.o.k === 'survivor') return this.enemies.some((e) => e.id.startsWith('event')) ? '先清掉周圍的喪屍' : `E 救出${CREW_NAMES[t.o.who]}`;
     if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
+    if (t.k === 'npc' && t.o.k === 'host') return `E ${festOf(this.s)?.name ?? '節慶'}活動`;
     if (t.k === 'npc' && t.o.k === 'chen') return 'E 與阿辰聊聊';
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
     if (t.k === 'clue') return this.clueGuarded ? '先清掉看守的敵人' : `E 調查${t.o.name}`;
@@ -1395,6 +1423,7 @@ export class Game {
     else if (t.k === 'slot') { const m = this.visitor!.machines[t.i]; this.ui.openPanel({ title: MACHINES[t.i].name, slot: t.i, x: m.x, z: m.z }); }
     else if (t.k === 'npc') {
       if (t.o.k === 'giver') this.ui.openPanel({ title: '每日任務', quest: true, x: t.o.x, z: t.o.z });
+      else if (t.o.k === 'host') this.ui.openPanel({ title: `${festOf(this.s)?.icon ?? ''} ${festOf(this.s)?.name ?? '節慶'}活動`, fest: true, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'chen') this.ui.openPanel({ title: '阿辰', bond: 'chen', x: t.o.x, z: t.o.z });
       else if (isShop(t.o.k)) this.ui.openPanel({ title: SHOPS[t.o.k].name, shop: t.o.k, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'captive') this.rescue(t.o);
@@ -1678,6 +1707,7 @@ export class Game {
     if (this.nav && (this.navT -= dt) <= 0) { this.navT = 0.3; this.nav.update(p.x, p.z); }
     for (const en of [...this.enemies]) { this.updateEnemy(en, dt); if (this.paused) return; }
     this.moves.update(dt);
+    this.fireworks.update(this.view.world, p.zone === 'home' && R.isNight(this.s.time) && !this.s.horde.wave && (festOf(this.s) === FESTS.newyear || festOf(this.s) === FESTS.lunar), p.x, p.z, dt);
     if (this.paused) return;
     this.updateShots(dt);
     if (this.paused) return;

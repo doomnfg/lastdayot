@@ -1,0 +1,51 @@
+import * as THREE from 'three';
+import * as F from '../../shared/festival.ts';
+import { count } from '../../shared/inventory.ts';
+import { item } from '../../shared/items.ts';
+import type { SaveData } from '../../shared/save.ts';
+
+const btn = (act: string, v: string | number, label: string, on: boolean) => `<button data-act="${act}" data-v="${v}" ${on ? 'class="main"' : 'disabled'}>${label}</button>`;
+export function festPanel(s: SaveData): string {
+  const d = F.festOf(s), now = Date.now();
+  if (!d) return '<p>活動已經結束，謝謝你的參與。</p>';
+  const own = count(s.inv, d.coin), c = item(d.coin), gift = F.giftReady(s, now), boss = F.bossReady(s, now);
+  const wares = F.waresOf(d).map((w, i) => { const left = w.max - (s.fest!.used[i] ?? 0); return `<div class="recipe ${left ? '' : 'locked'}"><div class="ic">${item(w.id).icon}</div><div>${item(w.id).name}${w.n > 1 ? ` ×${w.n}` : ''}<small>${c.icon} <span class="${own < w.price ? 'no' : ''}">${c.name} ${own}/${w.price}</span>・剩 ${left} 次</small></div>${btn('fbuy', i, left ? '兌換' : '換完了', left > 0 && own >= w.price)}</div>`; }).join('');
+  return `<p class="say">「${d.hello}」</p><p class="note">活動到 ${F.dateText(s.fest!.to)} 為止・期間加成：${d.buff.text}</p>
+    <div class="job upbox"><div>每日禮物<small>${c.icon} ${c.name} ×10、${item(d.food).icon} ${item(d.food).name} ×2，加上一份驚喜</small></div>${btn('fgift', '', gift ? '領取' : '明天再來', gift)}</div>
+    <div class="scroll"><h3>活動首領</h3><div class="recipe"><div class="ic">${d.icon}</div><div>${d.bossName}<small>${boss ? '今天出現在松樹林，小地圖會標出位置。建議等級 8 以上。' : '今天已經擊敗，明天會再出現。'}</small><small>擊敗可得 ${c.icon} ${c.name} ×${F.DROP.boss}、代幣與技能書</small></div></div>
+    <h3>兌換<small>擊倒喪屍有機會掉落 ${c.icon} ${c.name}；節慶料理與頭飾只在活動期間換得到</small></h3>${wares}
+    <h3>接下來的活動</h3><p class="note">${F.upcoming(now).map((f) => `${F.FESTS[f.id].icon} ${F.FESTS[f.id].name}：${F.dateText(f.from)}–${F.dateText(f.to)}`).join('<br>')}</p></div>`;
+}
+export function festAct(s: SaveData, act: string, v: string): { err?: string; msgs: string[]; big?: boolean } | null {
+  if (act === 'fgift') { const r = F.claimGift(s, Date.now()); return typeof r === 'string' ? { err: r, msgs: [] } : { big: true, msgs: [`收到禮物：${r.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}`] }; }
+  if (act === 'fbuy') { const err = F.festBuy(s, Number(v)); return err ? { err, msgs: [] } : { msgs: ['兌換成功！'] }; }
+  return null;
+}
+
+/** 避難所夜空的煙火：新年與農曆新年 */
+const COLORS = ['#ff6a5a', '#ffd76a', '#7fe08a', '#7cc8ff', '#d58bff'], SPARKS = 44;
+export class Fireworks {
+  private list: { o: THREE.Points; v: Float32Array; t: number }[] = [];
+  private wait = 0;
+  update(world: THREE.Object3D, on: boolean, x: number, z: number, dt: number) {
+    if (on && (this.wait -= dt) <= 0) {
+      this.wait = 0.7 + Math.random() * 1.6;
+      const pos = new Float32Array(SPARKS * 3), v = new Float32Array(SPARKS * 3), cx = x + (Math.random() - 0.5) * 18, cz = z - 7 - Math.random() * 9, cy = 5 + Math.random() * 3;
+      for (let i = 0; i < SPARKS; i++) {
+        const a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1), k = 3 + Math.random() * 1.4;
+        pos.set([cx, cy, cz], i * 3); v.set([Math.sin(b) * Math.cos(a) * k, Math.cos(b) * k, Math.sin(b) * Math.sin(a) * k], i * 3);
+      }
+      const o = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: COLORS[Math.floor(Math.random() * COLORS.length)], size: 0.26, transparent: true, depthWrite: false }));
+      o.frustumCulled = false; world.add(o); this.list.push({ o, v, t: 0 });
+    }
+    for (const f of [...this.list]) {
+      f.t += dt;
+      const p = f.o.geometry.getAttribute('position') as THREE.BufferAttribute, a = p.array as Float32Array;
+      for (let i = 0; i < a.length; i++) a[i] += f.v[i] * dt * Math.max(0, 1 - f.t * 0.6) - (i % 3 === 1 ? f.t * dt * 1.6 : 0);
+      p.needsUpdate = true; (f.o.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - f.t / 1.7);
+      if (f.t > 1.7) this.drop(f);
+    }
+  }
+  private drop(f: (typeof this.list)[number]) { f.o.removeFromParent(); f.o.geometry.dispose(); (f.o.material as THREE.Material).dispose(); this.list.splice(this.list.indexOf(f), 1); }
+  clear() { for (const f of [...this.list]) this.drop(f); }
+}

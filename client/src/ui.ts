@@ -53,6 +53,8 @@ import { difficultyOf } from '../../shared/difficulty.ts';
 import { PART_NAME, STAMINA } from '../../shared/fight.ts';
 import { ruleOf } from '../../shared/weekly.ts';
 import { errandReady, heartsOf } from '../../shared/bond.ts';
+import { dayKey, festOf, giftReady } from '../../shared/festival.ts';
+import { festAct, festPanel } from './festival.ts';
 import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
 import { sfx } from './audio.ts';
@@ -486,7 +488,7 @@ export class UI implements Hooks {
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
     if (act === 'outfit') return this.openOutfit();
     if (act === 'bondtab') { this.bondOn = v === '1'; this.said = ''; this.stale = true; return; }
-    const bd = bondAct(this.g.s, act, v), out = bd ?? villageAct(this.g.s, act, v);
+    const bd = bondAct(this.g.s, act, v), out = bd ?? festAct(this.g.s, act, v) ?? villageAct(this.g.s, act, v);
     if (bd?.said) this.said = bd.said;
     if (out) {
       if (act === 'vinvest' && !out.err) this.g.redrawHouse(v as ShopId);
@@ -671,6 +673,7 @@ export class UI implements Hooks {
   private right() {
     const g = this.g, p = g.panel, b = p?.build;
     if (p?.html) return `<h2>${p.title}</h2>${p.html}`;
+    if (p?.fest) return `<h2>${p.title}</h2>${festPanel(g.s)}`;
     if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
     const who = p?.shop ?? (p?.quest ? 'giver' : null);
     const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn ? '' : 'on'}">${p!.shop ? '店鋪' : '每日任務'}</button><button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
@@ -882,7 +885,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const ev = eventNow(s), left = ev ? Math.max(0, Math.floor(ev.until - s.time)) : 0;
     const hap = ev ? `<div class="alarm event">${EVENTS[ev.k].icon} ${EVENTS[ev.k].name}・${ZONES[ev.z].name.replace(' 1F', '')}${ev.z === this.g.p.zone ? '' : `・剩 ${Math.floor(left / 60)} 小時 ${left % 60} 分`}</div>` : '';
     const k = EV.traderIn(s.time), v = EV.gamblerIn(s.time);
-    return `${warn}${hap}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
+    const fd = festOf(s), fest = fd ? `<div class="festbar" style="color:${fd.color}">${fd.icon} ${fd.name}活動・剩 ${s.fest!.to - dayKey(Date.now()) + 1} 天${giftReady(s, Date.now()) ? '・今日禮物未領' : ''}</div>` : '';
+    return `${warn}${hap}${fest}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
   }
   private minimap() {
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
@@ -905,7 +909,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
       if (e.seen < 0.3) continue; // 隱身中的潛伏者
       if (isAnimal(e.t) ? d < 18 : g.siege || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
     }
-    if (g.boss) { const e = g.boss.e, left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(ENEMIES[e.t].name, x, y); c.fillText(ENEMIES[e.t].name, x, y); }
+    for (const e of [g.boss?.e, g.festBoss]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(ENEMIES[e.t].name, x, y); c.fillText(ENEMIES[e.t].name, x, y); }
     if (g.scene && eventNow(g.s)) { c.strokeStyle = '#ff9a48'; c.lineWidth = 2; c.beginPath(); c.arc(75 + g.scene.x * k, 75 + g.scene.z * k, 8, 0, 7); c.stroke(); }
     const cl = g.clue;
     if (cl) { const left = cl.x > 0, x = 75 + cl.x * k + (left ? -6 : 6), y = 75 + cl.z * k; dot(cl.x, cl.z, 4, '#ffd23a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.textAlign = left ? 'right' : 'left'; c.strokeText('線索', x, y); c.fillText('線索', x, y); }

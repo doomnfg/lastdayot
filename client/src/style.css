@@ -279,3 +279,4 @@ h3 > small { margin-left: 8px; font-weight: 400; color: var(--dim); }
 @media (max-width: 700px) { .outfit .cols { grid-template-columns: 1fr; justify-items: center; } }
 .weekly .rule { display: grid; gap: 4px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--cell); } .weekly .rule b { font-size: 20px; } .weekly .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .tier { display: flex; gap: 10px; margin: 5px 0; font-size: 14px; } .tier b { min-width: 74px; } .tier.got { opacity: .5; } .ranks { width: 100%; border-collapse: collapse; } .ranks th, .ranks td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--line); } .ranks .me { color: var(--accent); font-weight: 700; }
 @media (max-width: 700px) { .weekly .cols { grid-template-columns: 1fr; } }
+.festbar { width: fit-content; margin: 4px auto 0; padding: 2px 12px; border-radius: 4px; background: var(--bg); font-size: 14px; font-weight: 700; }

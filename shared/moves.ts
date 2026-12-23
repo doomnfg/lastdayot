@@ -23,6 +23,12 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
     { k: 'slam', name: '撕抓', max: 4, wind: 0.7, cd: 5, dmg: 1.3, r: 3.4, lose: 'arm' },
     { k: 'rain', name: '音爆', min: 4, max: 14, wind: 0.85, cd: 6, dmg: 0.9, r: 2.2, n: 5, rage: true },
   ],
+  krampus: [{ k: 'line', name: '雪橇衝撞', max: 10, wind: 0.85, cd: 5, dmg: 1.4, r: 10, lose: 'leg' }, { k: 'rain', name: '禮物轟炸', min: 3, max: 13, wind: 1, cd: 6, dmg: 0.9, r: 2, n: 5 }],
+  chrono: [{ k: 'ring', name: '三、二、一', max: 11, wind: 0.9, cd: 7, dmg: 0.9, r: 12, n: 3 }, { k: 'cone', name: '煙火噴射', max: 7, wind: 0.85, cd: 5, dmg: 1.2, r: 7.5, lose: 'arm' }],
+  nian: [{ k: 'line', name: '年獸衝撞', max: 11, wind: 0.8, cd: 4.5, dmg: 1.4, r: 11, lose: 'leg' }, { k: 'slam', name: '踏地', max: 5, wind: 0.9, cd: 5.5, dmg: 1.3, r: 4.4 }, { k: 'ring', name: '震天吼', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13, rage: true }],
+  drowned: [{ k: 'blink', name: '潛水', max: 13, wind: 0.85, cd: 6, dmg: 1.2, r: 3 }, { k: 'rain', name: '漩渦', min: 2, max: 13, wind: 1, cd: 6, dmg: 0.9, r: 2.3, n: 4 }, { k: 'cone', name: '水柱', max: 8, wind: 0.9, cd: 6, dmg: 1.1, r: 8, rage: true }],
+  moonhare: [{ k: 'blink', name: '月步', max: 13, wind: 0.75, cd: 5, dmg: 1.2, r: 2.8, lose: 'leg' }, { k: 'slam', name: '搗藥重擊', max: 5, wind: 0.85, cd: 5, dmg: 1.4, r: 4, lose: 'arm' }, { k: 'ring', name: '月暈', max: 12, wind: 0.8, cd: 6, dmg: 1, r: 12, n: 2, rage: true }],
+  jack: [{ k: 'fan', name: '蝙蝠群', min: 1.5, max: 12, wind: 0.7, cd: 5, dmg: 0.7, r: 12, n: 7, lose: 'arm' }, { k: 'rain', name: '南瓜炸彈', min: 2, max: 13, wind: 1, cd: 6, dmg: 1, r: 2.1, n: 6 }, { k: 'slam', name: '鬼影重擊', max: 5, wind: 0.85, cd: 5, dmg: 1.4, r: 4.2, rage: true }],
   raven: [
     { k: 'line', name: '掠襲', max: 10, wind: 0.75, cd: 4.5, dmg: 1.4, r: 10, lose: 'leg' },
     { k: 'fan', name: '飛羽', min: 1.5, max: 12, wind: 0.6, cd: 5, dmg: 0.7, r: 12, n: 7, lose: 'arm' },

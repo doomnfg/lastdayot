@@ -64,7 +64,7 @@ export function workDone(start: number, now: number, pace: Pace): number {
 // ---------- 體溫 ----------
 /** 防具的保暖值，合計達 WARM_FULL 就不怕冷 */
 export const WARM: Record<string, number> = {
-  cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45,
+  cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, bamboo_hat: 12, rabbit_ears: 14, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45,
   cloth_gloves: 8, leather_gloves: 12, combat_gloves: 12, medic_gloves: 8, sandals: 2, boots: 14, steel_boots: 12, medic_shoes: 10,
 };
 export const WARM_FULL = 80;
