@@ -5,8 +5,8 @@ export const GRADES = ['C', 'B', 'A', 'S', 'SS', 'SSS'] as const;
 export type Grade = (typeof GRADES)[number];
 /** 抽到各等級的機率（%），合計 100 */
 export const ODDS: Record<Grade, number> = { SSS: 1, SS: 4, S: 10, A: 20, B: 30, C: 35 };
-/** 各等級的效果倍率，以 C 級為 1 */
-const POWER: Record<Grade, number> = { C: 1, B: 1.5, A: 2.2, S: 3, SS: 4, SSS: 5.5 };
+/** 各等級的效果倍率，以 C 級為 1；S 以上刻意大幅拉開 */
+const POWER: Record<Grade, number> = { C: 1, B: 1.5, A: 2.2, S: 4, SS: 7, SSS: 12 };
 
 export type TalentStat = 'melee' | 'ranged' | 'harvest' | 'scavenge' | 'vitality' | 'swift' | 'guard' | 'heal' | 'regen' | 'xp';
 export interface TalentDef { name: string; icon: string; stat: TalentStat; /** C 級的數值 */ unit: number; text: (v: string) => string }
