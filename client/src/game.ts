@@ -149,6 +149,9 @@ export class Game {
   private gatherCd = 0;
   /** 體力、翻滾與驚險閃避後的反擊時間 */
   stamina = F.STAMINA;
+  /** 奔跑中；gap 為放開方向鍵後經過的秒數 */
+  running = false;
+  private runGap = 0;
   private rollMove: { x: number; z: number; t: number; lucky: boolean } | null = null;
   private rest = 0;
   counter = 0;
@@ -1052,6 +1055,20 @@ export class Game {
     this.rollMove = { ...d, t: F.ROLL_SEC, lucky: false }; sfx.swing(); this.interruptCraft();
     if (this.fish) this.endFish();
   }
+  /** 連點方向鍵後開始奔跑，持續消耗體力；停下、攻擊、潛行或體力耗盡時結束 */
+  private updateRun(dt: number, moving: boolean) {
+    const k = this.keys, stop = () => { this.running = k.run = false; };
+    if (!k.run) { this.running = false; return; }
+    if (!this.running) {
+      if (this.stamina < F.RUN.min) { stop(); sfx.error(); this.ui.toast('體力不足，無法奔跑', 'bad'); return; }
+      this.running = true; this.runGap = 0; this.sneak = false;
+    }
+    this.runGap = moving ? 0 : this.runGap + dt;
+    if (this.sneak || this.auto.on || this.runGap > F.RUN.gap || k.has('Mouse') || k.has('Space')) { stop(); return; }
+    if (!moving || this.rollMove || this.powers.dashing) return;
+    this.stamina = Math.max(0, this.stamina - F.RUN.cost * dt); this.rest = F.REST;
+    if (!this.stamina) { stop(); this.ui.toast('體力耗盡，改為步行'); }
+  }
   private updateRoll(dt: number) {
     const r = this.rollMove, p = this.p;
     this.counter = Math.max(0, this.counter - dt);
@@ -1698,9 +1715,10 @@ export class Game {
     }
     let speed = 0;
     this.updateRoll(dt);
+    this.updateRun(dt, !!(mx || mz));
     if (this.powers.dashing || this.rollMove) mx = mz = 0;
     if (mx || mz) {
-      speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
+      speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
       const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;

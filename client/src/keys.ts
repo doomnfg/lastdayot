@@ -9,6 +9,10 @@ export function codeOf(e: { code: string; key: string; keyCode?: number }): stri
   return /^[0-9]$/.test(k) ? `Digit${k}` : NAMED[k] ?? '';
 }
 
+/** 兩次按下同一方向的間隔在這個毫秒數之內，視為連點 */
+const DOUBLE = 300;
+const DIR: Record<string, string> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+
 /**
  * 記錄目前按住的按鍵。畫面更新慢時，按下與放開可能落在同一格之內，
  * 所以放開的按鍵要等遊戲處理過一格（settle）才真正移除，短按才不會漏掉。
@@ -16,7 +20,17 @@ export function codeOf(e: { code: string; key: string; keyCode?: number }): stri
 export class Keys extends Set<string> {
   private fresh = new Set<string>();
   private up = new Set<string>();
-  press(code: string) { this.add(code); this.fresh.add(code); this.up.delete(code); }
+  private tap = { dir: '', at: 0 };
+  /** 連點方向鍵要求奔跑；由遊戲判斷何時結束 */
+  run = false;
+  press(code: string, now = performance.now()) {
+    const dir = DIR[code];
+    if (dir) {
+      if (dir === this.tap.dir && now - this.tap.at <= DOUBLE) this.run = true;
+      this.tap = { dir, at: now };
+    }
+    this.add(code); this.fresh.add(code); this.up.delete(code);
+  }
   release(code: string) { if (this.fresh.has(code)) this.up.add(code); else this.delete(code); }
   /** 這一格內剛按下 */
   hit(code: string) { return this.fresh.has(code); }
@@ -25,5 +39,5 @@ export class Keys extends Set<string> {
     for (const c of this.up) this.delete(c);
     this.up.clear(); this.fresh.clear();
   }
-  override clear() { super.clear(); this.up?.clear(); this.fresh?.clear(); }
+  override clear() { super.clear(); this.run = false; this.tap = { dir: '', at: 0 }; this.up?.clear(); this.fresh?.clear(); }
 }

@@ -2,6 +2,8 @@
 export const STAMINA = 100, ROLL_COST = 30, STAMINA_REGEN = 24, ROLL_SEC = 0.4, ROLL_SPEED = 11;
 /** 翻滾後多久開始恢復體力 */
 export const REST = 0.5;
+/** 奔跑：speed 為速度倍率，cost 為每秒消耗體力，min 為起跑所需體力，gap 為換方向時可放開按鍵的秒數 */
+export const RUN = { speed: 1.45, cost: 14, min: 15, gap: 0.15 };
 /** 驚險閃避：翻滾中躲過攻擊會退還體力，並在短時間內提高下一擊傷害 */
 export const PERFECT = { back: 20, sec: 2, dmg: 0.6 };
 

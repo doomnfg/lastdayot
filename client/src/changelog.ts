@@ -3,6 +3,10 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.45.0', date: '2026-12-23', title: '連點奔跑',
+    items: ['連點同一個方向鍵（WASD 或方向鍵）並按住就會奔跑，速度提高 45%，持續消耗體力', '奔跑中可以換方向；放開方向鍵、攻擊、潛行或體力耗盡時恢復步行'],
+  },
+  {
     version: '0.44.0', date: '2026-12-23', title: '稱號效果',
     items: ['每個稱號都有對應的效果，配戴後生效，一次一個，可以隨時更換', '成就頁（J）會列出各稱號的效果'],
   },
