@@ -41,7 +41,7 @@ import type { Part } from './siege.ts';
 import * as W from '../../shared/weather.ts';
 import { difficultyOf, foePower } from '../../shared/difficulty.ts';
 import { Powers } from './powers.ts';
-import { ROAR } from '../../shared/job.ts';
+import { BASTION, ROAR } from '../../shared/job.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
 import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, markGeo, bobGeo, nameTag, gateGeo } from './models.ts';
 import { Drones } from './drone.ts';
@@ -61,7 +61,7 @@ export interface Enemy {
   /** 詞綴造成的狀態：剩餘秒數；burnD 為每次燃燒傷害 */
   burn: number; burnD: number; slow: number; stun: number;
 }
-interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; mesh: THREE.Mesh }
+interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; mesh: THREE.Mesh }
 export type Target =
   | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
@@ -114,8 +114,8 @@ export class Game {
   world!: World;
   enemies: Enemy[] = [];
   private zone!: ZoneState;
-  private actor = new Actor('player');
-  private face = 0;
+  readonly actor = new Actor('player');
+  face = 0;
   private cd = 0;
   private gatherCd = 0;
   private aimT = 0;
@@ -711,6 +711,7 @@ export class Game {
     this.face = Math.atan2(dx, dz);
     this.cd = w.cd * (1 - R.gripOf(this.s.equip));
     this.interruptCraft();
+    const sneak = this.sneak || this.powers.hidden > 0;
     if (w.ammo) {
       if (!count(this.s.inv, w.ammo)) { sfx.error(); this.ui.toast(`沒有${item(w.ammo).name}`, 'bad'); return; }
       const i = this.s.inv.findLastIndex((x) => x?.id === w.ammo);
@@ -719,7 +720,7 @@ export class Game {
       const n = w.pellets ?? 1, arrow = w.ammo === 'arrow', v = arrow ? 24 : 42;
       for (let k = 0; k < n; k++) {
         const a = this.face + (n > 1 ? (k / (n - 1) - 0.5) * 0.42 : (Math.random() - 0.5) * (w.spread ?? 0));
-        this.shoot(this.p.x + Math.sin(a) * 0.5, this.p.z + Math.cos(a) * 0.5, a, v, w.range / v, w.dmg * (1 + bonus(this.s, 'ranged') + set.ranged), true, arrow ? 'arrow' : 'bullet', this.sneak, me);
+        this.shoot(this.p.x + Math.sin(a) * 0.5, this.p.z + Math.cos(a) * 0.5, a, v, w.range / v, w.dmg * (1 + bonus(this.s, 'ranged') + set.ranged), true, arrow ? 'arrow' : 'bullet', sneak, me);
       }
       if (arrow) sfx.bow(); else { sfx.shot(); this.view.shake = n > 1 || w.dmg > 60 ? 0.9 : w.cd < 0.2 ? 0.2 : 0.4; }
       this.noise(w.noise ?? 0);
@@ -728,10 +729,11 @@ export class Game {
       this.actor.attack();
       sfx.swing();
       if (foe && Math.hypot(foe.x - this.p.x, foe.z - this.p.z) <= w.range + 0.3 && !blocked(this.cs, this.p.x, this.p.z, foe.x, foe.z)) {
-        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee : 0)), this.sneak, false, me);
+        this.damage(foe, w.dmg * (1 + bonus(this.s, 'melee') + set.melee + (this.powers.roar > 0 ? ROAR.melee : 0)), sneak, false, me);
         this.wearHand();
       }
     }
+    this.powers.reveal(!!foe || !!w.ammo);
     this.ui.dirty();
   }
   private wearHand() {
@@ -754,6 +756,16 @@ export class Game {
     this.aimT = 0.5; this.face = Math.atan2(mx, mz);
     return this.face;
   }
+  /** 施放地點：射程內最近的敵人，否則為游標處 */
+  aimSpot(range: number): { x: number; z: number } {
+    const foe = this.aimNear(range)[2], m = foe ?? this.view.pick(this.mouse.x, this.mouse.y), dx = m.x - this.p.x, dz = m.z - this.p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, range / d);
+    this.face = Math.atan2(dx, dz);
+    return { x: this.p.x + dx * k, z: this.p.z + dz * k };
+  }
+  /** 範圍傷害；不會穿過高牆 */
+  blast(x: number, z: number, r: number, dmg: number, me: string[] = []) {
+    for (const e of [...this.enemies]) if (Math.hypot(e.x - x, e.z - z) < r && !blocked(this.cs, x, z, e.x, e.z)) this.damage(e, dmg, false, false, me);
+  }
   private noise(r: number) {
     for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < r) this.alert(e);
   }
@@ -763,10 +775,11 @@ export class Game {
     e.timer = 4; e.lost = 0;
     if (e.t === 'boar') sfx.snort(); else if (e.t === 'boss' || e.t === 'titan') sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker') sfx.groan();
   }
-  shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak, me?: string[]) {
+  shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak, me?: string[]): Shot {
     const m = mesh(projGeo(kind)); m.position.set(x, 1.1, z); m.rotation.y = a;
     this.view.world.add(m);
-    this.shots.push({ x, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, life, dmg, mine, sneak, me, mesh: m });
+    const b: Shot = { x, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, life, dmg, mine, sneak, me, mesh: m };
+    this.shots.push(b); return b;
   }
   /** me：玩家親手造成的傷害才有，內容為武器詞綴 */
   damage(e: Enemy, dmg: number, sneaky: boolean, byPet = false, me?: string[]) {
@@ -832,7 +845,7 @@ export class Game {
   /** from：近身攻擊的敵人，用來反彈傷害 */
   private hurt(dmg: number, from?: Enemy) {
     if (this.p.hp <= 0) return;
-    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1) * (this.powers.roar > 0 ? 1 - ROAR.guard : 1));
+    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1) * (this.powers.roar > 0 ? 1 - ROAR.guard : 1) * (this.powers.bastion > 0 ? 1 - BASTION.guard : 1));
     if (!real) {
       sfx.mine(); this.ui.float('格擋', this.p.x, this.p.z, 'gain'); this.ui.dirty();
       if (shield && !this.s.equip[LEFT]) { sfx.break(); this.ui.toast(`${item(shield).name}損壞了`, 'bad'); }
@@ -842,11 +855,12 @@ export class Game {
     this.ui.float(`-${real}`, this.p.x, this.p.z, 'hurt');
     this.interruptCraft();
     this.ui.dirty();
+    if (from && this.powers.bastion > 0) this.damage(from, dmg * BASTION.reflect, false, false, []);
     if (from && boon(this.s, 'thorns')) this.damage(from, real * boon(this.s, 'thorns'), false);
     if (this.p.hp <= 0) this.kill();
   }
   private kill() {
-    if (this.paused) return;
+    if (this.paused || this.powers.revive()) return;
     if (useRevive(this.s, R.maxHp(this.s))) {
       sfx.level(); this.view.shake = 1; this.ui.toast('不屈的祝福讓你重新站了起來！', 'good');
       for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = 3;
@@ -878,6 +892,8 @@ export class Game {
     const onPet = !!pet && e.mode !== 'idle' && e.mode !== 'flee' && Math.hypot(pet.x - e.x, pet.z - e.z) < Math.hypot(this.p.x - e.x, this.p.z - e.z) * 0.7;
     const goal = this.siege?.goal(e, onPet ? pet : this.p) ?? null, range = goal ? Math.min(def.range, 1.5) : def.range;
     const p = goal ?? (onPet ? pet : this.p), dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.01;
+    const lostYou = this.powers.hidden > 0 && !onPet && !this.siege;
+    if (lostYou && (e.mode === 'chase' || e.mode === 'windup')) { e.mode = 'idle'; e.skill = ''; e.timer = 2; e.tx = e.x; e.tz = e.z; }
     e.cd -= dt; e.timer -= dt; e.sideT -= dt;
     let speed = 0, dir = e.dir;
     if (e.stun > 0) { /* 暈眩中不行動 */ }
@@ -885,7 +901,7 @@ export class Game {
       // 動物靠聲音警覺，潛行時幾乎要貼近才會發現
       let see = def.sight * (this.sneak ? (isAnimal(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
       if ((Math.sin(e.dir) * dx + Math.cos(e.dir) * dz) / dist < 0.1) see *= 0.5; // 背後不易察覺
-      if (dist < see && !blocked(this.cs, e.x, e.z, p.x, p.z)) this.alert(e);
+      if (!lostYou && dist < see && !blocked(this.cs, e.x, e.z, p.x, p.z)) this.alert(e);
       else if (e.timer <= 0) {
         e.timer = 3 + Math.random() * 5;
         const home = e.id.startsWith('night') ? 0.55 : 1, a = Math.random() * 6.28;
@@ -1445,8 +1461,8 @@ export class Game {
       };
       if (blocked(this.cs, b.x, b.z, nx, nz, false)) end = true;
       else if (b.mine) {
-        const hit = this.enemies.map((e) => ({ e, t: near(e.x, e.z, 0.6 * ENEMIES[e.t].scale) })).filter((h) => h.t >= 0).sort((a, c) => a.t - c.t)[0];
-        if (hit) { this.damage(hit.e, b.dmg, b.sneak, false, b.me); end = true; }
+        const hit = this.enemies.filter((e) => !b.pierce?.has(e)).map((e) => ({ e, t: near(e.x, e.z, 0.6 * ENEMIES[e.t].scale) })).filter((h) => h.t >= 0).sort((a, c) => a.t - c.t)[0];
+        if (hit) { this.damage(hit.e, b.dmg, b.sneak, false, b.me); if (b.pierce) b.pierce.add(hit.e); else end = true; }
       } else if (near(this.p.x, this.p.z, 0.5) >= 0) { this.hurt(b.dmg); end = true; if (this.paused) return; }
       b.x = nx; b.z = nz; b.mesh.position.set(nx, 1.1, nz);
       if (end) { b.mesh.removeFromParent(); this.shots.splice(this.shots.indexOf(b), 1); }

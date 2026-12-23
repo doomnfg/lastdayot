@@ -14,6 +14,8 @@ import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
 import { isJob } from './job.ts';
 import type { JobId } from './job.ts';
+import { BRANCHES, isBranch } from './branch.ts';
+import type { BranchId } from './branch.ts';
 import { isDifficulty } from './difficulty.ts';
 import type { Difficulty } from './difficulty.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
@@ -75,6 +77,8 @@ export interface SaveData {
   diff?: Difficulty;
   /** 職業；尚未選擇時沒有 */
   job?: JobId;
+  /** 職業進階的分支 */
+  branch?: BranchId;
   /** 角色天賦 */
   talent: TalentState;
   /** 無盡地下迷宮的進度 */
@@ -222,6 +226,7 @@ export function validateSave(d: unknown): string | null {
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
+  if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);

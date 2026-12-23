@@ -227,7 +227,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyJ') { game.keys.clear(); ui.openCodex(); }
   else if (e.code === 'KeyT') { game.keys.clear(); ui.openTalent(); }
   else if (e.code === 'KeyG') { game.keys.clear(); ui.openJob(); }
-  else if (e.code === 'KeyZ' || e.code === 'KeyX') { if (!game.buildTool) game.powers.cast(e.code === 'KeyZ' ? 0 : 1); }
+  else if (['KeyZ', 'KeyX', 'KeyV'].includes(e.code)) { if (!game.buildTool) game.powers.cast(['KeyZ', 'KeyX', 'KeyV'].indexOf(e.code)); }
   else if (e.code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
   else if (e.code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
   else if (e.code === 'KeyR') game.fillBottles();

@@ -28,6 +28,8 @@ import { activeSets, setCount, setOf } from '../../shared/sets.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
+import { BRANCH_LV, branchCost, BRANCHES, branchesOf, chooseBranch } from '../../shared/branch.ts';
+import type { BranchId } from '../../shared/branch.ts';
 import { chooseJob, JOB_IDS, JOB_LV, jobCost, JOBS4, POWERS } from '../../shared/job.ts';
 import type { JobId } from '../../shared/job.ts';
 /** 格子上的數量，太大時以萬為單位 */
@@ -276,15 +278,27 @@ export class UI implements Hooks {
     this.jobOpen = true; g.paused = true;
     const draw = (err = '') => {
       const cost = jobCost(s), own = count(s.inv, 'token'), low = s.player.level < JOB_LV;
-      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能傷害會隨等級提高，按 Z、X 施放。</p><div class="jobs4">${JOB_IDS.map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level)}</small><small class="cd">冷卻 ${POWERS[x].cd} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div><p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
+      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能傷害會隨等級提高，按 Z、X 施放。</p><div class="jobs4">${JOB_IDS.map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level)}</small><small class="cd">冷卻 ${POWERS[x].cd} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
       m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
         const err = chooseJob(s, b.dataset.job as JobId);
         if (err) { sfx.error(); return draw(err); }
         g.powers.reset(); sfx.level(); this.toast(`成為${JOBS4[s.job!].name}！按 Z、X 使用技能`, 'good'); g.goals(); this.save(); draw();
       }; });
+      m.querySelectorAll<HTMLElement>('[data-branch]').forEach((b) => { b.onclick = () => {
+        const err = chooseBranch(s, b.dataset.branch as BranchId);
+        if (err) { sfx.error(); return draw(err); }
+        g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); sfx.level(); this.toast(`進階為${BRANCHES[s.branch!].name}！按 V 使用新技能`, 'good'); g.checkCodex(); this.save(); draw();
+      }; });
       $('jbdone').onclick = () => this.closeJob();
     };
     draw();
+  }
+  /** 職業進階：目前職業的兩個分支 */
+  private branchHtml() {
+    const s = this.g.s;
+    if (!s.job) return '';
+    const cost = branchCost(s), low = s.player.level < BRANCH_LV, own = count(s.inv, 'token');
+    return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${BRANCH_LV} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 代幣；轉職會清除分支` : '二選一，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small><div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level)}</small><small class="cd">冷卻 ${x.cd} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
   }
   closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   closeTalent() { this.talentOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
@@ -774,15 +788,16 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   private powerbar() {
     const g = this.g, el = $('powers'), list = g.powers.list;
     el.hidden = !list.length || !!g.buildTool || this.open;
-    if (el.dataset.job !== (g.s.job ?? '')) {
-      el.dataset.job = g.s.job ?? '';
-      el.innerHTML = list.map((id, i) => `<button data-p="${i}" title="${POWERS[id].name}"><kbd>${'ZX'[i]}</kbd><b>${POWERS[id].icon}</b><small>${POWERS[id].name}</small><i></i><em></em></button>`).join('');
+    const key = `${g.s.job ?? ''}:${g.s.branch ?? ''}`;
+    if (el.dataset.job !== key) {
+      el.dataset.job = key;
+      el.innerHTML = list.map((id, i) => `<button data-p="${i}" title="${POWERS[id].name}"><kbd>${'ZXV'[i]}</kbd><b>${POWERS[id].icon}</b><small>${POWERS[id].name}</small><i></i><em></em></button>`).join('');
       el.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { b.onclick = () => { if (!this.g.paused) this.g.powers.cast(Number(b.dataset.p)); }; });
     }
     list.forEach((id, i) => {
       const b = el.children[i], cd = g.powers.cd[i];
       b.querySelector('i')!.style.height = `${cd / POWERS[id].cd * 100}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
-      b.classList.toggle('on', id === 'roar' && g.powers.roar > 0);
+      b.classList.toggle('on', (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || (id === 'vanish' && g.powers.hidden > 0));
     });
   }
   /** 左上角：這趟迷宮已取得的祝福 */
