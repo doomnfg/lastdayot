@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { addItem, count, moveSlot, newStack, quickMove, sortSlots, splitStacks } from '../shared/inventory.ts';
 import { item } from '../shared/items.ts';
 import { BUILDS, RECIPES } from '../shared/recipes.ts';
-import { craft, demolish, nextStorage, placeBuild, storageMul, upgradeStorage } from '../shared/rules.ts';
+import { advanceJob, collectJob, craft, demolish, nextStorage, placeBuild, startJob, storageMul, stowJob, upgradeStorage } from '../shared/rules.ts';
 import type { Building } from '../shared/save.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 
@@ -83,4 +83,18 @@ it('舊存檔的工作台讀取時補上儲存格；超過 1 格會被拒絕', (
   const s = newSave(); s.builds.push({ id: 1, t: 'workbench', x: 0, z: 0, dir: 0, tier: 0, hp: 150 });
   expect(validateSave(s)).toBeNull(); expect(upgradeSave(s).builds[0].box).toEqual([null]); expect(validateSave(s)).toBeNull();
   s.builds[0].box = [null, null]; expect(validateSave(s)).toBe('儲物箱內容錯誤');
+});
+it('熔爐有 1 格：成品自動移入並可當材料，格子被占用時留在爐裡', () => {
+  const s = newSave(), by = (id: string) => RECIPES.find((x) => x.id === id)!; s.player.level = 9; s.inv.fill(null);
+  addItem(s.inv, 'stone', 20); for (const [id, n] of Object.entries(BUILDS.furnace.cost)) addItem(s.inv, id, n);
+  const b = placeBuild(s, 'furnace', 0, 0, 0) as Building; s.inv.fill(null); expect(b.box).toEqual([null]);
+  const run = () => { s.time += 5000; advanceJob(b, s.time); return stowJob(s, b); };
+  addItem(s.inv, 'wood', 100); addItem(s.inv, 'iron_ore', 10);
+  expect(startJob(s, b, by('furnace:iron_bar'), 3)).toBeNull(); expect(run()).toBe(3);
+  expect(b.box).toEqual([{ id: 'iron_bar', n: 3 }]); expect(b.job).toBeUndefined(); expect(stock(s, 'iron_bar')).toBe(3); expect(s.stats.crafted.iron_bar).toBe(3); expect(stores(s)).toHaveLength(0);
+  // 換別的配方不必先取出；格子裡是別種物品，成品留在爐裡
+  expect(startJob(s, b, by('furnace:charcoal'), 25)).toBeNull(); expect(run()).toBe(0); expect(b.job).toMatchObject({ left: 0, out: 25 }); expect(demolish(s, b)).toBe('請先清空熔爐的儲存格');
+  b.box![0] = null; expect(stowJob(s, b)).toBe(20); expect(b.job!.out).toBe(5); expect(validateSave(s)).toBeNull();
+  expect(collectJob(s, b)).toEqual({ id: 'charcoal', n: 25 }); expect(b.box).toEqual([null]); expect(b.job).toBeUndefined(); expect(count(s.inv, 'charcoal')).toBe(25); expect(s.stats.crafted.charcoal).toBe(25);
+  s.builds[0].box = undefined; expect(upgradeSave(s).builds[0].box).toEqual([null]);
 });

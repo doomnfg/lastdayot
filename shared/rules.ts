@@ -1,5 +1,5 @@
 import { ruleOf } from './weekly.ts';
-import { addItem, capacity, giveItem, count, offhand, payCost, wear } from './inventory.ts';
+import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove, roomFor, wear } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
 import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
@@ -12,7 +12,7 @@ import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { bonus, extra } from './skills.ts';
-import { benches, canPay, pay, snapshot, stock } from './stock.ts';
+import { benches, canPay, isNook, pay, snapshot, stock } from './stock.ts';
 import { MODS } from './mods.ts';
 import type { ModId } from './mods.ts';
 import type { Pace } from './weather.ts';
@@ -232,10 +232,21 @@ export function jobProgress(b: Building, now: number): { f: number; next: number
   for (let i = 0; i < j.left; i++) end = finishAt(end, len, pace);
   return { f: Math.max(0, Math.min(1, workDone(j.start, now, pace) / len)), next: finishAt(j.start, len, pace) - now, all: end - now };
 }
+/** 熔爐做好的成品自動移到自己的儲存格，格子放不下的留在爐裡；回傳移動的數量 */
+export function stowJob(s: SaveData, b: Building): number {
+  const j = b.job;
+  if (b.t !== 'furnace' || !b.box || !j?.out) return 0;
+  const r = recipeById.get(j.r)!, k = Math.min(j.out, Math.floor(roomFor(b.box, r.out) / r.n)), n = k * r.n;
+  if (!k) return 0;
+  addItem(b.box, r.out, n); j.out -= k;
+  s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
+  if (!j.left && !j.out) delete b.job;
+  return n;
+}
 export function startJob(s: SaveData, b: Building, r: Recipe, n = 1): string | null {
   if (r.at !== b.t) return '設施不符';
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
-  advanceJob(b, s.time);
+  advanceJob(b, s.time); stowJob(s, b);
   if (b.job && b.job.r !== r.id) return '請先完成並取出目前的工作';
   if (jobSize(b) + n > jobMax(b.t)) return `最多排隊 ${jobMax(b.t)} 份，請先取出成品`;
   if (!pay(s, r.cost, n)) return '材料不足';
@@ -255,7 +266,9 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
     b.full -= n;
     return n ? { id: 'water', n } : '背包已滿';
   }
-  if (!j?.out) return '還沒有成品';
+  // 熔爐的成品可能已移到儲存格，一起取出
+  const at = j && b.t === 'furnace' ? b.box?.findIndex((x) => x?.id === recipeById.get(j.r)!.out) ?? -1 : -1;
+  if (!j || (!j.out && at < 0)) return '還沒有成品';
   const r = recipeById.get(j.r)!;
   let n = 0;
   while (j.out) {
@@ -263,8 +276,9 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
     if (giveItem(s, r.out, r.n)) { s.inv = backup; break; }
     j.out--; n += r.n;
   }
+  if (n) s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
+  if (at >= 0) { const had = count(b.box!, r.out); quickMove(b.box!, at, s.inv, bagMul(s)); n += had - count(b.box!, r.out); }
   if (!n) return '背包已滿';
-  s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
   if (!j.left && !j.out) delete b.job;
   return { id: r.out, n };
 }
@@ -323,7 +337,7 @@ export function upgradeStorage(s: SaveData, b: Building): string | null {
 }
 /** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
 export function demolish(s: SaveData, b: Building): string | null {
-  if (b.box?.some(Boolean)) return b.t === 'workbench' ? '請先清空工作台的儲存格' : '請先清空儲物箱';
+  if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : '請先清空儲物箱';
   if (b.t !== 'rain' && b.job) return '請先取出成品';
   if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';
   if (b.t === 'floor') {

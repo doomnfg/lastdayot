@@ -129,7 +129,7 @@ export const BUILDS: Record<BuildType, BuildDef> = {
     { slots: 30, mul: 2, cost: { plank: 8, nails: 8 }, lv: 3 },
     { slots: 40, mul: 3, cost: { iron_bar: 6, parts: 2 }, lv: 6 },
   ], cost: { wood: 12 }, lv: 1, hp: 150, solid: true, desc: '20 格儲存空間，可升級。' },
-  furnace: { name: '熔爐', icon: '🏭', kind: 'furniture', group: '設施', cost: { stone: 20, wood: 6 }, lv: 2, hp: 200, solid: true, desc: '冶煉鐵錠與木炭。' },
+  furnace: { name: '熔爐', icon: '🏭', kind: 'furniture', group: '設施', slots: 1, cost: { stone: 20, wood: 6 }, lv: 2, hp: 200, solid: true, desc: '冶煉鐵錠與木炭。有 1 格儲存空間，成品會自動放進去。' },
   spikes: { name: '尖刺陷阱', icon: '🔺', kind: 'furniture', group: '結構', cost: { wood: 8, rope: 1 }, lv: 2, hp: 60, solid: false, desc: '踩上去的喪屍會受傷。' },
   garden: { name: '菜圃', icon: '🌱', kind: 'furniture', group: '設施', cost: { wood: 8, fiber: 6 }, lv: 2, hp: 80, solid: false, desc: '播下種子，種出胡蘿蔔。' },
   robot: { name: '農作機器人', icon: '🤖', kind: 'furniture', group: '設施', slots: 5, fullRefund: true, cost: { farm_robot: 1 }, lv: 5, hp: 160, solid: true, desc: '自動替 3 格內的菜圃播種與收成，作物放進儲物箱。先在工作台製作。' },

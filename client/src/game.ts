@@ -1723,7 +1723,7 @@ export class Game {
     if (this.panel && !this.panel.pet && Math.hypot(this.panel.x - p.x, this.panel.z - p.z) > 4) this.ui.closePanel();
     if (p.zone === 'home') {
       this.nightLife(dt);
-      for (const b of this.s.builds) if (b.job) { const was = b.job.out + (b.full ?? 0) * 100; R.advanceJob(b, this.s.time); if (b.job.out + (b.full ?? 0) * 100 !== was) { if (b.t === 'garden') this.drawBuild(b); if (this.panel?.build === b) this.ui.dirty(); } }
+      for (const b of this.s.builds) if (b.job) { const was = b.job.out + (b.full ?? 0) * 100; R.advanceJob(b, this.s.time); const moved = R.stowJob(this.s, b); if (moved) this.goals(); if (moved || b.job.out + (b.full ?? 0) * 100 !== was) { if (b.t === 'garden') this.drawBuild(b); if (this.panel?.build === b) this.ui.dirty(); } }
     }
     if (p.zone === 'home') {
       if ((this.robotT -= dt) <= 0) { this.robotT = 0.5; for (const g of runRobots(this.s)) { this.drawBuild(g); this.ui.dirty(); } }

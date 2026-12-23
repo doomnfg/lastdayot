@@ -1,6 +1,6 @@
 import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
 import type { Slot } from './inventory.ts';
-import { stores } from './stock.ts';
+import { isNook, stores } from './stock.ts';
 import { EQUIP_ORDER, item, RIGHT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
@@ -165,7 +165,7 @@ export function upgradeSave(d: SaveData): SaveData {
   d.talent ??= newTalent();
   upgradeAfter(d);
   for (const b of d.builds) {
-    if (b.t === 'workbench') b.box ??= Array(BUILDS.workbench.slots!).fill(null); // v0.39.0 以前的工作台沒有儲存格
+    if (isNook(b.t)) b.box ??= Array(BUILDS[b.t].slots!).fill(null); // 舊版的工作台與熔爐沒有儲存格
     const cap = BUILDS.robot.slots!;
     if (b.t !== 'robot' || !b.box || b.box.length <= cap) continue;
     // 種子優先留在機器人身上，其餘放進儲物箱，再放不下就放在旁邊地上，不會遺失
