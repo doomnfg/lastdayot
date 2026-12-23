@@ -14,6 +14,8 @@ import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
 import { isJob } from './job.ts';
 import type { JobId } from './job.ts';
+import { validEvent } from './happen.ts';
+import type { Happening } from './happen.ts';
 import { BRANCHES, isBranch } from './branch.ts';
 import type { BranchId } from './branch.ts';
 import { isDifficulty } from './difficulty.ts';
@@ -77,6 +79,8 @@ export interface SaveData {
   diff?: Difficulty;
   /** 職業；尚未選擇時沒有 */
   job?: JobId;
+  /** 隨機事件 */
+  event?: Happening;
   /** 職業進階的分支 */
   branch?: BranchId;
   /** 角色天賦 */
@@ -224,6 +228,7 @@ export function validateSave(d: unknown): string | null {
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';

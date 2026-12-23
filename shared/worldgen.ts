@@ -37,7 +37,7 @@ export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -283,6 +283,16 @@ export function rollLoot(t: BoxType, seed: number, always = true): Slot[] {
 }
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
+/** 找一塊空地：離入口、資源、箱子與牆都有距離；同一種子結果相同 */
+export function openSpot(z: ZoneId, w: World, seed: number, clear: number): { x: number; z: number } | null {
+  const R = rng(seed >>> 0), h = ZONES[z].half - 7, start = arrival(z);
+  for (let k = 0; k < 600; k++) {
+    const x = (R() * 2 - 1) * h, y = (R() * 2 - 1) * h, far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - y) > d;
+    if (far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.lair || far(w.lair, 9))
+      && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + clear || Math.abs(q.z - y) > q.d / 2 + clear)) return { x, z: y };
+  }
+  return null;
+}
 /** 進入區域時取得狀態；時間到就重生資源與物資 */
 export function enterZone(s: SaveData, z: ZoneId, seed = Math.floor(Math.random() * 2 ** 31)): ZoneState {
   const cur = s.zones[z];

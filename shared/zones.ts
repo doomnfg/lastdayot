@@ -2,11 +2,13 @@ import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | SiteId;
-export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'deer' | 'boar';
+export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'deer' | 'boar';
+/** 人類：拿武器的掠奪者 */
+export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence';
+export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -142,6 +144,9 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   clown: { name: '小丑', hp: 1050, dmg: 26, speed: 3.1, sight: 14, range: 1.9, cd: 1.3, scale: 1.55, xp: 300, drops: [['blueprint', 2, 3, 1], ['token', 35, 55, 1], ['gunpowder', 6, 10, 1], ['parts', 5, 8, 1], ['adrenaline', 1, 2, 1], ['sneakers', 1, 1, 0.5]], rare: 1, tier: 'boss' },
   inmate: { name: '囚犯喪屍', hp: 78, dmg: 13, speed: 2.8, sight: 10, range: 1.3, cd: 1, scale: 1.05, xp: 22, drops: [['token', 1, 3, 0.45], ['cloth', 1, 2, 0.4], ['scrap', 1, 3, 0.35], ['tape', 1, 1, 0.2]], rare: 0.03 },
   warden: { name: '典獄長', hp: 1450, dmg: 33, speed: 2.6, sight: 13, range: 2.3, cd: 1.7, scale: 1.8, xp: 340, drops: [['blueprint', 3, 4, 1], ['token', 25, 38, 1], ['parts', 6, 9, 1], ['ammo_rifle', 12, 18, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['swat_vest', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
+  raider: { name: '掠奪者', hp: 80, dmg: 13, speed: 3.4, sight: 12, range: 1.7, cd: 0.95, scale: 1, xp: 26, drops: [['token', 2, 6, 0.8], ['canned', 1, 1, 0.3], ['bandage', 1, 2, 0.35], ['cloth', 1, 2, 0.3]], rare: 0.05 },
+  gunner: { name: '掠奪者槍手', hp: 65, dmg: 14, speed: 2.8, sight: 14, range: 10, cd: 1.9, scale: 1, xp: 32, drops: [['token', 2, 6, 0.8], ['ammo_9mm', 6, 14, 0.8], ['gunpowder', 1, 2, 0.3], ['water', 1, 1, 0.3]], rare: 0.08 },
+  raidlord: { name: '掠奪者頭目', hp: 380, dmg: 24, speed: 3, sight: 14, range: 2, cd: 1.3, scale: 1.3, xp: 120, drops: [['token', 12, 20, 1], ['blueprint', 1, 1, 0.6], ['parts', 3, 5, 1], ['ammo_rifle', 4, 8, 0.6], ['medkit', 1, 1, 0.7]], rare: 0.5, tier: 'big' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
@@ -166,6 +171,8 @@ export const LOOT: Record<BoxType, LootTable> = {
   jewel: { name: '珠寶櫃', rolls: [1, 2], always: 'token', table: [['token', 12, 12, 26], ['parts', 5, 2, 3], ['iron_bar', 4, 2, 4], ['whetstone', 1, 1, 1]] },
   rack: { name: '服飾架', rolls: [1, 3], table: [['cloth', 12, 3, 7], ['leather', 7, 1, 4], ['sneakers', 3, 1, 1], ['fur_cap', 2, 1, 1], ['fur_coat', 2, 1, 1], ['boots', 2, 1, 1], ['combat_gloves', 1, 1, 1]] },
   evidence: { name: '證物箱', rolls: [2, 4], table: [['token', 8, 5, 14], ['ammo_9mm', 9, 10, 22], ['shell', 6, 4, 9], ['gunpowder', 6, 2, 5], ['parts', 7, 2, 4], ['adrenaline', 3, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['riot_shield', 3, 1, 1], ['swat_vest', 1, 1, 1]] },
+  airdrop: { name: '空投補給', rolls: [5, 7], table: [['ammo_9mm', 10, 15, 30], ['ammo_rifle', 7, 8, 15], ['shell', 7, 8, 15], ['medkit', 9, 1, 2], ['adrenaline', 5, 1, 2], ['parts', 9, 3, 6], ['canned', 6, 2, 4], ['blueprint', 5, 1, 2], ['smg', 2, 1, 1], ['rifle', 2, 1, 1], ['shotgun', 2, 1, 1], ['scope', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
+  warchest: { name: '掠奪者物資箱', rolls: [4, 6], always: 'token', table: [['token', 12, 10, 22], ['ammo_9mm', 9, 12, 24], ['shell', 6, 6, 12], ['iron_bar', 7, 4, 8], ['parts', 7, 2, 5], ['medkit', 6, 1, 1], ['gunpowder', 6, 3, 6], ['blueprint', 4, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['machete', 3, 1, 1], ['whetstone', 2, 1, 1], ['silencer', 2, 1, 1]] },
   military: { name: '軍用箱', rolls: [3, 5], table: [['token', 6, 4, 9], ['ammo_9mm', 12, 8, 18], ['shell', 6, 4, 8], ['parts', 9, 2, 4], ['medkit', 6, 1, 1], ['gunpowder', 7, 2, 4], ['ammo_rifle', 4, 3, 7], ['pistol', 3, 1, 1], ['smg', 1, 1, 1], ['shotgun', 1, 1, 1], ['rifle', 1, 1, 1], ['machete', 2, 1, 1], ['helmet', 2, 1, 1], ['iron_bar', 7, 2, 5]] },
 };
 
@@ -185,5 +192,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   jewel: [['plank', 1, 3], ['scrap', 2, 3]],
   rack: [['scrap', 1, 3], ['cloth', 1, 3]],
   evidence: [['scrap', 3, 5], ['nails', 2, 5]],
+  airdrop: [['plank', 3, 5], ['cloth', 4, 8], ['rope', 2, 4]],
+  warchest: [['scrap', 3, 5], ['iron_bar', 1, 2]],
   skillchest: [['plank', 2, 4], ['iron_bar', 1, 3]],
 };

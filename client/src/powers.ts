@@ -14,6 +14,7 @@ import { resolve } from './physics.ts';
 type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb';
 interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number }
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+const puffGeo = new THREE.IcosahedronGeometry(0.8, 1);
 const flat = (g: THREE.BufferGeometry, color: string, opacity: number) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 /** 體型大的敵人暈眩時間減半 */
 const stunOf = (e: Enemy, sec: number) => (isBig(e.t) ? sec / 2 : sec);
@@ -29,6 +30,7 @@ export class Powers {
   hidden = 0;
   rescue = 0;
   private spin = 0;
+  private haze = 0;
   private g: Game;
   private rush: { x: number; z: number; left: number; hit: Set<Enemy> } | null = null;
   private put: Placed[] = [];
@@ -43,6 +45,7 @@ export class Powers {
   clear() {
     for (const p of this.put) p.o.removeFromParent();
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
+    this.smoke(null);
     for (const b of this.bolts) this.unbolt(b);
     this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = 0; this.reveal(true);
   }
@@ -121,6 +124,15 @@ export class Powers {
     o.position.x = x; o.position.z = z; this.g.view.world.add(o); this.put.push({ k, x, z, t, cd: 0, o });
   }
   private remove(p: Placed) { p.o.removeFromParent(); this.put.splice(this.put.indexOf(p), 1); }
+  private puffs: THREE.Group | null = null;
+  /** 事件地點上升的煙霧；傳 null 收掉 */
+  smoke(at: { x: number; z: number } | null, color = '#ff4a3a') {
+    if (this.puffs) { this.puffs.removeFromParent(); this.puffs.children.forEach((c) => ((c as THREE.Mesh).material as THREE.Material).dispose()); this.puffs = null; }
+    if (!at) return;
+    this.puffs = new THREE.Group(); this.puffs.position.set(at.x + 1.6, 0, at.z - 1.2);
+    for (let i = 0; i < 9; i++) this.puffs.add(new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })));
+    this.g.view.world.add(this.puffs);
+  }
   private unbolt(b: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> }) { b.o.removeFromParent(); b.o.geometry.dispose(); b.o.material.dispose(); }
   /** 兩點間一閃而過的電弧 */
   bolt(x1: number, z1: number, x2: number, z2: number) {
@@ -165,6 +177,8 @@ export class Powers {
         else g.shoot(s.x + Math.sin(a) * 0.7, s.z + Math.cos(a) * 0.7, a, 42, def.range / 40, dmg, true, 'bullet', false, []);
       }
     }
+    this.haze = (this.haze + dt * 0.16) % 1;
+    this.puffs?.children.forEach((c, i) => { const k = (this.haze + i / 9) % 1; c.position.set(Math.sin(i * 2 + k * 3) * k * 0.9, 0.2 + k * 6, Math.cos(i * 3) * k * 0.6); c.scale.setScalar(0.3 + k * 1.1); ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); });
     for (const b of [...this.bolts]) { b.t -= dt; b.o.material.opacity = Math.max(0, b.t * 4); if (b.t <= 0) { this.unbolt(b); this.bolts.splice(this.bolts.indexOf(b), 1); } }
     for (const w of [...this.waves]) {
       w.t += dt * 2.6; w.o.scale.setScalar(Math.max(0.01, w.r * Math.min(1, w.t))); w.o.material.opacity = Math.max(0, 0.9 * (1.3 - w.t));

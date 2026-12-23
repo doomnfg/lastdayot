@@ -54,6 +54,9 @@ npm run typecheck
 - **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
 - **天氣與季節**：規則、機率與體溫在 `shared/weather.ts`，完全由遊戲時間推算，不寫入存檔；體溫存在 `player.warm`。集雨器與菜圃的速度由 `finishAt` 依天氣、季節計算。
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
+- **隨機事件**：機率、地點、陣容與獎勵在 `shared/happen.ts`。
+- **地鐵站、購物中心、監獄**：佈局與配色在 `shared/sites.ts`。
+- **傳說武器**：效果數值在 `shared/legend.ts`，武器本體在 `shared/items.ts`。
 - **職業進階**：分支、被動與費用在 `shared/branch.ts`，技能數值在 `shared/job.ts`。
 - **難度**：倍率與等級成長在 `shared/difficulty.ts`，存在 `diff` 欄位。
 - **迷宮祝福**：種類與數值在 `shared/boon.ts`，存在 `maze.run`，離開迷宮時清除。
