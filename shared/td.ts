@@ -1,5 +1,5 @@
 // 特殊地圖「防衛戰」：純規則模擬，不依賴畫面，方便測試平衡
-import { addItem, newStack } from './inventory.ts';
+import { giveItem, newStack } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import { dayOf } from './rules.ts';
@@ -192,6 +192,6 @@ export function claimTd(s: SaveData, diff: Diff, grade: Grade): { reward: TdRewa
   if (tdClaimed(s, diff)) return '今天已領過這個難度的獎勵';
   const reward = TD_REWARDS[diff][grade], left: Slot[] = [];
   s.td.day[diff] = dayOf(s.time);
-  for (const [id, n] of reward.items) { const k = addItem(s.inv, id, n); if (k) left.push(newStack(id, k)); }
+  for (const [id, n] of reward.items) { const k = giveItem(s, id, n); if (k) left.push(newStack(id, k)); }
   return { reward, left };
 }

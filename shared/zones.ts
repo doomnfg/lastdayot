@@ -115,7 +115,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   stalker: { name: '潛伏者', hp: 60, dmg: 13, speed: 3.1, sight: 11, range: 1.3, cd: 1.1, scale: 1, xp: 26, drops: [['token', 2, 4, 0.6], ['leather', 1, 2, 0.4], ['bandage', 1, 2, 0.3], ['parts', 1, 1, 0.25]], rare: 0.1 },
   breaker: { name: '破牆者', hp: 170, dmg: 16, speed: 1.9, sight: 11, range: 1.6, cd: 1.7, scale: 1.35, xp: 45, drops: [['token', 3, 6, 1], ['scrap', 3, 6, 0.8], ['iron_bar', 1, 3, 0.5], ['parts', 1, 2, 0.5]], smash: 3, rare: 0.15 },
   soldier: { name: '感染士兵', hp: 85, dmg: 13, speed: 2.7, sight: 11, range: 1.4, cd: 1.1, scale: 1.05, xp: 24, drops: [['token', 1, 3, 0.45], ['ammo_9mm', 3, 8, 0.35], ['ammo_rifle', 2, 4, 0.15], ['gunpowder', 1, 2, 0.2], ['bandage', 1, 1, 0.2], ['helmet', 1, 1, 0.03]], rare: 0.03 },
-  titan: { name: '零號實驗體', hp: 1700, dmg: 30, speed: 2.5, sight: 13, range: 2.4, cd: 1.8, scale: 2.1, xp: 360, drops: [['token', 25, 40, 1], ['parts', 6, 10, 1], ['ammo_rifle', 12, 20, 1], ['adrenaline', 1, 3, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1 },
+  titan: { name: '零號實驗體', hp: 1700, dmg: 30, speed: 2.5, sight: 13, range: 2.4, cd: 1.8, scale: 2.1, xp: 360, drops: [['token', 25, 40, 1], ['parts', 6, 10, 1], ['ammo_rifle', 12, 20, 1], ['adrenaline', 1, 3, 1], ['skill_book', 1, 1, 1], ['dimension_bag', 1, 1, 0.05]], smash: 3, rare: 1 },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };

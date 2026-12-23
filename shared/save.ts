@@ -1,4 +1,4 @@
-import { addStack, BASE_SLOTS, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
+import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { stores } from './stock.ts';
 import { EQUIP_ORDER, item, RIGHT } from './items.ts';
@@ -151,7 +151,7 @@ export function validateSave(d: unknown): string | null {
     || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
-  if (!slots(d.inv, 60) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';
+  if (!slots(d.inv, 60, bagMul(d as unknown as SaveData)) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';
   if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
   for (const b of d.builds) {
     if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
@@ -169,7 +169,7 @@ export function validateSave(d: unknown): string | null {
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
-  for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200) || (b.d !== undefined && !num(b.d, 1, 9999))) return 'bags 內容錯誤';
+  for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999))) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
   const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40));
   for (const [k, z] of Object.entries(d.zones)) if (!zone(k) || !area(z)) return 'zones 內容錯誤';

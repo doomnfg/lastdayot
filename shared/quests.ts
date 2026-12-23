@@ -1,4 +1,4 @@
-import { addItem } from './inventory.ts';
+import { giveItem } from './inventory.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { dayOf } from './rules.ts';
@@ -88,7 +88,7 @@ export function claimQuest(s: SaveData, k: number): Quest | string {
   if (!q || !questReady(s, q)) return '任務尚未完成';
   const d = questOf(q), undo = snapshot(s);
   if (d.k === 'collect') pay(s, { [d.id]: d.n });
-  if (addItem(s.inv, 'token', d.reward.token) || addItem(s.inv, d.reward.id, d.reward.n)) { undo(); return '背包已滿'; }
+  if (giveItem(s, 'token', d.reward.token) || giveItem(s, d.reward.id, d.reward.n)) { undo(); return '背包已滿'; }
   q.done = true; s.quests.total++;
   return d;
 }

@@ -1,4 +1,4 @@
-import { count, maxStack, moveSlot } from '../../shared/inventory.ts';
+import { bagMul, count, maxStack, moveSlot } from '../../shared/inventory.ts';
 import type { Stack } from '../../shared/inventory.ts';
 import { item, RIGHT } from '../../shared/items.ts';
 import { weaponOf } from '../../shared/mods.ts';
@@ -115,7 +115,7 @@ export class Auto {
 
   // ---------- 採集 ----------
   private fits(n: GNode) {
-    return NODES[n.t].drops.every(([id]) => this.g.s.inv.some((s) => !s || (s.id === id && s.n < maxStack(id))));
+    return NODES[n.t].drops.every(([id]) => this.g.s.inv.some((s) => !s || (s.id === id && s.n < maxStack(id, bagMul(this.g.s)))));
   }
   private pick(): GNode | null {
     const g = this.g, lack = { axe: !g.toolFor('axe'), pick: !g.toolFor('pick') };

@@ -1,4 +1,4 @@
-import { addItem, count, offhand, payCost, wear } from './inventory.ts';
+import { addItem, giveItem, count, offhand, payCost, wear } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
 import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
@@ -71,7 +71,7 @@ export function useItem(s: SaveData, i: number): string | null {
   if (HOT_FOOD[st.id]) p.warm = clamp(warmOf(s) + HOT_FOOD[st.id]);
   s.books += u.points ?? 0;
   if (--st.n <= 0) s.inv[i] = null;
-  if (u.returns) addItem(s.inv, u.returns);
+  if (u.returns) giveItem(s, u.returns);
   return null;
 }
 
@@ -122,7 +122,7 @@ export function installMod(s: SaveData, st: Slot | undefined, mod: ModId): strin
 }
 export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string | null {
   if (!st?.m?.includes(mod)) return '沒有加裝這個配件';
-  if (addItem(s.inv, mod, 1)) return '背包已滿';
+  if (giveItem(s, mod, 1)) return '背包已滿';
   st.m = st.m.filter((x) => x !== mod);
   if (!st.m.length) delete st.m;
   return null;
@@ -134,7 +134,7 @@ export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | nu
   if (!canPay(s, r.cost)) return '材料不足';
   const undo = snapshot(s);
   if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
-  if (addItem(s.inv, r.out, r.n)) { undo(); return '背包已滿'; }
+  if (giveItem(s, r.out, r.n)) { undo(); return '背包已滿'; }
   s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + r.n;
   return null;
 }
@@ -188,7 +188,7 @@ export function loadRain(s: SaveData, b: Building): number | string {
 /** 取回還沒裝水的空瓶 */
 export function unloadRain(s: SaveData, b: Building): number | string {
   advanceJob(b, s.time);
-  const j = b.job!, n = j.left - addItem(s.inv, 'empty_bottle', j.left);
+  const j = b.job!, n = j.left - giveItem(s, 'empty_bottle', j.left);
   j.left -= n;
   return n || (j.left ? '背包已滿' : '沒有空瓶');
 }
@@ -245,7 +245,7 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
     const k = Math.min(j!.out, count(s.inv, 'empty_bottle'));
     if (k) { payCost(s.inv, { empty_bottle: k }); j!.out -= k; b.full = (b.full ?? 0) + k; }
     if (!b.full) return j!.out ? '需要空瓶' : '還沒有收集到水';
-    const n = b.full - addItem(s.inv, 'water', b.full);
+    const n = b.full - giveItem(s, 'water', b.full);
     b.full -= n;
     return n ? { id: 'water', n } : '背包已滿';
   }
@@ -254,7 +254,7 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
   let n = 0;
   while (j.out) {
     const backup = structuredClone(s.inv);
-    if (addItem(s.inv, r.out, r.n)) { s.inv = backup; break; }
+    if (giveItem(s, r.out, r.n)) { s.inv = backup; break; }
     j.out--; n += r.n;
   }
   if (!n) return '背包已滿';
@@ -329,14 +329,14 @@ export function demolish(s: SaveData, b: Building): string | null {
     if (need) return '請先拆除相連的牆或門';
   }
   s.builds.splice(s.builds.indexOf(b), 1);
-  for (const [id, n] of Object.entries(BUILDS[b.t].cost)) addItem(s.inv, id, BUILDS[b.t].fullRefund ? n : Math.floor(n / 2));
-  for (const up of BUILDS[b.t].storage?.slice(0, b.lv ?? 0) ?? []) for (const [id, n] of Object.entries(up.cost)) addItem(s.inv, id, Math.floor(n / 2));
+  for (const [id, n] of Object.entries(BUILDS[b.t].cost)) giveItem(s, id, BUILDS[b.t].fullRefund ? n : Math.floor(n / 2));
+  for (const up of BUILDS[b.t].storage?.slice(0, b.lv ?? 0) ?? []) for (const [id, n] of Object.entries(up.cost)) giveItem(s, id, Math.floor(n / 2));
   return null;
 }
 
 /** 死亡：物品留在原地，於避難所重生 */
 export function die(s: SaveData) {
-  const items = [...s.inv, ...s.equip].filter((x) => x !== null);
+  const items = [...s.equip, ...s.inv].filter((x) => x !== null);
   const p = s.player;
   if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : {}) });
   s.equip = EQUIP_ORDER.map(() => null);

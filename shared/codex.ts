@@ -1,4 +1,4 @@
-import { addItem } from './inventory.ts';
+import { giveItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { isItem, ITEMS } from './items.ts';
 import type { ItemId } from './items.ts';
@@ -93,7 +93,7 @@ export function claimAch(s: SaveData, id: string): Ach | string {
   const a = ACHS.find((x) => x.id === id);
   if (!a || !achReady(s).includes(a)) return '尚未達成';
   const keep = structuredClone(s.inv);
-  if (addItem(s.inv, 'token', a.token) || (a.item && addItem(s.inv, ...a.item))) { s.inv.splice(0, s.inv.length, ...keep); return '背包已滿'; }
+  if (giveItem(s, 'token', a.token) || (a.item && giveItem(s, ...a.item))) { s.inv.splice(0, s.inv.length, ...keep); return '背包已滿'; }
   s.codex.got.push(id);
   return a;
 }

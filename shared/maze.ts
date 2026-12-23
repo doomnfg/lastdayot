@@ -1,4 +1,4 @@
-import { addItem } from './inventory.ts';
+import { giveItem } from './inventory.ts';
 import type { Run } from './boon.ts';
 import type { ItemId } from './items.ts';
 import { DAY } from './rules.ts';
@@ -42,7 +42,7 @@ export function gotoFloor(s: SaveData, d: number): MazePrize | null {
 }
 /** 發獎；放不下的回傳給畫面丟在地上 */
 export const givePrize = (s: SaveData, p: MazePrize): [ItemId, number][] =>
-  ([['token', p.token], ...p.items] as [ItemId, number][]).map(([id, n]) => [id, addItem(s.inv, id, n)] as [ItemId, number]).filter((x) => x[1] > 0);
+  ([['token', p.token], ...p.items] as [ItemId, number][]).map(([id, n]) => [id, giveItem(s, id, n)] as [ItemId, number]).filter((x) => x[1] > 0);
 
 /** 愈深愈強：生命每層 +7%，傷害每層 +4%，經驗跟著生命增加 */
 export const mazePower = (d: number) => ({ hp: 1 + 0.07 * (d - 1), dmg: 1 + 0.04 * (d - 1) });

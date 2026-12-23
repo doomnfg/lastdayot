@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addItem, addStack, count, moveSlot, newStack, offhand, removeItem, slotOf, splitStacks, wear } from '../../shared/inventory.ts';
+import { bagMul, giveItem, addStack, count, moveSlot, newStack, offhand, removeItem, slotOf, splitStacks, wear } from '../../shared/inventory.ts';
 import type { Slot, Stack } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
@@ -509,7 +509,7 @@ export class Game {
 
   // ---------- 物品 ----------
   give(id: string, n: number, x = this.p.x, z = this.p.z) {
-    const left = addItem(this.s.inv, id, n);
+    const left = giveItem(this.s, id, n);
     if (n - left) this.ui.float(`+${n - left} ${item(id).name}`, x, z, 'gain');
     if (left) { this.dropItem({ ...newStack(id), n: left }); this.ui.toast('背包已滿，物品掉在地上', 'bad'); }
     this.ui.dirty();
@@ -518,7 +518,7 @@ export class Game {
   giveRare(n?: number, id = ['machete', 'bow', 'pistol', 'shotgun', 'smg', 'rifle'][irand(Math.random, 0, 5)]) {
     const st = { ...newStack(id), a: rollAffix(id, Math.random, n) };
     sfx.craft(); this.ui.toast(`獲得稀有武器：${gearName(st)}`, 'good');
-    if (addStack(this.s.inv, st)) { this.dropItem(st); this.ui.toast('背包已滿，物品掉在地上', 'bad'); }
+    if (addStack(this.s.inv, st, bagMul(this.s))) { this.dropItem(st); this.ui.toast('背包已滿，物品掉在地上', 'bad'); }
     discover(this.s); this.ui.dirty();
   }
   dropItem(st: Stack) {
@@ -528,7 +528,7 @@ export class Game {
       this.s.bags.push(bag);
       this.drawBag(bag);
     }
-    const left = addStack(bag.items, st);
+    const left = addStack(bag.items, st, Infinity);
     if (left) this.dropItem({ ...st, n: left });
   }
   /** 關閉或搬空袋子後移除 */

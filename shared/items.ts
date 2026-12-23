@@ -24,7 +24,7 @@ export interface ItemDef {
   tool?: { kind: 'axe' | 'pick'; power: number };
   equip?: EquipSlot;
   armor?: number;
-  slots?: number;
+  slots?: number; /** 背包：單格沒有數量上限 */ endless?: boolean;
   use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number };
 }
 
@@ -144,6 +144,7 @@ export const ITEMS = {
   large_bag: { name: '中背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
   huge_bag: { name: '大背包', icon: '🧳', stack: 1, cat: '防具', equip: 'bag', slots: 20, desc: '增加 20 格。' },
   tactical_bag: { name: '戰術背包', icon: '🪖', stack: 1, cat: '防具', equip: 'bag', slots: 30, desc: '軍規背包，增加 30 格。' },
+  dimension_bag: { name: '異次元背包', icon: '🌌', stack: 1, cat: '防具', equip: 'bag', slots: 30, endless: true, desc: '增加 30 格，可堆疊的物品放進來沒有數量上限。' },
 } satisfies Record<string, ItemDef>;
 
 export type ItemId = keyof typeof ITEMS;

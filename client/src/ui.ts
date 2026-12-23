@@ -1,4 +1,4 @@
-import { capacity, count, HOTBAR, moveSlot, offhand, quickMove, slotOf, sortSlots } from '../../shared/inventory.ts';
+import { bagMul, capacity, count, HOTBAR, moveSlot, offhand, quickMove, slotOf, sortSlots } from '../../shared/inventory.ts';
 import type { Ref, Slot } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
@@ -30,6 +30,8 @@ import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
 import { chooseJob, JOB_IDS, JOB_LV, jobCost, JOBS4, POWERS } from '../../shared/job.ts';
 import type { JobId } from '../../shared/job.ts';
+/** 格子上的數量，太大時以萬為單位 */
+const short = (n: number) => (n < 10000 ? `${n}` : n < 1e8 ? `${Math.floor(n / 1000) / 10}萬` : `${Math.floor(n / 1e7) / 10}億`);
 import * as W from '../../shared/weather.ts';
 import { BOONS, boonRank, boonText, takeBoon } from '../../shared/boon.ts';
 import type { BoonId } from '../../shared/boon.ts';
@@ -355,7 +357,7 @@ export class UI implements Hooks {
     this.sel = null; this.stale = true;
     this.g.cleanBags();
   }
-  private mul() { return R.storageMul(this.g.panel?.build); }
+  private mul() { return this.g.panel?.bag ? Infinity : R.storageMul(this.g.panel?.build); }
   private move(a: Ref, b: Ref) { this.after(moveSlot(this.g.s, this.g.panel?.slots ?? null, a, b, undefined, this.mul())); }
   /** 點一下選取或移動，點兩下快速轉移；要與另一件物品交換時稍等，避免把點兩下誤當成交換 */
   private tap(r: Ref) {
@@ -378,7 +380,7 @@ export class UI implements Hooks {
   private quick(r: Ref) {
     const g = this.g, a = this.arr(r.c), st = a?.[r.i];
     if (!a || !st) return;
-    if (g.panel?.slots && r.c !== 'equip') return this.after(quickMove(a, r.i, r.c === 'box' ? g.s.inv : g.panel.slots, r.c === 'box' ? 1 : this.mul()) ? null : '空間不足');
+    if (g.panel?.slots && r.c !== 'equip') return this.after(quickMove(a, r.i, r.c === 'box' ? g.s.inv : g.panel.slots, r.c === 'box' ? bagMul(g.s) : this.mul()) ? null : '空間不足');
     this.primary(r);
   }
   private primary(r: Ref) {
@@ -476,7 +478,7 @@ export class UI implements Hooks {
       sortSlots(box, this.mul()); this.sel = null; sfx.pick(); this.save();
     } else if (act === 'takeall') {
       const box = g.panel?.slots;
-      if (box) { let ok = true; box.forEach((s, i) => { if (s && !quickMove(box, i, g.s.inv)) ok = false; }); return this.after(ok && !box.some(Boolean) ? null : '背包已滿'); }
+      if (box) { let ok = true; box.forEach((s, i) => { if (s && !quickMove(box, i, g.s.inv, bagMul(g.s))) ok = false; }); return this.after(ok && !box.some(Boolean) ? null : '背包已滿'); }
     } else if (act === 'stash') {
       // 只放入箱中已有的種類，方便整理
       const box = g.panel?.slots;
@@ -493,7 +495,7 @@ export class UI implements Hooks {
   // ---------- 繪製 ----------
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
-    return `<div class="slot ${on ? 'sel' : ''} ${s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${s.n}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+    return `<div class="slot ${on ? 'sel' : ''} ${s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -513,6 +515,7 @@ export class UI implements Hooks {
     if (st.m) t.push(`配件：${st.m.map((m) => MODS[m as ModId].short).join('、')}`);
     if (d.weapon?.ammo) t.push(`使用${item(d.weapon.ammo).name}`);
     if (d.twoHanded) t.push('雙手武器');
+    if (d.endless) t.push('單格數量無上限');
     if (d.armor) t.push(`防護 ${armorVal(st)}`);
     if (W.WARM[st.id]) t.push(`保暖 ${W.WARM[st.id]}`);
     if (W.HOT_FOOD[st.id]) t.push(`體溫 +${W.HOT_FOOD[st.id]}`);

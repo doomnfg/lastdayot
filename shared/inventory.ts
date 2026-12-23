@@ -77,22 +77,30 @@ export const slotOf = (id: string) => item(id).equip ?? (item(id).weapon ? 'righ
 /** 生效中的左手裝備；右手拿雙手武器時沒有 */
 export const offhand = (equip: Slot[]): Slot => (equip[RIGHT] && item(equip[RIGHT].id).twoHanded ? null : equip[LEFT] ?? null);
 export interface Carry { inv: Slot[]; equip: Slot[] }
+/** 背包的堆疊倍率；異次元背包沒有上限 */
+export const bagMul = (c: Pick<Carry, 'equip'>) => (c.equip[3] && item(c.equip[3].id).endless ? Infinity : 1);
+/** 放進玩家的背包，回傳放不下的數量 */
+export const giveItem = (c: Carry, id: string, n = 1) => addItem(c.inv, id, n, bagMul(c));
 export interface Ref { c: 'inv' | 'equip' | 'box'; i: number }
 export const capacity = (c: Carry) => BASE_SLOTS + (c.equip[3] ? item(c.equip[3].id).slots ?? 0 : 0);
 
-/** 背包容量改變後調整格數；放不下時回傳 false 且不變動 */
+/** 背包改變後調整格數，並把超過單格上限的疊拆開；放不下時回傳 false 且不變動 */
 function resize(c: Carry): boolean {
-  const cap = capacity(c);
-  if (c.inv.length <= cap) {
+  const cap = capacity(c), mul = bagMul(c), over = (s: Slot) => !!s && s.n > maxStack(s.id, mul);
+  if (c.inv.length <= cap && !c.inv.some(over)) {
     while (c.inv.length < cap) c.inv.push(null);
     return true;
   }
-  const keep = c.inv.slice(0, cap);
-  for (const s of c.inv.slice(cap)) {
-    if (!s) continue;
-    const free = keep.indexOf(null);
+  const keep: Slot[] = Array.from({ length: cap }, (_, i) => c.inv[i] ?? null), rest = c.inv.slice(cap);
+  keep.forEach((s, i) => {
+    if (!s || !over(s)) return;
+    const max = maxStack(s.id, mul);
+    keep[i] = { ...s, n: max }; rest.push({ ...s, n: s.n - max });
+  });
+  for (const s of rest) for (let n = s?.n ?? 0; s && n > 0;) {
+    const free = keep.indexOf(null), m = Math.min(n, maxStack(s.id, mul));
     if (free < 0) return false;
-    keep[free] = s;
+    keep[free] = { ...s, n: m }; n -= m;
   }
   c.inv.splice(0, c.inv.length, ...keep);
   return true;
@@ -108,7 +116,7 @@ export function moveSlot(c: Carry, box: Slot[] | null, from: Ref, to: Ref, amoun
   if (!a) return '沒有物品';
   const fits = (s: Slot, r: Ref) => r.c !== 'equip' || !s || slotOf(s.id) === EQUIP_ORDER[r.i];
   if (!fits(a, to)) return '這個部位不能裝備此物品';
-  const cap = (id: string, r: Ref) => maxStack(id, r.c === 'box' ? mul : 1);
+  const cap = (id: string, r: Ref) => maxStack(id, r.c === 'box' ? mul : r.c === 'inv' ? bagMul(c) : 1);
   if (b && b.id === a.id && a.d === undefined && item(a.id).stack > 1) {
     const m = Math.min(amount ?? a.n, a.n, cap(a.id, to) - b.n);
     b.n += m; a.n -= m;
@@ -129,7 +137,17 @@ export function moveSlot(c: Carry, box: Slot[] | null, from: Ref, to: Ref, amoun
     A[from.i] = a; B[to.i] = b;
     return '背包太滿，請先清出空間';
   }
+  if (to.c === 'equip' && to.i === 3 && bagMul(c) > 1) mergeAll(c.inv);
   return null;
+}
+/** 穿上異次元背包時，把同類物品併成一疊 */
+function mergeAll(inv: Slot[]) {
+  const first = new Map<string, Stack>();
+  inv.forEach((s, i) => {
+    if (!s || maxStack(s.id) === 1) return;
+    const f = first.get(s.id);
+    if (f) { f.n += s.n; inv[i] = null; } else first.set(s.id, s);
+  });
 }
 
 /** 整疊快速轉移 */

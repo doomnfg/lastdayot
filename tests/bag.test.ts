@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { addItem, capacity, count, moveSlot, newStack } from '../shared/inventory.ts';
+import { addItem, capacity, count, giveItem, moveSlot, newStack, quickMove, sortSlots } from '../shared/inventory.ts';
 import { EQUIP_ORDER, item, ITEMS } from '../shared/items.ts';
+import { die } from '../shared/rules.ts';
 import { newSave, validateSave } from '../shared/save.ts';
 
 const BAG = EQUIP_ORDER.indexOf('bag');
@@ -30,4 +31,19 @@ test('可堆疊的物品一格至少 20 個，有耐久或可裝備的一格一�
 test('彈藥一格 99 發，代幣一格 999 枚', () => {
   for (const id of Object.keys(ITEMS)) if (item(id).cat === '彈藥') expect(item(id).stack, id).toBe(99);
   const s = newSave(); s.inv.fill(null); addItem(s.inv, 'token', 1000); addItem(s.inv, 'ammo_9mm', 100); expect(s.inv.filter(Boolean).map((x) => x!.n)).toEqual([999, 1, 99, 1]); expect(validateSave(s)).toBeNull();
+});
+test('異次元背包：無限疊加、存檔、脫下拆疊與倒下取回', () => {
+  const s = newSave(); s.inv.fill(null); s.equip[BAG] = newStack('dimension_bag'); s.inv = Array(45).fill(null);
+  expect(giveItem(s, 'wood', 123456)).toBe(0); expect(s.inv.filter(Boolean)).toHaveLength(1); expect(validateSave(s)).toBeNull();
+  expect(giveItem(s, 'hatchet', 2)).toBe(0); expect(s.inv.filter(Boolean)).toHaveLength(3); // 不能堆疊的仍一格一件
+  const off = () => moveSlot(s, null, { c: 'equip', i: BAG }, { c: 'inv', i: 5 });
+  expect(off()).toMatch('背包太滿'); expect(count(s.inv, 'wood')).toBe(123456); expect(s.equip[BAG]?.id).toBe('dimension_bag');
+  // 放進一般箱子只搬得下的部分
+  const box = Array(2).fill(null); expect(quickMove(s.inv, 0, box)).toBe(true); expect(count(box, 'wood')).toBe(40); expect(count(s.inv, 'wood')).toBe(123416);
+  s.inv[0]!.n = 65; expect(off()).toBeNull(); expect(s.inv).toHaveLength(15); expect(count(s.inv, 'wood')).toBe(65); expect(validateSave(s)).toBeNull();
+  // 沒有背包時不能存超量
+  s.inv[0]!.n = 21; expect(validateSave(s)).toBe('inv 錯誤'); s.inv[0]!.n = 20;
+  const i = s.inv.findIndex((x) => x?.id === 'dimension_bag'); expect(moveSlot(s, null, { c: 'inv', i }, { c: 'equip', i: BAG })).toBeNull(); expect(s.inv.filter((x) => x?.id === 'wood').map((x) => x!.n)).toEqual([20 + 45]); giveItem(s, 'stone', 5000); die(s);
+  const bag = s.bags.at(-1)!; expect(count(bag.items, 'stone')).toBe(5000); expect(bag.items[0]?.id).toBe('dimension_bag'); expect(validateSave(s)).toBeNull();
+  sortSlots(bag.items, Infinity); expect(count(bag.items, 'stone')).toBe(5000);
 });

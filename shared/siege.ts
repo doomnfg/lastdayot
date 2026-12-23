@@ -1,4 +1,4 @@
-import { addItem, newStack } from './inventory.ts';
+import { giveItem, newStack } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { count1 } from './codex.ts';
 import { irand, rng } from './worldgen.ts';
@@ -77,7 +77,7 @@ export function claimSiege(s: SaveData, diff: number, g: Win): SiegeReward {
   const items: [ItemId, number][] = [['token', n(d.token)], ...d.items.map(([id, v]): [ItemId, number] => [id, n(v)]), ...(first ? [d.first] : [])], left: Slot[] = [];
   best[diff] = Math.max(best[diff], RANK.indexOf(g) + 1);
   s.village.best = best;
-  for (const [id, v] of items) { const over = addItem(s.inv, id, v); if (over) left.push(newStack(id, over)); }
+  for (const [id, v] of items) { const over = giveItem(s, id, v); if (over) left.push(newStack(id, over)); }
   return { rep: n(d.rep), xp: n(d.xp), items, left, first, up: gainRep(s, n(d.rep)) };
 }
 
@@ -104,7 +104,7 @@ export function raidNow(s: SaveData): { day: number; left: number; diff: number 
 export function claimRaid(s: SaveData, diff: number, g: Win): SiegeReward {
   const d = RAID[diff], n = (v: number) => Math.max(1, Math.round(v * MUL[g])), left: Slot[] = [];
   const items: [ItemId, number][] = [['token', n(d.token)], ...d.items.map(([id, v]): [ItemId, number] => [id, n(v)])];
-  for (const [id, v] of items) { const over = addItem(s.inv, id, v); if (over) left.push(newStack(id, over)); }
+  for (const [id, v] of items) { const over = giveItem(s, id, v); if (over) left.push(newStack(id, over)); }
   count1(s, 'raid');
   return { rep: n(d.rep), xp: n(d.xp), items, left, first: false, up: gainRep(s, n(d.rep)) };
 }

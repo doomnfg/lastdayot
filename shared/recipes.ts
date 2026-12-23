@@ -53,6 +53,7 @@ export const RECIPES: Recipe[] = [
   r('workbench', 5, 'large_bag', 1, 3, { leather: 6, cloth: 6, rope: 4 }),
   r('workbench', 8, 'huge_bag', 1, 4, { leather: 12, cloth: 10, rope: 8, iron_bar: 4 }),
   r('workbench', 12, 'tactical_bag', 1, 5, { leather: 20, cloth: 16, rope: 10, iron_bar: 8, parts: 6 }),
+  r('workbench', 15, 'dimension_bag', 1, 8, { tactical_bag: 1, token: 200, keycard: 2, parts: 20, iron_bar: 20 }),
   r('workbench', 5, 'medkit', 1, 2.5, { bandage: 3, cloth: 2, tape: 1 }),
   { id: 'workbench:medkit2', at: 'workbench', lv: 3, out: 'medkit', n: 1, time: 2.5, cost: { alcohol: 1, bandage: 2 } },
   r('workbench', 5, 'farm_robot', 1, 5, { parts: 4, iron_bar: 6, scrap: 6, tape: 2 }),

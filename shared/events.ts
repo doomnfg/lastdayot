@@ -1,4 +1,4 @@
-import { addItem, count, payCost } from './inventory.ts';
+import { addItem, giveItem, count, payCost } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
@@ -172,7 +172,7 @@ export function doTrade(s: SaveData, i: number): string | null {
   if (tradeUsed(s, i) >= o.stock) return '已換完';
   const backup = structuredClone(s.inv);
   if (!payCost(s.inv, { [o.give]: o.giveN })) return `${item(o.give).name}不足`;
-  if (addItem(s.inv, o.get, o.getN)) { s.inv = backup; return '背包已滿'; }
+  if (giveItem(s, o.get, o.getN)) { s.inv = backup; return '背包已滿'; }
   if (s.trade.day !== day) Object.assign(s.trade, { day, used: [] });
   while (s.trade.used.length <= i) s.trade.used.push(0);
   s.trade.used[i]++; s.trade.total++;

@@ -1,7 +1,7 @@
 import { CREW_MAX, CREW_NAMES } from './crew.ts';
 import type { Job } from './crew.ts';
 import { hordeSize, HORDE_WAVES } from './events.ts';
-import { addItem } from './inventory.ts';
+import { giveItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { canAffix, rollAffix } from './affix.ts';
 import { canUpgrade, FORGE_MAX } from './forge.ts';
@@ -149,7 +149,7 @@ export function buy(s: SaveData, shop: 'store' | 'clinic', i: number): string | 
   if (usedToday(s, key) >= o.stock) return '今天賣完了';
   const undo = snapshot(s);
   if (!pay(s, { token: priceOf(s, o.price) })) return POOR;
-  if (addItem(s.inv, o.id, o.n)) { undo(); return '背包已滿'; }
+  if (giveItem(s, o.id, o.n)) { undo(); return '背包已滿'; }
   useToday(s, key);
   return null;
 }
@@ -160,7 +160,7 @@ export function sell(s: SaveData, i: number): string | null {
   if (usedToday(s, `sell:${i}`) >= buyLimit(s)) return '今天收夠了';
   const undo = snapshot(s);
   if (!pay(s, { [o[0]]: o[1] })) return `${item(o[0]).name}不足`;
-  if (addItem(s.inv, 'token', o[2])) { undo(); return '背包已滿'; }
+  if (giveItem(s, 'token', o[2])) { undo(); return '背包已滿'; }
   useToday(s, `sell:${i}`);
   return null;
 }
@@ -272,7 +272,7 @@ export function claimStory(s: SaveData): { q: Story; up?: string } | string {
   if (!q || !storyReady(s)) return '任務尚未完成';
   const undo = snapshot(s);
   if (q.bring) pay(s, q.bring);
-  if (addItem(s.inv, 'token', q.token) || (q.item && addItem(s.inv, ...q.item))) { undo(); return '背包已滿'; }
+  if (giveItem(s, 'token', q.token) || (q.item && giveItem(s, ...q.item))) { undo(); return '背包已滿'; }
   Object.assign(s.village, { story: s.village.story + 1, on: false, prog: 0 });
   return { q, up: gainRep(s, q.rep) };
 }
