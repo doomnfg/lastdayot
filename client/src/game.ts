@@ -33,8 +33,8 @@ import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/
 import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
 import { endEvent, eventKill, eventNow, EVENTS, eventScene, rescueReward, tickEvent } from '../../shared/happen.ts';
 import type { Scene } from '../../shared/happen.ts';
-import { advancePlot, clueIn, findClue, plotKill, plotReady } from '../../shared/plot.ts';
-import type { Clue } from '../../shared/plot.ts';
+import { advancePlot, beatBoss, bossIn, clueIn, findClue, plotKill, plotReady } from '../../shared/plot.ts';
+import type { BossSpot, Clue } from '../../shared/plot.ts';
 import { LX } from '../../shared/legend.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
@@ -42,6 +42,7 @@ import { setBonus } from '../../shared/sets.ts';
 import { useToday } from '../../shared/village.ts';
 import * as F from '../../shared/fight.ts';
 import type { Part as Limb, Wounds } from '../../shared/fight.ts';
+import { Moves } from './moves.ts';
 import { sfx } from './audio.ts';
 import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
@@ -65,7 +66,7 @@ export interface Enemy {
   id: string; t: EnemyType; x: number; z: number; hp: number; dir: number; mode: Mode; timer: number; cd: number;
   tx: number; tz: number; stuck: number; side: number; sideT: number; lost: number; /** 生命上限與傷害倍率；迷宮深處會提高 */ max: number; pow: number; actor: Actor; bar: THREE.Group;
   /** 特殊動作：蓄力中的招式、招式冷卻與已尖叫次數；seen 為潛伏者的可見程度 */
-  skill: '' | 'scream' | 'charge' | 'bomb'; skillCd: number; screams: number; seen: number; struck: boolean;
+  skill: '' | 'scream' | 'charge' | 'bomb' | 'move'; moveCd: number; skillCd: number; screams: number; seen: number; struck: boolean;
   /** 詞綴造成的狀態：剩餘秒數；burnD 為每次燃燒傷害 */
   burn: number; burnD: number; slow: number; stun: number;
   /** 手腳的傷勢 */
@@ -74,7 +75,7 @@ export interface Enemy {
 /** 會低頭衝撞的敵人 */
 const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden'];
 /** 首領在血量剩 2/3 與 1/3 時召喚的同伴 */
-const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3] };
+const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2] };
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 瞄準的部位 */ part?: Limb; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; mesh: THREE.Mesh }
 export type Target =
   | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit } | { k: 'clue'; o: Clue };
@@ -155,6 +156,7 @@ export class Game {
   defense = new Defense();
   auto = new Auto(this);
   powers = new Powers(this);
+  moves = new Moves(this);
   /** 進行中的村莊防衛戰 */
   siege: Siege | null = null;
   /** 釣魚中：t 為距離咬鉤的秒數，負值代表正在咬鉤 */
@@ -184,7 +186,7 @@ export class Game {
 
   // ---------- 區域 ----------
   load() {
-    this.auto.stop(); this.powers.clear();
+    this.auto.stop(); this.powers.clear(); this.moves.clear(); this.rollMove = null;
     const z = this.p.zone;
     if (z !== 'maze') endRun(this.s);
     this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
@@ -294,11 +296,23 @@ export class Game {
   clue: Clue | null = null;
   private syncClue() {
     this.drop('clue'); this.drop('cluemark');
+    this.syncBoss();
     const c = this.clue = clueIn(this.s, this.p.zone, this.world);
     if (!c) return;
     this.put('clue', mesh(clueGeo()), c.x, c.z, 0.4);
     const mark = mesh(markGeo()); this.put('cluemark', mark, c.x, c.z); mark.position.y = 1.1;
     for (const e of c.foes) if (!this.zone.killed.includes(e.id) && !this.enemies.some((o) => o.id === e.id)) { const q = resolve(this.cs, e.x, e.z, 0.5); this.spawn(e.t, q.x, q.z, e.id); }
+  }
+  /** 本章的主線首領：取代原本盤據這裡的首領 */
+  boss: { e: Enemy; spot: BossSpot } | null = null;
+  private syncBoss() {
+    const b = bossIn(this.s, this.p.zone, this.world);
+    if (!b) { this.boss = null; return; }
+    if (this.boss && this.enemies.includes(this.boss.e)) return;
+    for (const e of [...this.enemies]) if (isBoss(e.t)) this.removeEnemy(e);
+    this.spawn(b.t, b.x, b.z, 'plotboss'); this.boss = { e: this.enemies.at(-1)!, spot: b };
+    for (const e of b.foes) if (!this.zone.killed.includes(e.id)) { const q = resolve(this.cs, e.x, e.z, 0.5); this.spawn(e.t, q.x, q.z, e.id); }
+    this.ui.toast(`${ENEMIES[b.t].name}就在這裡。小地圖上標出了位置`, 'bad');
   }
   private get clueGuarded() { return this.enemies.some((e) => e.id.startsWith('plot')); }
   private inspect(c: Clue) {
@@ -758,8 +772,8 @@ export class Game {
     bar.rotation.x = -0.9;
     this.view.world.add(actor.root, bar);
     if (t === 'stalker') actor.fade(0.1);
-    if (isHuman(t)) actor.hold(t === 'raider' ? 'machete' : t === 'gunner' ? 'smg' : 'club');
-    this.enemies.push({ skill: '', skillCd: 0, screams: 0, seen: t === 'stalker' || t === 'mannequin' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, hurt: F.newWounds(), id, t, x, z, hp: max, max, pow: pw.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
+    if (isHuman(t)) actor.hold(t === 'raider' || t === 'raven' ? 'machete' : t === 'gunner' ? 'smg' : 'club');
+    this.enemies.push({ skill: '', moveCd: 2, skillCd: 0, screams: 0, seen: t === 'stalker' || t === 'mannequin' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, hurt: F.newWounds(), id, t, x, z, hp: max, max, pow: pw.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
   }
   private aim(range: number): [number, number, Enemy | null] {
     const m = this.view.pick(this.mouse.x, this.mouse.y, 0.9);
@@ -966,7 +980,7 @@ export class Game {
     this.removeEnemy(e);
     if (e.id.startsWith('horde')) this.s.horde.left--;
     else if (e.id.startsWith('event')) eventKill(this.s, e.id);
-    else if (!e.id.startsWith('night') && !e.id.startsWith('siege')) this.zone.killed.push(e.id);
+    else if (!e.id.startsWith('night') && !e.id.startsWith('siege') && e.id !== 'plotboss') this.zone.killed.push(e.id);
     if (byPet && EV.petXp(this.s.pet!, def.xp)) { sfx.level(); this.ui.toast(`${EV.PET_NAME}升到等級 ${this.s.pet!.level}！`, 'good'); }
     if (!isAnimal(e.t) && !isHuman(e.t)) this.s.stats.kills++;
     this.quest({ k: 'kill', t: e.t });
@@ -980,6 +994,10 @@ export class Game {
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     this.xp(Math.round(def.xp * Math.max(1, e.max / def.hp))); this.goals();
+    if (this.boss?.e === e) {
+      const got = this.boss.spot.got; beatBoss(this.s, this.boss.spot); this.boss = null;
+      this.moves.clear(); this.keys.clear(); this.ui.save(); this.ui.openPlot(got);
+    }
   }
   private summon(e: Enemy, was: number, kin: EnemyType, n: number) {
     const max = e.max;
@@ -995,6 +1013,8 @@ export class Game {
     e.actor.dispose(); e.bar.removeFromParent();
     this.enemies.splice(this.enemies.indexOf(e), 1);
   }
+  /** 首領招式命中玩家 */
+  strike(dmg: number, from: Enemy) { this.hurt(dmg, from); }
   /** from：近身攻擊的敵人，用來反彈傷害 */
   private hurt(dmg: number, from?: Enemy) {
     if (this.p.hp <= 0) return;
@@ -1045,7 +1065,7 @@ export class Game {
         if (e.hp <= 0) return this.defeat(e, false, []);
       }
     }
-    e.slow -= dt; e.stun -= dt; e.skillCd -= dt;
+    e.slow -= dt; e.stun -= dt; e.skillCd -= dt; e.moveCd -= dt;
     // 已在戰鬥中的敵人會轉而攻擊更靠近的寵物
     const onPet = !!pet && e.mode !== 'idle' && e.mode !== 'flee' && Math.hypot(pet.x - e.x, pet.z - e.z) < Math.hypot(this.p.x - e.x, this.p.z - e.z) * 0.7;
     const goal = this.siege?.goal(e, onPet ? pet : this.p) ?? null, range = goal ? Math.min(def.range, 1.5) : def.range;
@@ -1054,7 +1074,7 @@ export class Game {
     if (lostYou && (e.mode === 'chase' || e.mode === 'windup')) { e.mode = 'idle'; e.skill = ''; e.timer = 2; e.tx = e.x; e.tz = e.z; }
     e.cd -= dt; e.timer -= dt; e.sideT -= dt;
     let speed = 0, dir = e.dir;
-    if (e.stun > 0) { /* 暈眩中不行動 */ }
+    if (e.stun > 0) { if (e.skill === 'move') { e.skill = ''; e.mode = 'chase'; } /* 暈眩中不行動 */ }
     else if (e.mode === 'idle') {
       // 動物靠聲音警覺，潛行時幾乎要貼近才會發現
       let see = def.sight * (this.sneak ? (isAnimal(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
@@ -1080,6 +1100,7 @@ export class Game {
       if (e.timer <= 0) {
         if (e.skill === 'charge') { e.mode = 'charge'; e.timer = 0.9; e.dir = dir; sfx.roar(); }
         else if (e.skill === 'bomb') this.bombs(e, def.dmg);
+        else if (e.skill === 'move') { e.mode = 'chase'; e.cd = 0.6; }
         else this.scream(e);
         e.skill = '';
       }
@@ -1099,8 +1120,9 @@ export class Game {
       else if (wall && !onPet) dir = this.nav?.dir(e.x, e.z) ?? dir;
       e.lost = dist > def.sight * 1.9 && !e.id.startsWith('horde') && !this.siege ? e.lost + dt : 0;
       if (e.lost > 3) { e.mode = 'idle'; e.timer = 1; e.tx = e.x; e.tz = e.z; }
-      if (!goal && !wall && CHARGERS.includes(e.t) && !e.hurt.noLeg && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
-      else if (e.t === 'clown' && !wall && e.skillCd <= 0 && dist > 2.5 && dist < 12) { e.mode = 'windup'; e.skill = 'bomb'; e.timer = 0.6; this.ui.float('嘻嘻嘻！', e.x, e.z, 'crit'); sfx.groan(); }
+      if (!goal && !wall && !onPet && this.moves.start(e, dist)) dir = e.dir;
+      else if (!goal && !wall && CHARGERS.includes(e.t) && !e.hurt.noLeg && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
+      else if (e.t === 'clown' && !e.hurt.noArm && !wall && e.skillCd <= 0 && dist > 2.5 && dist < 12) { e.mode = 'windup'; e.skill = 'bomb'; e.timer = 0.6; this.ui.float('嘻嘻嘻！', e.x, e.z, 'crit'); sfx.groan(); }
       else if (e.t === 'screamer' && e.skillCd <= 0 && e.screams < 2 && dist < 12 && (goal || !wall)) { e.mode = 'windup'; e.skill = 'scream'; e.timer = 1.5; this.ui.float('吸氣…', e.x, e.z, 'crit'); }
       else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = isBoss(e.t) ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
       else speed = def.speed * (e.t === 'inmate' ? 1 + 0.12 * Math.min(3, this.enemies.filter((o) => o !== e && o.t === 'inmate' && o.mode !== 'idle' && Math.hypot(o.x - e.x, o.z - e.z) < 7).length) : 1);
@@ -1608,6 +1630,8 @@ export class Game {
     this.powers.update(dt);
     if (this.nav && (this.navT -= dt) <= 0) { this.navT = 0.3; this.nav.update(p.x, p.z); }
     for (const en of [...this.enemies]) { this.updateEnemy(en, dt); if (this.paused) return; }
+    this.moves.update(dt);
+    if (this.paused) return;
     this.updateShots(dt);
     if (this.paused) return;
     this.pet?.update(dt);

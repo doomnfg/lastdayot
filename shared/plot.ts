@@ -5,7 +5,7 @@ import type { SaveData } from './save.ts';
 import { canPay, pay, stock } from './stock.ts';
 import { hash, openSpot, rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
-import { ENEMIES, ZONES } from './zones.ts';
+import { ENEMIES, isBoss, ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 /** 主線劇情：建檔時三選一，途中的抉擇與進度決定結局 */
@@ -14,7 +14,9 @@ export type Goal =
   | { k: 'kill'; t: EnemyType; n: number }
   | { k: 'bring'; cost: Cost }
   /** 到指定地點調查線索；foes 為看守的敵人 */
-  | { k: 'find'; z: ZoneId; name: string; got: string; foes?: EnemyType[] };
+  | { k: 'find'; z: ZoneId; name: string; got: string; foes?: EnemyType[] }
+  /** 主線首領；got 為擊敗後的劇情 */
+  | { k: 'boss'; z: ZoneId; t: EnemyType; got: string; foes?: EnemyType[] };
 export interface Option { id: string; label: string; text: string; /** 條件不足時不能選 */ need?: { text: string; ok: (s: SaveData, picks: Record<string, string>) => boolean } }
 export interface Chapter { name: string; intro: string; goals: Goal[]; outro: string; pick?: { key: string; ask: string; options: Option[] } }
 export interface Ending { id: string; name: string; icon: string; text: string; hint: string }
@@ -35,7 +37,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
         outro: '回程時，無線電突然有了聲音：「這裡是方舟計畫。交出菌株，我們保證你的安全。」同時你也想起，河谷村的診所一直缺一位願意教他們的人。',
         pick: { key: 'share', ask: '菌株的研究要交給誰？', options: [{ id: 'open', label: '公開給河谷村', text: '把筆記抄給診所，任何人都能接著做。' }, { id: 'ark', label: '交給方舟計畫', text: '他們有設備，也有武器，但只對名單上的人負責。' }] } },
       { name: '實驗日誌', intro: '不論交給誰，都還缺一塊拼圖：軍方當年在基地地下做了什麼。日誌應該在 B1。', goals: [{ k: 'find', z: 'base_b1', name: '零號實驗日誌', got: '「零號與七號注射了同一批血清。七號痊癒，零號……我們把門封起來了。」', foes: ['soldier', 'soldier', 'soldier'] }], outro: '原來你和 B2 那個東西，曾經躺在相鄰的病床上。' },
-      { name: '零號', intro: '零號實驗體體內有完整的病毒序列。你得下去 B2，結束牠的痛苦。', goals: [{ k: 'kill', t: 'titan', n: 1 }], outro: '牠倒下時，眼睛有一瞬間像是認得你。屍體還有餘溫，組織正在快速壞死。',
+      { name: '零號', intro: '零號實驗體體內有完整的病毒序列。你得下去 B2，結束牠的痛苦。', goals: [{ k: 'boss', z: 'base_b2', t: 'zero', got: '牠跪倒在碎裂的培養槽前，嘴唇動了動，像在念一個編號：「七……」' }], outro: '牠倒下時，眼睛有一瞬間像是認得你。屍體還有餘溫，組織正在快速壞死。',
         pick: { key: 'tissue', ask: '要怎麼處理零號？', options: [{ id: 'keep', label: '採下活體組織', text: '也許能取代你的血，但樣本本身很危險。' }, { id: 'burn', label: '放火燒掉', text: '讓牠安息，也不留下任何後患。' }] } },
       { name: '最後一劑', intro: '材料、設備、紀錄都齊了。剩下的是漫長的合成，還有你一直不敢想的那個問題。', goals: [{ k: 'bring', cost: { medkit: 5, adrenaline: 2, parts: 10 } }, { k: 'kill', t: 'walker', n: 15 }], outro: '離心機停下來了。桌上有三支空針管，窗外是第一道晨光。',
         pick: { key: 'final', ask: '你決定……', options: [
@@ -61,7 +63,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { name: '備用電源', intro: '夜間降落需要導引燈。購物中心屋頂的太陽能控制器，是附近唯一還能用的。', goals: [{ k: 'find', z: 'mall', name: '太陽能控制器', got: '控制器的指示燈還亮著綠色，好像這幾年什麼事都沒發生過。', foes: ['mannequin', 'mannequin', 'runner'] }, { k: 'kill', t: 'clown', n: 1 }], outro: '導引燈試亮的那一刻，整片採石場像白天一樣。' },
       { name: '跑道', intro: '採石場的平地夠長。把坑洞填平，把燈架起來，然後決定飛機要載什麼。', goals: [{ k: 'bring', cost: { iron_bar: 15, plank: 15, gunpowder: 5 } }, { k: 'find', z: 'quarry', name: '降落地點', got: '你插下最後一支信號旗。風向西南，跑道淨空。', foes: ['breaker', 'runner', 'runner'] }],
         outro: '韓子維：「載重只夠選一邊。要人，還是要物資？」', pick: { key: 'load', ask: '空出來的載重要留給誰？', options: [{ id: 'people', label: '留給河谷村的老人和孩子', text: '物資可以再找，人不行。' }, { id: 'goods', label: '裝滿藥品與彈藥', text: '到了新的地方，沒有物資一樣活不下去。' }] } },
-      { name: '最後一趟', intro: '引擎聲近了。守住跑道，直到機輪著地。', goals: [{ k: 'kill', t: 'soldier', n: 6 }, { k: 'kill', t: 'brute', n: 1 }], outro: '艙門打開，強風捲起沙塵。韓子維向你伸出手：「還有一個位子。」',
+      { name: '最後一趟', intro: '引擎聲近了，被吸引來的不只是感染士兵。跑道上有個東西，正用韓子維的聲音喊你的名字。守住採石場，直到機輪著地。', goals: [{ k: 'kill', t: 'soldier', n: 6 }, { k: 'boss', z: 'quarry', t: 'siren', got: '那東西倒下後，喉嚨裡還斷斷續續播著求救訊號，都是它聽過的人。最後一句是：「……還有人嗎？」', foes: ['runner', 'runner', 'walker'] }], outro: '艙門打開，強風捲起沙塵。韓子維向你伸出手：「還有一個位子。」',
         pick: { key: 'final', ask: '你要上飛機嗎？', options: [{ id: 'go', label: '上飛機', text: '離開這裡，重新開始。' }, { id: 'stay', label: '留下來', text: '總得有人把燈點著。', need: { text: '避難所至少有 2 張床', ok: (s) => beds(s) >= 2 } }] } },
     ],
     endings: [
@@ -82,7 +84,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { name: '渡鴉的過去', intro: '帳冊提到首領「渡鴉」曾關在州立監獄。了解一個人，才找得到他的弱點。', goals: [{ k: 'find', z: 'prison', name: '渡鴉的檔案', got: '檔案照片上的人很年輕，罪名是偷竊藥品。備註寫著：「為了弟弟。」', foes: ['inmate', 'inmate', 'inmate', 'raider'] }, { k: 'kill', t: 'warden', n: 1 }], outro: '你把照片翻過去，不想再看第二次。' },
       { name: '軍火', intro: '渡鴉正在搬空軍事基地的彈藥。截下這批軍火，他就不得不親自出面。', goals: [{ k: 'find', z: 'base', name: '待運的軍火', got: '箱子上貼著封條，簽收人的字跡你認得。是阿辰。', foes: ['raider', 'raider', 'gunner', 'raidlord'] }, { k: 'bring', cost: { ammo_9mm: 40, medkit: 2 } }],
         outro: '村長聽說了這件事，派人來問你需不需要幫手。', pick: { key: 'ally', ask: '最後一戰要怎麼打？', options: [{ id: 'village', label: '與河谷村聯手', text: '他們也受夠了掠奪者。', need: { text: '河谷村聲望達到 50', ok: (s) => s.village.rep >= 50 } }, { id: 'alone', label: '自己解決', text: '這是你的家務事。' }] } },
-      { name: '渡鴉的巢', intro: '購物中心的廣播亮了整夜，放的是你和阿辰小時候聽的歌。他在等你。', goals: [{ k: 'find', z: 'mall', name: '渡鴉的王座', got: '渡鴉摘下面罩，是阿辰。「你怎麼現在才來？」他身後的牆上，畫滿了紅色的鳥。', foes: ['raidlord', 'raidlord', 'raider', 'raider', 'gunner', 'gunner'] }], outro: '原來的渡鴉早就死了。阿辰戴上他的面罩，帶著剩下的人活到今天，用的是渡鴉教他的方法。',
+      { name: '渡鴉的巢', intro: '購物中心的廣播亮了整夜，放的是你和阿辰小時候聽的歌。他在等你。', goals: [{ k: 'boss', z: 'mall', t: 'raven', got: '面罩裂成兩半，底下是阿辰的臉。「你怎麼現在才來？」他身後的牆上，畫滿了紅色的鳥。', foes: ['raider', 'raider', 'gunner', 'gunner'] }], outro: '原來的渡鴉早就死了。阿辰戴上他的面罩，帶著剩下的人活到今天，用的是渡鴉教他的方法。',
         pick: { key: 'final', ask: '你舉著武器，他沒有躲。', options: [
           { id: 'forgive', label: '帶他回家', text: '小武說過，他一直在等你。', need: { text: '先前放走了小武', ok: (_, p) => p.boy === 'spare' } },
           { id: 'revenge', label: '扣下扳機', text: '那些被燒掉的車隊，也都有家人。' }, { id: 'rule', label: '拿走面罩', text: '這些人需要一個更好的首領。或者說，更強的。' }] } },
@@ -109,7 +111,7 @@ const goalDone = (s: SaveData, g: Goal, i: number) => (g.k === 'bring' ? canPay(
 export const plotReady = (s: SaveData) => { const c = chapterOf(s); return !!c && c.goals.every((g, i) => goalDone(s, g, i)); };
 export const goalText = (s: SaveData, g: Goal, i: number): { text: string; ok: boolean } => ({
   ok: goalDone(s, g, i),
-  text: g.k === 'kill' ? `擊倒${ENEMIES[g.t].name} ${s.plot!.prog[i]}/${g.n}` : g.k === 'find' ? `到${ZONES[g.z].name}調查「${g.name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}`
+  text: g.k === 'kill' ? `擊倒${ENEMIES[g.t].name} ${s.plot!.prog[i]}/${g.n}` : g.k === 'boss' ? `到${ZONES[g.z].name}擊敗首領「${ENEMIES[g.t].name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}` : g.k === 'find' ? `到${ZONES[g.z].name}調查「${g.name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}`
     : `準備${Object.entries(g.cost).map(([id, n]) => `${item(id).name} ${Math.min(n!, stock(s, id))}/${n}`).join('、')}`,
 });
 /** 擊倒敵人時推進；有進展時回傳 true */
@@ -128,6 +130,16 @@ export function clueIn(s: SaveData, z: ZoneId, w: World): Clue | null {
   const R = rng(seed);
   return { i, ...at, name: g.name, got: g.got, foes: (g.foes ?? []).map((t, k) => { const a = k * 2.4 + R(), r = 2 + (k % 3) * 0.6; return { id: `plot:${s.plot!.id}${s.plot!.ch}:${k}`, t, x: at.x + Math.sin(a) * r, z: at.z + Math.cos(a) * r }; }) };
 }
+export interface BossSpot { i: number; t: EnemyType; x: number; z: number; got: string; foes: { id: string; t: EnemyType; x: number; z: number }[] }
+/** 本章要在這張地圖擊敗的首領；有首領房間的地圖就佔用那裡 */
+export function bossIn(s: SaveData, z: ZoneId, w: World): BossSpot | null {
+  const i = chapterOf(s)?.goals.findIndex((g, k) => g.k === 'boss' && g.z === z && !s.plot!.prog[k]) ?? -1, g = chapterOf(s)?.goals[i];
+  if (g?.k !== 'boss') return null;
+  const seed = hash(`boss${s.plot!.id}`), at = w.lair ?? w.enemies.find((e) => isBoss(e.t)) ?? openSpot(z, w, seed, 3) ?? openSpot(z, w, seed, 1.6);
+  if (!at) return null;
+  return { i, t: g.t, x: at.x, z: at.z, got: g.got, foes: (g.foes ?? []).map((t, k) => ({ id: `plot:boss${s.plot!.id}:${k}`, t, x: at.x + Math.sin(k * 1.9) * 3.5, z: at.z + Math.cos(k * 1.9) * 3.5 })) };
+}
+export const beatBoss = (s: SaveData, b: { i: number }) => { if (s.plot && !s.plot.end) s.plot.prog[b.i] = 1; };
 export const findClue = (s: SaveData, c: Clue) => { if (s.plot && !s.plot.end) s.plot.prog[c.i] = 1; };
 
 export interface PlotStep { outro: string; /** 達成的結局 */ end?: Ending; first?: boolean; token: number; xp: number; items: [ItemId, number][] }

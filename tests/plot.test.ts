@@ -12,7 +12,7 @@ function play(s: SaveData, id: P.PlotId, picks: Record<string, string>) {
   expect(P.startPlot(s, id)).toBeNull();
   for (let k = 0; k < 20; k++) {
     const c = P.chapterOf(s)!; expect(P.advancePlot(s)).toBe('本章的目標還沒完成');
-    c.goals.forEach((g, i) => { if (g.k === 'bring') for (const [it, n] of Object.entries(g.cost)) expect(addItem(s.inv, it, n!)).toBe(0); if (g.k === 'find') P.findClue(s, { i } as P.Clue); if (g.k === 'kill') for (let n = 0; n < g.n + 2; n++) P.plotKill(s, g.t); });
+    c.goals.forEach((g, i) => { if (g.k === 'bring') for (const [it, n] of Object.entries(g.cost)) expect(addItem(s.inv, it, n!)).toBe(0); if (g.k === 'find') P.findClue(s, { i } as P.Clue); if (g.k === 'boss') P.beatBoss(s, { i }); if (g.k === 'kill') for (let n = 0; n < g.n + 2; n++) P.plotKill(s, g.t); });
     expect(validateSave(s)).toBeNull();
     if (c.pick) expect(P.advancePlot(s)).toBe('請先做出選擇');
     const r = P.advancePlot(s, c.pick && picks[c.pick.key]); if (typeof r === 'string') return r;
@@ -45,6 +45,7 @@ test('線索在每張地圖都放得下，要擊倒的敵人找得到', () => {
   for (const z of zones) for (let i = 1; i <= 5; i++) generate(z, i).enemies.forEach((e) => live.add(e.t));
   for (const id of P.PLOT_IDS) P.PLOTS[id].chapters.forEach((c, ch) => { for (const g of c.goals) {
     if (g.k === 'kill') expect(live.has(g.t), `${id} ${g.t}`).toBe(true);
+    if (g.k === 'boss') for (let i = 1; i <= 40; i++) { const s = newSave(); s.plot = { id, ch, prog: c.goals.map(() => 0), picks: {} }; const b = P.bossIn(s, g.z, generate(g.z, i)); expect(b, `${id} ${g.z} ${i}`).toBeTruthy(); expect(b!.t).toBe(g.t); }
     if (g.k === 'find') for (let i = 1; i <= 40; i++) { const s = newSave(); s.plot = { id, ch, prog: c.goals.map(() => 0), picks: {} }; const k = P.clueIn(s, g.z, generate(g.z, i)); expect(k, `${id} ${g.z} ${i}`).toBeTruthy(); expect(k!.foes).toHaveLength(g.foes?.length ?? 0); P.findClue(s, k!); expect(P.clueIn(s, g.z, generate(g.z, i))).toBeNull(); }
   } });
 });

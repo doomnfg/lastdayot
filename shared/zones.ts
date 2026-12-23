@@ -2,9 +2,9 @@ import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | SiteId;
-export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'deer' | 'boar';
+export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'deer' | 'boar';
 /** 人類：拿武器的掠奪者 */
-export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord';
+export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
@@ -147,6 +147,9 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   raider: { name: '掠奪者', hp: 80, dmg: 13, speed: 3.4, sight: 12, range: 1.7, cd: 0.95, scale: 1, xp: 26, drops: [['token', 2, 6, 0.8], ['canned', 1, 1, 0.3], ['bandage', 1, 2, 0.35], ['cloth', 1, 2, 0.3]], rare: 0.05 },
   gunner: { name: '掠奪者槍手', hp: 65, dmg: 14, speed: 2.8, sight: 14, range: 10, cd: 1.9, scale: 1, xp: 32, drops: [['token', 2, 6, 0.8], ['ammo_9mm', 6, 14, 0.8], ['gunpowder', 1, 2, 0.3], ['water', 1, 1, 0.3]], rare: 0.08 },
   raidlord: { name: '掠奪者頭目', hp: 380, dmg: 24, speed: 3, sight: 14, range: 2, cd: 1.3, scale: 1.3, xp: 120, drops: [['token', 12, 20, 1], ['blueprint', 1, 1, 0.6], ['parts', 3, 5, 1], ['ammo_rifle', 4, 8, 0.6], ['medkit', 1, 1, 0.7]], rare: 0.5, tier: 'big' },
+  zero: { name: '零號', hp: 2100, dmg: 31, speed: 2.7, sight: 15, range: 2.4, cd: 1.7, scale: 2.2, xp: 520, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 6, 10, 1], ['adrenaline', 2, 3, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1, tier: 'boss' },
+  siren: { name: '回聲', hp: 1500, dmg: 27, speed: 2.9, sight: 16, range: 2, cd: 1.5, scale: 1.8, xp: 460, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 6, 10, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 1]], smash: 2, rare: 1, tier: 'boss' },
+  raven: { name: '渡鴉', hp: 1350, dmg: 26, speed: 3.6, sight: 16, range: 1.8, cd: 1.1, scale: 1.12, xp: 480, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['ammo_rifle', 10, 18, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 1]], rare: 1, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
