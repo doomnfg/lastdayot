@@ -138,7 +138,7 @@ button.danger { color: #ffb3a6; }
 .card h2 { margin: 0 0 10px; font-size: 21px; }
 .card p { color: #c9bfae; margin: 6px 0 16px; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.foot button { padding: 4px 12px; font-size: 14px; }
+.foot button { padding: 4px 12px; font-size: 14px; white-space: nowrap; flex: none; } .foot .version { flex: 1; }
 .notes { width: min(600px, 94vw); display: flex; flex-direction: column; }
 .notes .list { overflow-y: auto; min-height: 0; margin-bottom: 16px; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #5a5248 transparent; }
 .notes section { padding: 12px 0; border-bottom: 1px solid var(--line); } .notes section:last-child { border: 0; }
