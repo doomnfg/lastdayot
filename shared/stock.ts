@@ -17,9 +17,11 @@ export function putStores(s: SaveData, id: string, n: number): number {
 /** 只用儲物箱的材料付款 */
 export const payStores = (s: SaveData, cost: Cost) => payFrom(stores(s).map((x) => x.slots), cost);
 
-/** 可用材料來源：背包優先；在避難所時加上所有儲物箱與大櫃子（機器人的種子不動用） */
+/** 工作台自己的儲存格；背包放不下的成品會放在這裡 */
+export const benches = (s: SaveData): Slot[][] => s.builds.filter((b) => b.t === 'workbench' && b.box).map((b) => b.box!);
+/** 可用材料來源：背包優先；在避難所時加上所有儲物箱、大櫃子與工作台（機器人的種子不動用） */
 export const sources = (s: SaveData): Slot[][] => [
-  s.inv, ...(s.player.zone === 'home' ? stores(s).map((x) => x.slots) : []),
+  s.inv, ...(s.player.zone === 'home' ? [...stores(s).map((x) => x.slots), ...benches(s)] : []),
 ];
 export const stock = (s: SaveData, id: string) => sources(s).reduce((a, x) => a + count(x, id), 0);
 export const canPay = (s: SaveData, cost: Cost, times = 1) => Object.entries(cost).every(([id, n]) => stock(s, id) >= n * times);

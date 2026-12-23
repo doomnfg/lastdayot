@@ -20,7 +20,7 @@ import { bonus } from '../../shared/skills.ts';
 import { Keys } from './keys.ts';
 import { Defense } from './crew.ts';
 import type { CrewUnit } from './crew.ts';
-import { pay, stock } from '../../shared/stock.ts';
+import { benches, pay, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
@@ -742,12 +742,13 @@ export class Game {
   private updateCraft(dt: number) {
     const o = this.orders[0];
     if (!o || (this.craftT -= dt) > 0) return;
+    const held = () => benches(this.s).reduce((a, x) => a + count(x, o.r.out), 0), before = held();
     const err = R.craft(this.s, o.r);
     if (err) {
-      sfx.error(); this.ui.toast(err === '背包已滿' ? '背包已滿，製作排程已停止' : `${item(o.r.out).name}：${err}`, 'bad');
+      sfx.error(); this.ui.toast(err === '背包已滿' ? `${this.p.zone === 'home' && benches(this.s).length ? '背包和工作台都滿了' : '背包已滿'}，製作排程已停止` : `${item(o.r.out).name}：${err}`, 'bad');
       if (err === '背包已滿') this.orders = []; else this.orders.shift();
     } else {
-      this.autoEquip(o.r.out); sfx.craft(); this.ui.toast(`完成：${item(o.r.out).name} ×${o.r.n}`, 'good'); this.xp(3 + o.r.lv * 2);
+      this.autoEquip(o.r.out); sfx.craft(); this.ui.toast(`完成：${item(o.r.out).name} ×${o.r.n}${held() > before ? '（背包已滿，放在工作台）' : ''}`, 'good'); this.xp(3 + o.r.lv * 2);
       if (--o.n <= 0) this.orders.shift();
     }
     this.interruptCraft(); this.goals(); this.ui.dirty(); if (!err) this.ui.save();

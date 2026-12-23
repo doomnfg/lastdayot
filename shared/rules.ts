@@ -12,7 +12,7 @@ import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { bonus, extra } from './skills.ts';
-import { canPay, pay, snapshot, stock } from './stock.ts';
+import { benches, canPay, pay, snapshot, stock } from './stock.ts';
 import { MODS } from './mods.ts';
 import type { ModId } from './mods.ts';
 import type { Pace } from './weather.ts';
@@ -132,13 +132,15 @@ export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string
   return null;
 }
 
-/** 完成手作／工作台製作 */
+/** 完成手作／工作台製作；在避難所時，背包放不下的成品放進工作台 */
 export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | null {
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
   if (!canPay(s, r.cost)) return '材料不足';
   const undo = snapshot(s);
   if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
-  if (giveItem(s, r.out, r.n)) { undo(); return '背包已滿'; }
+  let left = giveItem(s, r.out, r.n);
+  if (left && s.player.zone === 'home') for (const box of benches(s)) left = left && addItem(box, r.out, left);
+  if (left) { undo(); return '背包已滿'; }
   s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + r.n;
   return null;
 }
@@ -321,7 +323,7 @@ export function upgradeStorage(s: SaveData, b: Building): string | null {
 }
 /** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
 export function demolish(s: SaveData, b: Building): string | null {
-  if (b.box?.some(Boolean)) return '請先清空儲物箱';
+  if (b.box?.some(Boolean)) return b.t === 'workbench' ? '請先清空工作台的儲存格' : '請先清空儲物箱';
   if (b.t !== 'rain' && b.job) return '請先取出成品';
   if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';
   if (b.t === 'floor') {

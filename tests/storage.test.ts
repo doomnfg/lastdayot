@@ -1,10 +1,11 @@
+import { stock, stores } from '../shared/stock.ts';
 import { expect, it } from 'vitest';
 import { addItem, count, moveSlot, newStack, quickMove, sortSlots, splitStacks } from '../shared/inventory.ts';
 import { item } from '../shared/items.ts';
-import { BUILDS } from '../shared/recipes.ts';
-import { demolish, nextStorage, placeBuild, storageMul, upgradeStorage } from '../shared/rules.ts';
+import { BUILDS, RECIPES } from '../shared/recipes.ts';
+import { craft, demolish, nextStorage, placeBuild, storageMul, upgradeStorage } from '../shared/rules.ts';
 import type { Building } from '../shared/save.ts';
-import { newSave, validateSave } from '../shared/save.ts';
+import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 
 const setup = (t: 'chest' | 'cabinet' = 'chest') => {
   const s = newSave(); s.player.level = 9; s.inv.fill(null);
@@ -66,4 +67,20 @@ it('整理會合併同類、依種類排序，且數量、耐久與配件不變'
   expect(got).toContainEqual(gun); expect(got.filter((x) => x!.id === 'machete').map((x) => x!.d)).toEqual([item('machete').dur, 5]);
   expect(validateSave(s)).toBeNull(); const once = structuredClone(box); sortSlots(box, 3); expect(box).toEqual(once);
   const full = Array.from({ length: 4 }, () => newStack('machete')); sortSlots(full); expect(full.filter(Boolean)).toHaveLength(4);
+});
+it('工作台有 1 格：背包滿時成品放進去，可當材料，滿了才停止', () => {
+  const s = newSave(), r = RECIPES.find((x) => x.id === 'workbench:plank')!; s.player.level = 9; s.inv.fill(null);
+  addItem(s.inv, 'wood', 10); addItem(s.inv, 'stone', 4);
+  const b = placeBuild(s, 'workbench', 0, 0, 0) as Building; expect(b.box).toEqual([null]);
+  s.inv.forEach((_, i) => { s.inv[i] = newStack('machete'); }); s.inv[0] = newStack('wood', 20);
+  expect(craft(s, r, 1)).toBeNull(); expect(b.box).toEqual([{ id: 'plank', n: 1 }]); expect(validateSave(s)).toBeNull();
+  expect(stock(s, 'plank')).toBe(1); expect(stores(s)).toHaveLength(0); expect(demolish(s, b)).toBe('請先清空工作台的儲存格');
+  b.box![0] = newStack('plank', item('plank').stack); const wood = count(s.inv, 'wood');
+  expect(craft(s, r, 1)).toBe('背包已滿'); expect(count(s.inv, 'wood')).toBe(wood); expect(b.box![0]!.n).toBe(item('plank').stack);
+  b.box![0] = null; s.player.zone = 'forest'; expect(craft(s, r, 1)).toBe('背包已滿'); expect(b.box).toEqual([null]);
+});
+it('舊存檔的工作台讀取時補上儲存格；超過 1 格會被拒絕', () => {
+  const s = newSave(); s.builds.push({ id: 1, t: 'workbench', x: 0, z: 0, dir: 0, tier: 0, hp: 150 });
+  expect(validateSave(s)).toBeNull(); expect(upgradeSave(s).builds[0].box).toEqual([null]); expect(validateSave(s)).toBeNull();
+  s.builds[0].box = [null, null]; expect(validateSave(s)).toBe('儲物箱內容錯誤');
 });

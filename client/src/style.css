@@ -283,3 +283,7 @@ h3 > small { margin-left: 8px; font-weight: 400; color: var(--dim); }
 .worlds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; } .worlds section { padding: 12px 14px; border: 1px solid #ffffff1f; border-radius: 8px; } .worlds .doom { grid-column: 1 / -1; } .worlds h3 { margin: 0 0 4px; font-size: 19px; } .worlds p { margin: 0 0 6px; } .worlds ul { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #cfc5b4; }
 .worlds .doom > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .worlds button { display: flex; flex-direction: column; width: 100%; padding: 12px; text-align: left; background: var(--cell); } .worlds button b { font-size: 18px; } .worlds button small { font-size: 14px; color: #cfc5b4; line-height: 1.5; } .worlds .on { border-color: var(--accent); background: #43372a; box-shadow: 0 0 0 1px var(--accent); }
 @media (max-width: 700px) { .worlds, .worlds .doom > div { grid-template-columns: 1fr; } }
+.benchbox { display: flex; align-items: center; gap: 12px; }
+.benchbox .grid { grid-template-columns: 56px; flex: none; }
+.benchbox > div:nth-child(2) { flex: 1; }
+.benchbox small { display: block; }
