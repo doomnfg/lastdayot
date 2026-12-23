@@ -62,6 +62,7 @@ import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
+import { hint, padFrame, touch } from './touch.ts';
 import type { BuildTool, Game, Hooks, Panel } from './game.ts';
 import type { SaveStatus } from './net.ts';
 import type { Building } from '../../shared/save.ts';
@@ -80,7 +81,7 @@ const letGo = (m: HTMLElement) => { const a = document.activeElement; if (a inst
 export function modal(html: string, cls = '') {
   const m = $('modal'); letGo(m);
   m.className = cls;
-  m.innerHTML = html;
+  m.innerHTML = hint(html);
   return m;
 }
 export const closeModal = () => { const m = $('modal'); letGo(m); m.innerHTML = ''; };
@@ -104,6 +105,12 @@ export class UI implements Hooks {
   private ask = 0;
   private lastTap: { r: Ref; t: number } | null = null;
   private drag: Ref | null = null;
+  /** 手指正按著物品格：暫停重畫，否則瀏覽器會中斷這次觸控 */
+  private hold = false;
+  /** 觸控拖曳剛結束的時間；隨後補送的點擊要忽略 */
+  private dropped = -Infinity;
+  /** 有新項目可用，觸控選單以此標示 */
+  alerts = { skill: false, talent: false, job: false, plot: false, prize: false };
   private stale = true;
   private tab: (typeof TABS)[number] = '全部';
   private hudT = 0;
@@ -127,13 +134,15 @@ export class UI implements Hooks {
     /** 拖曳時標示滑鼠所在的格子 */
     const mark = (el: HTMLElement | null) => { if (el === over) return; over?.classList.remove('over'); over = el; el?.classList.add('over'); };
     for (const root of [w, bar]) {
-      root.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = ref(e); if (r && this.open) this.quick(r); });
-      root.addEventListener('dragstart', (e) => { this.drag = ref(e); e.dataTransfer?.setData('text/plain', 'slot'); });
+      root.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = ref(e); if (r && this.open && !touch.on) this.quick(r); });
+      root.addEventListener('dragstart', (e) => { if (touch.on) return e.preventDefault(); this.drag = ref(e); e.dataTransfer?.setData('text/plain', 'slot'); });
       root.addEventListener('dragover', (e) => { const on = this.drag && ref(e); if (on) e.preventDefault(); mark(on ? (e.target as HTMLElement).closest<HTMLElement>('.slot') : null); });
       root.addEventListener('drop', (e) => { e.preventDefault(); mark(null); const to = ref(e); if (this.drag && to) this.move(this.drag, to); this.drag = null; });
       root.addEventListener('dragend', () => { mark(null); this.drag = null; this.stale = true; });
     }
+    this.touchDrag(w, ref, mark);
     w.addEventListener('click', (e) => {
+      if (performance.now() - this.dropped < 350) return;
       const r = ref(e);
       if (r && e.altKey) return this.lock(r);
       if (r) return e.shiftKey ? this.quick(r) : this.tap(r);
@@ -153,8 +162,50 @@ export class UI implements Hooks {
     });
   }
 
+  /** 觸控拖曳：按住物品約 0.2 秒後跟著手指移動；直接滑動則是捲動視窗 */
+  private touchDrag(w: HTMLElement, ref: (e: Event) => Ref | null, mark: (el: HTMLElement | null) => void) {
+    let id = -1, x = 0, y = 0, sx = 0, sy = 0, timer = 0, raf = 0, ghost: HTMLElement | null = null;
+    const under = () => document.elementFromPoint(x, y) as HTMLElement | null;
+    const place = () => { if (ghost) ghost.style.translate = `${x}px ${y}px`; mark(under()?.closest<HTMLElement>('#window .slot[data-c]') ?? null); };
+    const stop = () => { clearTimeout(timer); cancelAnimationFrame(raf); mark(null); ghost?.remove(); ghost = null; id = -1; this.hold = false; if (this.drag) { this.drag = null; this.stale = true; this.dropped = performance.now(); } };
+    /** 拖到捲動區邊緣時自動捲動，才能放到畫面外的格子 */
+    const roll = () => {
+      for (let el = under(); el && w.contains(el); el = el.parentElement) {
+        const b = el.getBoundingClientRect(), d = y < b.top + 46 ? -7 : y > b.bottom - 46 ? 7 : 0, was = el.scrollTop;
+        if (d && el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY !== 'visible') { el.scrollTop += d; if (el.scrollTop !== was) { place(); break; } }
+      }
+      raf = requestAnimationFrame(roll);
+    };
+    w.addEventListener('pointerdown', (e) => {
+      const r = ref(e);
+      if (e.pointerType === 'mouse' || id >= 0 || !r || !this.arr(r.c)?.[r.i]) return;
+      const el = (e.target as HTMLElement).closest<HTMLElement>('.slot')!;
+      id = e.pointerId; x = sx = e.clientX; y = sy = e.clientY; this.hold = true;
+      timer = window.setTimeout(() => {
+        this.drag = r; ghost = el.cloneNode(true) as HTMLElement; ghost.id = 'dragghost'; document.body.append(ghost);
+        navigator.vibrate?.(12); place(); roll();
+      }, 200);
+    });
+    addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      x = e.clientX; y = e.clientY;
+      if (this.drag) place(); else if (Math.hypot(x - sx, y - sy) > 10) stop();
+    });
+    addEventListener('pointerup', (e) => {
+      if (e.pointerId !== id) return;
+      const from = this.drag, el = from && under()?.closest<HTMLElement>('#window .slot[data-c]');
+      stop();
+      if (!from || !el) return;
+      const to: Ref = { c: el.dataset.c as Ref['c'], i: Number(el.dataset.i) };
+      if (to.c !== from.c || to.i !== from.i) this.move(from, to);
+    });
+    addEventListener('pointercancel', (e) => { if (e.pointerId === id) stop(); });
+    w.addEventListener('touchmove', (e) => { if (this.drag) e.preventDefault(); }, { passive: false });
+  }
+
   // ---------- Hooks ----------
   toast(msg: string, kind = 'info') {
+    msg = hint(msg);
     const t = $('toasts');
     if (t.lastElementChild?.textContent === msg) t.lastElementChild.remove();
     const d = document.createElement('div');
@@ -801,11 +852,11 @@ export class UI implements Hooks {
     const g = this.g, w = $('window');
     const main = g.handItem, ammo = main && item(main.id).weapon?.ammo;
     $('hotbar').innerHTML = `<div class="held">${this.equipSlot(LEFT)}<small>左手</small></div><div class="held gap">${this.equipSlot(RIGHT)}<small>${ammo ? `${count(g.s.inv, ammo)} 發` : '右手'}</small></div>${g.s.inv.slice(0, HOTBAR).map((s, i) => this.slot(s, 'inv', i)).join('')}`;
-    w.hidden = !this.open;
+    w.hidden = !this.open; document.body.classList.toggle('winopen', this.open);
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
       const used = g.s.inv.filter(Boolean).length;
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}<br><button data-act="outfit" class="mini">外觀染色</button></span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<i>・</i><br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<i>・</i><br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}<br><button data-act="outfit" class="mini">外觀染色</button></span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info ${this.sel ? '' : 'idle'}">${hint(this.info())}</div></div><div class="right">${hint(this.right())}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
       const box = $<HTMLInputElement>('bagfind'); box.value = this.find;
@@ -823,12 +874,12 @@ export class UI implements Hooks {
       : `${BUILDS[t].desc}${g.p.level < BUILDS[t].lv ? `<span class="no">（等級 ${BUILDS[t].lv} 解鎖）</span>` : ''}<br>需要：${this.cost(R.buildCost(g.s, t))}`;
 const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class="group"><h3>${k}</h3><div class="list">${(Object.keys(BUILDS) as BuildType[]).filter((b) => BUILDS[b].group === k).map((b) => btn(b, BUILDS[b].icon, BUILDS[b].name, g.p.level < BUILDS[b].lv)).join('')}</div></div>`).join('');
     const at = el.querySelector('.groups')?.scrollLeft ?? 0;
-    el.innerHTML = `<div class="groups">${groups}<div class="group"><h3>工具</h3><div class="list">${btn('upgrade', '🔨', '升級修補')}${btn('demolish', '❌', '拆除')}</div></div></div><div class="note"><p>${note}</p><p class="tip">左鍵放置・R 旋轉家具・B 或右鍵結束</p></div>`;
+    el.innerHTML = `<div class="groups">${groups}<div class="group"><h3>工具</h3><div class="list">${btn('upgrade', '🔨', '升級修補')}${btn('demolish', '❌', '拆除')}</div></div></div><div class="note"><p>${note}</p><p class="tip">${touch.on ? '點地面選位置，再點「執行」' : '左鍵放置・R 旋轉家具・B 或右鍵結束'}</p></div>`;
     el.querySelector('.groups')!.scrollLeft = at;
   }
   frame(dt: number) {
     const g = this.g, p = g.p;
-    if (this.stale && !this.drag && !this.typing) { this.stale = false; this.render(); }
+    if (this.stale && !this.drag && !this.hold && !this.typing) { this.stale = false; this.render(); }
     if (this.roll) {
       const now = performance.now(), k = Math.floor(now / 90);
       if (now >= this.roll.end) this.endSpin();
@@ -881,11 +932,14 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('autobtn').textContent = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : '⛏️ 自動採集（Q）';
     $('autobtn').classList.toggle('main', g.auto.on);
     $('buildbtn').hidden = p.zone !== 'home' || !!g.buildTool || this.open;
-    $('prompt').textContent = this.open || g.buildTool ? '' : g.prompt();
+    $('prompt').textContent = this.open || g.buildTool ? '' : hint(g.prompt());
     $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
     this.bossbar();
-    $('aim').textContent = `◎ 瞄準：${PART_NAME[g.part]}（H）`; $('aim').hidden = this.open || !!g.buildTool; $('aim').classList.toggle('on', g.part !== 'body');
+    $('aim').textContent = hint(`◎ 瞄準：${PART_NAME[g.part]}（H）`); $('aim').hidden = this.open || !!g.buildTool; $('aim').classList.toggle('on', g.part !== 'body');
     this.minimap();
+    this.alerts = { skill: pts > 0, talent: !g.s.talent.has && !rule, job: p.level >= JOB_LV && (!g.s.job || ups > 0), plot: ready, prize: prize > 0 && !rule };
+    if (touch.on && $('goal').innerHTML !== hint($('goal').innerHTML)) $('goal').innerHTML = hint($('goal').innerHTML);
+    padFrame(g, Object.values(this.alerts).some(Boolean));
   }
   /** 交戰中的首領血條 */
   private bossbar() {

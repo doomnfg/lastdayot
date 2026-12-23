@@ -1,5 +1,6 @@
 import { upgradeSave, validateSave } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
+import type { Ranks } from '../../shared/rank.ts';
 import type { SaveData } from '../../shared/save.ts';
 
 export interface Summary { slot: number; rev: number; updatedAt: number; level: number; time: number; zone: string; kills: number }
@@ -45,6 +46,8 @@ export const api = {
   },
 };
 
+/** 登入頁的排行榜，不必登入 */
+export const ranks = () => call<Ranks>('GET', '/api/ranks');
 export const weekly = {
   board: (p: number) => call<Board>('GET', `/api/players/${p}/weekly`),
   score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/weekly`, { week, depth, seconds }),

@@ -1,16 +1,19 @@
 import { codeOf } from './keys.ts';
+import { initTouch, touch } from './touch.ts';
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
 import { clock, dayOf, maxHp } from '../../shared/rules.ts';
 import { generate } from '../../shared/worldgen.ts';
 import { isAnimal, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
-import { unlockAudio } from './audio.ts';
+import { sfx, unlockAudio } from './audio.ts';
 import { Music } from './music.ts';
 import { soundMenu } from './sound.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
 import { api, clearPending, SaveSync, weekly } from './net.ts';
+import { besideRanks, rankBox } from './rank.ts';
+import { redeem } from '../../shared/code.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
 import { claimTiers, trialSave, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -54,6 +57,7 @@ let google = false;
 function signIn(err = '') {
   modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   document.querySelector('.err')!.textContent = err;
+  besideRanks($('modal'));
   $('gsign').onclick = () => { location.href = '/api/auth/google'; };
   $('screen').onclick = () => displayMenu(view, () => signIn(), 'title');
   $('notes').onclick = () => releaseNotes(() => signIn(), 'title');
@@ -90,11 +94,12 @@ async function boot() {
 function login(typed?: string) {
   if (google) return signIn();
   const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes">版本說明</button></div></div>`, 'title');
+  besideRanks(m);
   const input = $<HTMLInputElement>('name');
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
   $('screen').onclick = () => { const keep = input.value; displayMenu(view, () => login(keep), 'title'); };
   $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
-  input.focus();
+  if (!touch.on) input.focus(); // 觸控時不主動叫出螢幕鍵盤
   m.querySelector('form')!.onsubmit = async (e) => {
     e.preventDefault();
     unlockAudio();
@@ -285,8 +290,9 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
+  $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
   $('mute').textContent = '聲音設定';
   $('mute').onclick = () => soundMenu(menu);
   $('quality').textContent = `畫面設定：${view.size.join(' × ')}`;
@@ -304,6 +310,44 @@ function menu() {
     setTimeout(go, 3000);
     sync!.save(mine().s, true);
   };
+}
+function ranksMenu(back: () => void) {
+  const m = modal(''), box = rankBox(), b = document.createElement('button');
+  b.className = 'main'; b.textContent = '返回'; b.onclick = back; box.append(b); m.append(box);
+}
+/** 輸入密語直接領取物品；背包放不下的會掉在腳邊 */
+function codeMenu(back: () => void) {
+  const g = game!, m = modal('<div class="card"><h2>🗝️ 輸入密語</h2><p>說出正確的密語，就會收到一份物資。每份存檔每組密語只能領一次。</p><form><label for="secret">密語</label><input id="secret" maxlength="40" autocomplete="off" required><p class="err" role="status"></p><div class="row"><button class="main">送出</button><button type="button" id="cdback">返回</button></div></form></div>');
+  const input = $<HTMLInputElement>('secret'), out = m.querySelector<HTMLElement>('.err')!;
+  input.focus(); $('cdback').onclick = back;
+  m.querySelector('form')!.onsubmit = (e) => {
+    e.preventDefault();
+    const r = redeem(g.s, input.value), ok = typeof r !== 'string';
+    out.classList.toggle('good', ok);
+    if (!ok) { sfx.error(); out.textContent = r; input.select(); return; }
+    for (const [id, n] of r.items) g.give(id, n);
+    sfx.level(); g.checkCodex(); ui.save(); input.value = '';
+    out.textContent = `獲得「${r.name}」：${r.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}`;
+  };
+}
+/** 觸控的功能選單：列出沒有常駐按鈕的快捷鍵 */
+function sheet() {
+  if (!game || (game.paused && !menuOpen)) return;
+  menuOpen = true; game.paused = true; game.keys.clear();
+  const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['code', '🗝️', '密語'] as [string, string, string]]), ['Escape', '⏸️', '系統']];
+  const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
+  $('sheetx').onclick = closeMenu;
+  m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
+    const c = b.dataset.go!;
+    if (c === 'zoom') { view.zoom = [0.75, 1, 1.35][(at + 1) % 3]; view.render(); return sheet(); }
+    if (c === 'screen') return displayMenu(view, sheet);
+    if (c === 'sound') return soundMenu(sheet);
+    if (c === 'rank') return ranksMenu(sheet);
+    if (c === 'code') return codeMenu(sheet);
+    if (c === 'Escape') return menu();
+    closeMenu(); command(c);
+  }; });
 }
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
 
@@ -342,7 +386,12 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
   if (game.paused) return;
   if (e.repeat) { game.keys.add(code); return; }
-  game.keys.press(code);
+  command(code, true);
+});
+/** 執行一個快捷鍵；鍵盤與觸控按鈕共用。held 表示之後會收到放開的事件 */
+function command(code: string, held = false) {
+  if (!game || game.paused) return;
+  game.keys.press(code); if (!held) game.keys.release(code);
   if (code === 'Tab' || code === 'KeyI') ui.toggleBag();
   else if (code === 'KeyB') ui.toggleBuild();
   else if (code === 'KeyM') { game.keys.clear(); ui.openMap(false); }
@@ -360,20 +409,25 @@ addEventListener('keydown', (e) => {
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
   else if (/^Digit[1-6]$/.test(code)) game.pressSlot(Number(code[5]) - 1);
-});
+}
 addEventListener('keyup', (e) => { const code = codeOf(e); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
 addEventListener('compositionstart', () => game?.keys.clear());
 addEventListener('blur', () => { if (game) game.keys.clear(); });
-addEventListener('mousemove', (e) => { if (game) { game.mouse.x = e.clientX; game.mouse.y = e.clientY; } });
+// 手指點擊後瀏覽器會補送滑鼠事件，觸控時一律忽略
+addEventListener('mousemove', (e) => { if (game && !touch.on) { game.mouse.x = e.clientX; game.mouse.y = e.clientY; } });
 // 點過按鈕後移開焦點，避免空白鍵攻擊時誤觸
 addEventListener('click', () => { if (game && !game.paused && document.activeElement?.tagName !== 'INPUT') (document.activeElement as HTMLElement | null)?.blur(); });
 $('view').addEventListener('mousedown', (e) => {
-  if (!game || game.paused || e.button !== 0) return;
+  if (!game || game.paused || touch.on || e.button !== 0) return;
+  game.mouse = { x: e.clientX, y: e.clientY };
   if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');
 });
 addEventListener('mouseup', () => game?.keys.release('Mouse'));
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.buildTool) ui.toggleBuild(); });
-$('view').addEventListener('wheel', (e) => { view.zoom = Math.max(0.65, Math.min(1.35, view.zoom + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
+$('view').addEventListener('wheel', (e) => { zoom(view.zoom + Math.sign(e.deltaY) * 0.08); }, { passive: true });
+const zoom = (z: number) => { view.zoom = Math.max(0.65, Math.min(1.35, z)); };
+initTouch($('view'), { game: () => game, busy: () => !!td || !game || game.paused || ui.open, command, more: sheet, zoom: (r) => zoom(view.zoom * r), changed: () => { game?.keys.clear(); if (game) ui.dirty(); } });
+$('winx').onclick = () => ui.closePanel();
 addEventListener('pagehide', () => { if (game && sync) sync.stash(mine().s); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(mine().s, true); });
 

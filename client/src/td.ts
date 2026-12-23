@@ -1,4 +1,5 @@
 import { codeOf } from './keys.ts';
+import { hint, touch } from './touch.ts';
 import * as THREE from 'three';
 import * as T from '../../shared/td.ts';
 import type { Diff, Foe, Tower, TowerType } from '../../shared/td.ts';
@@ -58,7 +59,13 @@ export class TdGame {
     this.draw();
     const on = { signal: this.off.signal };
     addEventListener('mousemove', (e) => { this.mouse = { x: e.clientX, y: e.clientY }; }, on);
-    view.renderer.domElement.addEventListener('click', (e) => { this.mouse = { x: e.clientX, y: e.clientY }; this.click(); }, on);
+    view.renderer.domElement.addEventListener('click', (e) => {
+      this.mouse = { x: e.clientX, y: e.clientY };
+      // 觸控沒有游標：第一下預覽射程，再點同一格才建造
+      const at = this.cell().join(), first = touch.on && !!this.tool && at !== this.spot && !this.s.towers.some((o) => `${o.x},${o.z}` === at);
+      this.spot = at;
+      if (first) { this.sel = null; this.say('再點一次同一格就會建造'); } else this.click();
+    }, on);
     view.renderer.domElement.addEventListener('contextmenu', () => { this.tool = null; this.sel = null; }, on);
     this.el.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-t]'); if (b) this.act(b.dataset.t!); }, on);
     addEventListener('keydown', (e) => {
@@ -102,6 +109,8 @@ export class TdGame {
     const r = T.placeTower(this.s, this.tool, x, z);
     if (typeof r === 'string') { sfx.error(); this.say(r); } else sfx.build();
   }
+  /** 觸控時上一次點的格子 */
+  private spot = '';
   private sayTimer = 0;
   private say(t: string) {
     // 介面會重繪，清除時要重新找元素
@@ -112,7 +121,7 @@ export class TdGame {
   private act(a: string) {
     if (this.paused || this.ended) return;
     const [k, v] = a.split(':');
-    if (k === 'tool') { this.tool = this.tool === v ? null : v as TowerType; this.sel = null; }
+    if (k === 'tool') { this.tool = this.tool === v ? null : v as TowerType; this.sel = null; this.spot = ''; }
     else if (k === 'wave') { if (T.startWave(this.s)) sfx.horn(); else sfx.error(); }
     else if (k === 'speed') this.speed = this.speed % 3 + 1;
     else if (k === 'up' && this.sel) { const e = T.upgradeTower(this.s, this.sel); if (e) { sfx.error(); this.say(e); } else sfx.craft(); }
@@ -142,12 +151,12 @@ export class TdGame {
     const st = w && T.towerStats(w.t, w.lv), up = w && w.lv < T.MAX_LV ? T.towerStats(w.t, w.lv + 1) : null, f = (x: number) => Math.round(x * 10) / 10;
     const msg = this.el.querySelector('.tdmsg')?.textContent ?? '';
     const keep = this.el.querySelector('.tdask');
-    this.el.innerHTML = `<div class="tdtop"><b>防衛戰・${d.name}</b><span>🌊 第 ${s.wave}/${d.waves} 波</span><span class="${s.hp <= 6 ? 'no' : ''}">❤️ 基地 ${s.hp}/${T.BASE_HP}</span><span>💰 ${s.gold}</span>
+    this.el.innerHTML = hint(`<div class="tdtop"><b>防衛戰・${d.name}</b><span>🌊 第 ${s.wave}/${d.waves} 波</span><span class="${s.hp <= 6 ? 'no' : ''}">❤️ 基地 ${s.hp}/${T.BASE_HP}</span><span>💰 ${s.gold}</span>
       <button data-t="speed">速度 ×${this.speed}（F）</button><button data-t="quit">離開（Esc）</button></div>
       <div class="tdnext">${can ? `<button class="main" data-t="wave">${s.wave ? `提前開始第 ${next} 波（獎金 ${10 + Math.round(s.rest)}）` : '開始第 1 波'}・空白鍵</button><small>${s.rest ? `${Math.ceil(s.rest)} 秒後自動開始・` : ''}下一波：${Object.entries(n).map(([t, k]) => `${T.FOES[t as T.FoeType].name} ×${k}`).join('、')}</small>` : `<small>${s.over ? '' : s.queue.length ? '敵人來襲…' : '最後一波！'}</small>`}</div>
       <div class="tdmsg" role="status"></div>
       <div class="tdbar">${w && st ? `<div class="tdsel"><b>${st.icon} ${st.name} 等級 ${w.lv}</b><small>傷害 ${f(st.dmg)}${up ? ` → ${f(up.dmg)}` : ''}・每秒 ${f(1 / st.cd)} 次・射程 ${f(st.range)}${up ? ` → ${f(up.range)}` : ''}${st.slow ? `・減速 ${Math.round(st.slow * 100)}%` : ''}</small><button class="main" data-t="up" ${up && s.gold >= T.upgradeCost(w) ? '' : 'disabled'}>${up ? `升級 💰${T.upgradeCost(w)}（U）` : '已滿級'}</button><button data-t="sell">出售 💰${T.sellValue(w)}</button></div>`
-        : T.TOWER_IDS.map((t, i) => { const o = T.TOWERS[t]; return `<button data-t="tool:${t}" class="tdtool ${this.tool === t ? 'on' : ''} ${s.gold < o.cost ? 'poor' : ''}"><i>${i + 1}</i><b>${o.icon} ${o.name}</b><small>💰${o.cost}・${o.desc}</small></button>`; }).join('')}</div>`;
+        : T.TOWER_IDS.map((t, i) => { const o = T.TOWERS[t]; return `<button data-t="tool:${t}" class="tdtool ${this.tool === t ? 'on' : ''} ${s.gold < o.cost ? 'poor' : ''}"><i>${i + 1}</i><b>${o.icon} ${o.name}</b><small>💰${o.cost}・${o.desc}</small></button>`; }).join('')}</div>`);
     this.el.querySelector('.tdmsg')!.textContent = msg;
     if (keep) this.el.append(keep);
   }

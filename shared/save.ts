@@ -110,6 +110,8 @@ export interface SaveData {
   weekly?: { week: number; tier: number };
   /** 正在進行的每週挑戰；只存在於臨時角色，不會寫入存檔 */
   week?: number;
+  /** 已兌換過的密語 */
+  codes?: number[];
   /** 染色與外觀 */
   look?: LookState;
   /** 與 NPC 的好感 */
@@ -153,6 +155,7 @@ export function upgradeSave(d: SaveData): SaveData {
     if (i < 0) i = bar.findIndex((x) => x && item(x.id).weapon);
     if (i >= 0) { d.equip[RIGHT] = d.inv[i]; d.inv[i] = null; }
   }
+  while (d.inv.length < capacity(d)) d.inv.push(null);
   d.skills ??= {};
   d.books ??= 0;
   d.tame ??= 0;
@@ -183,6 +186,8 @@ export function upgradeSave(d: SaveData): SaveData {
   return d;
 }
 
+/** v0.46.0 小、中、大背包各加 5 格；舊存檔的背包少 5 格，讀取時補上 */
+const bagFits = (d: SaveData) => { const cap = capacity(d), bag = d.equip[3]?.id; return d.inv.length === cap || (d.inv.length === cap - 5 && !!bag && ['small_bag', 'large_bag', 'huge_bag'].includes(bag)); };
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown, lo = -Infinity, hi = Infinity) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 const slots = (x: unknown, max: number, mul = 1) => Array.isArray(x) && x.length <= max && x.every((s) => validSlot(s, mul));
@@ -200,7 +205,7 @@ export function validateSave(d: unknown): string | null {
     || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
-  if (!slots(d.inv, 60, bagMul(d as unknown as SaveData)) || (d.inv as Slot[]).length !== capacity(d as unknown as SaveData)) return 'inv 錯誤';
+  if (!slots(d.inv, 60, bagMul(d as unknown as SaveData)) || !bagFits(d as unknown as SaveData)) return 'inv 錯誤';
   if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
   for (const b of d.builds) {
     if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
@@ -273,6 +278,7 @@ export function validateSave(d: unknown): string | null {
   if (d.week !== undefined) return '挑戰角色不能存檔';
   if (d.loop !== undefined && (!num(d.loop, 0, 10) || !Number.isInteger(d.loop))) return '輪迴錯誤';
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
+  if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 200 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
   if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';

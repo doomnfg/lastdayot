@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db, Env, Stmt } from '../cloud/http.ts';
@@ -8,7 +8,7 @@ import { weekOf } from '../shared/weekly.ts';
 
 /** 以 node:sqlite 模擬 D1：batch 為一個交易 */
 function fakeD1(): Db {
-  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys = ON'); db.exec(readFileSync('cloud/migrations/0001_init.sql', 'utf8'));
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys = ON'); for (const f of readdirSync('cloud/migrations').sort()) db.exec(readFileSync(`cloud/migrations/${f}`, 'utf8'));
   const prepare = (sql: string): Stmt => {
     let a: never[] = []; const st = db.prepare(sql);
     const self: Stmt = { bind: (...v) => { a = v as never[]; return self; }, first: async <T>() => (st.get(...a) as T) ?? null, all: async <T>() => ({ results: st.all(...a) as T[] }), run: async () => ({ meta: { changes: Number(st.run(...a).changes) } }) };
@@ -87,5 +87,13 @@ describe('正式站存檔', () => {
     await go(a, 5, 300); await go(b, 6, 900); expect((await go(a, 3, 10)).body).toMatchObject({ rows: [{ name: '小華', depth: 6 }, { name: '小明', depth: 5 }], me: { rank: 2, depth: 5 } }); expect((await req('POST', `/api/players/${a.id}/weekly`, a.sid, { week: w - 2, depth: 5, seconds: 1 })).code).toBe(400);
     await req('POST', b.url, b.sid, { writer: A, data: at(1) }); expect((await req('DELETE', '/api/me', b.sid)).code).toBe(204); expect((await req('GET', '/api/me', b.sid)).body.me).toBeNull(); expect((await req('GET', `/api/players/${a.id}/weekly`, a.sid)).body.rows).toHaveLength(1);
     for (const t of ['players', 'saves', 'sessions', 'weekly']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(t === 'saves' ? 0 : 1);
+  });
+});
+describe('正式站排行榜', () => {
+  it('未登入可讀取且不洩漏帳號識別碼；存檔後更新，刪除帳號後消失', async () => {
+    const a = await player(); await req('POST', a.url, a.sid, { writer: A, data: at(7) }); const get = async () => { now += 31_000; const r = await req('GET', '/api/ranks'); expect(r.code).toBe(200); expect(JSON.stringify(r.body)).not.toContain('g1'); return r.body.boards.level.map((x: { name: string; v: number }) => [x.name, x.v]); };
+    expect(await get()).toEqual([['小明', 7]]); expect((await req('PUT', a.url, a.sid, { rev: 1, writer: A, data: at(9) })).code).toBe(200); expect(await get()).toEqual([['小明', 9]]);
+    const id = (await req('GET', `${a.url}/backups`, a.sid)).body[0].id; expect((await req('POST', `${a.url}/restore`, a.sid, { backup: id, writer: A })).code).toBe(200); expect(await get()).toEqual([['小明', 7]]);
+    expect((await req('DELETE', '/api/me', a.sid)).code).toBe(204); expect(await get()).toEqual([]);
   });
 });

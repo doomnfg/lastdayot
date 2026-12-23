@@ -2,18 +2,25 @@ import { expect, test } from 'vitest';
 import { addItem, capacity, count, giveItem, moveSlot, newStack, quickMove, sortSlots } from '../shared/inventory.ts';
 import { EQUIP_ORDER, item, ITEMS } from '../shared/items.ts';
 import { die } from '../shared/rules.ts';
-import { newSave, validateSave } from '../shared/save.ts';
+import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 
 const BAG = EQUIP_ORDER.indexOf('bag');
-test('小、中、大、戰術背包各增加 5、10、20、30 格，可以直接換穿', () => {
+test('小、中、大、戰術背包各增加 10、15、25、30 格，可以直接換穿', () => {
   const s = newSave(); s.inv.fill(null);
-  for (const [id, cap] of [['small_bag', 20], ['large_bag', 25], ['huge_bag', 35], ['tactical_bag', 45]] as const) {
+  for (const [id, cap] of [['small_bag', 25], ['large_bag', 30], ['huge_bag', 40], ['tactical_bag', 45]] as const) {
     s.inv[0] = newStack(id); expect(moveSlot(s, null, { c: 'inv', i: 0 }, { c: 'equip', i: BAG })).toBeNull();
     expect(capacity(s)).toBe(cap); expect(s.inv).toHaveLength(cap); expect(validateSave(s)).toBeNull(); s.inv[0] = null;
   }
   // 裝滿時不能換成小的，物品不會遺失
   addItem(s.inv, 'wood', 20 * 44); s.inv[44] = newStack('small_bag');
   expect(moveSlot(s, null, { c: 'inv', i: 44 }, { c: 'equip', i: BAG })).toMatch('背包太滿'); expect(count(s.inv, 'wood')).toBe(880); expect(validateSave(s)).toBeNull();
+});
+test('舊存檔的背包少 5 格仍可讀取，讀取後補滿且物品不變', () => {
+  for (const [id, old] of [['small_bag', 20], ['large_bag', 25], ['huge_bag', 35]] as const) {
+    const s = newSave(); s.equip[BAG] = newStack(id); s.inv = Array(old).fill(null); s.inv[old - 1] = newStack('wood', 7);
+    expect(validateSave(s)).toBeNull(); upgradeSave(s); expect(s.inv).toHaveLength(old + 5); expect(s.inv[old - 1]).toMatchObject({ id: 'wood', n: 7 }); expect(validateSave(s)).toBeNull();
+  }
+  const s = newSave(); s.equip[BAG] = newStack('tactical_bag'); s.inv = Array(40).fill(null); expect(validateSave(s)).toMatch('inv');
 });
 test('肉類與魚類一格可放 20 塊，舊的兩疊可以合併', () => {
   for (const id of ['raw_meat', 'cooked_meat', 'jerky', 'raw_fish', 'cooked_fish']) {

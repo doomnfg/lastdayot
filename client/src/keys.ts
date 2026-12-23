@@ -9,6 +9,17 @@ export function codeOf(e: { code: string; key: string; keyCode?: number }): stri
   return /^[0-9]$/.test(k) ? `Digit${k}` : NAMED[k] ?? '';
 }
 
+/** 鍵盤說明對應的觸控按鈕名稱 */
+const BUTTON: Record<string, string> = { K: '技能', T: '天賦', G: '職業', L: '主線', J: '成就', F: '寵物', B: '建造', M: '地圖', Q: '自動', C: '潛行', R: '裝水', E: '互動', Esc: '選單' };
+/** 把鍵盤操作說明改寫成觸控說明 */
+export function touchText(s: string): string {
+  return s.replace(/（(?:按 )?(?:[BEFGHJKLMQRTUVXZ]|Esc|Tab)）/g, '').replace(/・空白鍵/g, '')
+    .replace(/按 Z、X/g, '點技能圖示').replace(/按 V /g, '點第三個技能圖示')
+    .replace(/^按住 E /, '按住「互動」').replace(/^ ?E (?=\S)/, '').replace(/・R (?=\S)/, '・點「裝水」')
+    .replace(/按 ?([A-Z]|Esc)(?![A-Za-z]) ?/g, (m, k: string) => (BUTTON[k] ? `點「${BUTTON[k]}」` : m))
+    .replace(/點兩下或按右鍵/g, '點兩下').replace(/，拖曳到/g, '，按住再拖曳到').replace(/；Alt＋點擊可鎖定，防止誤丟/g, '').replace(/^可拖曳|拖曳或點兩下/g, (m) => `按住${m.replace('可', '')}`);
+}
+
 /** 兩次按下同一方向的間隔在這個毫秒數之內，視為連點 */
 const DOUBLE = 300;
 const DIR: Record<string, string> = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
@@ -23,6 +34,14 @@ export class Keys extends Set<string> {
   private tap = { dir: '', at: 0 };
   /** 連點方向鍵要求奔跑；由遊戲判斷何時結束 */
   run = false;
+  /** 觸控搖桿的方向；沒有推動時為 null */
+  axis: [number, number] | null = null;
+  /** 目前的移動方向：搖桿優先，其次是方向鍵 */
+  move(): [number, number] {
+    if (this.axis) return [...this.axis];
+    const on = (a: string, b: string) => Number(this.has(a) || this.has(b));
+    return [on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp')];
+  }
   press(code: string, now = performance.now()) {
     const dir = DIR[code];
     if (dir) {
@@ -39,5 +58,5 @@ export class Keys extends Set<string> {
     for (const c of this.up) this.delete(c);
     this.up.clear(); this.fresh.clear();
   }
-  override clear() { super.clear(); this.run = false; this.tap = { dir: '', at: 0 }; this.up?.clear(); this.fresh?.clear(); }
+  override clear() { super.clear(); this.run = false; this.axis = null; this.tap = { dir: '', at: 0 }; this.up?.clear(); this.fresh?.clear(); }
 }

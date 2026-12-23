@@ -2,7 +2,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SaveData } from '../shared/save.ts';
-import type { Board } from '../shared/weekly.ts';
+import type { Board, Rank } from '../shared/weekly.ts';
+import { RANK_FILL, RANK_READ, RANK_TABLE, rankings, TOP } from '../shared/rank.ts';
+import type { RankRow, Ranks } from '../shared/rank.ts';
 
 const BACKUP_KEEP = 5;
 const BACKUP_EVERY = 5 * 60_000;
@@ -25,6 +27,8 @@ export interface Store {
   /** 記錄每週挑戰成績；只留下最佳 */
   score(player: number, week: number, depth: number, seconds: number): void;
   board(player: number, week: number): Board;
+  /** 登入頁的排行榜 */
+  ranks(week: number): Ranks;
   close(): void;
 }
 
@@ -46,6 +50,8 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
+    ${RANK_TABLE};
+    ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {
     find: db.prepare('SELECT id, name FROM players WHERE name = ?'),
@@ -63,6 +69,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
     backups: db.prepare('SELECT id, created_at, data FROM save_backups WHERE player_id = ? AND slot = ? ORDER BY id DESC'),
     backup: db.prepare('SELECT data FROM save_backups WHERE player_id = ? AND slot = ? AND id = ?'),
   };
+  const rank = db.prepare(`${RANK_FILL} WHERE player_id = ? AND slot = ?`), rankAll = db.prepare(RANK_READ);
   const w = {
     set: db.prepare(`INSERT INTO weekly VALUES (?, ?, ?, ?, ?) ON CONFLICT (week, player_id) DO UPDATE SET depth = excluded.depth, seconds = excluded.seconds, at = excluded.at
       WHERE excluded.depth > weekly.depth OR (excluded.depth = weekly.depth AND excluded.seconds < weekly.seconds)`),
@@ -94,7 +101,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       const r = raw(p, s);
       return r ? { slot: r.slot, rev: r.rev, writer: r.writer, updatedAt: r.updated_at, data: JSON.parse(r.data) } : null;
     },
-    create: (p, s, writer, data) => q.add.run(p, s, writer, now(), JSON.stringify(data)).changes === 1,
+    create: (p, s, writer, data) => tx(() => { const ok = q.add.run(p, s, writer, now(), JSON.stringify(data)).changes === 1; if (ok) rank.run(p, s); return ok; }),
     put: (p, s, rev, writer, data, force) => tx(() => {
       const r = raw(p, s);
       if (!r) return null;
@@ -102,7 +109,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       if (r.rev !== rev && r.writer !== writer) return { ok: false, rev: r.rev };
       const last = (q.lastBackup.get(p, s) as { t: number | null }).t;
       if (force || last === null || now() - last >= BACKUP_EVERY) backup(p, s, r.data);
-      q.upd.run(writer, now(), JSON.stringify(data), p, s);
+      q.upd.run(writer, now(), JSON.stringify(data), p, s); rank.run(p, s);
       return { ok: true, rev: r.rev + 1 };
     }),
     remove: (p, s) => q.del.run(p, s).changes === 1,
@@ -114,7 +121,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       const r = raw(p, s), b = q.backup.get(p, s, id) as { data: string } | undefined;
       if (!r || !b) return null;
       backup(p, s, r.data); // 還原前先保留目前進度
-      q.upd.run(writer, now(), b.data, p, s);
+      q.upd.run(writer, now(), b.data, p, s); rank.run(p, s);
       return r.rev + 1;
     }),
     score: (p, week, depth, seconds) => { w.set.run(week, p, depth, seconds, now()); },
@@ -123,6 +130,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       const row = ({ name, depth, seconds }: typeof all[number]) => ({ name, depth, seconds });
       return { week, rows: all.slice(0, 10).map(row), me: i < 0 ? null : { ...row(all[i]), rank: i + 1 } };
     },
+    ranks: (week) => ({ at: now(), boards: rankings(rankAll.all() as unknown as RankRow[]), weekly: (w.all.all(week) as unknown as Rank[]).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds })) }),
     close: () => db.close(),
   };
 }

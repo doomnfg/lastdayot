@@ -15,8 +15,8 @@ test('敵人強度：普通 10 級前不變、之後成長且有上限；輕鬆�
   s.player.level = 99; expect(foePower(s).hp).toBeCloseTo(1.6); s.diff = 'easy'; expect(foePower(s)).toEqual({ hp: 0.8, dmg: 0.7 }); s.diff = 'hard'; expect(foePower(s).hp).toBeCloseTo(1.3 * 1.9);
 });
 test('倒下：輕鬆保留裝備與背包格數，硬核失去部分經驗', () => {
-  const s = newSave(); s.diff = 'easy'; s.equip[HEAD] = newStack('helmet'); s.equip[BAG] = newStack('small_bag'); s.inv.push(...Array(5).fill(null)); s.player.xp = 40; die(s);
-  expect(s.equip[HEAD]?.id).toBe('helmet'); expect(s.inv).toHaveLength(20); expect(s.bags[0].items).toHaveLength(3); expect(s.player.xp).toBe(40); expect(validateSave(s)).toBeNull();
+  const s = newSave(); s.diff = 'easy'; s.equip[HEAD] = newStack('helmet'); s.equip[BAG] = newStack('small_bag'); s.inv.push(...Array(10).fill(null)); s.player.xp = 40; die(s);
+  expect(s.equip[HEAD]?.id).toBe('helmet'); expect(s.inv).toHaveLength(25); expect(s.bags[0].items).toHaveLength(3); expect(s.player.xp).toBe(40); expect(validateSave(s)).toBeNull();
   const h = newSave(); h.diff = 'hard'; h.equip[HEAD] = newStack('helmet'); h.player.xp = 40; die(h); expect(h.equip[HEAD]).toBeNull(); expect(h.player.xp).toBe(28); expect(validateSave(h)).toBeNull();
 });
 test('消耗與經驗依難度調整；減傷有上限', () => {

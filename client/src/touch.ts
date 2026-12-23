@@ -1,0 +1,126 @@
+import type { Game } from './game.ts';
+import { touchText } from './keys.ts';
+
+/** on：目前以觸控操作。最後一次是用手指點就切成觸控，用滑鼠點則切回鍵盤滑鼠 */
+export const touch = { on: typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches };
+/** 觸控時把按鍵說明換成畫面上的按鈕名稱 */
+export const hint = (s: string) => (touch.on ? touchText(s) : s);
+
+export interface PadHost {
+  game(): Game | null;
+  /** 對話框、視窗或防衛戰開啟中，不處理移動與攻擊 */
+  busy(): boolean;
+  command(code: string): void;
+  more(): void;
+  zoom(ratio: number): void;
+  /** 切換觸控與鍵盤滑鼠時重畫介面 */
+  changed(): void;
+}
+const $ = (id: string) => document.getElementById(id)!;
+/** 搖桿半徑；推到 RUN 倍以外開始奔跑，縮回 WALK 倍以內恢復步行 */
+const R = 52, DEAD = 9, RUN = 1.3, WALK = 1.05;
+/** 按住畫面多久才開始攻擊；這段時間內第二根手指按下則視為縮放 */
+const WAIT = 140;
+interface Finger { kind: 'stick' | 'aim' | 'build' | 'pinch'; x: number; y: number; ox: number; oy: number; at: number; timer: number; out: boolean }
+
+export function initTouch(canvas: HTMLElement, host: PadHost) {
+  const fingers = new Map<number, Finger>(), held = new Map<number, { code: string; el: HTMLElement }>();
+  const stick = $('stick'), knob = stick.firstElementChild as HTMLElement;
+  let gap = 0;
+  const set = (on: boolean) => { document.body.classList.toggle('touch', on); if (on !== touch.on) { touch.on = on; host.changed(); } };
+  set(touch.on);
+  addEventListener('pointerdown', (e) => set(e.pointerType !== 'mouse'), true);
+  addEventListener('contextmenu', (e) => { if (touch.on && (e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault(); });
+
+  const rest = () => { stick.classList.remove('live', 'run'); stick.style.translate = knob.style.translate = ''; };
+  const aimAt = (f: Finger) => { const g = host.game(); if (g) g.mouse = { x: f.x, y: f.y }; };
+  const onStick = (x: number, y: number, building: boolean) => {
+    if (!building) return x < innerWidth * 0.45 && y > innerHeight * 0.38;
+    const b = stick.getBoundingClientRect();
+    return Math.hypot(x - b.left - b.width / 2, y - b.top - b.height / 2) < R * 1.7;
+  };
+  const steer = (f: Finger) => {
+    const k = host.game()!.keys, dx = f.x - f.ox, dy = f.y - f.oy, d = Math.hypot(dx, dy), s = Math.min(1, R / (d || 1));
+    knob.style.translate = `${dx * s}px ${dy * s}px`;
+    k.axis = d > DEAD ? [dx / d, dy / d] : null;
+    if (!f.out && d > R * RUN) f.out = k.run = true;
+    else if (f.out && d < R * WALK) f.out = k.run = false;
+    stick.classList.toggle('run', f.out);
+  };
+  const spread = () => { const [a, b] = [...fingers.values()].filter((f) => f.kind === 'pinch'); return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  const toPinch = (f: Finger) => {
+    clearTimeout(f.timer);
+    const g = host.game()!;
+    if (f.kind === 'stick') { g.keys.axis = null; g.keys.run = false; rest(); } else if (f.kind === 'aim') g.keys.release('Mouse');
+    f.kind = 'pinch';
+  };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const g = host.game();
+    if (e.pointerType === 'mouse' || !g || host.busy()) return;
+    const now = performance.now(), all = [...fingers.values()], building = !!g.buildTool;
+    const f: Finger = { kind: 'aim', x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, at: now, timer: 0, out: false };
+    // 兩指幾乎同時按下，或畫面上已有一根非搖桿的手指，就是縮放
+    const mate = all.find((o) => o.kind !== 'pinch' && now - o.at < 250 && Math.hypot(o.x - o.ox, o.y - o.oy) < 12);
+    const free = !all.some((o) => o.kind === 'stick');
+    if (mate && all.length === 1) { toPinch(mate); f.kind = 'pinch'; }
+    else if (free && onStick(f.x, f.y, building)) f.kind = 'stick';
+    else if (building) f.kind = 'build';
+    else if (all.some((o) => o.kind === 'aim')) return;
+    fingers.set(e.pointerId, f);
+    if (f.kind === 'pinch') gap = spread();
+    else if (f.kind === 'stick') {
+      stick.style.translate = ''; const b = stick.getBoundingClientRect();
+      stick.style.translate = `${f.x - b.left - b.width / 2}px ${f.y - b.top - b.height / 2}px`; stick.classList.add('live');
+    } else {
+      aimAt(f);
+      if (f.kind === 'aim') f.timer = window.setTimeout(() => { if (!host.busy()) host.game()?.keys.press('Mouse'); }, WAIT);
+    }
+  });
+  addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    f.x = e.clientX; f.y = e.clientY;
+    if (!host.game() || host.busy()) return;
+    if (f.kind === 'stick') steer(f);
+    else if (f.kind === 'pinch') { const d = spread(); if (d && gap) host.zoom(gap / d); gap = d; }
+    else aimAt(f);
+  });
+  const lift = (e: PointerEvent) => {
+    const g = host.game(), h = held.get(e.pointerId), f = fingers.get(e.pointerId);
+    if (h) { held.delete(e.pointerId); h.el.classList.remove('down'); g?.keys.release(h.code); }
+    if (!f) return;
+    fingers.delete(e.pointerId); clearTimeout(f.timer);
+    if (f.kind === 'stick') { if (g) { g.keys.axis = null; g.keys.run = false; } rest(); }
+    else if (f.kind === 'aim' && g) {
+      if (e.type === 'pointerup' && performance.now() - f.at < WAIT && !host.busy()) g.keys.press('Mouse'); // 短按攻擊一次
+      g.keys.release('Mouse');
+    }
+  };
+  addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+
+  // 按住型按鈕（攻擊、互動）與單次指令
+  $('hud').addEventListener('pointerdown', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hold],[data-now]'), g = host.game();
+    if (!el || !g || host.busy() || !touch.on) return;
+    if (el.dataset.now) return host.command(el.dataset.now);
+    held.set(e.pointerId, { code: el.dataset.hold!, el }); el.classList.add('down'); g.keys.press(el.dataset.hold!);
+  });
+  $('hud').addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd]'), g = host.game();
+    if (!el || !g || g.paused) return;
+    const c = el.dataset.cmd!;
+    if (c === 'more') host.more(); else if (c === 'place') g.buildClick(); else host.command(c);
+  });
+}
+
+/** 依目前狀態更新觸控按鈕；news 為選單裡有可領或可選的項目 */
+export function padFrame(g: Game, news: boolean) {
+  document.body.classList.toggle('building', !!g.buildTool);
+  if (!touch.on) return;
+  const on = (id: string, v: boolean) => $(id).classList.toggle('on', v);
+  on('psneak', g.sneak); on('pauto', g.auto.on); on('puse', !!g.target); on('pmore', news);
+  $('phome').hidden = g.p.zone !== 'home';
+  $('pfill').hidden = g.target?.k !== 'pond';
+  $('pturn').hidden = !g.canTurn;
+}

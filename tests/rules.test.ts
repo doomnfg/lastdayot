@@ -58,7 +58,7 @@ describe('背包', () => {
     const s = rich();
     s.inv[0] = newStack('small_bag');
     expect(moveSlot(s, null, { c: 'inv', i: 0 }, { c: 'equip', i: 3 })).toBeNull();
-    expect(s.inv).toHaveLength(20);
+    expect(s.inv).toHaveLength(25);
     for (let i = 0; i < 20; i++) s.inv[i] = newStack('wood', 20);
     const box = Array(3).fill(null);
     expect(moveSlot(s, box, { c: 'equip', i: 3 }, { c: 'box', i: 0 })).toMatch('背包太滿');
@@ -287,7 +287,7 @@ describe('世界', () => {
   });
   it('死亡後物品留在原地，存檔仍合法', () => {
     const s = newSave(); enterZone(s, 'quarry', 1);
-    Object.assign(s.player, { zone: 'quarry', x: 5, z: 6, hp: 0 }); s.equip[3] = newStack('small_bag'); s.inv.push(...Array(5).fill(null));
+    Object.assign(s.player, { zone: 'quarry', x: 5, z: 6, hp: 0 }); s.equip[3] = newStack('small_bag'); s.inv.push(...Array(10).fill(null));
     die(s);
     expect(s.bags[0]).toMatchObject({ zone: 'quarry', x: 5, z: 6, corpse: true });
     expect(s.bags[0].items).toHaveLength(4);

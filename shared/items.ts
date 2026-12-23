@@ -195,9 +195,9 @@ export const ITEMS = {
   sneakers: { name: '名牌跑鞋', icon: '👟', stack: 1, cat: '防具', dur: 160, equip: 'feet', armor: 5, speed: 0.2, desc: '跑得最快的鞋。只在購物中心找得到。' },
   riot_shield: { name: '鎮暴盾', icon: '🛡️', stack: 1, cat: '防具', dur: 220, equip: 'left', block: 0.5, desc: '警用透明盾牌。只在監獄找得到。' },
   swat_vest: { name: '防彈背心', icon: '🦺', stack: 1, cat: '防具', dur: 280, equip: 'body', armor: 32, desc: '特警裝備，防護最好的上衣。只在監獄找得到。' },
-  small_bag: { name: '小背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 5, desc: '增加 5 格。' },
-  large_bag: { name: '中背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
-  huge_bag: { name: '大背包', icon: '🧳', stack: 1, cat: '防具', equip: 'bag', slots: 20, desc: '增加 20 格。' },
+  small_bag: { name: '小背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
+  large_bag: { name: '中背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 15, desc: '增加 15 格。' },
+  huge_bag: { name: '大背包', icon: '🧳', stack: 1, cat: '防具', equip: 'bag', slots: 25, desc: '增加 25 格。' },
   tactical_bag: { name: '戰術背包', icon: '🪖', stack: 1, cat: '防具', equip: 'bag', slots: 30, desc: '軍規背包，增加 30 格。' },
   dimension_bag: { name: '異次元背包', icon: '🌌', stack: 1, cat: '防具', equip: 'bag', slots: 30, endless: true, desc: '增加 30 格，可堆疊的物品放進來沒有數量上限。' },
 } satisfies Record<string, ItemDef>;

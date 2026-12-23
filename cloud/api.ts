@@ -2,6 +2,8 @@ import { SAVE_SLOTS, validateSave } from '../shared/save.ts';
 import { cleanName } from '../shared/name.ts';
 import { weekOf } from '../shared/weekly.ts';
 import type { Board, Rank } from '../shared/weekly.ts';
+import { RANK_FILL, RANK_READ, rankings, TOP } from '../shared/rank.ts';
+import type { RankRow, Ranks } from '../shared/rank.ts';
 import { begin, finish, logout, whoami } from './auth.ts';
 import type { Me } from './auth.ts';
 import { body, empty, Fail, int, json, raw } from './http.ts';
@@ -27,6 +29,7 @@ async function route(c: Ctx): Promise<Response> {
   // 會改變資料的請求必須來自本站，避免其他網站冒用登入狀態
   if (m !== 'GET' && c.req.headers.get('origin') !== c.url.origin) throw new Fail(403, '來源不符');
   if (path === '/api/health') return json({ ok: true });
+  if (m === 'GET' && path === '/api/ranks') return json(await ranks(c));
   if (m === 'GET' && path === '/api/auth/google') return begin(c);
   if (m === 'GET' && path === '/api/auth/callback') return finish(c);
   if (m === 'POST' && path === '/api/logout') return empty(await logout(c));
@@ -44,6 +47,19 @@ async function route(c: Ctx): Promise<Response> {
   return save(c, me.id, int(Number(hit[3]), 1, SAVE_SLOTS, '存檔欄位'), hit[4]);
 }
 
+/** 登入頁的排行榜，不必登入；短暫保留結果，多人同時開啟也只查一次 */
+const RANKS_KEEP = 30_000, ranksMemo = new WeakMap<object, Ranks>();
+async function ranks(c: Ctx): Promise<Ranks> {
+  const db = c.env.DB, old = ranksMemo.get(db);
+  if (old && c.now - old.at < RANKS_KEEP) return old;
+  const [all, top] = await Promise.all([db.prepare(RANK_READ).all<RankRow>(), db.prepare(`SELECT coalesce(p.name, '無名倖存者') AS name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at LIMIT ${TOP}`).bind(weekOf(c.now)).all<Rank>()]);
+  const out = { at: c.now, boards: rankings(all.results), weekly: top.results };
+  ranksMemo.set(db, out);
+  return out;
+}
+/** 存檔寫入後更新這一份的排行榜數字 */
+const rank = (c: Ctx, p: number, s: number) => c.env.DB.prepare(`${RANK_FILL} WHERE player_id = ? AND slot = ?`).bind(p, s);
+
 async function account(c: Ctx, me: Me): Promise<Response> {
   const db = c.env.DB;
   if (c.req.method === 'POST') {
@@ -54,7 +70,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
     return json({ id: me.id, name });
   }
   if (c.req.method === 'DELETE') {
-    await db.batch(['save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
+    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
   throw new Fail(405, '不支援的操作');
@@ -83,7 +99,7 @@ async function save(c: Ctx, p: number, slot: number, sub?: string): Promise<Resp
     const out = await db.batch([
       keep(c, p, slot, cur.rev),
       db.prepare(`UPDATE saves SET data = (SELECT data FROM save_backups WHERE id = ?), rev = rev + 1, writer = ?, updated_at = ?, win = ?, hits = ? WHERE player_id = ? AND slot = ? AND rev = ?`).bind(id, w, c.now, win(c), hits, p, slot, cur.rev),
-      trim(c, p, slot),
+      trim(c, p, slot), rank(c, p, slot),
     ]);
     if (!out[1].meta.changes) throw new Fail(409, '存檔已在其他地方更新');
     return json({ rev: cur.rev + 1 });
@@ -95,8 +111,8 @@ async function save(c: Ctx, p: number, slot: number, sub?: string): Promise<Resp
     return raw(`{"slot":${slot},"rev":${r.rev},"writer":${JSON.stringify(r.writer)},"updatedAt":${r.updated_at},"data":${r.data}}`);
   }
   if (m === 'DELETE') {
-    const out = await db.batch(['save_backups', 'saves'].map((t) => db.prepare(`DELETE FROM ${t} WHERE player_id = ? AND slot = ?`).bind(p, slot)));
-    if (!out[1].meta.changes) throw new Fail(404, '沒有這個存檔');
+    const out = await db.batch(['ranks', 'save_backups', 'saves'].map((t) => db.prepare(`DELETE FROM ${t} WHERE player_id = ? AND slot = ?`).bind(p, slot)));
+    if (!out[2].meta.changes) throw new Fail(404, '沒有這個存檔');
     return empty();
   }
   if (m !== 'POST' && m !== 'PUT') throw new Fail(405, '不支援的操作');
@@ -106,6 +122,7 @@ async function save(c: Ctx, p: number, slot: number, sub?: string): Promise<Resp
   if (m === 'POST') {
     const r = await db.prepare('INSERT INTO saves (player_id, slot, rev, writer, updated_at, data) VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT DO NOTHING').bind(p, slot, w, c.now, data).run();
     if (!r.meta.changes) throw new Fail(409, '此欄位已有存檔');
+    await rank(c, p, slot).run();
     return json({ rev: 1 }, 201);
   }
   const rev = int(b.rev, 0, Number.MAX_SAFE_INTEGER, '版本'), cur = await head(c, p, slot);
@@ -116,8 +133,9 @@ async function save(c: Ctx, p: number, slot: number, sub?: string): Promise<Resp
   const out = await db.batch([
     ...(old ? [keep(c, p, slot, cur.rev), trim(c, p, slot)] : []),
     db.prepare('UPDATE saves SET rev = rev + 1, writer = ?, updated_at = ?, win = ?, hits = ?, data = ? WHERE player_id = ? AND slot = ? AND rev = ?').bind(w, c.now, win(c), hits, data, p, slot, cur.rev),
+    rank(c, p, slot),
   ]);
-  if (!out.at(-1)!.meta.changes) return json({ error: '存檔已在其他地方更新' }, 409);
+  if (!out.at(-2)!.meta.changes) return json({ error: '存檔已在其他地方更新' }, 409);
   return json({ rev: cur.rev + 1 });
 }
 interface Head { rev: number; writer: string; win: number; hits: number; last: number | null }

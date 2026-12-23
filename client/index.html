@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>末日黎明</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23191714'/><path d='M4 22h24M8 22a8 8 0 0 1 16 0' stroke='%23e08a3c' stroke-width='3' fill='none'/></svg>">
 <link rel="stylesheet" href="/src/style.css">
@@ -23,13 +23,32 @@
   <button id="buildbtn">🔨 建造與家具（B）</button>
   <div id="hotbar"></div>
   <div id="powers" hidden></div>
-  <div id="aim"></div>
+  <button id="aim" data-now="KeyH"></button>
   <div id="boss" hidden></div>
+  <div id="pad">
+    <div id="stick"><i></i></div>
+    <div id="tools">
+      <button data-cmd="Tab" aria-label="背包">🎒</button><button data-cmd="KeyM" aria-label="地圖">🗺️</button>
+      <button data-cmd="KeyB" id="phome" aria-label="建造">🔨</button><button data-cmd="more" id="pmore" aria-label="選單">☰</button>
+    </div>
+    <div id="acts">
+      <button data-hold="Space" class="atk">⚔️<small>攻擊</small></button>
+      <button data-hold="KeyE" class="use" id="puse">✋<small>互動</small></button>
+      <button data-now="ShiftLeft" class="roll">💨<small>翻滾</small></button>
+      <button data-now="KeyC" class="sneak" id="psneak">🥷<small>潛行</small></button>
+      <button data-now="KeyQ" class="auto" id="pauto">⛏️<small>自動</small></button>
+      <button data-now="KeyR" class="fill" id="pfill" hidden>💧<small>裝水</small></button>
+    </div>
+    <div id="buildpad">
+      <button data-cmd="KeyB">✕<small>結束</small></button><button data-cmd="KeyR" id="pturn">🔄<small>旋轉</small></button><button data-cmd="place" class="main">✔<small>執行</small></button>
+    </div>
+  </div>
   <div id="keys">WASD／方向鍵 移動（連點奔跑） · 左鍵／空白鍵 攻擊 · E 互動 · Q 自動採集 · C 潛行 · Shift 翻滾 · H 瞄準部位 · Tab 背包 · K 技能 · T 天賦 · G 職業 · L 主線 · Z／X／V 職業技能 · J 成就 · F 寵物 · B 建造 · M 地圖 · Esc 選單</div>
 </div>
 <div id="floats"></div>
 <div id="vignette"></div>
 <div id="window" hidden></div>
+<button id="winx" aria-label="關閉視窗">✕</button>
 <div id="toasts" aria-live="polite"></div>
 <div id="modal"></div>
 <script type="module" src="/src/main.ts"></script>

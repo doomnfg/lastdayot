@@ -25,6 +25,7 @@ export function nextLoop(s: SaveData): SaveData {
   if (!alt) delete d.talent.alt;
   Object.assign(d, { codex: old.codex, ends: old.ends, after: {}, goal: old.goal, stats: old.stats });
   if (old.look) d.look = old.look;
+  if (old.codes) d.codes = old.codes;
   if (old.diff) d.diff = old.diff;
   if (old.weekly) d.weekly = old.weekly;
   if (old.fest) d.fest = old.fest;

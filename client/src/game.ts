@@ -18,6 +18,7 @@ import { claimTd, TD_TRAVEL } from '../../shared/td.ts';
 import type { Diff, Grade } from '../../shared/td.ts';
 import { bonus } from '../../shared/skills.ts';
 import { Keys } from './keys.ts';
+import { touch } from './touch.ts';
 import { Defense } from './crew.ts';
 import type { CrewUnit } from './crew.ts';
 import { benches, pay, stock } from '../../shared/stock.ts';
@@ -936,21 +937,21 @@ export class Game {
   wake(e: Enemy) { this.alert(e); }
   /** 移動中朝移動方向，站著時朝面向 */
   heading(): { x: number; z: number } {
-    const k = this.keys, mx = Number(k.has('KeyD') || k.has('ArrowRight')) - Number(k.has('KeyA') || k.has('ArrowLeft')), mz = Number(k.has('KeyS') || k.has('ArrowDown')) - Number(k.has('KeyW') || k.has('ArrowUp')), l = Math.hypot(mx, mz);
+    const [mx, mz] = this.keys.move(), l = Math.hypot(mx, mz);
     if (l) { this.face = Math.atan2(mx, mz); return { x: mx / l, z: mz / l }; }
     return { x: Math.sin(this.face), z: Math.cos(this.face) };
   }
-  /** 射程內有敵人時瞄準最近的，否則朝游標 */
+  /** 射程內有敵人時瞄準最近的，否則朝游標；觸控沒有游標，改朝面向 */
   aimAngle(range: number): number {
-    const [nx, nz, foe] = this.aimNear(range), [mx, mz] = foe ? [nx, nz] : this.aim(range);
+    const [nx, nz, foe] = this.aimNear(range), [mx, mz] = foe || touch.on ? [nx, nz] : this.aim(range);
     this.aimT = 0.5; this.face = Math.atan2(mx, mz);
     return this.face;
   }
   /** 手持火把或戴著頭燈 */
   private get lit() { return this.s.equip.some((e) => e && item(e.id).light); }
-  /** 施放地點：射程內最近的敵人，否則為游標處 */
+  /** 施放地點：射程內最近的敵人，否則為游標處；觸控時改為面向前方 */
   aimSpot(range: number): { x: number; z: number } {
-    const foe = this.aimNear(range)[2], m = foe ?? this.view.pick(this.mouse.x, this.mouse.y), dx = m.x - this.p.x, dz = m.z - this.p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, range / d);
+    const foe = this.aimNear(range)[2], m = foe ?? (touch.on ? { x: this.p.x + Math.sin(this.face) * range * 0.6, z: this.p.z + Math.cos(this.face) * range * 0.6 } : this.view.pick(this.mouse.x, this.mouse.y)), dx = m.x - this.p.x, dz = m.z - this.p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, range / d);
     this.face = Math.atan2(dx, dz);
     return { x: this.p.x + dx * k, z: this.p.z + dz * k };
   }
@@ -1609,6 +1610,8 @@ export class Game {
   }
 
   // ---------- 建造 ----------
+  /** 目前選的是可以旋轉的家具 */
+  get canTurn() { const t = this.buildTool; return !!t && t !== 'upgrade' && t !== 'demolish' && BUILDS[t].kind === 'furniture'; }
   private buildSpot(t: BuildTool): { x: number; z: number; dir: 0 | 1 } {
     const m = this.view.pick(this.mouse.x, this.mouse.y), x = Math.floor(m.x / 2), z = Math.floor(m.z / 2);
     if (t === 'upgrade' || t === 'demolish' || BUILDS[t].kind !== 'edge') return { x, z, dir: 0 };
@@ -1704,10 +1707,8 @@ export class Game {
     this.needT += min;
     if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); if (this.s.week === undefined) { this.checkRaid(); this.checkEvent(); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
 
-    let mx = 0, mz = 0;
     const k = this.keys;
-    if (k.has('KeyA') || k.has('ArrowLeft')) mx--; if (k.has('KeyD') || k.has('ArrowRight')) mx++;
-    if (k.has('KeyW') || k.has('ArrowUp')) mz--; if (k.has('KeyS') || k.has('ArrowDown')) mz++;
+    let [mx, mz] = k.move();
     // 手動操作優先：移動、攻擊、互動或建造都會關閉自動採集
     if (this.auto.on) {
       if (mx || mz || k.has('Mouse') || k.has('Space') || k.has('KeyE') || this.buildTool) this.auto.stop('自動採集已關閉');

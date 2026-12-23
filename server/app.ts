@@ -21,6 +21,8 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
   // 本機版只用暱稱；正式站（cloud/api.ts）會回傳 google
   app.get('/api/me', () => ({ mode: 'name', me: null }));
 
+  app.get('/api/ranks', () => store.ranks(weekOf(now())));
+
   app.post<{ Body: { name: string } }>('/api/login', {
     schema: { body: { type: 'object', required: ['name'], properties: { name: { type: 'string', maxLength: 60 } } } },
   }, (req, rep) => {
