@@ -216,6 +216,12 @@ export class UI implements Hooks {
   }
 
   // ---------- Hooks ----------
+  /** 開著背包等視窗時看不到角色，受傷改用整個畫面閃紅提醒 */
+  hit(from?: string) {
+    if (!this.open) return;
+    this.toast(from ? `⚠️ ${from}正在攻擊你！` : '⚠️ 你受傷了！', 'bad');
+    const e = $('hurt'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+  }
   toast(msg: string, kind = 'info') {
     msg = hint(msg);
     const t = $('toasts');
@@ -1012,6 +1018,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('prompt').textContent = this.open || g.buildTool ? '' : hint(g.prompt());
     $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
     this.bossbar();
+    // 觸控的視窗會蓋住整個畫面，左上角另外顯示生命與食物
+    if (touch.on && this.open) $('winbar').innerHTML = bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35');
     $('aim').textContent = hint(`◎ 瞄準：${PART_NAME[g.part]}（H）`); $('aim').hidden = this.open || !!g.buildTool; $('aim').classList.toggle('on', g.part !== 'body');
     this.minimap();
     this.alerts = { skill: pts > 0, talent: !g.s.talent.has && !rule, job: p.level >= JOB_LV && (!g.s.job || ups > 0), plot: ready, prize: prize > 0 && !rule };

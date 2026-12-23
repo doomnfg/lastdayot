@@ -458,3 +458,8 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 }
 @media (orientation: landscape) and (max-height: 520px) { .touch #goal { max-height: 112px; } }
 @media (orientation: portrait) and (max-width: 345px) { .touch #vitals { width: 108px; } }
+/* 開著視窗時：受傷閃紅，觸控另在左上角顯示生命與食物 */
+#hurt { position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; background: #c0281a38; box-shadow: inset 0 0 110px 24px #e0301c; } #hurt.on { animation: hurt .5s ease-out; } @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
+#winbar { display: none; } .touch.winopen:not(:has(#window.gaming)) #winbar { display: flex; gap: 8px; position: fixed; z-index: 6; left: var(--l); top: var(--t); width: min(300px, calc(100vw - var(--l) - var(--r) - 54px)); pointer-events: none; } #winbar .bar { flex: 1; margin: 0; }
+.touch #window:not(.gaming) { padding-top: calc(var(--t) + 23px); }
+@media (min-width: 740px) and (min-height: 600px) { .touch.winopen:not(:has(#window.gaming)) #winbar { width: 420px; } .touch #winbar .bar { height: 24px; line-height: 24px; font-size: 15px; } .touch #window:not(.gaming) { padding-top: calc(var(--t) + 36px); } }

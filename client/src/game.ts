@@ -130,6 +130,8 @@ export interface Hooks {
   openGate(): void;
   openRite(o: Rite): void;
   openWin(p: RealmPrize): void;
+  /** 被攻擊而受傷 */
+  hit(from?: string): void;
   died(): void;
   save(): void;
 }
@@ -1274,11 +1276,11 @@ export class Game {
     }
     const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1) * (this.powers.roar > 0 ? 1 - ROAR.guard : 1) * (this.powers.bastion > 0 ? 1 - BASTION.guard : 1));
     if (!real) {
-      sfx.mine(); this.ui.float('格擋', this.p.x, this.p.z, 'gain'); this.ui.dirty();
+      sfx.mine(); this.ui.hit(from ? foeName(from.t) : undefined); this.ui.float('格擋', this.p.x, this.p.z, 'gain'); this.ui.dirty();
       if (shield && !this.s.equip[LEFT]) { sfx.break(); this.ui.toast(`${item(shield).name}損壞了`, 'bad'); }
       return;
     }
-    this.actor.hit(); sfx.hurt(); buzz(35); this.view.shake = Math.max(this.view.shake, 0.6);
+    this.actor.hit(); this.ui.hit(from ? foeName(from.t) : undefined); sfx.hurt(); buzz(35); this.view.shake = Math.max(this.view.shake, 0.6);
     this.ui.float(`-${real}`, this.p.x, this.p.z, 'hurt');
     this.interruptCraft();
     this.ui.dirty();
