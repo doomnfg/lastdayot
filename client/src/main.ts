@@ -12,6 +12,7 @@ import { mesh, nodeGeo } from './models.ts';
 import { api, SaveSync, weekly } from './net.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
 import { claimTiers, trialSave, weekRule } from '../../shared/weekly.ts';
+import type { SaveData } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
 import { nextLoop } from '../../shared/loop.ts';
 import * as EV from '../../shared/events.ts';
@@ -203,11 +204,11 @@ async function endWeekly(player: number, week: number) {
   t.paused = true; menuOpen = false;
   modal('<div class="card"><p>送出成績…</p></div>');
   let board: Board | null = null, err = '', prize: [ItemId, number][] = [];
-  try { board = await weekly.score(player, week, depth, sec); prize = claimTiers(real!.s, week, depth); } catch (e) { err = `成績送出失敗：${msg(e)}`; }
+  try { board = await weekly.score(player, week, depth, sec); prize = claimTiers({ weekly: real!.s.weekly } as SaveData, week, depth); /* 先預覽，返回時才真正領取 */ } catch (e) { err = `成績送出失敗：${msg(e)}`; }
   weeklyResult(depth, sec, board, prize, err, () => void endWeekly(player, week), () => {
     const g = real!;
     t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false;
-    for (const [id, n] of prize) g.give(id, n);
+    if (board) for (const [id, n] of claimTiers(g.s, week, depth)) g.give(id, n);
     ui.save();
   });
 }

@@ -51,6 +51,7 @@ import { ENEMIES, isAnimal, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared
 import type { ZoneId } from '../../shared/zones.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
 import { PART_NAME, STAMINA } from '../../shared/fight.ts';
+import { ruleOf } from '../../shared/weekly.ts';
 import { errandReady, heartsOf } from '../../shared/bond.ts';
 import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
@@ -813,6 +814,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const ch = chapterOf(g.s), ready = plotReady(g.s);
     $('goal').innerHTML += `<div class="quests plothud"><small>${ch ? `主線・${PLOTS[g.s.plot!.id].name}` : '主線劇情'}（L）</small>${!ch ? g.s.plot ? '已結束・可選新主線' : '尚未選擇' : ready ? '<div class="ok">目標完成，按 L 推進劇情</div>' : `<div>${ch.name}</div>${ch.goals.map((x, i) => { const t = goalText(g.s, x, i); return `<div class="${t.ok ? 'ok' : ''}">${t.text}${t.ok ? ' ✓' : ''}</div>`; }).join('')}`}</div>`;
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
+    const rule = ruleOf(g.s); if (rule) $('goal').innerHTML = `<small>每週挑戰・最深第 ${g.s.maze.best} 層</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`;
     if (todo.length) $('goal').innerHTML += `<div class="quests"><small>每日任務</small>${todo.map((q) => { const d = questOf(q), n = questProg(g.s, q); return `<div class="${n >= d.n ? 'ok' : ''}">${questName(d)} ${n >= d.n ? '✓' : `${n}/${d.n}`}</div>`; }).join('')}</div>`;
     const story = g.s.village.on && storyOf(g.s);
     if (story) $('goal').innerHTML += `<div class="quests"><small>村長的任務</small><div class="${storyReady(g.s) ? 'ok' : ''}">${story.name}<br>${storyReady(g.s) ? '回河谷村回報 ✓' : storyText(g.s, story)}</div></div>`;
@@ -820,13 +822,13 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('skillbtn').hidden = this.open || !!g.buildTool;
     $('skillbtn').textContent = pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
     $('skillbtn').classList.toggle('main', pts > 0);
-    $('talentbtn').hidden = this.open || !!g.buildTool || !!g.s.talent.has;
+    $('talentbtn').hidden = this.open || !!g.buildTool || !!g.s.talent.has || !!rule;
     const ups = g.powers.list.reduce((a, id) => a + pointsOf(g.s, id), 0);
     $('jobbtn').hidden = this.open || !!g.buildTool || p.level < JOB_LV || (!!g.s.job && !ups);
     $('jobbtn').textContent = g.s.job ? `⚔️ 技能強化（G）：${ups} 次可用` : '⚔️ 選擇職業（G）';
     this.powerbar();
     const prize = achReady(g.s).length;
-    $('codexbtn').hidden = this.open || !!g.buildTool;
+    $('codexbtn').hidden = this.open || !!g.buildTool || !!rule;
     $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';
     $('codexbtn').classList.toggle('main', prize > 0);
     $('autobtn').hidden = this.open || !!g.buildTool;
