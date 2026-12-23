@@ -19,13 +19,14 @@ const colliders = (w: ReturnType<typeof generate>): Collider[] => [
   ...w.walls.map((r) => ({ ...r, tall: true })),
   ...w.nodes.filter((n) => NODES[n.t].solid).map((n) => ({ x: n.x, z: n.z, r: NODES[n.t].r * n.s, tall: true })),
   ...w.boxes.map((b) => { const [bw, bd] = BOX_SIZE[b.t], t = Math.abs(Math.sin(b.rot)) > 0.5; return { x: b.x, z: b.z, w: t ? bd : bw, d: t ? bw : bd, tall: false }; }),
+  ...(w.sea ?? []).map((r) => ({ ...r, tall: false })),
   ...(w.lift ? [{ ...w.lift, tall: true }] : []),
   ...(w.stairs ?? []).filter((q) => q.k === 'up').map((q) => ({ x: q.x, z: q.z, ...STAIR_SIZE, tall: true })),
   ...(w.lift || w.lair || w.stairs ? [...w.decor.flatMap((d) => { const q = DECOR_SIZE[d.t]; return q ? [{ x: d.x, z: d.z, w: q[0], d: q[1], tall: false }] : []; })] : []),
 ];
 
 describe('有隔間的區域', () => {
-  it.each(['hospital', 'hospital_2f', 'cave', 'base', 'base_b1', 'base_b2', 'subway', 'mall', 'prison'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
+  it.each(['hospital', 'hospital_2f', 'cave', 'base', 'base_b1', 'base_b2', 'subway', 'mall', 'prison', 'harbor'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
     for (let seed = 1; seed <= 25; seed++) {
       const w = generate(zone, seed), cs = colliders(w), half = ZONES[zone].half, nav = new Nav(half, cs), start = arrival(zone);
       expect(w.boxes.filter((b) => b.t === 'skillchest')).toHaveLength(ZONES[zone].boxes.skillchest ?? 0);
@@ -188,12 +189,12 @@ it('尋路距離：繞牆比直線遠，封閉處回傳 -1', () => {
 
 describe('地鐵站、購物中心與監獄', () => {
   it('首領守在最深處，專屬戰利品只從自己的地圖取得', () => {
-    for (const [z, boss] of [['subway', 'butcher'], ['mall', 'clown'], ['prison', 'warden']] as const) {
+    for (const [z, boss] of [['subway', 'butcher'], ['mall', 'clown'], ['prison', 'warden'], ['harbor', 'kraken']] as const) {
       const w = generate(z, 7), b = w.enemies.filter((e) => e.t === boss); expect(b).toHaveLength(1);
       expect(Math.hypot(b[0].x - arrival(z).x, b[0].z - arrival(z).z)).toBeGreaterThan(45); expect(w.boxes.map((x) => x.id).length).toBe(new Set(w.boxes.map((x) => x.id)).size);
       const want = Object.values(ZONES[z].enemies).reduce((a, n) => a + n, 0); expect(w.enemies.length, z).toBeGreaterThanOrEqual(want - 2);
     }
     const from = (id: string) => MAP_IDS.filter((z) => Object.keys(ZONES[z].boxes).some((t) => LOOT[t as 'crate'].table.some((r) => r[0] === id)));
-    expect([from('headlamp'), from('sneakers'), from('riot_shield')]).toEqual([['subway'], ['mall'], ['prison']]); expect(outdoor('subway')).toBe(false); expect(outdoor('mall')).toBe(true);
+    expect([from('headlamp'), from('sneakers'), from('riot_shield'), from('harpoon')]).toEqual([['subway'], ['mall'], ['prison'], ['harbor']]); expect(outdoor('subway')).toBe(false); expect(outdoor('mall')).toBe(true);
   });
 });

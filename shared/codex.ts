@@ -1,3 +1,5 @@
+import { FIGHTERS } from './fighters.ts';
+import { SEA_FISH, seaKinds } from './fishing.ts';
 import type { PlotId } from './plot.ts';
 import { PLOT_WORLD } from './world.ts';
 import { FEST_BOSSES } from './festival.ts';
@@ -38,7 +40,7 @@ export function discover(s: SaveData) {
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
 export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
-  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2 };
+  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
@@ -46,6 +48,7 @@ export const TIPS: Record<EnemyType, string> = {
   soldier: '戴著鋼盔，比一般喪屍耐打，常掉彈藥。', titan: '會低頭衝撞，引牠撞上柱子就能趁暈眩時輸出。',
   rat: '成群撲上來，退到門口或用霰彈槍一次清掉。', butcher: '會提刀直衝，引他撞上柱子；血量下降時會召來鼠群。', mannequin: '站著不動時與真的假人一模一樣，也不會出現在小地圖上。走近前先用遠程或背刺試探。', clown: '地上出現紅圈就快離開，炸彈馬上會落下；血少時丟得更多。',
   inmate: '附近有同伴一起追擊時會愈跑愈快，分批引開再打。', warden: '會衝撞，也會吹哨召來囚犯，帶足彈藥並善用柱子。',
+  finner: '成群從岸邊撲上來，退到舷梯或倉庫門口，一次面對一隻。', crab: '甲殼擋下正面一半的傷害，繞到背後或趁牠暈眩時打。', jelly: '在遠處噴毒液，躲到貨櫃後面再靠近，血很少。', kraken: '潛入船底後會從你腳下浮出，看到圓圈就離開；打斷手臂就不能橫掃。半血後連放兩道巨浪，各翻一次。',
   raider: '動作快又會成群包夾，退到轉角逐一解決。', gunner: '會在遠處開槍，躲到樹或牆後面再繞近；身上常有彈藥。', raidlord: '耐打的老大，先清掉周圍的手下。',
   eden: '科技世界的主線首領。雷射走直線，看到標示就橫移；半血後連放兩圈電磁脈衝，各翻一次。', mora: '魔法世界的主線首領。影步會落在你腳下，看到圓圈馬上離開；打斷手臂就不能再放星屑。',
   krampus: '聖誕節限定，在松樹林出沒。雪橇衝撞走直線，往旁邊閃；打斷腿就衝不了。', chrono: '新年限定。倒數時會連放三圈光環，數著節奏逐一翻過去。', nian: '農曆新年限定。衝撞前會低頭，繞到側面打腿；半血後會震天吼。',
@@ -78,6 +81,9 @@ export const ACHS: Ach[] = [
   { id: 'butcher', group: '戰鬥', icon: '🔪', name: '末班車', desc: '擊倒地鐵站的隧道屠夫', n: 1, val: (s) => killsOf(s, 'butcher'), token: 30, item: ['skill_book', 1], title: '夜行列車長' },
   { id: 'clown', group: '戰鬥', icon: '🤡', name: '散場', desc: '擊倒購物中心的小丑', n: 1, val: (s) => killsOf(s, 'clown'), token: 30, item: ['skill_book', 1], title: '最後的觀眾' },
   { id: 'warden', group: '戰鬥', icon: '🔒', name: '越獄', desc: '擊倒監獄的典獄長', n: 1, val: (s) => killsOf(s, 'warden'), token: 35, item: ['skill_book', 1], title: '越獄者' },
+  { id: 'kraken', group: '戰鬥', icon: '🐙', name: '風平浪靜', desc: '擊倒漁港貨輪上的深海巨妖', n: 1, val: (s) => killsOf(s, 'kraken'), token: 35, item: ['skill_book', 1], title: '獵海人' },
+  { id: 'pit1', group: '戰鬥', icon: '🥊', name: '擂台新人', desc: '在地下競技場擊敗 3 位選手', n: 3, val: (s) => s.pit?.best ?? 0, token: 12 },
+  { id: 'pit2', group: '戰鬥', icon: '👑', name: '地下拳王', desc: '擊敗衛冕者無名，成為競技場冠軍', n: FIGHTERS.length, val: (s) => s.pit?.best ?? 0, token: 60, item: ['skill_book', 1], title: '地下拳王' },
   { id: 'fate', group: '戰鬥', icon: '🎭', name: '宿命對決', desc: '擊敗三條主線的首領', n: 3, val: (s) => (['zero', 'siren', 'raven'] as const).filter((t) => killsOf(s, t)).length, token: 80, item: ['skill_book', 2], title: '終結宿命' },
   { id: 'study', group: '戰鬥', icon: '🔬', name: '喪屍學者', desc: '完成 6 種喪屍的研究', n: 6, val: (s) => ZOMBIES.filter((t) => studied(s, t)).length, token: 30, item: ['skill_book', 1], title: '喪屍學者' },
   { id: 'event1', group: '生存', icon: '📻', name: '隨時待命', desc: '完成 3 次隨機事件', n: 3, val: (s) => s.codex.tally.event ?? 0, token: 20, item: ['medkit', 2] },
@@ -89,6 +95,7 @@ export const ACHS: Ach[] = [
   { id: 'crew', group: '生存', icon: '🏠', name: '新的家園', desc: '避難所同時住 3 位倖存者', n: 3, val: (s) => s.crew.length, token: 20 },
   { id: 'build', group: '生存', icon: '🔨', name: '建築師', desc: '建造 100 個建築或家具', n: 100, val: (s) => sum(s.stats.built), token: 20, item: ['iron_bar', 10], title: '建築師' },
   { id: 'fish', group: '生存', icon: '🎣', name: '釣魚達人', desc: '釣到 30 條魚', n: 30, val: (s) => s.stats.crafted.raw_fish ?? 0, token: 15, title: '釣魚達人' },
+  { id: 'sea', group: '生存', icon: '🌊', name: '討海人', desc: '在漁港釣到全部 6 種海魚', n: SEA_FISH.length, val: seaKinds, token: 50, item: ['skill_book', 1], title: '討海人' },
   { id: 'travel', group: '生存', icon: '🗺️', name: '踏遍四方', desc: '造訪所有地區', n: MAP_IDS.length, val: (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, token: 20 },
   { id: 'maze1', group: '生存', icon: '🌀', name: '迷宮探索者', desc: '抵達無盡地下迷宮第 9 層', n: 9, val: (s) => s.maze.best, token: 25, item: ['skill_book', 1], title: '迷宮探索者' },
   { id: 'maze2', group: '生存', icon: '🕳️', name: '深淵行者', desc: '抵達無盡地下迷宮第 30 層', n: 30, val: (s) => s.maze.best, token: 80, item: ['skill_book', 2], title: '深淵行者' },

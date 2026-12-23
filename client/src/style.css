@@ -466,3 +466,16 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 #winbar { display: none; } .touch.winopen:not(:has(#window.gaming)) #winbar { display: flex; gap: 8px; position: fixed; z-index: 6; left: var(--l); top: var(--t); width: min(300px, calc(100vw - var(--l) - var(--r) - 54px)); pointer-events: none; } #winbar .bar { flex: 1; margin: 0; }
 .touch #window:not(.gaming) { padding-top: calc(var(--t) + 23px); }
 @media (min-width: 740px) and (min-height: 600px) { .touch.winopen:not(:has(#window.gaming)) #winbar { width: 420px; } .touch #winbar .bar { height: 24px; line-height: 24px; font-size: 15px; } .touch #window:not(.gaming) { padding-top: calc(var(--t) + 36px); } }
+
+/* 裝備預設組、批次修補與上色範圍 */
+.sets { display: flex; gap: 6px; margin: 6px 0; } .sets span { flex: 1; display: flex; min-width: 0; } .sets span button:first-child { flex: 1; min-width: 0; padding: 5px 2px; border-radius: 6px 0 0 6px; } .sets span button.mini { border-radius: 0 6px 6px 0; padding: 5px 7px; margin: 0; }
+.reach { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; } .reach button { padding: 5px 10px; }
+/* 村莊倉庫的箱櫃分頁 */
+.tabs.boxes { flex-wrap: wrap; max-height: 104px; overflow-y: auto; } .tabs.boxes small { margin-left: 6px; opacity: .8; }
+.dream { text-align: center; padding: 18px 10px; } .dream p { font-size: 17px; line-height: 1.8; } .dream b { display: block; margin-top: 14px; color: #c9b8ff; font-size: 18px; } .dream small { color: #cfc5b4; }
+.seabook div { display: flex; gap: 10px; font-size: 24px; margin: 6px 0; } .seabook .gun { width: 32px; height: 24px; }
+/* 地下競技場 */
+.versus { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; } .versus > span { font-weight: 800; color: #ff9a8a; }
+.fighter { background: var(--cell); border-radius: 8px; padding: 10px; align-self: stretch; display: flex; flex-direction: column; } .fighter p { font-size: 13px; color: #cfc5b4; min-height: 3.6em; margin: 6px 0; } .fighter button { margin-top: auto; } .fighter button small { display: block; font-weight: 400; }
+.pst { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 4px; white-space: nowrap; } .pst i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d8693c var(--v), #0006 var(--v)); }
+#clock .parts.duel span { min-width: 130px; } #clock .parts.duel u { text-decoration: none; }

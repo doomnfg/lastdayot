@@ -47,6 +47,11 @@ import { isMystery } from './job.ts';
 import type { RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
+import { validDream } from './dream.ts';
+import { validPit } from './pit.ts';
+import type { PitState } from './pit.ts';
+import { validSets } from './loadout.ts';
+import type { Loadout } from './loadout.ts';
 import { isSkill, SKILLS } from './skills.ts';
 import { newCodex, validCodex } from './codex.ts';
 import type { Codex } from './codex.ts';
@@ -128,6 +133,12 @@ export interface SaveData {
   raid?: RaidGot;
   /** 新手引導進行到第幾步；沒有或完成後不存在 */
   guide?: number;
+  /** 地下競技場戰績 */
+  pit?: PitState;
+  /** 裝備預設組 */
+  sets?: (Loadout | null)[];
+  /** 旅店的夢帶來的增益 */
+  dream?: { id: number; until: number };
   /** 染色與外觀 */
   look?: LookState;
   /** 與 NPC 的好感 */
@@ -282,13 +293,17 @@ export function validateSave(d: unknown): string | null {
   if (d.poker !== undefined && !(Number.isInteger(d.poker) && num(d.poker, 0, POKER_MAX))) return 'poker 錯誤';
   if (d.village !== undefined) {
     const v = d.village, int = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
-    if (!obj(v) || !int(v.rep, 0, 1e7) || !int(v.day, 0, 1e7) || !obj(v.used) || Object.keys(v.used).length > 60 || !Object.values(v.used).every((n) => int(n, 0, 99))
+    if (!obj(v) || !int(v.rep, 0, 1e7) || !int(v.day, 0, 1e7) || !obj(v.used) || Object.keys(v.used).length > 120 || !Object.values(v.used).every((n) => int(n, 0, 99))
       || !int(v.story, 0, STORY.length) || typeof v.on !== 'boolean' || !int(v.prog, 0, 1000)
       || (v.best !== undefined && !(Array.isArray(v.best) && v.best.length === 3 && v.best.every((n) => int(n, 0, 4))))
       || (v.lv !== undefined && !(obj(v.lv) && Object.entries(v.lv).every(([k, n]) => isShop(k) && int(n, 0, INVEST.length))))
+      || (v.depot !== undefined && !int(v.depot, 0, 1e9))
       || (v.tip !== undefined && !(obj(v.tip) && zone(v.tip.z) && int(v.tip.id, 0, 1e9) && typeof v.tip.open === 'boolean'))
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
+  if (d.sets !== undefined && !validSets(d.sets)) return '裝備預設組錯誤';
+  if (d.pit !== undefined && !validPit(d.pit)) return '競技場紀錄錯誤';
+  if (d.dream !== undefined && !validDream(d.dream)) return '夢境錯誤';
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';

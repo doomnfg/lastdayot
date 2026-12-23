@@ -12,6 +12,10 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   butcher: [{ k: 'cone', name: '橫掃', max: 5, wind: 0.85, cd: 5.5, dmg: 1.2, r: 5, lose: 'arm' }],
   warden: [{ k: 'ring', name: '震地警棍', max: 9, wind: 0.9, cd: 7, dmg: 1, r: 11, lose: 'arm' }],
   titan: [{ k: 'rain', name: '腐蝕噴發', min: 3, max: 13, wind: 1, cd: 7, dmg: 0.9, r: 2, n: 4 }, { k: 'slam', name: '重擊', max: 5, wind: 0.95, cd: 6, dmg: 1.3, r: 4, lose: 'arm' }],
+  kraken: [
+    { k: 'cone', name: '觸手橫掃', max: 6, wind: 0.9, cd: 5, dmg: 1.2, r: 6, lose: 'arm' }, { k: 'rain', name: '觸手突刺', min: 2, max: 13, wind: 1, cd: 6, dmg: 0.9, r: 2, n: 5 },
+    { k: 'blink', name: '潛入船底', min: 3, max: 14, wind: 0.85, cd: 7, dmg: 1.2, r: 3 }, { k: 'ring', name: '巨浪', max: 12, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },
+  ],
   zero: [
     { k: 'slam', name: '零距離', max: 5.5, wind: 0.9, cd: 5, dmg: 1.4, r: 4.6, lose: 'arm' },
     { k: 'rain', name: '血清雨', min: 3, max: 14, wind: 0.9, cd: 6, dmg: 0.9, r: 2.1, n: 6 },

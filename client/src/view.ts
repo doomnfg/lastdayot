@@ -11,8 +11,8 @@ import { ZONES } from '../../shared/zones.ts';
 import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
-import { CAVE_CELL } from '../../shared/worldgen.ts';
-import { casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
+import { cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -166,7 +166,7 @@ export class View {
     this.world.clear();
     this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
-    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0' } as Record<string, string>;
+    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', pit: '#ffe0a0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
@@ -196,7 +196,7 @@ export class View {
     for (let i = 0; i < 260; i++) {
       const side = i % 4, t = (((i * 0.618034) % 1) * 2 - 1) * (def.half + 14), d = def.half + 3 + ((i * 7.31) % 12);
       const [x, z] = side === 0 ? [t, -d] : side === 1 ? [t, d] : side === 2 ? [-d, t] : [d, t];
-      const s = 0.9 + ((i * 3.7) % 1) * 0.7;
+      const s = seaGap(w, x, z) < 1 ? 0 : 0.9 + ((i * 3.7) % 1) * 0.7;
       m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, i), new THREE.Vector3(s, s, s));
       trees.setMatrixAt(i, m);
     }
@@ -245,6 +245,17 @@ export class View {
       if (w.inn) { path(7.4, -9.6, 2.2, 8, 0.022); path(10, -13.6, 7.4, 1.8, 0.021); const o = mesh(innGeo(w.inn.w, w.inn.d)); o.position.set(w.inn.x, 0, w.inn.z); this.world.add(o); }
       const bench = w.decor.find((d) => d.t === 'bench');
       if (bench) { const o = nameTag('公共工作台', '#ffd9a0'); o.position.set(bench.x, 2.7, bench.z); this.world.add(o); }
+      for (const p of w.stairs ?? []) { const o = nameTag('地下競技場', '#ff9a8a'); o.position.set(p.x, 2.2, p.z); this.world.add(o); }
+    } else if (def.layout === 'pit') {
+      const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
+      };
+      const mx = (RING.x0 + RING.x1) / 2, mz = (RING.z0 + RING.z1) / 2;
+      slab(0, 0, 38, 38, '#5a5046', 0.02); slab(mx, mz, RING.x1 - RING.x0, RING.z1 - RING.z0, '#c2a26c', 0.03); slab(0, 12, 3, 14, '#7a1f2a', 0.03);
+      const g1 = new THREE.RingGeometry(3.4, 3.7, 40).rotateX(-Math.PI / 2), m1 = new THREE.MeshLambertMaterial({ color: '#8a3a2a' }), ring = new THREE.Mesh(g1, m1);
+      ring.position.set(mx, 0.04, mz); this.world.add(ring); this.owned.push(g1, m1);
+      for (const r of w.walls) { const o = mesh(Math.max(Math.abs(r.x), Math.abs(r.z)) > 18 ? siteWall(r.w, r.d, ['#6a5f54', '#8a3a2a', '#4a4138']) : cageWall(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
     } else if (w.lift) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
@@ -267,7 +278,8 @@ export class View {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       }
-      for (const r of w.walls) { const o = mesh(siteWall(r.w, r.d, look.wall)); o.position.set(r.x, 0, r.z); this.world.add(o); }
+      const alt = look.alt, hull = (r: { x: number; z: number }) => !!alt && r.x >= alt.area[0] && r.z >= alt.area[1] && r.x <= alt.area[2] && r.z <= alt.area[3];
+      for (const r of w.walls) { const o = mesh(siteWall(r.w, r.d, hull(r) ? alt!.wall : look.wall)); o.position.set(r.x, 0, r.z); this.world.add(o); }
     } else if (w.walls.length) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color });

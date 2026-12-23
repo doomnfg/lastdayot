@@ -124,6 +124,6 @@ export function padFrame(g: Game, news: boolean) {
   const on = (id: string, v: boolean) => $(id).classList.toggle('on', v);
   on('psneak', g.sneak); on('pauto', g.auto.on); on('puse', !!g.target); on('pmore', news);
   $('phome').hidden = g.p.zone !== 'home';
-  $('pfill').hidden = g.target?.k !== 'pond';
+  $('pfill').hidden = g.target?.k !== 'pond' || !!g.target.sea;
   $('pturn').hidden = !g.canTurn;
 }

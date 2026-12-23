@@ -28,3 +28,20 @@ export function paint(b: Building, c: number | null): string | null {
   return null;
 }
 export const validPaint = (t: BuildType, c: unknown) => c === undefined || (canPaint(t) && Number.isInteger(c) && !!COLORS[c as number]);
+/** 上色範圍：單個、整排（同一直線的牆與門；地板與家具為相連的同類）、全部同類 */
+export type Reach = 'one' | 'row' | 'all';
+export const REACHES: Record<Reach, string> = { one: '單個', row: '整排相連', all: '全部同類' };
+const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export function reachOf(all: Building[], b: Building, reach: Reach): Building[] {
+  if (reach === 'one') return [b];
+  if (reach === 'all') return all.filter((x) => x.t === b.t);
+  const edge = BUILDS[b.t].kind === 'edge', steps = !edge ? NEAR : b.dir === 0 ? NEAR.slice(0, 2) : NEAR.slice(2);
+  const seen = new Set([b]), list = [b];
+  // 牆與門接在一起算同一排，但只替點選的那一種上色
+  for (const x of list) for (const [dx, dz] of steps) for (const y of all) {
+    if (seen.has(y) || y.x !== x.x + dx || y.z !== x.z + dz) continue;
+    if (edge ? BUILDS[y.t].kind !== 'edge' || y.dir !== b.dir : y.t !== b.t) continue;
+    seen.add(y); list.push(y);
+  }
+  return list.filter((x) => x.t === b.t);
+}

@@ -1,15 +1,16 @@
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | SiteId;
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | SiteId;
 export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
-  | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo';
+  | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
+  | 'finner' | 'crab' | 'jelly' | 'kraken';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox';
+export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -19,7 +20,7 @@ export interface ZoneDef {
   nodes: Partial<Record<NodeType, number>>;
   boxes: Partial<Record<BoxType, number>>;
   enemies: Partial<Record<EnemyType, number>>;
-  pond?: boolean; layout?: 'station' | 'hospital' | 'ward' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze' | 'realm' | SiteId;
+  pond?: boolean; layout?: 'station' | 'hospital' | 'ward' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze' | 'realm' | 'pit' | SiteId;
   /** 地下樓層：只能從這個區域搭電梯進出，不列在世界地圖 */ up?: ZoneId;
   /** 需要的玩家等級 */ lv?: number;
   /** 不見天日，也不受天氣影響 */ dark?: boolean;
@@ -107,6 +108,16 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     nodes: { grass: 6, pebble: 5 }, boxes: { evidence: 5, armory: 3, military: 2, cabinet: 4, crate: 3, medcab: 2, car: 2, skillchest: 1 },
     enemies: { inmate: 15, walker: 5, soldier: 3, breaker: 2, runner: 2, stalker: 2, screamer: 1, warden: 1 }, layout: 'prison',
   },
+  pit: {
+    name: '地下競技場', danger: 1, desc: '河谷村地底的非法擂台。可以押注看比賽，也可以自己下場。', half: 20, map: [50, 62], up: 'village',
+    travel: { minutes: 2, food: 0, water: 0 }, ground: ['#4a4038', '#54483e'], nodes: {}, boxes: {}, enemies: {}, layout: 'pit',
+  },
+  harbor: {
+    name: '廢棄漁港', danger: 4, desc: '帶釣竿來，海裡有黑鮪魚、燈籠魚和傳說中的腔棘魚。鐵甲蟹正面很硬，要繞到背後。貨輪甲板最深處盤踞著深海巨妖，船長寶箱裡有魚叉與深海釣竿。', half: 38, map: [31, 27], lv: 11,
+    travel: { minutes: 95, food: 7, water: 9 }, ground: ['#7d7560', '#888069'],
+    nodes: { grass: 6, pebble: 6, tree: 4 }, boxes: { icebox: 6, seachest: 2, crate: 4, cabinet: 3, military: 2, medcab: 1, vending: 1, car: 2, skillchest: 1 },
+    enemies: { finner: 11, crab: 4, jelly: 5, walker: 6, runner: 2, bloater: 1, stalker: 1, screamer: 1, kraken: 1 }, layout: 'harbor',
+  },
   // 內容依樓層產生，見 shared/maze.ts
   maze: {
     name: '無盡地下迷宮', danger: 5, desc: '沒有盡頭的迷宮，愈往下敵人愈強、物資愈多。每 3 層有一座傳送門，可以直接回家，下次也能從那裡出發。', half: 30, map: [14, 13], lv: 5,
@@ -188,6 +199,10 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   lich: { name: '巫妖王', hp: 540, dmg: 19, speed: 2.4, sight: 17, range: 2, cd: 1.4, scale: 1.6, xp: 240, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], rare: 0.5, tier: 'boss' },
   pyro: { name: '炎龍', hp: 360, dmg: 19, speed: 2.8, sight: 18, range: 2.8, cd: 1.7, scale: 1.35, xp: 130, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], smash: 3, rare: 0.3, tier: 'boss' },
   cryo: { name: '霜龍', hp: 360, dmg: 18, speed: 2.5, sight: 18, range: 2.8, cd: 1.7, scale: 1.35, xp: 130, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], smash: 3, rare: 0.3, tier: 'boss' },
+  finner: { name: '魚人', hp: 72, dmg: 13, speed: 3.4, sight: 11, range: 1.4, cd: 1, scale: 1.02, xp: 24, drops: [['token', 1, 3, 0.45], ['mackerel', 1, 2, 0.35], ['bait', 1, 2, 0.25], ['rope', 1, 2, 0.25], ['hide', 1, 1, 0.2]], rare: 0.03 },
+  crab: { name: '鐵甲蟹', hp: 210, dmg: 19, speed: 1.9, sight: 9, range: 1.7, cd: 1.5, scale: 1.3, xp: 48, drops: [['token', 3, 6, 1], ['iron_bar', 1, 3, 0.6], ['scrap', 2, 4, 0.6], ['parts', 1, 2, 0.5]], smash: 2, rare: 0.12, tier: 'big' },
+  jelly: { name: '毒水母', hp: 46, dmg: 12, speed: 1.8, sight: 13, range: 8.5, cd: 2.3, scale: 1, xp: 24, drops: [['token', 1, 3, 0.5], ['bait', 1, 3, 0.4], ['painkiller', 1, 1, 0.2], ['gunpowder', 1, 2, 0.2]] },
+  kraken: { name: '深海巨妖', hp: 1350, dmg: 31, speed: 2.7, sight: 13, range: 2.4, cd: 1.6, scale: 1.9, xp: 330, drops: [['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['tuna', 1, 2, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['harpoon', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
@@ -216,6 +231,8 @@ export const LOOT: Record<BoxType, LootTable> = {
   airdrop: { name: '空投補給', rolls: [5, 7], table: [['ammo_9mm', 10, 15, 30], ['ammo_rifle', 7, 8, 15], ['shell', 7, 8, 15], ['medkit', 9, 1, 2], ['adrenaline', 5, 1, 2], ['parts', 9, 3, 6], ['canned', 6, 2, 4], ['blueprint', 5, 1, 2], ['smg', 2, 1, 1], ['rifle', 2, 1, 1], ['shotgun', 2, 1, 1], ['scope', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
   warchest: { name: '掠奪者物資箱', rolls: [4, 6], always: 'token', table: [['token', 12, 10, 22], ['ammo_9mm', 9, 12, 24], ['shell', 6, 6, 12], ['iron_bar', 7, 4, 8], ['parts', 7, 2, 5], ['medkit', 6, 1, 1], ['gunpowder', 6, 3, 6], ['blueprint', 4, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['machete', 3, 1, 1], ['whetstone', 2, 1, 1], ['silencer', 2, 1, 1]] },
   relicbox: { name: '異界寶箱', rolls: [3, 4], always: 'token', table: [['token', 10, 8, 18], ['medkit', 8, 1, 1], ['parts', 7, 2, 4], ['iron_bar', 6, 3, 6], ['ammo_9mm', 6, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['adrenaline', 4, 1, 1], ['blueprint', 4, 1, 1], ['skill_book', 2, 1, 1], ['whetstone', 2, 1, 1]] },
+  icebox: { name: '漁獲冷藏箱', rolls: [2, 3], table: [['mackerel', 11, 1, 3], ['squid', 8, 1, 2], ['grouper', 5, 1, 2], ['tuna', 1, 1, 1], ['bait', 6, 2, 4], ['token', 5, 2, 6], ['water', 4, 1, 2], ['rope', 4, 1, 3]] },
+  seachest: { name: '船長寶箱', rolls: [3, 4], always: 'token', table: [['token', 10, 12, 24], ['parts', 7, 2, 5], ['iron_bar', 6, 3, 6], ['medkit', 5, 1, 2], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['blueprint', 4, 1, 1], ['whetstone', 2, 1, 1], ['harpoon', 4, 1, 1], ['deep_rod', 3, 1, 1]] },
   military: { name: '軍用箱', rolls: [3, 5], table: [['token', 6, 4, 9], ['ammo_9mm', 12, 8, 18], ['shell', 6, 4, 8], ['parts', 9, 2, 4], ['medkit', 6, 1, 1], ['gunpowder', 7, 2, 4], ['ammo_rifle', 4, 3, 7], ['pistol', 3, 1, 1], ['smg', 1, 1, 1], ['shotgun', 1, 1, 1], ['rifle', 1, 1, 1], ['machete', 2, 1, 1], ['helmet', 2, 1, 1], ['iron_bar', 7, 2, 5]] },
 };
 
@@ -239,5 +256,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   airdrop: [['plank', 3, 5], ['cloth', 4, 8], ['rope', 2, 4]],
   warchest: [['scrap', 3, 5], ['iron_bar', 1, 2]],
   relicbox: [['plank', 2, 4], ['iron_bar', 1, 3]],
+  icebox: [['scrap', 2, 4], ['cloth', 1, 2]],
+  seachest: [['plank', 2, 4], ['iron_bar', 1, 3]],
   skillchest: [['plank', 2, 4], ['iron_bar', 1, 3]],
 };

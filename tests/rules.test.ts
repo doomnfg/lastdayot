@@ -6,7 +6,7 @@ import * as EV from '../shared/events.ts';
 import { blocked, resolve } from '../client/src/physics.ts';
 import { addItem, count, moveSlot, newStack } from '../shared/inventory.ts';
 import { ITEMS } from '../shared/items.ts';
-import { CATCH } from '../shared/fishing.ts';
+import { CATCH, SEA_CATCH } from '../shared/fishing.ts';
 import { BUILDS, RECIPES, recipeById } from '../shared/recipes.ts';
 import type { CraftOrder as R_Order } from '../shared/rules.ts';
 import { addOrder, craftRoom, advanceJob, buildAt, canBuild, collectJob, craft, demolish, die, gainXp, healSlot, hurtPlayer, maxHp as R_maxHp, placeBuild, repair, startJob, tickNeeds, useItem } from '../shared/rules.ts';
@@ -33,7 +33,7 @@ describe('內容完整性', () => {
   });
   it('所有物品都能從零取得，不會卡關', () => {
     const got = new Set<string>(['empty_bottle', 'dirty_water', 'serum', ...REALM_IDS.map((w) => REALMS[w].gear), ...GEM_IDS, ...FEST_IDS.flatMap((id) => [FESTS[id].coin, FESTS[id].food, FESTS[id].hat])]); // 血清在「黎明」結局後由診所販售
-    CATCH.forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
+    [...CATCH, ...SEA_CATCH].forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
     const has = (c: object) => Object.keys(c).every((k) => got.has(k));
     for (let pass = 0; pass < 20; pass++) {
       for (const z of ZONE_IDS) {

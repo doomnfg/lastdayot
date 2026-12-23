@@ -22,9 +22,13 @@ export const isNook = (t?: string) => t === 'workbench' || t === 'furnace';
 const boxes = (s: SaveData, ok: (b: Building) => boolean): Slot[][] => s.builds.filter((b) => b.box && ok(b)).map((b) => b.box!);
 /** 工作台自己的儲存格；背包放不下的成品會放在這裡 */
 export const benches = (s: SaveData) => boxes(s, (b) => b.t === 'workbench');
-/** 可用材料來源：背包優先；在避難所時加上所有儲物箱、大櫃子、工作台與熔爐（機器人的種子不動用） */
+/** 村莊倉庫租用中 */
+export const rented = (s: SaveData) => (s.village.depot ?? 0) > s.time;
+/** 目前的位置用得到避難所的箱櫃：在家，或在已租倉庫的河谷村 */
+export const pooled = (s: SaveData) => s.player.zone === 'home' || (s.player.zone === 'village' && rented(s));
+/** 可用材料來源：背包優先；在避難所（或已租倉庫的村莊）時加上所有儲物箱、大櫃子、工作台與熔爐（機器人的種子不動用） */
 export const sources = (s: SaveData): Slot[][] => [
-  s.inv, ...(s.player.zone === 'home' ? [...stores(s).map((x) => x.slots), ...boxes(s, (b) => isNook(b.t))] : []),
+  s.inv, ...(pooled(s) ? [...stores(s).map((x) => x.slots), ...boxes(s, (b) => isNook(b.t))] : []),
 ];
 export const stock = (s: SaveData, id: string) => sources(s).reduce((a, x) => a + count(x, id), 0);
 export const canPay = (s: SaveData, cost: Cost, times = 1) => Object.entries(cost).every(([id, n]) => stock(s, id) >= n * times);

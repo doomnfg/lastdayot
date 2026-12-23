@@ -16,7 +16,7 @@ import type { Cost } from './recipes.ts';
 import { hourOf, maxHp } from './rules.ts';
 import type { SaveData, ZoneState } from './save.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
-import { irand, rng } from './worldgen.ts';
+import { irand, rng, seaGap } from './worldgen.ts';
 import type { GBox, World } from './worldgen.ts';
 import { ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
@@ -45,6 +45,8 @@ export interface Village {
   best?: number[];
   /** 各店鋪已投資的次數 */
   lv?: Partial<Record<ShopId, number>>;
+  /** 倉庫租到什麼時候 */
+  depot?: number;
   tip?: { z: ZoneId; id: number; open: boolean }; intel?: { next: number; side: number };
 }
 export const newVillage = (): Village => ({ rep: 0, day: 0, used: {}, story: 0, on: false, prog: 0 });
@@ -310,7 +312,7 @@ export function tipBox(s: SaveData, z: ZoneId, st: ZoneState, w: World): GBox | 
   const R = rng((st.seed ^ (t.id * 7919)) >>> 0), h = ZONES[z].half - 6;
   for (let k = 0; k < 400; k++) {
     const x = (R() * 2 - 1) * h, y = (R() * 2 - 1) * h, far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - y) > d;
-    if (far({ x: 0, z: ZONES[z].half - 5 }, 14) && w.nodes.every((o) => far(o, 1.8)) && w.boxes.every((o) => far(o, 3.4)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 2))
+    if (far({ x: 0, z: ZONES[z].half - 5 }, 14) && w.nodes.every((o) => far(o, 1.8)) && w.boxes.every((o) => far(o, 3.4)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 2)) && seaGap(w, x, y) > 1.2
       && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + 1.6 || Math.abs(q.z - y) > q.d / 2 + 1.6)) return { id, t: 'stash', x, z: y, rot: 0 };
   }
   return null;

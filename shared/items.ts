@@ -36,12 +36,15 @@ export interface ItemDef {
 const gun = (body: string) => `<svg class="gun" viewBox="0 0 32 24" aria-hidden="true">${body}</svg>`;
 /** 寶石圖示：等級愈高愈大、光芒愈多 */
 const gem = (c: string, hi: string, lv: number) => gun(`<g transform="translate(16 12) scale(${0.62 + lv * 0.13})"><path d="M-7 -8h14l5 6L0 11L-12 -2z" fill="${c}"/><path d="M-7 -8L-4 -2L0 11L-12 -2zM-4 -2h8L0 -8z" fill="${hi}" opacity=".55"/></g>${lv > 1 ? '<path d="M27 3v6M24 6h6" stroke="#fff" stroke-width="1.4"/>' : ''}${lv > 2 ? '<path d="M5 15v6M2 18h6" stroke="#fff" stroke-width="1.4"/>' : ''}`);
+/** 海魚圖示：身體、背部與花紋 */
+const fish = (body: string, back: string, extra = '') => gun(`<path d="M22 12l8-6v12z" fill="${back}"/><path d="M2 12C7 3 19 3 25 12 19 21 7 21 2 12z" fill="${body}"/><path d="M2 12C7 3 19 3 25 12z" fill="${back}"/>${extra}<circle cx="7" cy="11" r="1.5" fill="#fff"/><circle cx="7" cy="11" r=".8" fill="#111"/>`);
 const S = '#b9c0c6', D = '#7d868d', W = '#a9743f';
 const ICON = {
   pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
   torch: gun(`<path d="M14 12h4l-1 11h-2z" fill="${W}"/><path d="M16 0c5 5 5 8 3 12h-6c-3-4 1-6 3-12z" fill="#ff9a2e"/><path d="M16 5c2 3 2 5 1 7h-2c-2-2 0-4 1-7z" fill="#ffe07a"/>`),
   rod: gun(`<path d="M3 22L25 3" stroke="${W}" stroke-width="2"/><path d="M25 3v13" stroke="#dfe6ea" stroke-width=".7"/><circle cx="25" cy="17" r="2" fill="#d8493c"/><rect x="6" y="15" width="4" height="4" rx="2" fill="${D}"/>`),
   headlamp: gun(`<path d="M4 13c0-6 24-6 24 0v3H4z" fill="#4a5157"/><circle cx="16" cy="12" r="5" fill="#ffe07a"/><circle cx="16" cy="12" r="2.500" fill="#fffbe6"/><path d="M13 4l-1-3M19 4l1-3M16 4V0" stroke="#ffe07a" stroke-width="1.200"/>`),
+  harpoon: gun(`<path d="M2 23L21 7" stroke="${W}" stroke-width="2.2"/><path d="M30 1l-4 10-2-3-3 3 0-5-4-1z" fill="${S}"/><path d="M5 20c-4-6 4-8 1-13" fill="none" stroke="#dfe6ea"/>`),
   silencer: gun(`<rect x="4" y="9" width="20" height="6" rx="2" fill="#4a5157"/><rect x="24" y="11" width="4" height="2" fill="${S}"/><path d="M8 9v6M12 9v6M16 9v6M20 9v6" stroke="#2c3135"/>`),
   mag: gun(`<path d="M12 3h8l2 18h-8z" fill="${D}"/><path d="M13 3h6V1h-6z" fill="#d8a93a"/><path d="M13 8h7M13.500 12h7M14 16h7" stroke="#4a5157"/>`),
   pistol: gun(`<path d="M4 6h23v6H14l-1 3h-3l-1 6H4l1-9H4z" fill="${S}"/><rect x="4" y="6" width="23" height="2" fill="${D}"/>`),
@@ -98,6 +101,17 @@ export const ITEMS = {
   veggie_soup: { name: '蔬菜湯', icon: '🥣', stack: 50, cat: '食物', use: { food: 40, water: 35, hp: 8, returns: 'empty_bottle' } },
   jerky: { name: '肉乾', icon: '🥓', stack: 50, cat: '食物', desc: '適合帶著遠行。', use: { food: 28, hp: 4 } },
   raw_fish: { name: '生魚', icon: '🐟', stack: 50, cat: '食物', desc: '在水塘釣到的，先烤熟再吃。', use: { food: 8, hp: -6 } },
+  mackerel: { name: '鯖魚', icon: fish('#dfe8ec', '#4f7f9c', '<path d="M11 6l1 5M15 6l1 5M19 7l1 4" stroke="#254a60"/>'), stack: 50, cat: '食物', desc: '漁港最常見的海魚。可烤來吃，或賣給漁販。', use: { food: 8, hp: -6 } },
+  squid: { name: '魷魚', icon: '🦑', stack: 50, cat: '食物', desc: '在漁港海釣取得。烤魷魚或煮海鮮湯都好吃。', use: { food: 8, hp: -6 } },
+  grouper: { name: '石斑魚', icon: fish('#d8a06a', '#9a5a34', '<circle cx="13" cy="9" r="1" fill="#5a2f1a"/><circle cx="17" cy="13" r="1" fill="#5a2f1a"/><circle cx="12" cy="15" r="1" fill="#5a2f1a"/>'), stack: 50, cat: '食物', desc: '在漁港海釣取得，清蒸最補。', use: { food: 10, hp: -6 } },
+  tuna: { name: '黑鮪魚', icon: fish('#c8d0da', '#26344c', '<path d="M14 4l3-4 1 5z" fill="#e0b84a"/>'), stack: 50, cat: '食物', desc: '稀有海魚。做成生魚片，或高價賣給漁販。', use: { food: 14, hp: -4 } },
+  lanternfish: { name: '燈籠魚', icon: fish('#3a3f5c', '#232743', '<path d="M8 6C8 0 3 0 3 3" fill="none" stroke="#8a90b0"/><circle cx="3" cy="4" r="2" fill="#8fffe0"/>'), stack: 50, cat: '食物', desc: '來自深海的稀有魚，夜裡比較容易釣到。漁販願意出高價。', use: { food: 6, hp: -10 } },
+  coelacanth: { name: '腔棘魚', icon: fish('#5f7fa8', '#34507a', '<path d="M12 9h1M16 11h1M13 15h1M19 13h1" stroke="#e8f0ff" stroke-width="1.6"/>'), stack: 50, cat: '食物', desc: '傳說中的活化石，非常罕見。漁販會用一大筆代幣收購。', use: { food: 10, hp: -10 } },
+  grilled_squid: { name: '烤魷魚', icon: '🍡', stack: 50, cat: '食物', use: { food: 34, water: 4, hp: 10 } },
+  steamed_grouper: { name: '清蒸石斑', icon: '🍽️', stack: 50, cat: '食物', desc: '廚房料理，恢復大量生命。', use: { food: 50, water: 15, hp: 40 } },
+  sashimi: { name: '生魚片拼盤', icon: '🍣', stack: 50, cat: '食物', desc: '廚房料理，用黑鮪魚做的頂級美食。', use: { food: 75, water: 20, hp: 60 } },
+  seafood_soup: { name: '海鮮湯', icon: '🍜', stack: 50, cat: '食物', desc: '廚房料理，又飽又解渴，冬天喝很暖。', use: { food: 60, water: 45, hp: 25, returns: 'empty_bottle' } },
+  bait: { name: '魚餌', icon: '🪱', stack: 50, cat: '工具', desc: '放在背包裡，拋竿時自動用掉 1 個：魚更快咬鉤，海釣時稀有魚的機率加倍。' },
   cooked_fish: { name: '烤魚', icon: '🍢', stack: 50, cat: '食物', use: { food: 32, water: 5, hp: 8 } },
   // 醫療
   bandage: { name: '繃帶', icon: '🩹', stack: 50, cat: '醫療', use: { hp: 25 } },
@@ -143,7 +157,8 @@ export const ITEMS = {
   army_halberd: { name: '破軍戟', twoHanded: true, icon: ICON.halberd, stack: 1, cat: '武器', dur: 420, desc: '古代戰場限定。每一擊都帶著千軍萬馬的重量。', weapon: { dmg: 88, range: 3.1, cd: 0.95, legend: 'quake' } },
   soul_scythe: { name: '冥王鐮', twoHanded: true, icon: ICON.scythe, stack: 1, cat: '武器', dur: 420, desc: '亡靈世界限定。收走的命，會有一部分留在你身上。', weapon: { dmg: 70, range: 2.9, cd: 0.72, legend: 'reap' } },
   dragon_lance: { name: '龍牙槍', twoHanded: true, icon: ICON.lance, stack: 1, cat: '武器', dur: 420, desc: '冰與火限定。槍尖是炎龍換下來的牙，至今沒有冷卻。', weapon: { dmg: 76, range: 3.4, cd: 0.78, legend: 'inferno' } },
-  iron_spear: { name: '鐵矛', icon: '🔱', stack: 1, cat: '武器', dur: 120, desc: '近戰武器中攻擊距離最遠。', weapon: { dmg: 24, range: 2.9, cd: 0.7 } },
+  iron_spear: { name: '鐵矛', icon: '🔱', stack: 1, cat: '武器', dur: 120, desc: '攻擊距離很長，不讓敵人近身。', weapon: { dmg: 24, range: 2.9, cd: 0.7 } },
+  harpoon: { name: '魚叉', icon: ICON.harpoon, stack: 1, cat: '武器', dur: 260, desc: '捕鯨用的長柄魚叉，單手武器中攻擊距離最遠。只在漁港找得到。', weapon: { dmg: 40, range: 3.2, cd: 0.68 } },
   iron_sword: { name: '鐵劍', icon: '🗡️', stack: 1, cat: '武器', dur: 170, desc: '出手快，傷害穩定。', weapon: { dmg: 36, range: 2.3, cd: 0.55 } },
   iron_hammer: { name: '鐵鎚', twoHanded: true, icon: '🔨', stack: 1, cat: '武器', dur: 180, desc: '沉重緩慢，但一鎚就很痛。', weapon: { dmg: 58, range: 2.4, cd: 0.95 } },
   battle_axe: { name: '鐵戰斧', twoHanded: true, icon: '🪓', stack: 1, cat: '武器', dur: 200, desc: '能戰鬥也能砍樹，砍樹效率與鐵斧相同。', tool: { kind: 'axe', power: 2 }, weapon: { dmg: 48, range: 2.3, cd: 0.75 } },
@@ -189,7 +204,8 @@ export const ITEMS = {
   steel_pickaxe: { name: '精鐵鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 340, desc: '採礦比鐵鎬更快，耐用得多。', tool: { kind: 'pick', power: 3 }, weapon: { dmg: 21, range: 1.9, cd: 0.8 } },
   iron_rod: { name: '鐵釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 150, equip: 'right', desc: '用法與釣竿相同，耐用得多。' },
   farm_robot: { name: '農作機器人', icon: '🤖', stack: 1, cat: '工具', desc: '在避難所按 B，從「設施」放置。會自動照顧附近的菜圃。' },
-  fishing_rod: { name: '釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 40, equip: 'right', desc: '拿在右手，到松樹林水塘按 E 拋竿，浮標下沉時再按 E 收竿。' },
+  deep_rod: { name: '深海釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 400, equip: 'right', desc: '最好的釣竿，海釣時稀有魚的機率加倍。向漁販購買，或在漁港的船長寶箱裡找到。' },
+  fishing_rod: { name: '釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 40, equip: 'right', desc: '拿在右手，到松樹林水塘或漁港岸邊按 E 拋竿，浮標下沉時再按 E 收竿。' },
   scope: { name: '瞄準鏡', icon: '🔭', stack: 50, cat: '工具', desc: '武器配件：射程 +25%、傷害 +10%、散射減半。可裝在弓與槍械。' },
   silencer: { name: '消音器', icon: ICON.silencer, stack: 50, cat: '工具', desc: '武器配件：槍聲傳播距離 −65%。可裝在槍械。' },
   ext_mag: { name: '擴充彈匣', icon: ICON.mag, stack: 50, cat: '工具', desc: '武器配件：射擊間隔 −20%。可裝在槍械。' },
@@ -236,4 +252,4 @@ export const item = (id: string): ItemDef => {
   return ITEMS[id];
 };
 /** 能用來釣魚的釣竿 */
-export const isRod = (id?: string) => id === 'fishing_rod' || id === 'iron_rod';
+export const isRod = (id?: string) => id === 'fishing_rod' || id === 'iron_rod' || id === 'deep_rod';

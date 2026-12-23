@@ -342,6 +342,16 @@ export function upgradeBuild(s: SaveData, b: Building): string | null {
   b.tier = 1; b.hp = buildHp(b);
   return null;
 }
+/** 修補一處的材料：木造用原木、石造用石塊 */
+export const fixCost = (b: Building): Cost => ({ [b.tier ? 'stone' : 'wood']: 2 });
+/** 受損的建築，損壞最嚴重的優先；list 為指定範圍 */
+export const damaged = (s: SaveData, list = s.builds) => list.filter((b) => b.hp < buildHp(b)).sort((a, b) => a.hp / buildHp(a) - b.hp / buildHp(b));
+/** 一次修好所有受損建築；材料不夠時先修最嚴重的 */
+export function repairAll(s: SaveData): { fixed: Building[]; left: number } {
+  const all = damaged(s), fixed: Building[] = [];
+  for (const b of all) if (pay(s, fixCost(b))) { b.hp = buildHp(b); fixed.push(b); }
+  return { fixed, left: all.length - fixed.length };
+}
 /** 下一級的內容；不能再升級時沒有 */
 export const nextStorage = (b: Building) => BUILDS[b.t].storage?.[b.lv ?? 0];
 /** 升級儲物箱；箱內物品原地保留 */

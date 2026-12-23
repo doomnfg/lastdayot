@@ -1,8 +1,13 @@
+import { eventNow, EVENTS } from './happen.ts';
 import { hordeTonight, tickPet } from './events.ts';
+import { hotFish } from './fisher.ts';
+import { item } from './items.ts';
 import { hourOf, maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
 import { canPay, pay } from './stock.ts';
-import { priceOf } from './village.ts';
+import { buysOf, priceOf, villageDay } from './village.ts';
+import { forecast, WEATHERS } from './weather.ts';
+import { ZONES } from './zones.ts';
 
 /** 河谷旅店：在村莊過夜，睡到清晨 6 點 */
 export const INN_PRICE = 6;
@@ -25,4 +30,17 @@ export function stayInn(s: SaveData): string | null {
   pay(s, { token: innPrice(s) });
   sleepOver(s, Infinity, 100);
   return null;
+}
+/** 旅店老闆今天聽來的消息，全部依實際狀態產生 */
+export function rumor(s: SaveData): string {
+  const day = villageDay(s), hot = item(hotFish(day)), next = forecast(s.time)[0], ev = eventNow(s), buy = buysOf(day).reduce((a, b) => (b[2] / b[1] > a[2] / a[1] ? b : a));
+  const list = [
+    `漁販今天缺${hot.name}，收購價特別高。`,
+    `雜貨店今天收${item(buy[0]).name}，${buy[1]} 個換 ${buy[2]} 枚代幣。`,
+    '跑船的說，燈籠魚入夜後才肯靠近漁港，晚上去比較釣得到。',
+    '貨輪上的大傢伙會潛到船底，再從人的腳下冒出來。看到影子就快跑。',
+    ...(next ? [`老人家的膝蓋說，等一下天氣會變成${WEATHERS[next.w].name}。`] : []),
+    ...(ev ? [`聽說${ZONES[ev.z].name.replace(' 1F', '')}那邊出事了：${EVENTS[ev.k].name}。`] : []),
+  ];
+  return list[day % list.length];
 }
