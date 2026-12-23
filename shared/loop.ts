@@ -30,6 +30,7 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.weekly) d.weekly = old.weekly;
   if (old.raid) d.raid = old.raid;
   if (old.fest) d.fest = old.fest;
+  if (old.realm) d.realm = { next: d.time + 180, jobs: old.realm.jobs, clear: old.realm.clear };
   d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; d.trade.total = old.trade.total;
   // 起步物資隨輪迴次數增加
   addItem(d.inv, 'token', 40 * n); addItem(d.inv, 'skill_book', Math.min(5, n)); addItem(d.inv, 'medkit', 2);

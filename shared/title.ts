@@ -16,6 +16,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   butcher: { swift: 0.04 }, clown: { care: 0.15 }, warden: { stealth: 0.15 }, fate: { melee: 0.08, ranged: 0.08 }, study: { slayer: 0.04, xp: 0.04 }, power: { cool: 0.08 },
   event2: { scavenge: 0.1 }, lv20: { xp: 0.05, vitality: 10 }, horde2: { guard: 0.06 }, build: { build: 0.1 }, fish: { fish: 0.35 },
   maze1: { maze: 0.05 }, maze2: { maze: 0.1 }, winter: { stomach: 0.1 }, talent: { vitality: 15 }, loop: { xp: 0.08 }, weekly: { maze: 0.06, vitality: 10 },
+  realm2: { elite: 0.1, vitality: 10 }, realmjob: { cool: 0.06, xp: 0.04 },
   worlds: { stomach: 0.06, regen: 0.2 }, fest2: { scavenge: 0.12, token: 0.08 }, item2: { scavenge: 0.12 }, legend: { thrift: 0.08, care: 0.08 }, jackpot: { token: 0.08 },
   story: { price: 0.05 }, raid: { guard: 0.04, regen: 0.15 }, siege: { guard: 0.05, vitality: 10 }, invest: { price: 0.08 },
 };

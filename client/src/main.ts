@@ -125,6 +125,7 @@ function login(typed?: string) {
 async function slots(p: { id: number; name: string }) {
   const list = await api.list(p.id);
   const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p>${google ? '<div class="row"><button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button></div>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div>`, 'title');
+  besideRanks(m);
   if (admin) $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login()));
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
   const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
@@ -213,7 +214,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   if (fresh) data.guide = 0;
   if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
   sync = sy;
-  use(new Game(data, view, ui));
+  use(new Game(data, view, ui)); ui.casino.refund();
   ui.onTd = startTd;
   ui.onSave = () => { if (!real) sync?.save(game!.s); };
   ui.onLoop = async () => { const next = nextLoop(game!.s); await sy.replace(game!.s, next); game!.leave(); use(new Game(next, view, ui)); closeModal(); ui.closePlot(); ui.toast(`輪迴 ${next.loop} 開始了。這一次，你記得更多。`, 'good'); ui.openPlot(); };

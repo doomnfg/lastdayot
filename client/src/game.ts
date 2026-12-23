@@ -26,7 +26,7 @@ import { benches, pay, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
-import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, rollLoot, rollPrize, salvage } from '../../shared/worldgen.ts';
+import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, rollLoot, rollPrize, salvage } from '../../shared/worldgen.ts';
 import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
@@ -34,6 +34,10 @@ import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyO
 import type { ShopId } from '../../shared/village.ts';
 import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/siege.ts';
 import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
+import { inRealm, REALM_GRADES, REALMS } from '../../shared/realm.ts';
+import { enterRealm, leaveRealm, portalSpot, prizeText, realmRoom, realmWorld, takeLuck, tickRealm, winRealm } from '../../shared/realmmap.ts';
+import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
+import type { LuckId } from '../../shared/realm.ts';
 import { endEvent, eventKill, eventNow, EVENTS, eventScene, rescueReward, tickEvent } from '../../shared/happen.ts';
 import type { Scene } from '../../shared/happen.ts';
 import { advancePlot, beatBoss, bossIn, clueIn, PLOTS, findClue, plotKill, plotReady } from '../../shared/plot.ts';
@@ -42,7 +46,7 @@ import { bondKill, bondOf, errandReady, errandText, isBond } from '../../shared/
 import type { BondId } from '../../shared/bond.ts';
 import { BOSS_ZONE, bossReady, dayKey, DROP as FEST_DROP, FEST_IDS, festOf, FESTS, giftReady, syncFest } from '../../shared/festival.ts';
 import { Fireworks } from './festival.ts';
-import { festGeo } from './models.ts';
+import { festGeo, mercyRing, riftGeo, riteGeo, stairGeo } from './models.ts';
 import { LOOP } from '../../shared/loop.ts';
 import { ruleOf, trialWorld } from '../../shared/weekly.ts';
 import { arenaWorld, RAID_SEC } from '../../shared/raid.ts';
@@ -90,22 +94,27 @@ export interface Enemy {
   hurt: Wounds;
 }
 /** 會低頭衝撞的敵人 */
-const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden'];
+const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'cavalry', 'golem'];
+/** 遠距離攻擊的異世界敵人：投射物外型、速度與飛行秒數 */
+const CASTERS: Partial<Record<EnemyType, [string, number, number]>> = { talisman: ['paper', 11, 1], archer: ['arrow', 17, 0.8], wraith: ['wisp', 9, 1.1] };
+/** 異世界敵人手上的武器 */
+const ARMS: Partial<Record<EnemyType, string>> = { swordling: 'iron_sword', fallen: 'azure_sword', terracotta: 'iron_spear', archer: 'bow', wargod: 'army_halberd', skeleton: 'iron_sword', lich: 'soul_scythe', frostling: 'battle_axe' };
 /** 首領在血量剩 2/3 與 1/3 時召喚的同伴 */
-const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2], eden: ['soldier', 2], mora: ['crawler', 4] };
+const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2], eden: ['soldier', 2], mora: ['crawler', 4], fallen: ['swordling', 2], wargod: ['terracotta', 3], lich: ['skeleton', 4] };
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 瞄準的部位 */ part?: Limb; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; mesh: THREE.Mesh }
 export type Target =
+  | { k: 'gate' } | { k: 'rite'; o: Rite }
   | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit } | { k: 'clue'; o: Clue };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
   ...(Object.fromEntries(SHOP_IDS.map((k) => [k, [SHOPS[k].who, SHOPS[k].color]])) as Record<ShopId, [string, string]>),
-  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
+  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], dealer: ['賭場荷官', '#ff9ec4'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
 const MARK_Y = 2.8;
-export interface Npc { k: 'chen' | 'host' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
+export interface Npc { k: 'dealer' | 'chen' | 'host' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
 export type BuildTool = BuildType | 'upgrade' | 'demolish';
 /** 開啟中的容器或設施 */
-export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
+export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; casino?: boolean; /** 酒館的牌桌分頁 */ poker?: boolean; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
 export interface Hooks {
   openPlot(found?: string): void;
@@ -118,6 +127,9 @@ export interface Hooks {
   openLift(): void;
   openStair(k: 'up' | 'down' | 'portal'): void;
   openBoon(): void;
+  openGate(): void;
+  openRite(o: Rite): void;
+  openWin(p: RealmPrize): void;
   died(): void;
   save(): void;
 }
@@ -216,9 +228,9 @@ export class Game {
     this.auto.stop(); this.powers.clear(); this.moves.clear(); this.fireworks.clear(); this.rollMove = null; this.festBoss = null;
     const z = this.p.zone;
     if (z !== 'maze') endRun(this.s);
-    this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
+    this.zone = z === 'maze' ? mazeFloor(this.s) : z === 'realm' ? realmRoom(this.s) : enterZone(this.s, z);
     if (z === 'home') runRobots(this.s); // 補算離家期間的收成
-    this.world = this.s.arena ? arenaWorld(this.s.week!) : z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : generate(z, this.zone.seed);
+    this.world = this.s.arena ? arenaWorld(this.s.week!) : z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : z === 'realm' ? realmWorld(this.s.realm!.now!) : generate(z, this.zone.seed);
     const rule = ruleOf(this.s); if (rule) trialWorld(this.world, rule);
     for (const e of this.enemies) e.actor.dispose();
     this.pet?.actor.dispose(); this.pet = null;
@@ -249,7 +261,8 @@ export class Game {
     this.rebuild();
     const sc = this.scene as Scene | null;
     if (sc) { for (const e of sc.foes) { const q = resolve(this.cs, e.x, e.z, 0.5); this.spawn(e.t, q.x, q.z, e.id); } const ev = eventNow(this.s); this.powers.smoke(ev ? sc : null, ev?.k === 'camp' ? '#4a4440' : ev?.k === 'rescue' ? '#ff9a48' : '#ff4a3a'); if (ev) this.ui.toast(`${EVENTS[ev.k].name}：${EVENTS[ev.k].here}`, 'good'); }
-    this.syncClue();
+    this.syncClue(); this.syncGate();
+    for (const o of this.world.rites ?? []) this.drawRite(o);
     const start = this.world.start, stuck = (o: { x: number; z: number }) => !!blocked(this.cs, o.x, o.z, o.x + 0.01, o.z);
     if (start && stuck(this.p)) Object.assign(this.p, start); // 迷宮重新排列後，原位置可能變成岩壁
     for (const b of this.s.bags) if (bagHere(this.s, b)) { if (start && stuck(b)) Object.assign(b, { x: start.x, z: start.z + 1.2 }); this.drawBag(b); }
@@ -272,7 +285,7 @@ export class Game {
   }
   /** 不再使用時釋放角色模型 */
   leave() { for (const e of this.enemies) e.actor.dispose(); this.enemies = []; this.actor.dispose(); this.pet?.actor.dispose(); }
-  get place() { return this.s.arena ? '世界首領競技場' : this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name + (tierOf(this.s, this.p.zone) === NORMAL ? '' : `・${this.tier().name}`); }
+  get place() { return this.s.arena ? '世界首領競技場' : inRealm(this.s) ? this.realmName() : this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name + (tierOf(this.s, this.p.zone) === NORMAL ? '' : `・${this.tier().name}`); }
   /** tier：關卡難易度；區域還沒重生時沿用原本的選擇 */
   travel(z: ZoneId, floor = 1, tier = NORMAL) {
     const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') ? 0.5 : 1;
@@ -316,6 +329,79 @@ export class Game {
     this.s.stats.visited.home = (this.s.stats.visited.home ?? 0) + 1;
     this.load(); this.goals(); this.ui.save(); this.ui.toast('回到避難所');
   }
+  // ---------- 異世界 ----------
+  private realmName() { const n = this.s.realm!.now!; return `${REALMS[n.w].name}・${n.g} 級${n.rooms > 1 ? `・第 ${n.d}/${n.rooms} 房` : ''}`; }
+  /** 這張地圖上的傳送門位置 */
+  gate: { x: number; z: number } | null = null;
+  /** 依目前狀態顯示或收掉傳送門 */
+  private syncGate() {
+    const now = this.s.week === undefined ? this.s.realm?.now : undefined;
+    this.drop('gate'); this.gate = null;
+    if (!now || now.z !== this.p.zone) return;
+    const at = this.gate = portalSpot(now, generate(now.z, this.zone.seed)), o = new THREE.Group(), tag = nameTag(`${now.g} 級傳送門`, REALM_GRADES[now.g].color);
+    tag.position.y = 3.9; o.add(mesh(riftGeo(REALM_GRADES[now.g].color)), tag); this.put('gate', o, at.x, at.z);
+  }
+  private checkRealm(min: number) {
+    const was = this.s.realm?.now, r = tickRealm(this.s, min), now = this.s.realm?.now ?? was;
+    if (!r || !now) return;
+    const where = ZONES[now.z].name.replace(' 1F', ''), d = REALM_GRADES[now.g];
+    if (r === 'open') { sfx.level(); this.ui.toast(`${d.hue}色的 ${now.g} 級異世界傳送門出現在${where}！${d.hours} 小時後關閉`, 'good'); }
+    else if (r === 'soon') this.ui.toast(`${where}的 ${now.g} 級傳送門將在 1 小時內關閉`, 'bad');
+    else this.ui.toast(r === 'lost' ? `傳送門關閉了，留在${REALMS[now.w].name}的遺物再也拿不回來` : `${where}的異世界傳送門關閉了`, r === 'lost' ? 'bad' : 'info');
+    this.syncGate(); this.ui.save();
+  }
+  /** 走進傳送門；回傳原因表示不能進入 */
+  enterGate(): string | null {
+    const err = enterRealm(this.s);
+    if (err) return err;
+    this.toRoom('up'); this.goals(); return null;
+  }
+  /** 載入目前房間，站在指定通道旁 */
+  private toRoom(beside: 'up' | 'down') {
+    Object.assign(this.p, this.world.start ?? { x: 0, z: 0 }); this.load();
+    const st = this.world.stairs!.find((x) => x.k === beside), at = st ? { x: st.x, z: st.z + (beside === 'up' ? -1.6 : 1.8) } : this.world.start!, q = resolve(this.cs, at.x, at.z, 0.4);
+    this.p.x = q.x; this.p.z = q.z; this.view.follow(q.x, q.z, 0, true); this.ui.toast(this.place); this.ui.dirty(); this.ui.save();
+  }
+  /** 這個房間還沒打倒的敵人；不該殺的那位不列入 */
+  get roomLeft() { return this.enemies.filter((e) => e.id !== 'mercy').length; }
+  /** 前往相鄰房間；回傳原因表示不能走 */
+  stepRoom(k: 'up' | 'down'): string | null {
+    const now = this.s.realm!.now!;
+    if (k === 'down' && this.roomLeft) return `通道被封住了，還有 ${this.roomLeft} 個敵人`;
+    now.d += k === 'up' ? -1 : 1; this.toRoom(k === 'up' ? 'down' : 'up'); return null;
+  }
+  /** 打倒首領後離開 */
+  exitRealm() {
+    const name = REALMS[this.s.realm!.now!.w].name;
+    if (leaveRealm(this.s)) return;
+    this.load(); this.goals(); this.ui.save(); this.ui.toast(`離開${name}，傳送門在身後消失`, 'good');
+  }
+  private drawRite(o: Rite) { this.put(`rite${o.k}${o.i}`, mesh(riteGeo(o.k, REALMS[this.s.realm!.now!.w].color)), o.x, o.z); }
+  /** 拾取遺物 */
+  private takeRelic(o: Rite) {
+    const now = this.s.realm!.now!, d = REALMS[now.w];
+    if (now.relics.includes(o.i)) return;
+    now.relics.push(o.i); this.world.rites = this.world.rites!.filter((x) => x !== o); this.drop(`rite${o.k}${o.i}`); this.target = null;
+    sfx.craft(); this.powers.wave(d.color, 2.5, o.x, o.z); this.ui.toast(`拾起${d.relic}（${now.relics.length}/3）${now.relics.length === 3 ? '。遠處有什麼東西回應了你' : ''}`, 'good'); this.ui.save();
+  }
+  /** 祭壇：命運或機會；回傳抽到的效果 */
+  pray(kind: 'fate' | 'chance'): LuckId | null {
+    const id = takeLuck(this.s, kind);
+    if (!id) return null;
+    this.world.rites = this.world.rites!.filter((x) => x.k !== 'altar'); this.drop('ritealtar0'); this.target = null; this.rebuild(); this.ui.dirty(); this.ui.save();
+    return id;
+  }
+  /** 首領全部倒下：發獎勵、開出口 */
+  private realmWon() {
+    const p = winRealm(this.s);
+    if (!p) return;
+    for (const [id, n] of p.items) this.give(id, n);
+    for (let i = 0; i < p.rare; i++) this.giveRare(p.affix);
+    if (p.gear) this.giveRare(2, p.gear);
+    const at = this.world.exit!; this.world.stairs!.push({ k: 'portal', ...at }); this.put('exit', mesh(stairGeo('portal')), at.x, at.z);
+    sfx.level(); this.powers.wave('#c4b5ff', 6, at.x, at.z); this.ui.toast(`出口出現了！通關獎勵：${prizeText(p)}`, 'good');
+    this.keys.clear(); this.checkCodex(); this.goals(); this.ui.save(); if (p.job || p.again) this.ui.openWin(p);
+  }
   /** 搭電梯到同一座基地的其他樓層；回傳原因表示不能搭 */
   ride(z: ZoneId): string | null {
     const locked = z === 'base_b2' && !b2Open(this.s), err = callLift(this.s, z);
@@ -326,6 +412,15 @@ export class Game {
     this.load(); this.goals(); this.ui.save();
     this.ui.toast(locked ? '門禁卡已授權，B2 開放' : `抵達${ZONES[z].name}`, locked ? 'good' : 'info');
     return null;
+  }
+  /** 醫院的樓梯：1F 與 2F 互通 */
+  takeStairs() {
+    const z: ZoneId = this.p.zone === 'hospital' ? 'hospital_2f' : 'hospital';
+    Object.assign(this.p, { zone: z, x: STAIRS.x, z: STAIRS.z + 2.4 });
+    this.s.time += ZONES.hospital_2f.travel.minutes;
+    this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
+    this.load(); this.goals(); this.ui.save();
+    this.ui.toast(`抵達${ZONES[z].name}`);
   }
   /** 事件地點；煙霧與小地圖圓圈以此為準 */
   scene: Scene | null = null;
@@ -436,7 +531,7 @@ export class Game {
       this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
     };
     if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 18, 0.6); }
-    else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); }
+    else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); const c = this.world.casino; if (c && !has('dealer')) add('dealer', c.x + c.w / 2 - 0.6, c.z + c.d / 2 + 1.1, 0.6); }
     else {
       if (mailHere(s, z) && !has('tenant')) { add('tenant', side * (h - 7), -h * 0.3, 0.8); this.ui.toast('收信的倖存者在地圖上的藍點', 'good'); }
       const who = stranded(s, z, this.zone);
@@ -444,7 +539,7 @@ export class Game {
     }
     if (z !== 'home') this.syncFest();
     if (this.scene?.who !== undefined && eventNow(s) && !has('survivor')) add('survivor', this.scene.x, this.scene.z, 0.6, this.scene.who);
-    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
+    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'dealer' ? false : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
   }
   /** 今天的節慶首領 */
   festBoss: Enemy | null = null;
@@ -602,7 +697,8 @@ export class Game {
     return !loot ? 'closed' : loot.some(Boolean) ? 'opened' : 'empty';
   }
   private drawBag(b: Bag) {
-    if (b.zone === 'maze') b.d ??= this.s.maze.d; this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
+    if (b.zone === 'maze') b.d ??= this.s.maze.d; if (b.zone === 'realm') b.d ??= this.s.realm!.now!.d;
+    this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
   private drawBuild(b: Building) {
     const o = mesh(buildGeo(b.t, b.tier, b.lv)), kind = BUILDS[b.t].kind;
     if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
@@ -665,7 +761,9 @@ export class Game {
       else if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: p.t === 'tank' || p.t === 'train' || p.t === 'tower' });
     }
     if (w.lift) this.cs.push({ ...w.lift, tall: true });
-    for (const h of w.houses ?? []) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
+    for (const h of [...w.houses ?? [], ...w.casino ? [w.casino] : []]) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
+    for (const o of w.rites ?? []) if (o.k !== 'relic') this.cs.push({ x: o.x, z: o.z, r: 0.75, tall: false });
+    if (this.p.zone !== 'maze' && this.p.zone !== 'realm') for (const q of w.stairs ?? []) if (q.k === 'up') this.cs.push({ x: q.x, z: q.z, ...STAIR_SIZE, tall: true });
     if (this.siege && this.siege.gate.hp > 0) this.cs.push({ ...GATE, tall: false });
     for (const m of this.visitor?.machines ?? []) this.cs.push({ x: m.x, z: m.z, w: 0.95, d: 0.75, tall: false });
     for (const p of w.pumps) this.cs.push({ x: p.x, z: p.z, w: 1.6, d: 1.1, tall: false });
@@ -675,7 +773,7 @@ export class Game {
       if (c) this.cs.push(c);
     }
     const lay = this.def.layout;
-    this.nav = lay === 'hospital' || lay === 'cave' || lay === 'maze' || w.lift || w.lair || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
+    this.nav = lay === 'hospital' || lay === 'ward' || lay === 'cave' || lay === 'maze' || lay === 'realm' || w.lift || w.lair || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
     this.siege?.renav(this.cs);
     this.updateLamps();
   }
@@ -860,7 +958,7 @@ export class Game {
   private tier(id = '') { return TIERS[id === 'plotboss' || id === 'festboss' ? NORMAL : tierOf(this.s, this.p.zone)]; }
   private power(id: string) {
     const T = this.tier(id);
-    const maze = this.p.zone === 'maze', d = foePower(this.s, (maze && !this.s.arena) || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 };
+    const maze = this.p.zone === 'maze', now = inRealm(this.s) ? this.s.realm!.now! : null, gd = now && REALM_GRADES[now.g], d = foePower(this.s, (maze && !this.s.arena) || !!now || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : gd ? { hp: id.startsWith('lord') ? gd.boss : gd.hp * (id === 'mercy' ? 3 : 1), dmg: gd.dmg * (id === 'mercy' ? 0.4 : 1) } : { hp: 1, dmg: 1 };
     const r = ruleOf(this.s);
     return { hp: T.hp * d.hp * m.hp * (r?.hp ?? 1) * WORLDS[worldOf(this.s)].foe.hp, dmg: T.dmg * d.dmg * m.dmg * (r?.dmg ?? 1) * WORLDS[worldOf(this.s)].foe.dmg };
   }
@@ -872,6 +970,8 @@ export class Game {
     bar.rotation.x = -0.9;
     this.view.world.add(actor.root, bar);
     if (t === 'stalker') actor.fade(0.1);
+    if (id === 'mercy') { actor.root.scale.setScalar(def.scale * 0.8); actor.root.add(mercyRing()); }
+    if (ARMS[t] && id !== 'mercy') actor.hold(ARMS[t]!);
     if (isHuman(t)) actor.hold(t === 'raider' || t === 'raven' ? 'machete' : t === 'gunner' ? 'smg' : 'club');
     this.enemies.push({ skill: '', moveCd: 2, skillCd: 0, screams: 0, seen: t === 'stalker' || t === 'mannequin' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, hurt: F.newWounds(), id, t, x, z, hp: max, max, pow: pw.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
   }
@@ -895,7 +995,7 @@ export class Game {
     let best: Enemy | null = null, bd = range + 0.3;
     for (const e of this.enemies) {
       const d = Math.hypot(e.x - this.p.x, e.z - this.p.z);
-      if (e.seen >= 0.3 && d < bd && !blocked(this.cs, this.p.x, this.p.z, e.x, e.z)) { best = e; bd = d; }
+      if (e.id !== 'mercy' && e.seen >= 0.3 && d < bd && !blocked(this.cs, this.p.x, this.p.z, e.x, e.z)) { best = e; bd = d; }
     }
     if (!best) return [Math.sin(this.face), Math.cos(this.face), null];
     const d = bd || 1;
@@ -1123,6 +1223,7 @@ export class Game {
     if (isBoss(e.t) && Math.random() < T.prize * 2) { const [id, n] = rollPrize(Math.random); this.give(id, n, e.x, e.z); }
     this.xp(Math.round(def.xp * T.xp * Math.max(1, e.max / (def.hp * T.hp)))); this.goals();
     this.echo(e);
+    if (inRealm(this.s)) this.realmKill(e);
     const fest = festOf(this.s);
     if (e.id === 'festboss' && fest) { this.s.fest!.boss = dayKey(Date.now()); this.festBoss = null; this.moves.clear(); this.give(fest.coin, FEST_DROP.boss, e.x, e.z); this.ui.toast('今天的節慶首領已擊敗，明天會再出現', 'good'); this.ui.save(); }
     else if (fest && !isAnimal(e.t) && !isHuman(e.t) && Math.random() < FEST_DROP.p) this.give(fest.coin, irand(Math.random, 1, 2), e.x, e.z);
@@ -1130,6 +1231,12 @@ export class Game {
       const got = this.boss.spot.got; beatBoss(this.s, this.boss.spot); this.boss = null;
       this.moves.clear(); this.keys.clear(); this.ui.save(); this.ui.openPlot(got);
     }
+  }
+  private realmKill(e: Enemy) {
+    const now = this.s.realm!.now!;
+    if (e.id === 'mercy') { now.slain = true; this.ui.toast('風裡傳來一聲很輕的嘆息', 'bad'); }
+    if (e.id.startsWith('lord') && !this.enemies.some((o) => o.id.startsWith('lord'))) this.realmWon();
+    else if (now.d < now.rooms && e.id !== 'mercy' && !this.roomLeft) { sfx.craft(); this.ui.toast('通往下一個房間的通道開啟了', 'good'); }
   }
   /** 科技與魔法世界：擊倒敵人的掉落與餘波 */
   private echo(e: Enemy) {
@@ -1253,6 +1360,7 @@ export class Game {
         e.mode = 'chase'; e.cd = def.cd; e.actor.attack();
         if (goal) { if (dist < range + 0.45) this.siege!.hit(goal.part, def.dmg * (def.smash ?? 1), p.x, p.z); }
         else if (e.t === 'gunner') { this.shoot(e.x + Math.sin(dir) * 0.6, e.z + Math.cos(dir) * 0.6, dir + (Math.random() - 0.5) * 0.12, 20, 0.7, def.dmg, false, 'bullet'); sfx.shot(); }
+        else if (CASTERS[e.t]) { const [k, v, life] = CASTERS[e.t]!; this.shoot(e.x + Math.sin(dir) * 0.6, e.z + Math.cos(dir) * 0.6, dir + (Math.random() - 0.5) * 0.1, v, life, def.dmg, false, k); if (k === 'arrow') sfx.bow(); else sfx.swing(); }
         else if (e.t === 'bloater') this.shoot(e.x, e.z, dir, 9, 1.2, def.dmg, false, 'spit');
         else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = (e.t === 'stalker' || e.t === 'mannequin') && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n, e); }
       }
@@ -1421,6 +1529,9 @@ export class Game {
     }
     const cl = this.clue;
     if (cl) test(Math.hypot(cl.x - x, cl.z - z) - 0.6, { k: 'clue', o: cl }, 1);
+    const gt = this.gate;
+    if (gt) test(Math.hypot(gt.x - x, gt.z - z) - 1.2, { k: 'gate' }, 1);
+    for (const o of this.world.rites ?? []) test(Math.hypot(o.x - x, o.z - z) - 0.9, { k: 'rite', o }, 1);
     const v = this.visitor;
     if (v) test(Math.hypot(v.x - x, v.z - z) - 0.7, v.k === 'stray' ? { k: 'stray' } : { k: 'trader' }, 1);
     if (!this.siege) for (const n of this.npcs) test(Math.hypot(n.x - x, n.z - z) - 0.7, { k: 'npc', o: n }, 1);
@@ -1452,9 +1563,14 @@ export class Game {
     if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
     if (t.k === 'npc' && t.o.k === 'host') return `E ${festOf(this.s)?.name ?? '節慶'}活動`;
+    if (t.k === 'npc' && t.o.k === 'dealer') return 'E 進入賭場';
     if (t.k === 'npc' && t.o.k === 'chen') return 'E 與阿辰聊聊';
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
     if (t.k === 'clue') return this.clueGuarded ? '先清掉看守的敵人' : `E 調查${t.o.name}`;
+    if (t.k === 'gate') return `E 查看 ${this.s.realm!.now!.g} 級傳送門`;
+    if (t.k === 'rite') return t.o.k === 'altar' ? 'E 向祭壇祈求' : t.o.k === 'stele' ? 'E 閱讀石碑' : `E 拾起${REALMS[this.s.realm!.now!.w].relic}`;
+    if (t.k === 'stair' && this.p.zone === 'realm') return t.o.k === 'portal' ? 'E 離開異世界' : t.o.k === 'up' ? 'E 回上一個房間' : this.roomLeft ? `通道被封住：還有 ${this.roomLeft} 個敵人` : 'E 前往下一個房間';
+    if (t.k === 'stair' && this.p.zone !== 'maze') return t.o.k === 'up' ? 'E 上樓到 2F' : 'E 下樓回 1F';
     if (t.k === 'stair') return t.o.k === 'portal' ? 'E 使用傳送門' : t.o.k === 'down' ? `E 往下到第 ${this.s.maze.d + 1} 層` : this.s.maze.d === 1 ? 'E 離開迷宮' : `E 往上到第 ${this.s.maze.d - 1} 層`;
     if (t.k === 'lift') return 'E 搭電梯（1F／B1／B2）';
     if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
@@ -1480,7 +1596,7 @@ export class Game {
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return this.pryBox(t.o);
     this.eLatch = true;
     if (t.k === 'box') {
-      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o, tierOf(this.s, this.p.zone));
+      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o, inRealm(this.s) ? REALM_GRADES[this.s.realm!.now!.g].tier : tierOf(this.s, this.p.zone));
       if (fresh && Math.random() < bonus(this.s, 'scavenge')) {
         const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false, tierOf(this.s, this.p.zone)).find(Boolean);
         if (extra) addStack(slots, extra);
@@ -1496,6 +1612,7 @@ export class Game {
     else if (t.k === 'npc') {
       if (t.o.k === 'giver') this.ui.openPanel({ title: '每日任務', quest: true, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'host') this.ui.openPanel({ title: `${festOf(this.s)?.icon ?? ''} ${festOf(this.s)?.name ?? '節慶'}活動`, fest: true, x: t.o.x, z: t.o.z });
+      else if (t.o.k === 'dealer') this.ui.openPanel({ title: '河谷賭場', casino: true, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'chen') this.ui.openPanel({ title: '阿辰', bond: 'chen', x: t.o.x, z: t.o.z });
       else if (isShop(t.o.k)) this.ui.openPanel({ title: SHOPS[t.o.k].name, shop: t.o.k, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'captive') this.rescue(t.o);
@@ -1511,6 +1628,8 @@ export class Game {
       this.ui.dirty(); this.ui.save();
     }
     else if (t.k === 'clue') this.inspect(t.o);
+    else if (t.k === 'gate') { this.keys.clear(); this.ui.openGate(); }
+    else if (t.k === 'rite') { this.keys.clear(); if (t.o.k === 'relic') this.takeRelic(t.o); else this.ui.openRite(t.o); }
     else if (t.k === 'stair') { this.keys.clear(); this.ui.openStair(t.o.k); }
     else if (t.k === 'lift') { this.keys.clear(); this.ui.openLift(); }
     else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });
@@ -1724,7 +1843,7 @@ export class Game {
     }
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
-    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); if (this.s.week === undefined) { this.checkRaid(); this.checkEvent(); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
+    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); if (this.s.week === undefined) { this.checkRaid(); this.checkEvent(); this.checkRealm(this.needT); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
 
     const k = this.keys;
     let [mx, mz] = k.move();

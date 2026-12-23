@@ -3,12 +3,17 @@ import { maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
 
 /** 職業：四選一，各有兩個主動技能（Z、X）。數值隨等級提高 */
-export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer';
+/** 神秘職業：只能在異世界完成隱藏任務解鎖，沒有進階分支 */
+export type MysteryId = 'immortal' | 'warlord' | 'necro' | 'dragoon';
+export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer' | MysteryId;
 export type PowerId = 'dash' | 'roar' | 'trap' | 'volley' | 'aid' | 'field' | 'turret' | 'pulse'
-  | 'whirl' | 'bastion' | 'snipe' | 'vanish' | 'rescue' | 'gas' | 'barrage' | 'drone';
+  | 'whirl' | 'bastion' | 'snipe' | 'vanish' | 'rescue' | 'gas' | 'barrage' | 'drone'
+  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze';
 export interface PowerDef { name: string; icon: string; /** 冷卻秒數 */ cd: number; /** 說明；k 為熟練度的威力倍率 */ text: (lv: number, k?: number) => string; /** 熟練度提高的項目 */ gain: string }
 export interface JobDef { name: string; icon: string; desc: string; powers: [PowerId, PowerId] }
 export const JOB_IDS: JobId[] = ['warrior', 'hunter', 'medic', 'engineer'];
+export const MYSTERY_IDS: MysteryId[] = ['immortal', 'warlord', 'necro', 'dragoon'];
+export const isMystery = (x: unknown): x is MysteryId => MYSTERY_IDS.includes(x as MysteryId);
 export const JOB_LV = 3;
 export const JOB_COST = 50;
 
@@ -17,11 +22,15 @@ export const DMG = {
   dash: (lv: number) => 30 + lv * 4, trap: (lv: number) => 40 + lv * 5, volley: (lv: number) => Math.round(18 + lv * 2.5),
   turret: (lv: number) => Math.round(12 + lv * 1.5), pulse: (lv: number) => 25 + lv * 4,
   whirl: (lv: number) => 14 + lv * 2, snipe: (lv: number) => 110 + lv * 9, gas: (lv: number) => 10 + lv * 2, barrage: (lv: number) => 50 + lv * 6, drone: (lv: number) => 10 + lv * 2,
+  swords: (lv: number) => 26 + lv * 4, array: (lv: number) => 13 + lv * 2, crush: (lv: number) => 70 + lv * 8, souls: (lv: number) => 18 + lv * 3,
+  bones: (lv: number) => 12 + lv * 2, siphon: (lv: number) => 12 + lv * 2, breath: (lv: number) => 16 + lv * 2.5, freeze: (lv: number) => 45 + lv * 6,
 };
 export const DASH = { range: 6, stun: 1.5 }, ROAR = { sec: 8, melee: 0.4, guard: 0.25, slow: 6 }, TRAP = { max: 3, sec: 60, stun: 4 }, VOLLEY = { n: 7, range: 12 };
 export const AID = { heal: 0.35 }, FIELD = { sec: 10, r: 4, heal: 0.04 }, TURRET = { sec: 25, range: 10, cd: 0.5 }, PULSE = { r: 6, stun: 3 };
 export const WHIRL = { sec: 3, r: 2.6, tick: 0.3 }, BASTION = { sec: 6, guard: 0.8, reflect: 1 }, SNIPE = { range: 22 }, VANISH = { sec: 7 };
 export const RESCUE = { sec: 12, hp: 0.5, end: 0.2 }, GAS = { sec: 8, r: 3.6, range: 9 }, BARRAGE = { n: 4, r: 3, range: 12, gap: 0.45 }, DRONE = { sec: 30, range: 9, cd: 0.4 };
+export const SWORDS = { n: 6, range: 14 }, ARRAY = { sec: 6, r: 4.2, range: 11, tick: 0.4 }, CRUSH = { r: 5.5, half: 1.15, stun: 1.2 }, SOULS = { n: 3, sec: 20, cd: 0.7 };
+export const BONES = { n: 4, sec: 28, cd: 0.8, r: 2.6, boom: 3 }, SIPHON = { sec: 4, r: 7, tick: 0.4, heal: 0.3, max: 3 }, BREATH = { sec: 2, r: 8, tick: 0.2, half: 0.55 }, FREEZE = { r: 6.5, sec: 3.5 };
 const pct = (n: number) => `${Math.round(n * 100)}%`, pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`, sec = (n: number) => Math.round(n * 10) / 10;
 export const POWERS: Record<PowerId, PowerDef> = {
   dash: { name: '衝鋒', icon: '💨', gain: '傷害', cd: 8, text: (lv, k = 1) => `向前衝 ${DASH.range} 公尺，對撞到的敵人造成 ${Math.round(DMG.dash(lv) * k)} 傷害並暈眩 ${DASH.stun} 秒` },
@@ -40,20 +49,33 @@ export const POWERS: Record<PowerId, PowerDef> = {
   gas: { name: '毒霧彈', icon: '☣️', gain: '傷害', cd: 24, text: (lv, k = 1) => `投擲毒霧 ${GAS.sec} 秒，範圍內的敵人每秒受到 ${Math.round(DMG.gas(lv) * k)} 傷害並減速` },
   barrage: { name: '砲擊支援', icon: '💣', gain: '傷害', cd: 38, text: (lv, k = 1) => `對目標區域落下 ${BARRAGE.n} 發砲彈，每發對 ${BARRAGE.r} 公尺內造成 ${Math.round(DMG.barrage(lv) * k)} 傷害` },
   drone: { name: '戰鬥無人機', icon: '🛰️', gain: '傷害', cd: 50, text: (lv, k = 1) => `無人機跟隨 ${DRONE.sec} 秒，自動射擊附近敵人，每發 ${Math.round(DMG.drone(lv) * k)} 傷害` },
+  swords: { name: '御劍追擊', icon: '🗡️', gain: '傷害', cd: 12, text: (lv, k = 1) => `放出 ${SWORDS.n} 把飛劍，自動追擊 ${SWORDS.range} 公尺內的敵人，每把 ${Math.round(DMG.swords(lv) * k)} 傷害` },
+  array: { name: '劍陣', icon: '🔯', gain: '傷害', cd: 28, text: (lv, k = 1) => `在目標處布下 ${ARRAY.sec} 秒的劍陣，每 ${ARRAY.tick} 秒對 ${ARRAY.r} 公尺內造成 ${Math.round(DMG.array(lv) * k)} 傷害並減速` },
+  crush: { name: '破陣橫掃', icon: '🌊', gain: '傷害', cd: 10, text: (lv, k = 1) => `橫掃前方 ${CRUSH.r} 公尺的大扇形，造成 ${Math.round(DMG.crush(lv) * k)} 傷害、擊退並暈眩 ${CRUSH.stun} 秒` },
+  souls: { name: '召喚兵魂', icon: '🏴', gain: '傷害', cd: 45, text: (lv, k = 1) => `召喚 ${SOULS.n} 名兵魂作戰 ${SOULS.sec} 秒，每刀 ${Math.round(DMG.souls(lv) * k)} 傷害，不會受傷` },
+  bones: { name: '召喚骷髏', icon: '🦴', gain: '傷害', cd: 40, text: (lv, k = 1) => `召喚 ${BONES.n} 具骷髏作戰 ${BONES.sec} 秒，每擊 ${Math.round(DMG.bones(lv) * k)} 傷害；時間到時爆裂，對 ${BONES.r} 公尺內造成 ${BONES.boom} 倍傷害` },
+  siphon: { name: '吸取生命', icon: '🩸', gain: '傷害', cd: 20, text: (lv, k = 1) => `${SIPHON.sec} 秒內每 ${SIPHON.tick} 秒吸取 ${SIPHON.r} 公尺內最近 ${SIPHON.max} 個敵人，各 ${Math.round(DMG.siphon(lv) * k)} 傷害，其中 ${pct(SIPHON.heal)} 轉為生命` },
+  breath: { name: '龍息', icon: '🐉', gain: '傷害', cd: 15, text: (lv, k = 1) => `向前方噴火 ${BREATH.sec} 秒，可以移動與轉向，每 ${BREATH.tick} 秒對 ${BREATH.r} 公尺扇形內造成 ${Math.round(DMG.breath(lv) * k)} 傷害並點燃` },
+  freeze: { name: '冰封', icon: '🧊', gain: '傷害', cd: 24, text: (lv, k = 1) => `凍結 ${FREEZE.r} 公尺內的敵人 ${FREEZE.sec} 秒（首領減半），並造成 ${Math.round(DMG.freeze(lv) * k)} 傷害` },
 };
 export const JOBS4: Record<JobId, JobDef> = {
   warrior: { name: '戰士', icon: '⚔️', desc: '貼身作戰，衝進屍群打亂陣形。', powers: ['dash', 'roar'] },
   hunter: { name: '獵人', icon: '🏹', desc: '先布置陷阱，再從遠處收割。', powers: ['trap', 'volley'] },
   medic: { name: '醫護', icon: '💉', desc: '靠恢復能力打持久戰。', powers: ['aid', 'field'] },
   engineer: { name: '工匠', icon: '🔧', desc: '用機械守住陣地、癱瘓敵人。', powers: ['turret', 'pulse'] },
+  immortal: { name: '劍仙', icon: '🗡️', desc: '人未動，劍先至。飛劍自己會找到敵人。', powers: ['swords', 'array'] },
+  warlord: { name: '武神', icon: '🏴', desc: '一人成軍，橫掃之後還有兵魂跟上。', powers: ['crush', 'souls'] },
+  necro: { name: '死靈法師', icon: '💀', desc: '讓死者替你作戰，再把敵人的命變成自己的。', powers: ['bones', 'siphon'] },
+  dragoon: { name: '龍騎士', icon: '🐉', desc: '一手龍火、一手寒冰，正面燒穿整群敵人。', powers: ['breath', 'freeze'] },
 };
 export const isJob = (x: unknown): x is JobId => typeof x === 'string' && Object.hasOwn(JOBS4, x);
 export const jobCost = (s: SaveData) => (s.job ? JOB_COST : 0);
-/** 第一次免費，之後轉職要付代幣 */
-export function chooseJob(s: SaveData, id: JobId): string | null {
+/** 第一次免費，之後轉職要付代幣；gift：剛在異世界解鎖，當場轉職免費 */
+export function chooseJob(s: SaveData, id: JobId, gift = false): string | null {
   if (s.player.level < JOB_LV) return `等級 ${JOB_LV} 才能選擇職業`;
   if (s.job === id) return '已經是這個職業';
-  const cost = jobCost(s);
+  if (isMystery(id) && !s.realm?.jobs.includes(id)) return '要先在異世界完成隱藏任務';
+  const cost = gift && isMystery(id) ? 0 : jobCost(s);
   if (count(s.inv, 'token') < cost) return `轉職需要 ${cost} 代幣`;
   if (cost) removeItem(s.inv, 'token', cost);
   s.job = id;

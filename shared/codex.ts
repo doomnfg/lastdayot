@@ -8,6 +8,7 @@ import { isItem, ITEMS } from './items.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
 import { GRADES } from './talent.ts';
+import { clears } from './realm.ts';
 import { setCount, SETS } from './sets.ts';
 import { ENEMIES, MAP_IDS, isAnimal, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
@@ -36,7 +37,8 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10 };
+export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
+  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
@@ -49,6 +51,7 @@ export const TIPS: Record<EnemyType, string> = {
   krampus: '聖誕節限定，在松樹林出沒。雪橇衝撞走直線，往旁邊閃；打斷腿就衝不了。', chrono: '新年限定。倒數時會連放三圈光環，數著節奏逐一翻過去。', nian: '農曆新年限定。衝撞前會低頭，繞到側面打腿；半血後會震天吼。',
   drowned: '端午節限定。潛水後會從你腳下浮出，看到地上的圓圈就離開。', moonhare: '中秋節限定。跳躍前會標出落點；動作很快，用遠程武器較輕鬆。', jack: '萬聖節限定。南瓜炸彈一次落下好幾顆，往空隙走；打斷手臂就不會放蝙蝠。',
   zero: '地上出現紅色範圍就翻滾離開；打斷手臂後不會再砸地。半血後的光環要迎著翻過去。', siren: '尖嘯只打前方，繞到側面；回聲會連放兩圈，看準時機各翻一次。', raven: '掠襲前會標出直線，往旁邊閃；打斷腿就不能再衝，打斷手臂就不能擲飛羽。',
+  jiangshi: '只會直線跳過來，繞著牠打就好。', swordling: '動作快、血少，看準他出手的瞬間翻滾再反擊。', talisman: '在遠處丟符，優先處理，或躲到岩塊後面逼他靠近。', fallen: '縮地會落在你腳下，看到圓圈就離開；打斷手臂就不能再放飛劍。', terracotta: '耐打但慢，弓手不在時再處理。', archer: '箭可以被岩塊擋住，繞近後很脆弱。', cavalry: '低頭後直線衝撞，引牠撞上岩塊就會暈眩。', wargod: '衝陣走直線，橫掃打前方；半血後戰鼓連響兩次，各翻一次。', skeleton: '單隻不強，退到轉角讓牠們排成一列。', ghoul: '跑得比你快，用霰彈槍或範圍技能一次清掉。', wraith: '會在遠處丟出怨火，躲到墓碑後面再靠近。', lich: '生命剩三分之二與三分之一時會召喚骷髏，先清小怪再打他。', frostling: '出手不快，邊退邊打就能無傷。', cinder: '成群撲上來，先往狹窄處退。', golem: '衝撞力道很大，但轉身慢，繞到背後打。', pyro: '火焰吐息打前方扇形，貼到側面最安全。兩條龍都打倒才算贏。', cryo: '寒冰吐息走直線，橫移就能躲開；半血後會放霜環。先集中打倒其中一條。',
   deer: '聽到聲音就跑，潛行靠近或用弓。', boar: '受傷會反擊，先瞄準再出手。',
 };
 export const killsOf = (s: SaveData, t: EnemyType) => s.codex.kills[t] ?? 0;
@@ -97,6 +100,9 @@ export const ACHS: Ach[] = [
   { id: 'worlds', group: '收藏', icon: '🌍', name: '三個世界', desc: '在末日、科技、魔法世界各達成一種結局', n: 3, val: (s) => new Set((s.ends ?? []).map((k) => PLOT_WORLD[k.split(':')[0] as PlotId])).size, token: 150, item: ['skill_book', 4], title: '越界者' },
   { id: 'fest1', group: '生存', icon: '🎉', name: '應景', desc: '擊敗任一節慶首領', n: 1, val: (s) => FEST_BOSSES.filter((t) => killsOf(s, t)).length, token: 30, item: ['skill_book', 1] },
   { id: 'fest2', group: '收藏', icon: '🎊', name: '四季同歡', desc: '擊敗全部 6 種節慶首領', n: 6, val: (s) => FEST_BOSSES.filter((t) => killsOf(s, t)).length, token: 150, item: ['skill_book', 5], title: '節慶之王' },
+  { id: 'realm1', group: '戰鬥', icon: '🌀', name: '異界旅人', desc: '通關 1 次異世界傳送門', n: 1, val: clears, token: 25, item: ['skill_book', 1] },
+  { id: 'realm2', group: '戰鬥', icon: '👑', name: '萬界行者', desc: '通關 S 級異世界傳送門', n: 1, val: (s) => s.realm?.clear.S ?? 0, token: 100, item: ['skill_book', 3], title: '萬界行者' },
+  { id: 'realmjob', group: '收藏', icon: '📿', name: '轉生', desc: '解鎖一個神秘職業', n: 1, val: (s) => s.realm?.jobs.length ?? 0, token: 40, item: ['skill_book', 1], title: '轉生者' },
   { id: 'item1', group: '收藏', icon: '📦', name: '收藏家', desc: '圖鑑登錄 40 種物品', n: 40, val: (s) => s.codex.items.length, token: 15 },
   { id: 'item2', group: '收藏', icon: '🏺', name: '博物館長', desc: '圖鑑登錄 80 種物品', n: 80, val: (s) => s.codex.items.length, token: 40, item: ['skill_book', 1], title: '博物館長' },
   { id: 'rare', group: '收藏', icon: '💠', name: '稀世珍品', desc: '取得一把有詞綴的武器', n: 1, val: (s) => s.codex.tally.rare ?? 0, token: 10, item: ['repair_kit', 1] },

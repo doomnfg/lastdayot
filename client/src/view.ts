@@ -8,10 +8,11 @@ import * as THREE from 'three';
 import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
+import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
-import { bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { casinoGeo, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -157,13 +158,14 @@ export class View {
     const o = mesh(houseGeo(h.id, h.w, h.d, this.shopLv[h.id] ?? 0));
     o.position.set(h.x, 0, h.z); this.world.add(o); this.houses.set(h.id, o);
   }
+  private land: RealmLook | null = null;
   buildZone(zone: ZoneId, w: World) {
     this.houses.clear();
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.world.clear();
     this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up || !!ZONES[zone].dark || zone === 'maze';
-    const theme = zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null;
+    const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
@@ -174,6 +176,7 @@ export class View {
       const x = pos.getX(i), z = pos.getZ(i);
       const n = Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + Math.sin(x * 0.07 + z * 0.11) * 0.4 + ((i * 7919) % 97) / 97 * 0.35;
       c.copy(a).lerp(b, THREE.MathUtils.clamp(0.4 + n * 0.6, 0, 1));
+      if (land?.half && x + n * 3 < 0) c.set(land.half.ground[0]).lerp(half2.set(land.half.ground[1]), THREE.MathUtils.clamp(0.4 + n * 0.6, 0, 1));
       const out = Math.max(Math.abs(x), Math.abs(z)) > def.half;
       if (out) c.multiplyScalar(0.62);
       for (let k = 0; k < 3; k++) c.toArray(col, (i + k) * 3);
@@ -220,12 +223,12 @@ export class View {
       this.owned.push(pg, pm, sg, sm);
     }
     for (const p of w.decor) { const o = mesh(decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
-    for (const p of w.stairs ?? []) { const o = mesh(stairGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
+    for (const p of w.stairs ?? []) { const o = mesh(theme ? stairGeo(p.k) : flightGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
     if (def.layout === 'cave' || theme) {
       const at = w.walls.flatMap((r) => Array.from({ length: r.w / CAVE_CELL }, (_, i) => [r.x - r.w / 2 + (i + 0.5) * CAVE_CELL, r.z]));
       const rocks = new THREE.InstancedMesh(caveGeo(), gmTree, at.length);
       at.forEach(([x, z], i) => rocks.setMatrixAt(i, m.makeRotationY((i * 7 % 4) * Math.PI / 2).setPosition(x, 0, z)));
-      if (theme) { const c = new THREE.Color(theme.rock); at.forEach((_, i) => rocks.setColorAt(i, c)); }
+      if (theme) { const c = new THREE.Color(theme.rock), c2 = new THREE.Color(land?.half?.rock ?? theme.rock); at.forEach(([x], i) => rocks.setColorAt(i, x < 0 ? c2 : c)); }
       rocks.castShadow = rocks.receiveShadow = true;
       this.world.add(rocks); this.owned.push(rocks);
     } else if (def.layout === 'village') {
@@ -238,6 +241,7 @@ export class View {
       plaza.position.y = 0.035; plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
       for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       for (const h of w.houses ?? []) this.drawHouse(h);
+      if (w.casino) { path(-7.4, -9.6, 2.2, 8, 0.022); path(-10, -13.6, 7.4, 1.8, 0.021); const o = mesh(casinoGeo(w.casino.w, w.casino.d)); o.position.set(w.casino.x, 0, w.casino.z); this.world.add(o); }
     } else if (w.lift) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
@@ -268,12 +272,14 @@ export class View {
         o.position.set(x, y, z); o.receiveShadow = true;
         this.world.add(o); this.owned.push(bg, bm);
       };
-      const clinic = def.layout === 'hospital';
-      if (clinic) {
+      const upper = def.layout === 'ward', clinic = def.layout === 'hospital' || upper;
+      if (upper) {
+        slab(0, -8, 42, 40, '#a4b3ae', 0.02); slab(0, -8, 5.6, 39.6, '#8a9e99', 0.03); slab(12, -23, 17.6, 9.6, '#a9a58e', 0.03); slab(-12, -13.5, 17.6, 8.6, '#7fa6a2', 0.03); slab(12, 6.8, 17.6, 10, '#9a8f7c', 0.03);
+      } else if (clinic) {
         slab(0, 5, 34, 9.5, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -14, 40, 28, '#a9b8b2', 0.03);
         slab(0, -14, 5.6, 27.6, '#8fa39e', 0.04); slab(11.5, -23, 16.6, 9.6, '#96a0a8', 0.04); slab(-11.5, -23, 16.6, 9.6, '#9fb8b4', 0.04);
       } else { slab(0, 4, 24, 13, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -12, 20, 12, '#8b8272', 0.03); }
-      for (let z = 14; z < 38; z += 4) slab(0, z, 0.3, 2, '#c9b25a', 0.03);
+      if (!upper) for (let z = 14; z < 38; z += 4) slab(0, z, 0.3, 2, '#c9b25a', 0.03);
       for (const r of w.walls) { const o = mesh((clinic ? hospitalWall : stationWall)(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       for (const p of w.pumps) { const o = mesh(pumpGeo()); o.position.set(p.x, 0, p.z); this.world.add(o); }
     }
@@ -294,6 +300,12 @@ export class View {
     if (this.lantern) this.torch.intensity *= 2;
   }
   private sky(t: number) {
+    if (this.land) {
+      const l = this.land;
+      this.sun.intensity = l.sunI; this.sun.color.set(l.sun); this.amb.intensity = l.amb; this.torch.intensity = l.torch;
+      (this.scene.background as THREE.Color).set(l.sky); this.scene.fog!.color.set(l.sky); this.sun.position.set(this.focus.x - 10, 26, this.focus.z + 9);
+      return;
+    }
     if (this.dark) {
       this.sun.intensity = 0.2; this.sun.color.set('#8f9bd0'); this.amb.intensity = 0.62; this.torch.intensity = 34;
       (this.scene.background as THREE.Color).set('#08070b'); this.scene.fog!.color.set('#08070b');
@@ -375,4 +387,13 @@ export const MAZE_LOOKS = [
   { ground: ['#4a433c', '#574f46'], rock: '#ffe6c8', lamp: '#ffb060' }, { ground: ['#35462f', '#425638'], rock: '#a8e08a', lamp: '#c8ff7a' },
   { ground: ['#3d5566', '#4c687a'], rock: '#a8dcff', lamp: '#9fe0ff' }, { ground: ['#4a2a22', '#5c3226'], rock: '#ff9a7a', lamp: '#ff6a30' }, { ground: ['#2e2742', '#3a3154'], rock: '#b49cff', lamp: '#b07aff' },
 ];
+interface RealmLook { ground: string[]; rock: string; lamp: string; sky: string; sun: string; sunI: number; amb: number; torch: number; /** 西半邊換成另一種地貌 */ half?: { ground: string[]; rock: string } }
+/** 四個異世界：雲海、黃沙、墓原、冰火交界 */
+const REALM_LOOKS: Record<RealmId, RealmLook> = {
+  xian: { ground: ['#6f9a86', '#8fb59a'], rock: '#d8fff0', lamp: '#b8fff0', sky: '#a9cfd2', sun: '#fff4dc', sunI: 1.7, amb: 1.25, torch: 6 },
+  war: { ground: ['#8f6a42', '#a37c4e'], rock: '#ffcf96', lamp: '#ff9a48', sky: '#a8764a', sun: '#ffcf8a', sunI: 1.5, amb: 1, torch: 8 },
+  dead: { ground: ['#2c3038', '#383a46'], rock: '#b4a8dc', lamp: '#8fffc8', sky: '#14121f', sun: '#a8a0ff', sunI: 0.55, amb: 0.75, torch: 26 },
+  ember: { ground: ['#4a2620', '#5e3024'], rock: '#ff9a7a', lamp: '#ff9a48', sky: '#2a1a22', sun: '#ffc8a0', sunI: 0.9, amb: 0.95, torch: 18, half: { ground: ['#7f9fb2', '#a4c0cf'], rock: '#bfe6ff' } },
+};
+const half2 = new THREE.Color();
 const gmTree = new THREE.MeshLambertMaterial({ vertexColors: true });

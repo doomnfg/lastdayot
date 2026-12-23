@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { count1 } from '../../shared/codex.ts';
-import { BARRAGE, BASTION, DASH, DMG, DRONE, FIELD, firstAid, GAS, JOBS4, POWERS, PULSE, RESCUE, ROAR, SNIPE, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
+import { ARRAY, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FREEZE, GAS, isMystery, JOBS4, POWERS, PULSE, RESCUE, ROAR, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
 import { coolOf, powerMul, practice } from '../../shared/mastery.ts';
 import { BRANCHES } from '../../shared/branch.ts';
@@ -9,11 +9,11 @@ import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
 import { isAnimal, isBig } from '../../shared/zones.ts';
 import type { Enemy, Game } from './game.ts';
-import { bombGeo, droneGeo, mesh, trapGeo, turretGeo } from './models.ts';
-import { resolve } from './physics.ts';
+import { Actor, bombGeo, droneGeo, heldGeo, mesh, trapGeo, turretGeo } from './models.ts';
+import { blocked, resolve } from './physics.ts';
 
-type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb';
-interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number }
+type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb' | 'blade' | 'array' | 'soul' | 'bone' | 'fx';
+interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number; /** 召喚物的角色與隊形位置 */ actor?: Actor; i?: number }
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const puffGeo = new THREE.IcosahedronGeometry(0.8, 1);
 const flat = (g: THREE.BufferGeometry, color: string, opacity: number) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
@@ -30,7 +30,11 @@ export class Powers {
   bastion = 0;
   hidden = 0;
   rescue = 0;
+  /** 吸取生命與龍息的剩餘秒數 */
+  siphon = 0;
+  breath = 0;
   private spin = 0;
+  private tick = 0;
   private haze = 0;
   private g: Game;
   private rush: { x: number; z: number; left: number; hit: Set<Enemy> } | null = null;
@@ -46,11 +50,11 @@ export class Powers {
   get dashing() { return !!this.rush; }
   /** 換區時清掉場上的東西，冷卻保留 */
   clear() {
-    for (const p of this.put) p.o.removeFromParent();
+    for (const p of this.put) this.gone(p);
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
     this.smoke(null);
     for (const b of this.bolts) this.unbolt(b);
-    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = 0; this.reveal(true);
+    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.siphon = this.breath = 0; this.reveal(true);
   }
   reset() { this.clear(); this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
   /** 出手後現身 */
@@ -65,7 +69,7 @@ export class Powers {
   }
   cast(i: number) {
     const g = this.g, id = this.list[i], no = (m: string) => { sfx.error(); g.ui.toast(m, 'bad'); };
-    if (!id) return no('還沒有職業，按 G 選擇');
+    if (!id) return no(isMystery(g.s.job) ? '神秘職業只有兩個技能' : '還沒有職業，按 G 選擇');
     if (this.cd[i] > 0) return no(`${POWERS[id].name}還要 ${Math.ceil(this.cd[i])} 秒`);
     if (g.p.zone === 'village' && !g.siege && id !== 'aid' && id !== 'field' && id !== 'rescue') return no('村莊裡不能動武');
     const { x, z } = g.p, k = powerMul(g.s, id), near = (r: number) => g.enemies.filter((e) => Math.hypot(e.x - x, e.z - z) < r);
@@ -114,6 +118,34 @@ export class Powers {
         const a = k * 2.4, r = k ? 1.6 : 0, o = flat(ringGeo, '#ff5a3a', 0.9); o.scale.setScalar(BARRAGE.r); o.position.y = 0.1;
         this.place('shell', q.x + Math.sin(a) * r, q.z + Math.cos(a) * r, 0.8 + k * BARRAGE.gap, o);
       }
+    } else if (id === 'swords') {
+      sfx.swing(); this.wave('#8ff0e0', 2.5);
+      for (let k = 0; k < SWORDS.n; k++) { const a = k * 6.28 / SWORDS.n, o = mesh(heldGeo('azure_sword')!); o.position.y = 1.5; this.place('blade', x + Math.sin(a) * 1.2, z + Math.cos(a) * 1.2, 5, o); const b = this.put.at(-1)!; b.i = k; b.cd = 0.25 + k * 0.08; }
+    } else if (id === 'array') {
+      const q = g.aimSpot(ARRAY.range), o = new THREE.Group(), ring = [flat(discGeo, '#5fd8c4', 0.22), flat(ringGeo, '#b8fff0', 0.9), flat(ringGeo, '#8ff0e0', 0.6)];
+      ring.forEach((m, i) => { m.scale.setScalar(i === 2 ? ARRAY.r * 0.6 : ARRAY.r); o.add(m); });
+      for (let k = 0; k < 8; k++) { const a = k * 0.785, b = mesh(heldGeo('azure_sword')!); b.rotation.x = Math.PI / 2; b.position.set(Math.sin(a) * ARRAY.r * 0.85, 1.5, Math.cos(a) * ARRAY.r * 0.85); o.add(b); }
+      o.position.y = 0.07; this.place('array', q.x, q.z, ARRAY.sec, o); sfx.level();
+    } else if (id === 'crush') {
+      const a = g.aimAngle(CRUSH.r); sfx.swing(); sfx.mine(); g.actor.attack(); g.view.shake = 0.7; this.sector(a, CRUSH.half, CRUSH.r, '#ffb04a', 0.3);
+      for (const e of this.cone(a, CRUSH.half, CRUSH.r)) { e.stun = Math.max(e.stun, stunOf(e, CRUSH.stun)); g.damage(e, this.hit('crush'), false, false, ['knock']); }
+    } else if (id === 'souls' || id === 'bones') {
+      const bone = id === 'bones', kind = bone ? 'bone' : 'soul', n = bone ? BONES.n : SOULS.n;
+      for (const p of this.put.filter((p) => p.k === kind)) this.remove(p);
+      sfx.horn(); this.wave(bone ? '#8fffc8' : '#ffcf6a', 3);
+      for (let k = 0; k < n; k++) {
+        const a = k * 6.28 / n + 0.5, q = resolve(g.cs, x + Math.sin(a) * 1.8, z + Math.cos(a) * 1.8, 0.4), actor = new Actor(bone ? 'skeleton' : 'terracotta');
+        actor.hold(bone ? 'iron_sword' : 'iron_spear'); if (!bone) actor.fade(0.6);
+        this.place(kind, q.x, q.z, bone ? BONES.sec : SOULS.sec, actor.root); const p = this.put.at(-1)!; p.actor = actor; p.i = k;
+      }
+    } else if (id === 'siphon') {
+      this.siphon = SIPHON.sec; this.tick = 0; sfx.groan(); this.wave('#d2465a', SIPHON.r);
+    } else if (id === 'breath') {
+      this.breath = BREATH.sec; this.tick = 0; sfx.roar();
+    } else if (id === 'freeze') {
+      sfx.break(); g.view.shake = 0.5; this.wave('#bfeaff', FREEZE.r);
+      const o = flat(discGeo, '#bfeaff', 0.4); o.scale.setScalar(FREEZE.r); o.position.y = 0.08; this.place('fx', x, z, 0.6, o);
+      for (const e of near(FREEZE.r)) if (!blocked(g.cs, x, z, e.x, e.z)) { e.stun = Math.max(e.stun, stunOf(e, FREEZE.sec)); g.damage(e, this.hit('freeze'), false, false, ['slow']); }
     } else if (id === 'drone') {
       for (const p of this.put.filter((p) => p.k === 'drone')) this.remove(p);
       const o = mesh(droneGeo()); o.position.y = 2.3; this.place('drone', x, z, DRONE.sec, o); sfx.build();
@@ -132,7 +164,18 @@ export class Powers {
   private place(k: Kind, x: number, z: number, t: number, o: THREE.Object3D) {
     o.position.x = x; o.position.z = z; this.g.view.world.add(o); this.put.push({ k, x, z, t, cd: 0, o });
   }
-  private remove(p: Placed) { p.o.removeFromParent(); this.put.splice(this.put.indexOf(p), 1); }
+  /** 前方扇形內、沒有被牆擋住的敵人 */
+  private cone(a: number, half: number, r: number) {
+    const g = this.g, { x, z } = g.p;
+    return g.enemies.filter((e) => { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz); return d < r && (d < 1 || (Math.sin(a) * dx + Math.cos(a) * dz) / d > Math.cos(half)) && !blocked(g.cs, x, z, e.x, e.z); });
+  }
+  /** 一閃而過的扇形光 */
+  private sector(a: number, half: number, r: number, color: string, sec: number) {
+    const o = flat(new THREE.CircleGeometry(1, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2), color, 0.5);
+    o.scale.setScalar(r); o.rotation.y = a + Math.PI; o.position.y = 0.12; this.place('fx', this.g.p.x, this.g.p.z, sec, o);
+  }
+  private gone(p: Placed) { if (p.actor) p.actor.dispose(); else p.o.removeFromParent(); if (p.k === 'fx') { const m = p.o as THREE.Mesh; if (m.geometry !== discGeo) m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
+  private remove(p: Placed) { this.gone(p); this.put.splice(this.put.indexOf(p), 1); }
   private puffs: THREE.Group | null = null;
   /** 事件地點上升的煙霧；傳 null 收掉 */
   smoke(at: { x: number; z: number } | null, color = '#ff4a3a') {
@@ -144,9 +187,9 @@ export class Powers {
   }
   private unbolt(b: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> }) { b.o.removeFromParent(); b.o.geometry.dispose(); b.o.material.dispose(); }
   /** 兩點間一閃而過的電弧 */
-  bolt(x1: number, z1: number, x2: number, z2: number) {
+  bolt(x1: number, z1: number, x2: number, z2: number, color = '#bfe6ff') {
     const n = 7, j = (i: number) => (i && i < n ? (Math.random() - 0.5) * 0.6 : 0);
-    const o = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x1 + (x2 - x1) * i / n + j(i), 1.1 + j(i), z1 + (z2 - z1) * i / n + j(i)))), new THREE.LineBasicMaterial({ color: '#bfe6ff', transparent: true }));
+    const o = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x1 + (x2 - x1) * i / n + j(i), 1.1 + j(i), z1 + (z2 - z1) * i / n + j(i)))), new THREE.LineBasicMaterial({ color, transparent: true }));
     this.g.view.world.add(o); this.bolts.push({ o, t: 0.25 });
   }
   /** 向外擴散的光圈 */
@@ -161,8 +204,15 @@ export class Powers {
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
     for (const s of [...this.put]) {
-      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
-      if (s.k === 'shell' || s.k === 'bomb') continue;
+      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.break(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if (s.k === 'shell' || s.k === 'bomb' || s.k === 'fx') continue;
+      if (s.k === 'blade') { this.fly(s, dt); continue; }
+      if (s.k === 'soul' || s.k === 'bone') { this.march(s, dt); continue; }
+      if (s.k === 'array') {
+        s.o.rotation.y += dt * 1.2; s.cd -= dt; const tick = s.cd <= 0; if (tick) s.cd = ARRAY.tick;
+        for (const e of [...g.enemies]) if (Math.hypot(e.x - s.x, e.z - s.z) < ARRAY.r) { e.slow = Math.max(e.slow, 0.6); if (tick) g.damage(e, this.hit('array'), false, false, []); }
+        continue;
+      }
       if (s.k === 'gas') {
         s.cd -= dt; const tick = s.cd <= 0; if (tick) s.cd = 0.5;
         for (const e of [...g.enemies]) if (Math.hypot(e.x - s.x, e.z - s.z) < GAS.r) { e.slow = Math.max(e.slow, 0.6); if (tick) g.damage(e, this.hit('gas') / 2, false, false, []); }
@@ -194,12 +244,49 @@ export class Powers {
       if (w.t >= 1.3) { w.o.removeFromParent(); w.o.material.dispose(); this.waves.splice(this.waves.indexOf(w), 1); }
     }
   }
+  /** 飛劍：先繞著身邊，再各自追向敵人 */
+  private fly(s: Placed, dt: number) {
+    const g = this.g, p = g.p; s.cd -= dt;
+    const foes = s.cd > 0 ? [] : g.enemies.filter((e) => e.hp > 0 && e.id !== 'mercy' && !isAnimal(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SWORDS.range).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), e = foes[s.i! % Math.max(1, foes.length)];
+    if (!e) { const a = s.i! * 6.28 / SWORDS.n + s.t * 3; s.x = p.x + Math.sin(a) * 1.3; s.z = p.z + Math.cos(a) * 1.3; s.o.rotation.y = a + 1.57; } else {
+      const a = aimAt(s.x, s.z, e), d = Math.hypot(e.x - s.x, e.z - s.z), go = Math.min(d, 20 * dt);
+      s.x += Math.sin(a) * go; s.z += Math.cos(a) * go; s.o.rotation.y = a;
+      if (d < 0.8) { this.remove(s); this.wave('#8ff0e0', 1.1, e.x, e.z); g.damage(e, this.hit('swords'), false, false, []); return; }
+    }
+    s.o.position.set(s.x, e ? 1.1 : 1.5, s.z);
+  }
+  /** 兵魂與骷髏：追打附近的敵人，沒有敵人時跟在身後 */
+  private march(s: Placed, dt: number) {
+    const g = this.g, p = g.p, bone = s.k === 'bone', def = bone ? BONES : SOULS, foe = foeNear(g, s.x, s.z, 11), a0 = s.i! * 6.28 / def.n + 0.5;
+    if (Math.hypot(p.x - s.x, p.z - s.z) > 14) { const q = resolve(g.cs, p.x + Math.sin(a0) * 1.6, p.z + Math.cos(a0) * 1.6, 0.4); s.x = q.x; s.z = q.z; }
+    const to = foe ?? { x: p.x + Math.sin(a0) * 1.9, z: p.z + Math.cos(a0) * 1.9 }, dx = to.x - s.x, dz = to.z - s.z, d = Math.hypot(dx, dz), stop = foe ? 1.4 : 0.3; s.cd -= dt;
+    let speed = 0;
+    if (d > stop) { speed = 5.2; const q = resolve(g.cs, s.x + dx / d * Math.min(d, speed * dt), s.z + dz / d * Math.min(d, speed * dt), 0.35); s.x = q.x; s.z = q.z; }
+    if (d > 0.1) s.o.rotation.y = Math.atan2(dx, dz);
+    s.o.position.set(s.x, 0, s.z); s.actor!.update(dt, speed);
+    if (foe && d < 1.8 && s.cd <= 0) { s.cd = def.cd; s.actor!.attack(); g.damage(foe, this.hit(bone ? 'bones' : 'souls'), false, false, []); }
+  }
   /** 進階技能的持續狀態 */
   private states(dt: number) {
     const g = this.g, p = g.p;
     if (this.whirl > 0) {
       this.whirl -= dt; this.spin -= dt; g.face += dt * 16;
       if (this.spin <= 0) { this.spin = WHIRL.tick; sfx.swing(); g.actor.attack(); this.wave('#ffd0a0', WHIRL.r); g.blast(p.x, p.z, WHIRL.r, this.hit('whirl')); }
+    }
+    if (this.siphon > 0) {
+      this.siphon -= dt; this.tick -= dt;
+      if (this.tick <= 0) {
+        this.tick = SIPHON.tick; const dmg = this.hit('siphon');
+        const near = g.enemies.filter((e) => e.id !== 'mercy' && !isAnimal(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SIPHON.r && !blocked(g.cs, p.x, p.z, e.x, e.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, SIPHON.max);
+        for (const e of near) { this.bolt(e.x, e.z, p.x, p.z, '#ff5a7a'); g.damage(e, dmg, false, false, []); if (p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + dmg * SIPHON.heal); }
+      }
+    }
+    if (this.breath > 0) {
+      this.breath -= dt; this.tick -= dt;
+      if (this.tick <= 0) {
+        this.tick = BREATH.tick; const a = g.aimAngle(BREATH.r); this.sector(a, BREATH.half, BREATH.r * (0.8 + Math.random() * 0.2), this.breath % 0.4 < 0.2 ? '#ff8a2a' : '#ffd04a', BREATH.tick);
+        for (const e of this.cone(a, BREATH.half, BREATH.r)) g.damage(e, this.hit('breath'), false, false, ['burn']);
+      }
     }
     this.bastion = Math.max(0, this.bastion - dt);
     if (this.hidden > 0 && (this.hidden -= dt) <= 0) { this.hidden = 0.001; this.reveal(true); }

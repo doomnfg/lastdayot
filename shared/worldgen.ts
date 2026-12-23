@@ -10,6 +10,8 @@ import { LOOT, NODES, SALVAGE, ZONES } from './zones.ts';
 import type { BoxType, EnemyType, NodeType, ZoneId } from './zones.ts';
 import { buildSite } from './sites.ts';
 import { isBoss } from './zones.ts';
+import type { Rite } from './realmmap.ts';
+import type { RealmId } from './realm.ts';
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -26,20 +28,22 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number }
-export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[] }
+export interface World { /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[] }
+/** 醫院內部的範圍（2F） */
+const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
 /** 村莊的房屋；大門朝南 */
 export interface House extends Rect { id: ShopId }
-export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower'; x: number; z: number; rot: number }
+export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower' | 'optable' | 'rsword' | 'rbanner' | 'rgrave' | 'rcrystal'; x: number; z: number; rot: number }
 /** 裝飾的碰撞尺寸；沒有列出的可以穿過 */
-export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5], train: [13, 2.8], turnstile: [0.5, 1.4], fountain: [4, 4], mannequin: [0.5, 0.5], tower: [3, 3] };
+export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { rsword: [0.8, 0.8], rbanner: [0.4, 0.4], rgrave: [1, 0.6], rcrystal: [1, 1], optable: [1.2, 2.4], desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5], train: [13, 2.8], turnstile: [0.5, 1.4], fountain: [4, 4], mannequin: [0.5, 0.5], tower: [3, 3] };
 /** 電梯位置與出電梯時的位置；三層相同 */
 export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
 export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up ? LIFT.z + 2.8 : ZONES[z].half - 5 });
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -62,6 +66,32 @@ function hospital(w: World, used: { x: number; z: number; r: number }[]) {
   ];
   inside.forEach(([t, x, z, q], i) => w.boxes.push({ id: `s${i}`, t, x, z, rot: q * quarter }));
   w.decor.push({ t: 'desk', x: -10, z: -4.5, rot: 0 }, { t: 'desk', x: 12, z: -3.4, rot: 0 }, { t: 'cross', x: -8, z: 0.3, rot: 0 }, { t: 'cross', x: 8, z: 0.3, rot: 0 });
+  w.stairs = [{ k: 'up', ...STAIRS }];
+}
+/** 醫院 1F 往 2F 的樓梯，在中央走廊盡頭；兩層位置相同 */
+export const STAIRS = { x: 0, z: -26.2 }, STAIR_SIZE = { w: 2.6, d: 2.8 };
+/** 醫院 2F：中央走廊，兩側各四間；房間外側也相通 */
+function ward(w: World, used: { x: number; z: number; r: number }[]) {
+  const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
+  const deco = (t: Decor['t'], x: number, z: number) => w.decor.push({ t, x, z, rot: 0 });
+  wall(0, WARD.top, 42.4, 0.4); wall(0, WARD.low, 42.4, 0.4);
+  for (const s of [-1, 1]) {
+    wall(s * WARD.x, -8, 0.4, 40);
+    for (const [a, b] of [[-28, -24.3], [-21.7, -14.8], [-12.2, -5], [-2.4, 5.4], [8, 12]]) wall(s * 3, (a + b) / 2, 0.4, b - a);
+    for (const z of [-18, -9, 1.5]) wall(s * 10.4, z, 15, 0.4);
+    deco('light', s * 2.5, -19); deco('light', s * 2.5, 1.5); deco('light', s * 20.4, -17.4); deco('light', s * 3.6, -9.6); deco('light', s * 3.6, 10); deco('light', s * 20.4, 1);
+  }
+  used.push({ x: 0, z: 0, r: 99 }); // 地圖內沒有隨機放置的東西
+  deco('optable', -8, -13.5); deco('optable', -14, -13.5); deco('desk', 13, -13); deco('console', 8, -10); deco('desk', 13, 7); deco('desk', -12, -20);
+  const inside: [BoxType, number, number, number][] = [
+    ['pharma', 5.5, -27.4, 0], ['pharma', 8.5, -27.4, 0], ['pharma', 11.5, -27.4, 0], ['pharma', -17.5, -17.4, 0], ['medcab', 14.5, -27.4, 0], ['medcab', 17.5, -27.4, 0], ['medcab', 20.4, -23, 3], ['medcab', 7, -18.6, 2],
+    ['medcab', -5.5, -17.4, 0], ['medcab', -20.4, -12.5, 1], ['medcab', 6, -17.4, 0], ['medcab', 10, -17.4, 0], ['pharma', 20.4, -12, 3], ['cabinet', 16, -17.4, 0],
+    ['sickbed', -18, -26.6, 0], ['sickbed', -14, -26.6, 0], ['sickbed', -10, -26.6, 0], ['sickbed', -6, -26.6, 0],
+    ['sickbed', -17, -7.4, 0], ['sickbed', -13, -7.4, 0], ['sickbed', -9, -7.4, 0], ['sickbed', -17, 10.4, 2], ['sickbed', -13, 10.4, 2], ['sickbed', -9, 10.4, 2],
+    ['sickbed', 9, -7.4, 0], ['sickbed', 13, -7.4, 0], ['sickbed', 17, -7.4, 0], ['cabinet', 20.4, 4.5, 3], ['cabinet', 20.4, 7.5, 3], ['cabinet', -20.4, -5, 1], ['pharma', 10, 11.4, 2],
+  ];
+  inside.forEach(([t, x, z, q], i) => w.boxes.push({ id: `s${i}`, t, x, z, rot: q * quarter }));
+  w.stairs = [{ k: 'down', ...STAIRS }];
 }
 
 /** 軍事基地：1F 是營區與主樓，B1 是兵營，B2 是實驗室；隔間固定，敵人位置隨機 */
@@ -129,6 +159,7 @@ function village(w: World): World {
     { id: 'chief', x: 0, z: -15, w: 9, d: 6 }, { id: 'store', x: -14, z: -9, w: 7, d: 5 }, { id: 'clinic', x: 14, z: -9, w: 7, d: 5 },
     { id: 'smith', x: -14, z: 4, w: 7, d: 5 }, { id: 'tavern', x: 14, z: 4, w: 8, d: 5 },
   ];
+  w.casino = { x: -13.6, z: -17, w: 9.6, d: 4.4 };
   w.walls.push({ x: 0, z: -20.5, w: 41, d: 0.5 }, { x: -20.5, z: -2.25, w: 0.5, d: 37 }, { x: 20.5, z: -2.25, w: 0.5, d: 37 }, { x: -12, z: 16, w: 17.5, d: 0.5 }, { x: 12, z: 16, w: 17.5, d: 0.5 });
   const d = (t: Decor['t'], x: number, z: number, rot = 0) => w.decor.push({ t, x, z, rot });
   d('well', 0, 0);
@@ -213,6 +244,7 @@ export function generate(zone: ZoneId, seed: number): World {
     used.push(w.pond);
   }
   if (def.layout === 'hospital') hospital(w, used);
+  if (def.layout === 'ward') ward(w, used);
   if (def.layout === 'base' || def.layout === 'bunker' || def.layout === 'lab') base(w, used, def.layout);
   if (def.layout === 'subway' || def.layout === 'mall' || def.layout === 'prison') buildSite(w, used, def.layout);
   if (def.layout === 'station') {
@@ -254,10 +286,11 @@ export function generate(zone: ZoneId, seed: number): World {
       if (w.lair && isBoss(t)) { w.enemies.push({ id: `${t}${i}`, t, ...w.lair }); continue; }
       if (t === 'titan') { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: 19 }); continue; }
       for (let k = 0; k < 40; k++) {
-        const x = (R() * 2 - 1) * (h - 5), z = (R() * 2 - 1) * (h - 5);
+        const up = def.layout === 'ward', x = (R() * 2 - 1) * (up ? WARD.x - 1 : h - 5), z = up ? -8 + (R() * 2 - 1) * 19 : (R() * 2 - 1) * (h - 5);
         const clear = w.boxes.every((b) => Math.hypot(b.x - x, b.z - z) > 3)
           && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + 1 || Math.abs(q.z - z) > q.d / 2 + 1)
           && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1)
+          && (!w.stairs || Math.hypot(STAIRS.x - x, STAIRS.z - z) > 3.5) && (def.layout !== 'ward' || Math.abs(x) < WARD.x - 1 && z > WARD.top + 1 && z < WARD.low - 1 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > 2.2))
           && (!w.lift || Math.hypot(w.lift.x - x, w.lift.z - z) > 4 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > (d.t === 'tank' ? 4 : 2)))
           && (!w.lair || Math.hypot(w.lair.x - x, w.lair.z - z) > 6 && (t !== 'mannequin' || Math.abs(x) < 26 && z < 6 && z > -30)
             && w.decor.every((d) => { const q = DECOR_SIZE[d.t]; return !q || Math.abs(d.x - x) > q[0] / 2 + 1 || Math.abs(d.z - z) > q[1] / 2 + 1; }));
@@ -297,7 +330,7 @@ export function openSpot(z: ZoneId, w: World, seed: number, clear: number): { x:
   const R = rng(seed >>> 0), h = ZONES[z].half - 7, start = arrival(z);
   for (let k = 0; k < 600; k++) {
     const x = (R() * 2 - 1) * h, y = (R() * 2 - 1) * h, far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - y) > d;
-    if (far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.lair || far(w.lair, 9))
+    if (far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.stairs || far(STAIRS, 5)) && (!w.lair || far(w.lair, 9))
       && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + clear || Math.abs(q.z - y) > q.d / 2 + clear)) return { x, z: y };
   }
   return null;

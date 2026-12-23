@@ -97,7 +97,7 @@ export class Auto {
     const g = this.g, { x, z } = g.p;
     let best: Enemy | null = null, bd = Infinity;
     for (const e of g.enemies) {
-      if (this.ignore.has(e)) continue;
+      if (this.ignore.has(e) || e.id === 'mercy') continue;
       const d = Math.hypot(e.x - x, e.z - z), angry = e.mode === 'chase' || e.mode === 'windup';
       if (d >= bd || d > (angry ? CHASED : GUARD) || (!angry && isAnimal(e.t))) continue;
       if (Math.max(Math.abs(e.x), Math.abs(e.z)) > this.limit + 1.5) continue;

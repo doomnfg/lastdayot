@@ -16,7 +16,7 @@ export function foeNear(g: Game, x: number, z: number, range: number): Enemy | n
   let best: Enemy | null = null, bd = range;
   for (const e of g.enemies) {
     const d = Math.hypot(e.x - x, e.z - z);
-    if (d < bd && !isAnimal(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
+    if (d < bd && e.id !== 'mercy' && !isAnimal(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
   }
   return best;
 }

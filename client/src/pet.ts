@@ -24,7 +24,7 @@ export class PetUnit {
     let best: Enemy | null = null, bd = 9;
     for (const e of g.enemies) {
       // 不主動驚動還沒發現你的敵人，才不會破壞潛行
-      if ((isAnimal(e.t) && e.mode !== 'chase' && e.mode !== 'windup') || (e.mode === 'idle' && !guard)) continue;
+      if (e.id === 'mercy' || (isAnimal(e.t) && e.mode !== 'chase' && e.mode !== 'windup') || (e.mode === 'idle' && !guard)) continue;
       const c = guard ? this : g.p;
       if (Math.hypot(e.x - c.x, e.z - c.z) > 9 || blocked(g.cs, this.x, this.z, e.x, e.z)) continue;
       const d = Math.hypot(e.x - this.x, e.z - this.z);

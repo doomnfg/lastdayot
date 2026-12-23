@@ -11,7 +11,7 @@ import { demolish, placeBuild, startJob, useItem } from '../shared/rules.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import { learn, skillPoints } from '../shared/skills.ts';
 import { MACHINES, spin } from '../shared/slots.ts';
-import { arrival, b2Open, BOX_SIZE, callLift, DECOR_SIZE, enterZone, generate, LIFT_FLOORS, rollLoot } from '../shared/worldgen.ts';
+import { STAIR_SIZE, STAIRS, arrival, b2Open, BOX_SIZE, callLift, DECOR_SIZE, enterZone, generate, LIFT_FLOORS, rollLoot } from '../shared/worldgen.ts';
 import { outdoor } from '../shared/weather.ts';
 import { LOOT, MAP_IDS, NODES, ZONES } from '../shared/zones.ts';
 
@@ -20,11 +20,12 @@ const colliders = (w: ReturnType<typeof generate>): Collider[] => [
   ...w.nodes.filter((n) => NODES[n.t].solid).map((n) => ({ x: n.x, z: n.z, r: NODES[n.t].r * n.s, tall: true })),
   ...w.boxes.map((b) => { const [bw, bd] = BOX_SIZE[b.t], t = Math.abs(Math.sin(b.rot)) > 0.5; return { x: b.x, z: b.z, w: t ? bd : bw, d: t ? bw : bd, tall: false }; }),
   ...(w.lift ? [{ ...w.lift, tall: true }] : []),
-  ...(w.lift || w.lair ? [...w.decor.flatMap((d) => { const q = DECOR_SIZE[d.t]; return q ? [{ x: d.x, z: d.z, w: q[0], d: q[1], tall: false }] : []; })] : []),
+  ...(w.stairs ?? []).filter((q) => q.k === 'up').map((q) => ({ x: q.x, z: q.z, ...STAIR_SIZE, tall: true })),
+  ...(w.lift || w.lair || w.stairs ? [...w.decor.flatMap((d) => { const q = DECOR_SIZE[d.t]; return q ? [{ x: d.x, z: d.z, w: q[0], d: q[1], tall: false }] : []; })] : []),
 ];
 
 describe('有隔間的區域', () => {
-  it.each(['hospital', 'cave', 'base', 'base_b1', 'base_b2', 'subway', 'mall', 'prison'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
+  it.each(['hospital', 'hospital_2f', 'cave', 'base', 'base_b1', 'base_b2', 'subway', 'mall', 'prison'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
     for (let seed = 1; seed <= 25; seed++) {
       const w = generate(zone, seed), cs = colliders(w), half = ZONES[zone].half, nav = new Nav(half, cs), start = arrival(zone);
       expect(w.boxes.filter((b) => b.t === 'skillchest')).toHaveLength(ZONES[zone].boxes.skillchest ?? 0);
@@ -49,6 +50,26 @@ describe('有隔間的區域', () => {
       expect(count(rollLoot('skillchest', i), 'skill_book')).toBe(1);
       for (const s of rollLoot('medcab', i)) if (s) expect(['醫療', '材料', '貨幣', '防具']).toContain(item(s.id).cat);
     }
+  });
+});
+
+describe('廢棄醫院 2F', () => {
+  it('只從 1F 的樓梯進出，敵人都在樓內且不會貼著樓梯，藥品比 1F 好', () => {
+    expect(MAP_IDS).not.toContain('hospital_2f'); expect(generate('hospital', 3).stairs).toMatchObject([{ k: 'up' }]); expect(generate('hospital_2f', 3).stairs).toMatchObject([{ k: 'down' }]);
+    for (let i = 1; i < 40; i++) {
+      const w = generate('hospital_2f', i); expect(w.enemies).toHaveLength(Object.values(ZONES.hospital_2f.enemies).reduce((a, b) => a + b, 0));
+      for (const e of w.enemies) { expect(Math.abs(e.x) < 21 && e.z > -28 && e.z < 12, `${i} ${e.id}`).toBe(true); expect(Math.hypot(e.x - STAIRS.x, e.z - STAIRS.z)).toBeGreaterThan(12); }
+      for (const e of generate('hospital', i).enemies) expect(Math.hypot(e.x - STAIRS.x, e.z - STAIRS.z)).toBeGreaterThan(3.4);
+    }
+    const kits = (t: 'medcab' | 'pharma') => Array.from({ length: 200 }, (_, i) => count(rollLoot(t, i), 'medkit')).reduce((a, b) => a + b, 0); expect(kits('pharma')).toBeGreaterThan(kits('medcab') * 2);
+    const s = newSave(); s.player.zone = 'hospital_2f'; enterZone(s, 'hospital_2f', 4); expect(validateSave(s)).toBeNull();
+  });
+});
+
+describe('賭場與牌桌的存檔', () => {
+  it('賭場不擋路，桌上籌碼通過驗證且有上限', () => {
+    const w = generate('village', 1), c = w.casino!; for (const h of w.houses!) expect(Math.abs(h.x - c.x) >= (h.w + c.w) / 2 || Math.abs(h.z - c.z) >= (h.d + c.d) / 2 + 1.5, h.id).toBe(true);
+    const s = newSave(); s.poker = 120; expect(validateSave(s)).toBeNull(); s.poker = 801; expect(validateSave(s)).toBe('poker 錯誤'); s.poker = 1.5; expect(validateSave(s)).toBe('poker 錯誤');
   });
 });
 

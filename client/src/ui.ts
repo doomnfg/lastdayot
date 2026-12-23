@@ -38,9 +38,14 @@ import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
 import { BRANCH_LV, branchCost, BRANCHES, branchesOf, chooseBranch } from '../../shared/branch.ts';
 import type { BranchId } from '../../shared/branch.ts';
-import { chooseJob, JOB_IDS, JOB_LV, jobCost, JOBS4, POWERS } from '../../shared/job.ts';
+import { chooseJob, isMystery, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
+import { inRealm, REALM_GRADES, REALMS, unlocked } from '../../shared/realm.ts';
+import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
+import { gateHtml, leaveHtml, luckHtml, luckTag, realmHud, riteHtml, winHtml } from './realm.ts';
 import type { JobId, PowerId } from '../../shared/job.ts';
 import { COOL_UP, coolOf, enhance, masteryOf, pointsOf, POWER_UP, powerMul, rankOf, RESET_COST, resetMastery, STEPS } from '../../shared/mastery.ts';
+/** 剩餘的遊戲時間 */
+const leftText = (min: number) => { const m = Math.max(0, Math.floor(min)); return `${Math.floor(m / 60)} 小時 ${m % 60} 分`; };
 /** 格子上的數量，太大時以萬為單位 */
 const short = (n: number) => (n < 10000 ? `${n}` : n < 1e8 ? `${Math.floor(n / 1000) / 10}萬` : `${Math.floor(n / 1e7) / 10}億`);
 import * as W from '../../shared/weather.ts';
@@ -64,6 +69,7 @@ import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
+import { Casino } from './casino.ts';
 import { hint, padFrame, touch } from './touch.ts';
 import { buzz } from './pad.ts';
 import type { BuildTool, Game, Hooks, Panel } from './game.ts';
@@ -126,6 +132,9 @@ export class UI implements Hooks {
   /** 轉動中的拉霸；end 前不揭曉，獎品在揭曉時發放 */
   private roll: { r: Spin; end: number; tick: number } | null = null;
   private lastSpin: Spin | null = null;
+  /** 賭場與酒館牌桌 */
+  readonly casino = new Casino(this.casinoHost());
+  private casinoHost() { const ui = this; return { get s() { return ui.g.s; }, give: (id: string, n: number) => ui.g.give(id, n), toast: (m: string, k?: 'info' | 'bad' | 'good') => ui.toast(m, k), save: () => ui.save(), dirty: () => ui.dirty() }; }
 
   constructor() {
     const w = $('window'), bar = $('hotbar');
@@ -234,7 +243,7 @@ export class UI implements Hooks {
     this.ask = 0; this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
   closePanel() {
     this.lastTap = null;
-    this.endSpin();
+    this.endSpin(); this.casino.leave();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 搜尋框還留著焦點時，移動鍵會失效
     this.open = false; this.sel = null; this.g.panel = null; this.stale = true; this.find = ''; this.bagTab = ''; this.typing = false;
     this.g.cleanBags();
@@ -250,18 +259,18 @@ export class UI implements Hooks {
     this.stale = true;
   }
   died() {
-    const m = modal(`<div class="card"><h2>你倒下了</h2><p>${difficultyOf(this.g.s).keep ? '背包物品留在原地，身上的裝備已保留' : '身上的物品留在原地'}，回到該處就能取回。${difficultyOf(this.g.s).lose ? `失去了當級 ${difficultyOf(this.g.s).lose * 100}% 的經驗。` : ''}你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
+    const m = modal(`<div class="card"><h2>你倒下了</h2><p>${difficultyOf(this.g.s).keep ? '背包物品留在原地，身上的裝備已保留' : '身上的物品留在原地'}，${this.g.s.bags.some((b) => b.zone === 'realm' && b.corpse) && this.g.s.realm?.now ? `遺物留在異世界，必須在傳送門關閉前（剩 ${leftText(this.g.s.realm.now.until - this.g.s.time)}，位置在${ZONES[this.g.s.realm.now.z].name.replace(' 1F', '')}）回去取回。` : '回到該處就能取回。'}${difficultyOf(this.g.s).lose ? `失去了當級 ${difficultyOf(this.g.s).lose * 100}% 的經驗。` : ''}你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
     m.querySelector('button')!.onclick = () => { closeModal(); this.g.respawn(); };
     m.querySelector('button')!.focus();
   }
   openMap(leaving: boolean) {
-    const g = this.g, here = g.def.up ?? g.p.zone;
+    const g = this.g, gate = g.s.realm?.now, here = inRealm(g.s) ? gate!.z : g.def.up ?? g.p.zone, zoneOf = (b: { zone: ZoneId }) => (b.zone === 'realm' ? gate?.z : ZONES[b.zone].up ?? b.zone);
     this.mapOpen = true; g.paused = true;
     const lines = MAP_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
     const clueAt = chapterOf(g.s)?.goals.flatMap((x, i) => ((x.k === 'find' || x.k === 'boss') && !g.s.plot!.prog[i] ? [x.z] : [])) ?? [];
     const spots = MAP_IDS.map((z) => {
-      const d = ZONES[z], body = g.s.bags.some((b) => (b.zone === z || ZONES[b.zone].up === z) && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
-      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${d.name.replace(' 1F', '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
+      const d = ZONES[z], body = g.s.bags.some((b) => zoneOf(b) === z && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
+      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${d.name.replace(' 1F', '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${gate?.z === z ? `<small style="color:${REALM_GRADES[gate.g].color}">🌀 ${gate.g} 級傳送門</small>` : ''}${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
     const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="rd">🐲 世界首領</button><button id="stay">留在這裡</button></div></div>`);
     $('wk').hidden = g.s.week !== undefined; $('wk').onclick = () => { this.closeMap(); this.onWeekly(); };
@@ -283,7 +292,7 @@ export class UI implements Hooks {
     const show = (z: ZoneId) => {
       const d = ZONES[z], t = d.travel, st = g.s.zones[z];
       const lock = g.p.level < (d.lv ?? 1), refresh = z !== 'home' && z !== 'village' && z !== 'maze' && st ? (st.resetAt > g.s.time + t.minutes ? `資源約 ${Math.ceil((st.resetAt - g.s.time) / 60)} 小時後重生。` : '資源已重生。') : '';
-      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${d.desc}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : g.def.up ? '（先搭電梯回 1F，再走到區域邊緣才能出發）' : g.p.zone === 'maze' ? '（從第 1 層的梯子或傳送門離開）' : '（走到區域邊緣才能出發）'}`;
+      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${d.desc}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : inRealm(g.s) ? '（要先離開異世界才能出發）' : g.def.up ? `（先${g.world.lift ? '搭電梯' : '走樓梯'}回 1F，再走到區域邊緣才能出發）` : g.p.zone === 'maze' ? '（從第 1 層的梯子或傳送門離開）' : '（走到區域邊緣才能出發）'}`;
       if (z === 'maze' && z !== here && !lock && gatesOf(g.s).length) {
         const row = document.createElement('span'), all = [1, ...gatesOf(g.s).slice(0, 5).reverse()];
         row.className = 'gates'; row.innerHTML = `起始樓層：${all.map((d) => `<button data-from="${d}" class="${d === floor ? 'on' : ''}">第 ${d} 層</button>`).join('')}`;
@@ -397,7 +406,7 @@ export class UI implements Hooks {
     const draw = (err = '') => {
       const cost = jobCost(s), own = count(s.inv, 'token'), low = s.player.level < JOB_LV;
       const top = document.querySelector('#modal .card')?.scrollTop ?? 0;
-      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級可強化一次。</p>${g.powers.list.length ? `<h3 class="brhead">技能強化<small>轉職後熟練度會保留</small></h3><div class="masts">${g.powers.list.map((x, i) => this.masteryHtml(x, 'ZXV'[i])).join('')}</div>` : ''}<div class="jobs4">${JOB_IDS.map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
+      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級可強化一次。</p>${g.powers.list.length ? `<h3 class="brhead">技能強化<small>轉職後熟練度會保留</small></h3><div class="masts">${g.powers.list.map((x, i) => this.masteryHtml(x, 'ZXV'[i])).join('')}</div>` : ''}<div class="jobs4">${[...JOB_IDS, ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
       m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
         const err = chooseJob(s, b.dataset.job as JobId);
         if (err) { sfx.error(); return draw(err); }
@@ -426,6 +435,7 @@ export class UI implements Hooks {
   /** 職業進階：目前職業的兩個分支 */
   private branchHtml() {
     const s = this.g.s;
+    if (isMystery(s.job)) return `<h3 class="brhead">${JOBS4[s.job].name}<small>神秘職業沒有進階分支，原本的分支已清除；舊技能的熟練度都保留著</small></h3>`;
     if (!s.job) return '';
     const cost = branchCost(s), low = s.player.level < BRANCH_LV, own = count(s.inv, 'token');
     return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${BRANCH_LV} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 代幣；轉職會清除分支` : '二選一，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small><div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level, powerMul(s, d.power))}</small><small class="cd">冷卻 ${coolOf(s, d.power)} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
@@ -478,6 +488,8 @@ export class UI implements Hooks {
   /** 迷宮的樓梯與傳送門 */
   openStair(k: 'up' | 'down' | 'portal') {
     const g = this.g, d = g.s.maze.d;
+    if (inRealm(g.s)) return this.realmDoor(k);
+    if (g.p.zone !== 'maze') { sfx.chop(); return this.fade(k === 'up' ? '2F' : '1F', 550, () => { g.takeStairs(); }); }
     if (g.s.week !== undefined && (k === 'portal' || (k === 'up' && d === 1))) return this.toast('挑戰中不能離開；要結束請按 Esc');
     if (k === 'up' && d === 1) return this.openMap(true);
     if (k !== 'portal') { const to = d + (k === 'up' ? -1 : 1); sfx.chop(); return this.fade(`第 ${to} 層${isGate(to) ? '<small>傳送門樓層</small>' : ''}`, 550, () => { g.climb(k); }); }
@@ -501,6 +513,41 @@ export class UI implements Hooks {
       if (!takeBoon(s, id)) return;
       closeModal(); g.paused = false; sfx.level(); this.toast(`獲得祝福「${BOONS[id].name}」`, 'good'); this.stale = true; this.save();
     }; });
+  }
+  // ---------- 異世界 ----------
+  private card(html: string) { this.mapOpen = true; this.g.paused = true; const m = modal(html); $('stay').onclick = () => this.closeMap(); return m; }
+  /** 野外的傳送門 */
+  openGate() {
+    const g = this.g; if (!g.s.realm?.now) return;
+    this.card(gateHtml(g.s));
+    $('enter').onclick = () => {
+      if (g.s.realm?.now && g.s.time >= g.s.realm.now.until) { this.closeMap(); return this.toast('傳送門已經關閉', 'bad'); }
+      closeModal(); this.mapOpen = false; sfx.level();
+      this.fade(REALMS[g.s.realm!.now!.w].name, 900, () => { const err = g.enterGate(); if (err) this.toast(err, 'bad'); });
+    };
+  }
+  /** 房間之間的通道與出口 */
+  private realmDoor(k: 'up' | 'down' | 'portal') {
+    const g = this.g, now = g.s.realm!.now!;
+    if (k === 'portal') { this.card(leaveHtml(g.s)); $('leave').onclick = () => { closeModal(); this.mapOpen = false; sfx.level(); this.fade(ZONES[now.z].name.replace(' 1F', ''), 800, () => g.exitRealm()); }; return; }
+    if (k === 'down' && g.roomLeft) { sfx.error(); return this.toast(`通道被封住了，還有 ${g.roomLeft} 個敵人`, 'bad'); }
+    sfx.chop(); this.fade(`第 ${now.d + (k === 'up' ? -1 : 1)} 房`, 550, () => { const err = g.stepRoom(k); if (err) this.toast(err, 'bad'); });
+  }
+  openRite(o: Rite) {
+    const g = this.g, m = this.card(riteHtml(g.s, o));
+    m.querySelectorAll<HTMLElement>('[data-luck]').forEach((b) => { b.onclick = () => {
+      const id = g.pray(b.dataset.luck as 'fate' | 'chance'); if (!id) return this.closeMap();
+      sfx.level(); this.card(luckHtml(id)); this.stale = true;
+    }; });
+  }
+  /** 達成隱藏任務 */
+  openWin(p: RealmPrize) {
+    const g = this.g; this.card(winHtml(g.s, p));
+    const b = document.getElementById('turn'); if (!b) return;
+    b.onclick = () => {
+      const err = chooseJob(g.s, p.job!, true); if (err) { sfx.error(); return this.toast(err, 'bad'); }
+      g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); this.closeMap(); sfx.level(); this.toast(`轉職為${JOBS4[p.job!].name}！按 Z、X 使用技能`, 'good'); g.checkCodex(); this.stale = true; this.save();
+    };
   }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
@@ -563,7 +610,10 @@ export class UI implements Hooks {
     this.lastTap = null;
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
     if (act === 'outfit') return this.openOutfit();
-    if (act === 'bondtab') { this.bondOn = v === '1'; this.said = ''; this.stale = true; return; }
+    if (act === 'bondtab') { this.bondOn = v === '1'; if (this.g.panel) this.g.panel.poker = false; this.said = ''; this.stale = true; return; }
+    if (act === 'pktab') { if (this.g.panel) { this.g.panel.poker = true; this.bondOn = false; } this.stale = true; return; }
+    if (act === 'cslot' && this.roll) return;
+    if (this.casino.act(act, v)) { if (act === 'cslot' || act === 'cgame') { this.endSpin(); this.lastSpin = null; } return; }
     const bd = bondAct(this.g.s, act, v), out = bd ?? festAct(this.g.s, act, v) ?? villageAct(this.g.s, act, v);
     if (bd?.said) this.said = bd.said;
     if (out) {
@@ -605,7 +655,7 @@ export class UI implements Hooks {
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.craft(); this.toast('成交！', 'good'); g.goals(); this.save(); }
     } else if (act === 'spin') {
       if (this.roll) return;
-      const out = spin(g.s, g.panel!.slot!);
+      const out = spin(g.s, g.panel!.slot ?? this.casino.machine);
       if (typeof out === 'string') { sfx.error(); this.toast(out, 'bad'); }
       else { this.roll = { r: out, end: performance.now() + (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1100), tick: 0 }; this.lastSpin = null; }
     } else if (act === 'salvage') {
@@ -788,17 +838,12 @@ export class UI implements Hooks {
     if (p?.fest) return `<h2>${p.title}</h2>${festPanel(g.s)}`;
     if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
     const who = p?.shop ?? (p?.quest ? 'giver' : null);
-    const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn ? '' : 'on'}">${p!.shop ? '店鋪' : '每日任務'}</button><button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
+    const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn || p!.poker ? '' : 'on'}">${p!.shop ? '店鋪' : '每日任務'}</button>${p!.shop === 'tavern' ? `<button data-act="pktab" data-v="" class="${p!.poker ? 'on' : ''}">🃏 德州撲克</button>` : ''}<button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
     if (who && this.bondOn) return `<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`;
+    if (p?.shop === 'tavern' && p.poker) return `<h2>${p.title}</h2>${tabs}${this.casino.pokerHtml()}`;
+    if (p?.casino) return this.casino.html(() => this.slotHtml(this.casino.machine));
     if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return tabs + villagePanel(g.s, p.shop, (c) => this.cost(c)); }
-    if (p?.slot !== undefined) {
-      const m = MACHINES[p.slot], have = stock(g.s, 'token'), last = this.lastSpin;
-      const pc = (n: number) => `${Math.round(n * 100)}%`, pool = (l: Prize[]) => l.map(([id, n]) => `<span>${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('');
-      const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : last.kind === 'none' ? '沒中，再接再厲' : `${{ jackpot: '大獎！', rare: '中獎！', back: '小獎：' }[last.kind]}${item(last.id!).name} ×${last.n}`;
-      return `<h2>${m.name}</h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces().map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
-        <button class="main spin" data-act="spin" ${this.roll || have < m.bet ? 'disabled' : ''}>投入 ${m.bet} 代幣（持有 ${have}）</button>
-        <div class="scroll odds"><div><b>💎 大獎 ${pc(m.jackpot)}</b>${pool(JACKPOT)}</div><div><b>⭐ 中獎 ${pc(m.rare)}</b>${pool(RARE)}</div><div><b>🪙 小獎 ${pc(m.back)}</b><span>代幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(1 - m.jackpot - m.rare - m.back)}</b></div></div>`;
-    }
+    if (p?.slot !== undefined) return this.slotHtml(p.slot);
     if (p?.crew) {
       const boxes = stores(g.s).length, food = CREW_FOOD.some((id) => stores(g.s).some((x) => count(x.slots, id)));
       const warn = [boxes ? '' : '需要儲物箱存放成果與食物', boxes && !food ? '箱子裡沒有倖存者能吃的食物' : '', g.s.crew.some((w) => w.job === 'cook') && !hasFire(g.s) ? '烹飪需要營火或廚房' : ''].filter(Boolean);
@@ -852,6 +897,14 @@ export class UI implements Hooks {
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button><div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
   }
+  private slotHtml(i: number) {
+    const g = this.g, m = MACHINES[i], have = stock(g.s, 'token'), last = this.lastSpin;
+    const pc = (n: number) => `${Math.round(n * 100)}%`, pool = (l: Prize[]) => l.map(([id, n]) => `<span>${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('');
+    const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : last.kind === 'none' ? '沒中，再接再厲' : `${{ jackpot: '大獎！', rare: '中獎！', back: '小獎：' }[last.kind]}${item(last.id!).name} ×${last.n}`;
+    return `<h2>${m.name}</h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces().map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
+      <button class="main spin" data-act="spin" ${this.roll || have < m.bet ? 'disabled' : ''}>投入 ${m.bet} 代幣（持有 ${have}）</button>
+      <div class="scroll odds"><div><b>💎 大獎 ${pc(m.jackpot)}</b>${pool(JACKPOT)}</div><div><b>⭐ 中獎 ${pc(m.rare)}</b>${pool(RARE)}</div><div><b>🪙 小獎 ${pc(m.back)}</b><span>代幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(1 - m.jackpot - m.rare - m.back)}</b></div></div>`;
+  }
   /** 三個轉輪目前的圖案 */
   private faces(): string[] {
     const all = ['💎', '⭐', '🪙', '💀', '🥫'];
@@ -871,7 +924,7 @@ export class UI implements Hooks {
     const g = this.g, w = $('window');
     const main = g.handItem, ammo = main && item(main.id).weapon?.ammo;
     $('hotbar').innerHTML = `<div class="held">${this.equipSlot(LEFT)}<small>左手</small></div><div class="held gap">${this.equipSlot(RIGHT)}<small>${ammo ? `${count(g.s.inv, ammo)} 發` : '右手'}</small></div>${g.s.inv.slice(0, HOTBAR).map((s, i) => this.slot(s, 'inv', i)).join('')}`;
-    w.hidden = !this.open; document.body.classList.toggle('winopen', this.open);
+    w.classList.toggle('gaming', !!(g.panel?.casino || g.panel?.poker)); w.hidden = !this.open; document.body.classList.toggle('winopen', this.open);
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
       const used = g.s.inv.filter(Boolean).length;
@@ -899,6 +952,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   frame(dt: number) {
     const g = this.g, p = g.p;
     if (this.stale && !this.drag && !this.hold && !this.typing) { this.stale = false; this.render(); }
+    this.casino.frame();
     if (this.roll) {
       const now = performance.now(), k = Math.floor(now / 90);
       if (now >= this.roll.end) this.endSpin();
@@ -931,6 +985,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('goal').innerHTML += `<div class="quests plothud"><small>${ch ? `主線・${PLOTS[g.s.plot!.id].name}` : '主線劇情'}（L）</small>${!ch ? g.s.plot ? '已結束・可選新主線' : '尚未選擇' : ready ? '<div class="ok">目標完成，按 L 推進劇情</div>' : `<div>${ch.name}</div>${ch.goals.map((x, i) => { const t = goalText(g.s, x, i); return `<div class="${t.ok ? 'ok' : ''}">${t.text}${t.ok ? ' ✓' : ''}</div>`; }).join('')}`}</div>`;
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
     const rule = ruleOf(g.s); if (rule) $('goal').innerHTML = `<small>每週挑戰・最深第 ${g.s.maze.best} 層</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`;
+    if (inRealm(g.s)) $('goal').innerHTML = realmHud(g.s, g.roomLeft);
     if (g.raidBoss) { const left = Math.max(0, RAID_SEC - g.trial.sec); $('goal').innerHTML = `<small>世界首領</small>剩餘 ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}<div class="quests">本場傷害 ${g.raidHit.dmg.toLocaleString()}</div>`; }
     if (todo.length) $('goal').innerHTML += `<div class="quests"><small>每日任務</small>${todo.map((q) => { const d = questOf(q), n = questProg(g.s, q); return `<div class="${n >= d.n ? 'ok' : ''}">${questName(d)} ${n >= d.n ? '✓' : `${n}/${d.n}`}</div>`; }).join('')}</div>`;
     const story = !g.raidBoss && g.s.village.on && storyOf(g.s);
@@ -985,12 +1040,13 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     list.forEach((id, i) => {
       const b = el.children[i], cd = g.powers.cd[i];
       b.querySelector('i')!.style.height = `${Math.min(100, cd / coolOf(g.s, id) * 100)}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
-      b.classList.toggle('on', (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || (id === 'vanish' && g.powers.hidden > 0));
+      b.classList.toggle('on', (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || ((id === 'siphon' || id === 'breath') && g.powers[id] > 0) || (id === 'vanish' && g.powers.hidden > 0));
     });
   }
   /** 左上角：這趟迷宮已取得的祝福 */
   private boons() {
     const s = this.g.s, own = Object.entries(s.maze.run?.boons ?? {}) as [BoonId, number][];
+    if (inRealm(this.g.s)) return luckTag(this.g.s);
     return own.length ? `<div class="boonbar">${own.map(([id, n]) => `<span class="${id === 'phoenix' && s.maze.run!.used ? 'used' : ''}">${BOONS[id].icon}${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '';
   }
   /** 畫面上方的屍潮與商人動態 */
@@ -1003,7 +1059,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const hap = ev ? `<div class="alarm event">${EVENTS[ev.k].icon} ${EVENTS[ev.k].name}・${ZONES[ev.z].name.replace(' 1F', '')}${ev.z === this.g.p.zone ? '' : `・剩 ${Math.floor(left / 60)} 小時 ${left % 60} 分`}</div>` : '';
     const k = EV.traderIn(s.time), v = EV.gamblerIn(s.time);
     const fd = festOf(s), fest = fd ? `<div class="festbar" style="color:${fd.color}">${fd.icon} ${fd.name}活動・剩 ${s.fest!.to - dayKey(Date.now()) + 1} 天${giftReady(s, Date.now()) ? '・今日禮物未領' : ''}</div>` : '';
-    return `${warn}${hap}${fest}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
+    const gt = s.week === undefined ? s.realm?.now : undefined, rift = gt ? `<div class="alarm event" style="background:#1d1a2be8;color:${REALM_GRADES[gt.g].color}">🌀 ${gt.g} 級傳送門・${inRealm(s) ? `入口在${ZONES[gt.z].name.replace(' 1F', '')}，暫停倒數` : `${ZONES[gt.z].name.replace(' 1F', '')}・剩 ${leftText(gt.until - s.time)}`}</div>` : '';
+    return `${warn}${rift}${hap}${fest}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span></div>`;
   }
   private minimap() {
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
@@ -1016,6 +1073,10 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const r of g.world.walls) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, Math.max(1.5, r.w * k), Math.max(1.5, r.d * k));
     for (const p of g.world.stairs ?? []) dot(p.x, p.z, 4, { up: '#6fe08a', down: '#ff9a48', portal: '#b7a6ff' }[p.k]);
     if (g.world.lift) { const r = g.world.lift; c.fillStyle = '#6fd0ff'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.strokeText('電梯', 75 + 3 * k, 75 + r.z * k); c.fillText('電梯', 75 + 3 * k, 75 + r.z * k); }
+    if (g.gate) { const now = g.s.realm!.now!, left = g.gate.x > 0, x = 75 + g.gate.x * k + (left ? -8 : 8), y = 75 + g.gate.z * k, col = REALM_GRADES[now.g].color; dot(g.gate.x, g.gate.z, 5, '#fff'); dot(g.gate.x, g.gate.z, 3.6, col); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = col; c.textAlign = left ? 'right' : 'left'; c.strokeText('傳送門', x, y); c.fillText('傳送門', x, y); }
+    for (const o of g.world.rites ?? []) if (o.k !== 'relic' || Math.hypot(o.x - g.p.x, o.z - g.p.z) < 12) dot(o.x, o.z, 3.4, o.k === 'altar' ? '#ffd23a' : o.k === 'stele' ? '#cfc8dc' : '#8ff0e0');
+    if (g.p.zone !== 'maze' && g.p.zone !== 'realm' && g.world.stairs) { c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = '#fff'; for (const p of g.world.stairs) { c.strokeText('樓梯', 81 + p.x * k, 75 + p.z * k); c.fillText('樓梯', 81 + p.x * k, 75 + p.z * k); } }
+    if (g.world.casino) { const r = g.world.casino; c.fillStyle = '#b0567f'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
     c.fillStyle = '#b98f5a';
     for (const r of g.world.houses ?? []) { const hp = g.siege?.houses.find((x) => x.id === r.id); c.fillStyle = !hp || hp.hp >= hp.max / 2 ? '#b98f5a' : hp.hp ? '#d2463c' : '#3d342c'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
     if (g.siege && g.siege.gate.hp > 0) { const r = g.siege.gate; c.fillStyle = '#e0b84a'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + r.z * k - 1, r.w * k, 2.5); }
@@ -1025,7 +1086,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3) continue; // 隱身中的潛伏者
-      if (isAnimal(e.t) ? d < 18 : g.siege || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
+      if (isAnimal(e.t) ? d < 18 : g.siege || (inRealm(g.s) && g.roomLeft <= 4) || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
     }
     for (const e of [g.boss?.e, g.festBoss]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(foeName(e.t), x, y); c.fillText(foeName(e.t), x, y); }
     if (g.scene && eventNow(g.s)) { c.strokeStyle = '#ff9a48'; c.lineWidth = 2; c.beginPath(); c.arc(75 + g.scene.x * k, 75 + g.scene.z * k, 8, 0, 7); c.stroke(); }

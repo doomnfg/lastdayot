@@ -35,6 +35,20 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
     { k: 'ring', name: '月蝕', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13 },
     { k: 'rain', name: '群星墜落', min: 2, max: 14, wind: 0.95, cd: 6, dmg: 0.9, r: 2.2, n: 7, rage: true },
   ],
+  fallen: [
+    { k: 'fan', name: '萬劍歸宗', min: 1.5, max: 13, wind: 0.75, cd: 5, dmg: 0.7, r: 13, n: 7, lose: 'arm' }, { k: 'blink', name: '縮地', max: 14, wind: 0.85, cd: 6, dmg: 1.2, r: 3, lose: 'leg' },
+    { k: 'rain', name: '劍雨', min: 2, max: 14, wind: 0.95, cd: 6, dmg: 0.9, r: 2, n: 6, rage: true },
+  ],
+  wargod: [
+    { k: 'line', name: '衝陣', max: 11, wind: 0.9, cd: 5, dmg: 1.4, r: 11, lose: 'leg' }, { k: 'cone', name: '橫掃千軍', max: 6.5, wind: 0.9, cd: 5, dmg: 1.3, r: 6.5, lose: 'arm' },
+    { k: 'ring', name: '戰鼓', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13, n: 2, rage: true },
+  ],
+  lich: [
+    { k: 'rain', name: '冥火', min: 2, max: 14, wind: 0.95, cd: 5.5, dmg: 0.9, r: 2.1, n: 5 }, { k: 'fan', name: '骨矢', min: 1.5, max: 13, wind: 0.75, cd: 5, dmg: 0.7, r: 13, n: 5, lose: 'arm' },
+    { k: 'ring', name: '死亡波紋', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13, rage: true },
+  ],
+  pyro: [{ k: 'cone', name: '烈焰吐息', max: 8, wind: 1, cd: 6, dmg: 1.2, r: 8 }, { k: 'rain', name: '隕火', min: 3, max: 14, wind: 1, cd: 7, dmg: 0.9, r: 2.1, n: 4, rage: true }],
+  cryo: [{ k: 'line', name: '寒冰吐息', max: 12, wind: 1, cd: 6.5, dmg: 1.2, r: 9 }, { k: 'ring', name: '霜環', max: 11, wind: 0.95, cd: 8, dmg: 0.9, r: 12, rage: true }],
   krampus: [{ k: 'line', name: '雪橇衝撞', max: 10, wind: 0.85, cd: 5, dmg: 1.4, r: 10, lose: 'leg' }, { k: 'rain', name: '禮物轟炸', min: 3, max: 13, wind: 1, cd: 6, dmg: 0.9, r: 2, n: 5 }],
   chrono: [{ k: 'ring', name: '三、二、一', max: 11, wind: 0.9, cd: 7, dmg: 0.9, r: 12, n: 3 }, { k: 'cone', name: '煙火噴射', max: 7, wind: 0.85, cd: 5, dmg: 1.2, r: 7.5, lose: 'arm' }],
   nian: [{ k: 'line', name: '年獸衝撞', max: 11, wind: 0.8, cd: 4.5, dmg: 1.4, r: 11, lose: 'leg' }, { k: 'slam', name: '踏地', max: 5, wind: 0.9, cd: 5.5, dmg: 1.3, r: 4.4 }, { k: 'ring', name: '震天吼', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13, rage: true }],

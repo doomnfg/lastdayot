@@ -1,14 +1,15 @@
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | SiteId;
-export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar';
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | SiteId;
+export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
+  | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest';
+export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -18,7 +19,7 @@ export interface ZoneDef {
   nodes: Partial<Record<NodeType, number>>;
   boxes: Partial<Record<BoxType, number>>;
   enemies: Partial<Record<EnemyType, number>>;
-  pond?: boolean; layout?: 'station' | 'hospital' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze' | SiteId;
+  pond?: boolean; layout?: 'station' | 'hospital' | 'ward' | 'cave' | 'village' | 'base' | 'bunker' | 'lab' | 'maze' | 'realm' | SiteId;
   /** 地下樓層：只能從這個區域搭電梯進出，不列在世界地圖 */ up?: ZoneId;
   /** 需要的玩家等級 */ lv?: number;
   /** 不見天日，也不受天氣影響 */ dark?: boolean;
@@ -48,10 +49,16 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     enemies: { walker: 10, runner: 6, bloater: 4, brute: 1, breaker: 1, screamer: 1 }, layout: 'station',
   },
   hospital: {
-    name: '廢棄醫院', danger: 3, desc: '藥櫃與病床裡有大量醫療物資。感染護理師動作很快，東北側庫房藏著技能書寶箱。', half: 38, map: [14, 84],
+    name: '廢棄醫院', danger: 3, desc: '藥櫃與病床裡有大量醫療物資。感染護理師動作很快，東北側庫房藏著技能書寶箱。走廊盡頭的樓梯通往 2F，那裡更危險，藥品也更好。', half: 38, map: [14, 84],
     travel: { minutes: 80, food: 6, water: 8 }, ground: ['#5d6552', '#68705c'],
     nodes: { tree: 14, grass: 10, pebble: 6, bush: 3 }, boxes: { medcab: 10, sickbed: 8, cabinet: 3, car: 3, skillchest: 1 },
     enemies: { walker: 8, nurse: 6, runner: 2, bloater: 3, stalker: 2, screamer: 1 }, layout: 'hospital',
+  },
+  hospital_2f: {
+    name: '廢棄醫院 2F', danger: 4, desc: '病房、手術室與藥局。管制藥櫃裡有急救包與腎上腺素。', half: 32, map: [14, 84], up: 'hospital',
+    travel: { minutes: 1, food: 0, water: 0 }, ground: ['#2b302f', '#313736'],
+    nodes: {}, boxes: { pharma: 6, medcab: 8, sickbed: 13, cabinet: 4 },
+    enemies: { nurse: 10, walker: 6, bloater: 3, stalker: 4, screamer: 1, breaker: 1 }, layout: 'ward',
   },
   cave: {
     name: '怪物洞穴', danger: 5, desc: '終年昏暗的岩洞，通道每天不同。最深處有巨怪看守技能書寶箱，請帶足彈藥與藥品。', half: 30, map: [49, 14],
@@ -106,6 +113,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 90, food: 7, water: 9 }, ground: ['#3a3634', '#45403c'],
     nodes: {}, boxes: {}, enemies: {}, layout: 'maze',
   },
+  // 傳送門另一側；內容依等級與世界產生，見 shared/realmmap.ts。up 讓它不列在世界地圖
+  realm: {
+    name: '異世界', danger: 5, desc: '傳送門另一側的世界。打倒首領後，出口才會出現。', half: 30, map: [50, 62], up: 'home',
+    travel: { minutes: 0, food: 0, water: 0 }, ground: ['#3a3634', '#45403c'],
+    nodes: {}, boxes: {}, enemies: {}, layout: 'realm',
+  },
 };
 export const ZONE_IDS = Object.keys(ZONES) as ZoneId[];
 /** 世界地圖上的區域，不含地下樓層 */
@@ -158,6 +171,23 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   drowned: { name: '江底水鬼', hp: 850, dmg: 19, speed: 2.8, sight: 13, range: 2, cd: 1.5, scale: 1.6, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   moonhare: { name: '狂月兔', hp: 780, dmg: 18, speed: 3.5, sight: 13, range: 1.9, cd: 1.3, scale: 1.5, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   jack: { name: '南瓜王', hp: 900, dmg: 20, speed: 2.8, sight: 13, range: 2.1, cd: 1.5, scale: 1.8, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
+  jiangshi: { name: '殭屍', hp: 70, dmg: 11, speed: 2, sight: 9, range: 1.4, cd: 1.2, scale: 1.05, xp: 16, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
+  swordling: { name: '入魔劍修', hp: 48, dmg: 10, speed: 3.9, sight: 12, range: 1.7, cd: 0.9, scale: 1, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
+  talisman: { name: '符修', hp: 40, dmg: 10, speed: 2.4, sight: 13, range: 9, cd: 2.2, scale: 1, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
+  terracotta: { name: '兵俑', hp: 80, dmg: 12, speed: 2.2, sight: 10, range: 1.5, cd: 1.2, scale: 1.08, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
+  archer: { name: '亡國弓手', hp: 42, dmg: 10, speed: 2.5, sight: 14, range: 11, cd: 2.1, scale: 1, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
+  cavalry: { name: '鐵騎', hp: 150, dmg: 15, speed: 2.4, sight: 12, range: 1.7, cd: 1.5, scale: 1.35, xp: 40, drops: [['token', 3, 6, 0.8], ['iron_bar', 1, 3, 0.5], ['medkit', 1, 1, 0.1]], smash: 2, rare: 0.1, tier: 'big' },
+  skeleton: { name: '骷髏兵', hp: 45, dmg: 9, speed: 2.6, sight: 10, range: 1.4, cd: 1, scale: 1, xp: 14, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
+  ghoul: { name: '食屍鬼', hp: 55, dmg: 10, speed: 4.1, sight: 11, range: 1.3, cd: 0.9, scale: 0.95, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
+  wraith: { name: '怨魂', hp: 40, dmg: 11, speed: 2.6, sight: 13, range: 8, cd: 2.2, scale: 1, xp: 20, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
+  frostling: { name: '霜裔戰士', hp: 72, dmg: 11, speed: 2.5, sight: 10, range: 1.5, cd: 1.1, scale: 1.05, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
+  cinder: { name: '燼裔獵手', hp: 46, dmg: 10, speed: 4, sight: 12, range: 1.4, cd: 0.9, scale: 0.95, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
+  golem: { name: '玄冰石像', hp: 170, dmg: 16, speed: 1.9, sight: 10, range: 1.8, cd: 1.6, scale: 1.45, xp: 42, drops: [['token', 3, 6, 0.8], ['iron_bar', 1, 3, 0.5], ['medkit', 1, 1, 0.1]], smash: 3, rare: 0.1, tier: 'big' },
+  fallen: { name: '墮仙劍尊', hp: 560, dmg: 20, speed: 3.2, sight: 17, range: 2.1, cd: 1.2, scale: 1.35, xp: 240, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], rare: 0.5, tier: 'boss' },
+  wargod: { name: '不死戰神', hp: 680, dmg: 24, speed: 2.7, sight: 17, range: 2.5, cd: 1.6, scale: 1.9, xp: 240, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], smash: 3, rare: 0.5, tier: 'boss' },
+  lich: { name: '巫妖王', hp: 540, dmg: 19, speed: 2.4, sight: 17, range: 2, cd: 1.4, scale: 1.6, xp: 240, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], rare: 0.5, tier: 'boss' },
+  pyro: { name: '炎龍', hp: 360, dmg: 19, speed: 2.8, sight: 18, range: 2.8, cd: 1.7, scale: 1.35, xp: 130, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], smash: 3, rare: 0.3, tier: 'boss' },
+  cryo: { name: '霜龍', hp: 360, dmg: 18, speed: 2.5, sight: 18, range: 2.8, cd: 1.7, scale: 1.35, xp: 130, drops: [['token', 10, 16, 1], ['medkit', 1, 2, 1], ['parts', 2, 4, 1]], smash: 3, rare: 0.3, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
@@ -172,6 +202,7 @@ export const LOOT: Record<BoxType, LootTable> = {
   cabinet: { name: '置物櫃', rolls: [2, 4], table: [['token', 6, 2, 5], ['canned', 9, 1, 2], ['soda', 9, 1, 2], ['cloth', 7, 2, 4], ['tape', 7, 1, 2], ['scrap', 8, 2, 4], ['bandage', 7, 1, 2], ['parts', 4, 1, 2], ['gunpowder', 4, 1, 3], ['medkit', 2, 1, 1]] },
   car: { name: '廢棄車輛', rolls: [2, 3], table: [['token', 4, 1, 4], ['scrap', 14, 2, 5], ['parts', 6, 1, 2], ['tape', 7, 1, 2], ['soda', 6, 1, 2], ['cloth', 5, 1, 3], ['nails', 5, 4, 10]] },
   medcab: { name: '藥櫃', rolls: [2, 3], table: [['token', 3, 1, 3], ['bandage', 12, 1, 3], ['alcohol', 10, 1, 2], ['painkiller', 9, 1, 2], ['medkit', 5, 1, 1], ['adrenaline', 2, 1, 1], ['medic_cap', 1, 1, 1], ['medic_coat', 1, 1, 1], ['medic_gloves', 1, 1, 1], ['medic_shoes', 1, 1, 1]] },
+  pharma: { name: '管制藥櫃', rolls: [3, 4], table: [['token', 5, 3, 7], ['medkit', 10, 1, 2], ['adrenaline', 6, 1, 2], ['painkiller', 8, 1, 3], ['alcohol', 6, 2, 3], ['bandage', 5, 2, 4], ['medic_cap', 2, 1, 1], ['medic_coat', 2, 1, 1], ['medic_gloves', 2, 1, 1], ['medic_shoes', 2, 1, 1]] },
   sickbed: { name: '病床', rolls: [1, 2], table: [['cloth', 11, 2, 4], ['bandage', 9, 1, 2], ['painkiller', 5, 1, 1], ['water', 5, 1, 1], ['alcohol', 3, 1, 1]] },
   skillchest: { name: '技能書寶箱', rolls: [2, 3], always: 'skill_book', table: [['token', 9, 8, 15], ['parts', 8, 2, 4], ['medkit', 5, 1, 1], ['adrenaline', 4, 1, 1], ['ammo_9mm', 7, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 4, 8]] },
   stash: { name: '藏匿箱', rolls: [4, 5], table: [['token', 9, 6, 12], ['parts', 9, 2, 4], ['iron_bar', 8, 4, 8], ['medkit', 7, 1, 2], ['ammo_9mm', 8, 12, 24], ['ammo_rifle', 5, 5, 10], ['whetstone', 3, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['machete', 4, 1, 1], ['pistol', 3, 1, 1], ['bow', 2, 1, 1], ['rifle', 1, 1, 1]] },
@@ -184,6 +215,7 @@ export const LOOT: Record<BoxType, LootTable> = {
   evidence: { name: '證物箱', rolls: [2, 4], table: [['token', 8, 5, 14], ['ammo_9mm', 9, 10, 22], ['shell', 6, 4, 9], ['gunpowder', 6, 2, 5], ['parts', 7, 2, 4], ['adrenaline', 3, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['riot_shield', 3, 1, 1], ['swat_vest', 1, 1, 1]] },
   airdrop: { name: '空投補給', rolls: [5, 7], table: [['ammo_9mm', 10, 15, 30], ['ammo_rifle', 7, 8, 15], ['shell', 7, 8, 15], ['medkit', 9, 1, 2], ['adrenaline', 5, 1, 2], ['parts', 9, 3, 6], ['canned', 6, 2, 4], ['blueprint', 5, 1, 2], ['smg', 2, 1, 1], ['rifle', 2, 1, 1], ['shotgun', 2, 1, 1], ['scope', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
   warchest: { name: '掠奪者物資箱', rolls: [4, 6], always: 'token', table: [['token', 12, 10, 22], ['ammo_9mm', 9, 12, 24], ['shell', 6, 6, 12], ['iron_bar', 7, 4, 8], ['parts', 7, 2, 5], ['medkit', 6, 1, 1], ['gunpowder', 6, 3, 6], ['blueprint', 4, 1, 1], ['pistol', 4, 1, 1], ['shotgun', 2, 1, 1], ['machete', 3, 1, 1], ['whetstone', 2, 1, 1], ['silencer', 2, 1, 1]] },
+  relicbox: { name: '異界寶箱', rolls: [3, 4], always: 'token', table: [['token', 10, 8, 18], ['medkit', 8, 1, 1], ['parts', 7, 2, 4], ['iron_bar', 6, 3, 6], ['ammo_9mm', 6, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['adrenaline', 4, 1, 1], ['blueprint', 4, 1, 1], ['skill_book', 2, 1, 1], ['whetstone', 2, 1, 1]] },
   military: { name: '軍用箱', rolls: [3, 5], table: [['token', 6, 4, 9], ['ammo_9mm', 12, 8, 18], ['shell', 6, 4, 8], ['parts', 9, 2, 4], ['medkit', 6, 1, 1], ['gunpowder', 7, 2, 4], ['ammo_rifle', 4, 3, 7], ['pistol', 3, 1, 1], ['smg', 1, 1, 1], ['shotgun', 1, 1, 1], ['rifle', 1, 1, 1], ['machete', 2, 1, 1], ['helmet', 2, 1, 1], ['iron_bar', 7, 2, 5]] },
 };
 
@@ -195,6 +227,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   military: [['scrap', 3, 5], ['iron_bar', 1, 2]],
   stash: [['plank', 2, 4], ['nails', 4, 8]],
   medcab: [['scrap', 2, 3], ['nails', 1, 3]],
+  pharma: [['scrap', 3, 5], ['nails', 2, 4]],
   sickbed: [['scrap', 2, 4], ['cloth', 2, 4]],
   armory: [['scrap', 4, 6], ['iron_bar', 1, 3]],
   safe: [['iron_bar', 3, 5], ['parts', 1, 2]],
@@ -205,5 +238,6 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   evidence: [['scrap', 3, 5], ['nails', 2, 5]],
   airdrop: [['plank', 3, 5], ['cloth', 4, 8], ['rope', 2, 4]],
   warchest: [['scrap', 3, 5], ['iron_bar', 1, 2]],
+  relicbox: [['plank', 2, 4], ['iron_bar', 1, 3]],
   skillchest: [['plank', 2, 4], ['iron_bar', 1, 3]],
 };

@@ -1,3 +1,4 @@
+import { POKER_MAX } from './poker.ts';
 import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { isNook, stores } from './stock.ts';
@@ -40,6 +41,9 @@ import type { Difficulty } from './difficulty.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
 import type { Maze } from './maze.ts';
 import { validRun } from './boon.ts';
+import { validRealm } from './realmmap.ts';
+import { isMystery } from './job.ts';
+import type { RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { isSkill, SKILLS } from './skills.ts';
@@ -66,7 +70,7 @@ export interface Building {
   last?: number;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number }
-export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層 */ d?: number }
+export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
 export interface SaveData {
   version: number;
   /** 遊戲開始後經過的遊戲分鐘 */
@@ -76,6 +80,7 @@ export interface SaveData {
   inv: Slot[]; equip: Slot[];
   builds: Building[];
   zones: Partial<Record<ZoneId, ZoneState>>;
+  /** 酒館牌桌上的籌碼；離桌時換回代幣 */ poker?: number;
   bags: Bag[];
   goal: number;
   skills: Record<string, number>;
@@ -130,6 +135,8 @@ export interface SaveData {
   mastery?: Partial<Record<PowerId, Mastery>>;
   /** 角色天賦 */
   talent: TalentState;
+  /** 異世界傳送門與神秘職業 */
+  realm?: RealmLog;
   /** 無盡地下迷宮的進度 */
   maze: Maze;
   /** 河谷村的聲望、任務與今日交易 */
@@ -268,6 +275,7 @@ export function validateSave(d: unknown): string | null {
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
       || !q.list.every((x) => obj(x) && whole(x.day, 1, 1e7) && whole(x.lv, 1, 999) && whole(x.i, 0, 2) && whole(x.prog, 0, 1000) && typeof x.on === 'boolean' && typeof x.done === 'boolean')) return 'quests 錯誤';
   }
+  if (d.poker !== undefined && !(Number.isInteger(d.poker) && num(d.poker, 0, POKER_MAX))) return 'poker 錯誤';
   if (d.village !== undefined) {
     const v = d.village, int = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(v) || !int(v.rep, 0, 1e7) || !int(v.day, 0, 1e7) || !obj(v.used) || Object.keys(v.used).length > 60 || !Object.values(v.used).every((n) => int(n, 0, 99))
@@ -294,6 +302,9 @@ export function validateSave(d: unknown): string | null {
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
+  if (d.realm !== undefined && !validRealm(d.realm, area)) return '異世界錯誤';
+  if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
+  if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';

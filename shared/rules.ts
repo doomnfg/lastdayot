@@ -14,6 +14,7 @@ import { gemSum } from './gem.ts';
 import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
+import { fallRealm } from './realm.ts';
 import { bonus, extra } from './skills.ts';
 import { benches, canPay, isNook, pay, snapshot, stock } from './stock.ts';
 import { MODS } from './mods.ts';
@@ -363,13 +364,13 @@ export function demolish(s: SaveData, b: Building): string | null {
 export function die(s: SaveData) {
   const d = difficultyOf(s), items = [...(d.keep ? [] : s.equip), ...s.inv].filter((x) => x !== null);
   const p = s.player;
-  if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : {}) });
+  if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : p.zone === 'realm' ? { d: s.realm!.now!.d } : {}) });
   if (!d.keep) s.equip = EQUIP_ORDER.map(() => null);
   s.inv = Array(capacity(s)).fill(null);
   p.xp = Math.round(p.xp * (1 - d.lose));
   if (s.horde.wave) endHorde(s, false);
   s.stats.deaths++;
-  endRun(s);
+  endRun(s); fallRealm(s);
   Object.assign(p, { zone: 'home', x: 0, z: 3, hp: Math.round(maxHp(s) * 0.7), food: Math.max(p.food, 55), water: Math.max(p.water, 55) });
 }
 

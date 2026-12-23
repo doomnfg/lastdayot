@@ -115,5 +115,5 @@ export function mazeWorld(seed: number, d: number): World {
   return w;
 }
 
-/** 掉落袋是否在玩家目前所在的地方；迷宮要連樓層一起比對 */
-export const bagHere = (s: SaveData, b: Bag) => b.zone === s.player.zone && (b.zone !== 'maze' || b.d === s.maze.d);
+/** 掉落袋是否在玩家目前所在的地方；迷宮的樓層與異世界的房間也要一起比對 */
+export const bagHere = (s: SaveData, b: Bag) => b.zone === s.player.zone && (b.zone !== 'maze' || b.d === s.maze.d) && (b.zone !== 'realm' || b.d === s.realm?.now?.d);
