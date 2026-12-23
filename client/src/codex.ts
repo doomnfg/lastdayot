@@ -1,6 +1,7 @@
 import { foeName } from '../../shared/world.ts';
 import { FEST_IDS, FESTS } from '../../shared/festival.ts';
 import { ACHS, achDone, achReady, claimAch, ITEM_TOTAL, killsOf, STUDY, STUDY_BONUS, studied, TIPS, titleOf, wearTitle } from '../../shared/codex.ts';
+import { titleText } from '../../shared/title.ts';
 import { ITEMS, item } from '../../shared/items.ts';
 import type { ItemDef } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -16,10 +17,10 @@ const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療'
 const where = (t: EnemyType) => ZONE_IDS.filter((z) => ZONES[z].enemies[t]).map((z) => ZONES[z].name).join('、') || (t === 'zero' || t === 'siren' || t === 'raven' || t === 'eden' || t === 'mora' ? '主線劇情' : FEST_IDS.some((f) => FESTS[f].boss === t) ? `${FESTS[FEST_IDS.find((f) => FESTS[f].boss === t)!].name}活動・松樹林` : isHuman(t) ? '隨機事件：掠奪者營地' : '屍潮');
 
 function ach(s: SaveData) {
-  return (['戰鬥', '生存', '收藏', '村莊'] as const).map((g) => `<h3>${g}</h3><div class="achs">${ACHS.filter((a) => a.group === g).map((a) => {
+  return '<p>稱號配戴後才有效果，一次只能配戴一個，可以隨時更換。</p>' + (['戰鬥', '生存', '收藏', '村莊'] as const).map((g) => `<h3>${g}</h3><div class="achs">${ACHS.filter((a) => a.group === g).map((a) => {
     const got = s.codex.got.includes(a.id), done = achDone(s, a), v = Math.min(a.n, a.val(s)), worn = s.codex.title === a.id;
     const btn = got ? (a.title ? `<button data-title="${a.id}" class="${worn ? 'on' : ''}">${worn ? '取下稱號' : '配戴稱號'}</button>` : '<span class="ok">已領獎</span>') : `<button data-ach="${a.id}" class="${done ? 'main' : ''}" ${done ? '' : 'disabled'}>${done ? '領獎' : `${v}/${a.n}`}</button>`;
-    return `<div class="ach ${got ? 'got' : ''}"><span class="ic">${a.icon}</span><div><b>${a.name}</b><small>${a.desc}</small><small>🪙×${a.token}${a.item ? `・${item(a.item[0]).icon} ${item(a.item[0]).name}×${a.item[1]}` : ''}${a.title ? `・稱號「${a.title}」` : ''}</small></div>${btn}</div>`;
+    return `<div class="ach ${got ? 'got' : ''}"><span class="ic">${a.icon}</span><div><b>${a.name}</b><small>${a.desc}</small><small>🪙×${a.token}${a.item ? `・${item(a.item[0]).icon} ${item(a.item[0]).name}×${a.item[1]}` : ''}</small>${a.title ? `<small class="tfx ${worn ? 'on' : ''}">稱號「${a.title}」：${titleText(a.id)}</small>` : ''}</div>${btn}</div>`;
   }).join('')}</div>`).join('');
 }
 function foes(s: SaveData) {
@@ -38,6 +39,6 @@ function sets(s: SaveData) {
 }
 export function codexHtml(s: SaveData, tab: CodexTab) {
   const n = achReady(s).length, body = { ach, foe: foes, item: items, set: sets }[tab](s), title = titleOf(s);
-  return `<div class="card wide codex"><h2>成就與圖鑑${title ? `<small>稱號「${title}」</small>` : ''}</h2><div class="tabs">${(Object.keys(TABS) as CodexTab[]).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${TABS[k]}${k === 'ach' && n ? `（${n} 個可領獎）` : ''}</button>`).join('')}</div><div class="body">${body}</div><p class="err" role="alert"></p><button class="main" id="cxdone">關閉（J）</button></div>`;
+  return `<div class="card wide codex"><h2>成就與圖鑑${title ? `<small>稱號「${title}」：${titleText(s.codex.title!)}</small>` : ''}</h2><div class="tabs">${(Object.keys(TABS) as CodexTab[]).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${TABS[k]}${k === 'ach' && n ? `（${n} 個可領獎）` : ''}</button>`).join('')}</div><div class="body">${body}</div><p class="err" role="alert"></p><button class="main" id="cxdone">關閉（J）</button></div>`;
 }
 export { claimAch, wearTitle };

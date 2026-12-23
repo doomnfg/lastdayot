@@ -1,3 +1,4 @@
+import { titleBonus } from './title.ts';
 import { foeName } from './world.ts';
 import { CREW_MAX, CREW_NAMES } from './crew.ts';
 import type { Job } from './crew.ts';
@@ -59,7 +60,7 @@ export const RANKS: { name: string; need: number; perk: string }[] = [
 ];
 export const repRank = (s: SaveData) => RANKS.findLastIndex((r) => s.village.rep >= r.need);
 const DISCOUNT = 0.05;
-export const priceOf = (s: SaveData, base: number, shop?: ShopId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
+export const priceOf = (s: SaveData, base: number, shop?: ShopId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * (1 - titleBonus(s, 'price')) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
 const heartOff = (s: SaveData, shop?: ShopId) => 1 - (shop ? heartsOf(s, shop) * HEART_OFF : 0);
 /** 增加聲望；升級時回傳新的稱號 */
 export function gainRep(s: SaveData, n: number): string | undefined {

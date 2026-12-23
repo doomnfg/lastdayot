@@ -1,3 +1,4 @@
+import { titleBonus } from './title.ts';
 import { count, removeItem } from './inventory.ts';
 import { POWERS } from './job.ts';
 import type { PowerId } from './job.ts';
@@ -15,7 +16,7 @@ export const pointsOf = (s: SaveData, id: PowerId) => { const m = masteryOf(s, i
 /** 威力倍率：傷害、治療量，或沒有傷害的技能的持續時間 */
 export const powerMul = (s: SaveData, id: PowerId) => 1 + masteryOf(s, id).p * POWER_UP;
 /** 計入熟練度後的冷卻秒數 */
-export const coolOf = (s: SaveData, id: PowerId) => Math.round(POWERS[id].cd * (1 - masteryOf(s, id).c * COOL_UP) * 10) / 10;
+export const coolOf = (s: SaveData, id: PowerId) => Math.round(POWERS[id].cd * (1 - masteryOf(s, id).c * COOL_UP) * (1 - titleBonus(s, 'cool')) * 10) / 10;
 /** 施放一次；升級時回傳新等級，否則為 0 */
 export function practice(s: SaveData, id: PowerId): number {
   const all = (s.mastery ??= {}), m = (all[id] ??= { ...none }), old = rankOf(m);

@@ -389,7 +389,7 @@ export class UI implements Hooks {
         if (typeof a === 'string') { sfx.error(); m.querySelector('.err')!.textContent = a; return; }
         sfx.level(); this.toast(`領取「${a.name}」：代幣 ×${a.token}${a.item ? `、${item(a.item[0]).name} ×${a.item[1]}` : ''}`, 'good'); g.checkCodex(); this.save(); draw(body.scrollTop);
       }; });
-      m.querySelectorAll<HTMLElement>('[data-title]').forEach((b) => { b.onclick = () => { wearTitle(s, b.dataset.title!); sfx.pick(); this.save(); draw(body.scrollTop); }; });
+      m.querySelectorAll<HTMLElement>('[data-title]').forEach((b) => { b.onclick = () => { wearTitle(s, b.dataset.title!); s.player.hp = Math.min(s.player.hp, R.maxHp(s)); this.stale = true; sfx.pick(); this.save(); draw(body.scrollTop); }; });
       $('cxdone').onclick = () => this.closeCodex();
     };
     draw();
@@ -820,7 +820,7 @@ export class UI implements Hooks {
     if (!t) return;
     const btn = (id: string, icon: string, name: string, locked = false) => `<button data-b="${id}" class="${id === t ? 'on' : ''} ${locked ? 'locked' : ''}"><b>${icon}</b>${name}</button>`;
     const note = t === 'upgrade' ? '點選建築：受損時修補，完好時升級（木造變石造、儲物箱擴充容量）' : t === 'demolish' ? '點選建築拆除，退回一半材料'
-      : `${BUILDS[t].desc}${g.p.level < BUILDS[t].lv ? `<span class="no">（等級 ${BUILDS[t].lv} 解鎖）</span>` : ''}<br>需要：${this.cost(BUILDS[t].cost)}`;
+      : `${BUILDS[t].desc}${g.p.level < BUILDS[t].lv ? `<span class="no">（等級 ${BUILDS[t].lv} 解鎖）</span>` : ''}<br>需要：${this.cost(R.buildCost(g.s, t))}`;
 const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class="group"><h3>${k}</h3><div class="list">${(Object.keys(BUILDS) as BuildType[]).filter((b) => BUILDS[b].group === k).map((b) => btn(b, BUILDS[b].icon, BUILDS[b].name, g.p.level < BUILDS[b].lv)).join('')}</div></div>`).join('');
     const at = el.querySelector('.groups')?.scrollLeft ?? 0;
     el.innerHTML = `<div class="groups">${groups}<div class="group"><h3>工具</h3><div class="list">${btn('upgrade', '🔨', '升級修補')}${btn('demolish', '❌', '拆除')}</div></div></div><div class="note"><p>${note}</p><p class="tip">左鍵放置・R 旋轉家具・B 或右鍵結束</p></div>`;

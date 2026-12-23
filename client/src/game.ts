@@ -59,6 +59,7 @@ import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
 import * as W from '../../shared/weather.ts';
 import { hasTier, NORMAL, tierLocked, tierLv, tierOf, TIERS } from '../../shared/tier.ts';
+import { titleBonus } from '../../shared/title.ts';
 import { difficultyOf, foePower } from '../../shared/difficulty.ts';
 import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
@@ -470,6 +471,7 @@ export class Game {
     }
     if (f.t > 0) return this.endFish('太早收竿，魚嚇跑了');
     const c = catchFish();
+    if (c.id === 'raw_fish' && Math.random() < titleBonus(this.s, 'fish')) c.n++;
     this.endFish(); this.give(c.id, c.n); sfx.splash(); this.actor.attack();
     if (c.id === 'raw_fish') this.s.stats.crafted.raw_fish = (this.s.stats.crafted.raw_fish ?? 0) + c.n;
     this.wearHand(); this.xp(6); this.goals(); this.ui.dirty();
@@ -994,6 +996,8 @@ export class Game {
     if (me.includes('frost')) { e.slow = FX.slowT; if (Math.random() < LX.frost.p) { e.stun = Math.max(e.stun, LX.frost.sec * (isBig(e.t) ? 0.5 : 1)); this.ui.float('凍結', e.x, e.z, 'gain'); } }
   }
   /** me：玩家親手造成的傷害才有，內容為武器詞綴與傳說效果 */
+  /** 配戴中稱號對這個敵人的傷害倍率 */
+  private titleHit(e: Enemy) { const b = (k: string) => titleBonus(this.s, k); return 1 + (isAnimal(e.t) || isHuman(e.t) ? 0 : b('slayer')) + (isBig(e.t) ? b('elite') : 0) + (this.p.zone === 'maze' ? b('maze') : 0); }
   damage(e: Enemy, dmg: number, sneaky: boolean, byPet = false, me?: string[], part?: Limb, ranged = false) {
     if (e.hp <= 0) return;
     let head = false;
@@ -1003,7 +1007,7 @@ export class Game {
       if (this.counter > 0) { dmg *= 1 + F.PERFECT.dmg; this.counter = 0; this.ui.float('反擊！', e.x, e.z, 'gain'); }
     }
     const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly');
-    const real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1) * (ruleOf(this.s)?.mine ?? 1));
+    const real = Math.round(dmg * (stab ? 3 * (1 + (me ? titleBonus(this.s, 'stab') : 0)) : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1) * (me ? this.titleHit(e) : 1) * (ruleOf(this.s)?.mine ?? 1));
     if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
@@ -1080,7 +1084,7 @@ export class Game {
     if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
     if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain') + (ruleOf(this.s)?.leech ?? 0));
     if (this.s.loop && !isAnimal(e.t) && Math.random() < LOOP.token * this.s.loop) this.give('token', 1, e.x, e.z);
-    if (me && Math.random() < boon(this.s, 'greed')) this.give('token', 1, e.x, e.z);
+    if (me && Math.random() < boon(this.s, 'greed') + (isAnimal(e.t) ? 0 : titleBonus(this.s, 'token'))) this.give('token', 1, e.x, e.z);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p * T.drop) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     if (isBoss(e.t) && Math.random() < T.prize * 2) { const [id, n] = rollPrize(Math.random); this.give(id, n, e.x, e.z); }
@@ -1666,7 +1670,7 @@ export class Game {
       const { x, z, dir } = this.buildSpot(t), err = this.placeError(t, x, z, dir);
       if (err) return fail(err);
       const b = R.placeBuild(this.s, t, x, z, dir, this.buildRot);
-      if (typeof b === 'string') return fail(b === '材料不足' ? this.lacking(BUILDS[t].cost) : b);
+      if (typeof b === 'string') return fail(b === '材料不足' ? this.lacking(R.buildCost(this.s, t)) : b);
       this.drawBuild(b); sfx.build(); this.xp(4); this.ui.dirty();
     }
     this.rebuild(); this.goals(); this.ui.save();

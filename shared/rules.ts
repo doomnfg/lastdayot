@@ -1,5 +1,7 @@
+import { titleBonus } from './title.ts';
 import { ruleOf } from './weekly.ts';
 import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove, roomFor, wear } from './inventory.ts';
+import type { Cost } from './recipes.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
 import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
@@ -302,10 +304,12 @@ export function canBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0
   }
   return null;
 }
+/** 建造材料；稱號「建築師」可減少，每種至少 1 個 */
+export const buildCost = (s: SaveData, t: BuildType): Cost => { const off = titleBonus(s, 'build'); return off ? Object.fromEntries(Object.entries(BUILDS[t].cost).map(([id, n]) => [id, Math.max(1, Math.round(n * (1 - off)))])) : BUILDS[t].cost; };
 export function placeBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1, rot = 0): Building | string {
   const err = canBuild(s, t, x, z, dir);
   if (err) return err;
-  if (!pay(s, BUILDS[t].cost)) return '材料不足';
+  if (!pay(s, buildCost(s, t))) return '材料不足';
   const b: Building = { id: s.nextId++, t, x, z, dir, tier: 0, hp: 0 };
   b.hp = buildHp(b);
   if (rot && BUILDS[t].kind === 'furniture') b.rot = rot;
