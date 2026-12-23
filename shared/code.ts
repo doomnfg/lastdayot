@@ -16,6 +16,7 @@ export const GIFTS: Record<number, Gift> = {
   3816746606: { name: '彈藥包', items: [['ammo_9mm', 99], ['ammo_rifle', 99], ['shell', 60]] },
   1524982629: { name: '醫療包', items: [['medkit', 5], ['adrenaline', 3]] },
   1334869558: { name: '藍圖', items: [['blueprint', 5]] },
+  4185008252: { name: '異次元背包', items: [['dimension_bag', 1]] },
   915517663: { name: '末日大禮包', items: [['tactical_bag', 1], ['token', 500], ['skill_book', 5], ['blueprint', 5]] },
 };
 /** 忽略大小寫、全形半形、空白與標點 */
