@@ -402,7 +402,7 @@ export class Game {
       this.view.world.add(actor.root);
       this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
     };
-    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 22.5, 0.6); }
+    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 18, 0.6); }
     else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); }
     else {
       if (mailHere(s, z) && !has('tenant')) { add('tenant', side * (h - 7), -h * 0.3, 0.8); this.ui.toast('收信的倖存者在地圖上的藍點', 'good'); }

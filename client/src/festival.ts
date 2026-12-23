@@ -23,19 +23,19 @@ export function festAct(s: SaveData, act: string, v: string): { err?: string; ms
 }
 
 /** 避難所夜空的煙火：新年與農曆新年 */
-const COLORS = ['#ff6a5a', '#ffd76a', '#7fe08a', '#7cc8ff', '#d58bff'], SPARKS = 44;
+const COLORS = ['#ff6a5a', '#ffd76a', '#7fe08a', '#7cc8ff', '#d58bff'], SPARKS = 70;
 export class Fireworks {
   private list: { o: THREE.Points; v: Float32Array; t: number }[] = [];
   private wait = 0;
   update(world: THREE.Object3D, on: boolean, x: number, z: number, dt: number) {
     if (on && (this.wait -= dt) <= 0) {
       this.wait = 0.7 + Math.random() * 1.6;
-      const pos = new Float32Array(SPARKS * 3), v = new Float32Array(SPARKS * 3), cx = x + (Math.random() - 0.5) * 18, cz = z - 7 - Math.random() * 9, cy = 5 + Math.random() * 3;
+      const pos = new Float32Array(SPARKS * 3), v = new Float32Array(SPARKS * 3), cx = x + (Math.random() - 0.5) * 18, cz = z - 3 - Math.random() * 6, cy = 4 + Math.random() * 2;
       for (let i = 0; i < SPARKS; i++) {
         const a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1), k = 3 + Math.random() * 1.4;
         pos.set([cx, cy, cz], i * 3); v.set([Math.sin(b) * Math.cos(a) * k, Math.cos(b) * k, Math.sin(b) * Math.sin(a) * k], i * 3);
       }
-      const o = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: COLORS[Math.floor(Math.random() * COLORS.length)], size: 0.26, transparent: true, depthWrite: false }));
+      const o = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: COLORS[Math.floor(Math.random() * COLORS.length)], size: 0.5, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending }));
       o.frustumCulled = false; world.add(o); this.list.push({ o, v, t: 0 });
     }
     for (const f of [...this.list]) {

@@ -920,7 +920,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b';
     for (const a of g.siege?.archers ?? []) dot(a.x, a.z, 2.4, '#7cc8ff');
     if (!g.siege) for (const n of g.npcs) {
-      const [name, color] = NPC_TAG[n.k], left = n.x < 0 && n.k === 'giver' || n.x * k > 38, x = 75 + n.x * k + (left ? -6 : 6), y = 75 + n.z * k;
+      const [name, color] = NPC_TAG[n.k], left = n.k === 'host' || n.x < 0 && n.k === 'giver' || n.x * k > 38, x = 75 + n.x * k + (left ? -6 : 6), y = 75 + n.z * k;
       dot(n.x, n.z, 3.8, color);
       c.textAlign = left ? 'right' : 'left'; c.strokeText(name, x, y); c.fillText(name, x, y);
     }
