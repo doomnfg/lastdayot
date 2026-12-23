@@ -35,7 +35,7 @@ export function weatherAt(t: number): Weather {
   return (Object.keys(odds) as Weather[]).find((w) => (k -= odds[w]) < 0) ?? 'clear';
 }
 /** 山洞、地下樓層與迷宮不受天氣影響 */
-export const outdoor = (z: ZoneId) => ZONES[z].layout !== 'cave' && z !== 'maze' && !ZONES[z].up;
+export const outdoor = (z: ZoneId) => ZONES[z].layout !== 'cave' && z !== 'maze' && !ZONES[z].up && !ZONES[z].dark;
 export const weatherIn = (z: ZoneId, t: number): Weather => (outdoor(z) ? weatherAt(t) : 'clear');
 /** 接下來幾次天氣變化 */
 export const forecast = (t: number, n = 3) => Array.from({ length: n }, (_, i) => { const at = (Math.floor(t / BLOCK) + 1 + i) * BLOCK; return { at, w: weatherAt(at) }; });

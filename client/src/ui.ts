@@ -832,7 +832,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.siege && g.siege.gate.hp > 0) { const r = g.siege.gate; c.fillStyle = '#e0b84a'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + r.z * k - 1, r.w * k, 2.5); }
     c.fillStyle = '#c9a06a';
     if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
-    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' ? '#6fe08a' : b.t === 'armory' ? '#ff8a5c' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
+    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' ? '#ff8a5c' : b.t === 'jewel' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3) continue; // 隱身中的潛伏者

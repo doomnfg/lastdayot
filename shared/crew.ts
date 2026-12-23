@@ -21,7 +21,7 @@ export interface Worker { id: number; who: number; job: Job; food: number; last:
 export const CREW_MAX = 4;
 export const CREW_NAMES = ['阿哲', '小雨', '老周', '美玲', '建宏', '怡君', '阿土', '淑芬', '志明', '雅婷', '大頭', '小安'];
 export const RECRUIT_COST: Cost = { bandage: 2, water: 1 };
-const DONE = 'npc:crew', ZONES_WITH: ZoneId[] = ['forest', 'quarry', 'gas', 'hospital'];
+const DONE = 'npc:crew', ZONES_WITH: ZoneId[] = ['forest', 'quarry', 'gas', 'hospital', 'subway', 'mall', 'prison'];
 export const GUARD_DMG = 14, GUARD_RANGE = 10;
 
 /** 這個區域是否有受困的倖存者；回傳姓名編號 */

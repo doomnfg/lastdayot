@@ -25,7 +25,7 @@ import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
 import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, irand, LIFT, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
 import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
-import { ENEMIES, isAnimal, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
+import { ENEMIES, isAnimal, isBig, isBoss, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
@@ -58,12 +58,14 @@ export interface Enemy {
   id: string; t: EnemyType; x: number; z: number; hp: number; dir: number; mode: Mode; timer: number; cd: number;
   tx: number; tz: number; stuck: number; side: number; sideT: number; lost: number; /** 生命上限與傷害倍率；迷宮深處會提高 */ max: number; pow: number; actor: Actor; bar: THREE.Group;
   /** 特殊動作：蓄力中的招式、招式冷卻與已尖叫次數；seen 為潛伏者的可見程度 */
-  skill: '' | 'scream' | 'charge'; skillCd: number; screams: number; seen: number; struck: boolean;
+  skill: '' | 'scream' | 'charge' | 'bomb'; skillCd: number; screams: number; seen: number; struck: boolean;
   /** 詞綴造成的狀態：剩餘秒數；burnD 為每次燃燒傷害 */
   burn: number; burnD: number; slow: number; stun: number;
 }
-/** 體型大或首領級的敵人：暈眩減半，不會被直接處決 */
-export const BIG: string[] = ['brute', 'boss', 'titan', 'breaker'];
+/** 會低頭衝撞的敵人 */
+const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden'];
+/** 首領在血量剩 2/3 與 1/3 時召喚的同伴 */
+const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3] };
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; mesh: THREE.Mesh }
 export type Target =
   | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
@@ -474,7 +476,7 @@ export class Game {
     for (const p of w.decor) {
       const q = DECOR_SIZE[p.t];
       if (p.t === 'well') this.cs.push({ x: p.x, z: p.z, r: 1.3, tall: false });
-      else if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: p.t === 'tank' });
+      else if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: p.t === 'tank' || p.t === 'train' || p.t === 'tower' });
     }
     if (w.lift) this.cs.push({ ...w.lift, tall: true });
     for (const h of w.houses ?? []) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
@@ -487,7 +489,7 @@ export class Game {
       if (c) this.cs.push(c);
     }
     const lay = this.def.layout;
-    this.nav = lay === 'hospital' || lay === 'cave' || lay === 'maze' || w.lift || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
+    this.nav = lay === 'hospital' || lay === 'cave' || lay === 'maze' || w.lift || w.lair || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
     this.siege?.renav(this.cs);
     this.updateLamps();
   }
@@ -678,7 +680,7 @@ export class Game {
     bar.rotation.x = -0.9;
     this.view.world.add(actor.root, bar);
     if (t === 'stalker') actor.fade(0.1);
-    this.enemies.push({ skill: '', skillCd: 0, screams: 0, seen: t === 'stalker' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, id, t, x, z, hp: max, max, pow: pw.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
+    this.enemies.push({ skill: '', skillCd: 0, screams: 0, seen: t === 'stalker' || t === 'mannequin' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, id, t, x, z, hp: max, max, pow: pw.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
   }
   private aim(range: number): [number, number, Enemy | null] {
     const m = this.view.pick(this.mouse.x, this.mouse.y, 0.9);
@@ -686,7 +688,7 @@ export class Game {
     const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
     let best: Enemy | null = null, score = 0.86;
     for (const e of this.enemies) {
-      if (e.seen < 0.3) continue;
+      if (e.seen < 0.3 && e.t !== 'mannequin') continue; // 假人要自己識破，游標對準才打得到
       const ex = e.x - this.p.x, ez = e.z - this.p.z, d = Math.hypot(ex, ez);
       const dot = (ex * dx + ez * dz) / (d || 1);
       const near = d < 1.3 ? 0.4 : 0; // 貼身時放寬瞄準
@@ -761,6 +763,8 @@ export class Game {
     this.aimT = 0.5; this.face = Math.atan2(mx, mz);
     return this.face;
   }
+  /** 手持火把或戴著頭燈 */
+  private get lit() { return this.s.equip.some((e) => e && item(e.id).light); }
   /** 施放地點：射程內最近的敵人，否則為游標處 */
   aimSpot(range: number): { x: number; z: number } {
     const foe = this.aimNear(range)[2], m = foe ?? this.view.pick(this.mouse.x, this.mouse.y), dx = m.x - this.p.x, dz = m.z - this.p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, range / d);
@@ -778,7 +782,8 @@ export class Game {
     if (e.mode === 'chase' || e.mode === 'windup' || e.mode === 'charge' || e.mode === 'flee') return;
     e.mode = e.t === 'deer' ? 'flee' : 'chase';
     e.timer = 4; e.lost = 0;
-    if (e.t === 'boar') sfx.snort(); else if (e.t === 'boss' || e.t === 'titan') sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker') sfx.groan();
+    if (e.t === 'mannequin') { e.seen = 1; this.ui.float('！', e.x, e.z, 'crit'); }
+    if (e.t === 'boar') sfx.snort(); else if (isBoss(e.t)) sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker') sfx.groan();
   }
   shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak, me?: string[]): Shot {
     const m = mesh(projGeo(kind)); m.position.set(x, 1.1, z); m.rotation.y = a;
@@ -806,13 +811,13 @@ export class Game {
       for (const o of near(LX.quake.r)) { o.stun = Math.max(o.stun, LX.quake.stun); this.damage(o, real * LX.quake.dmg, false, false, []); }
     }
     if (me.includes('inferno')) for (const o of [e, ...near(LX.inferno.r)]) { o.burn = LX.inferno.sec; o.burnD = Math.max(o.burnD, real * LX.inferno.dmg / LX.inferno.sec); }
-    if (me.includes('frost')) { e.slow = FX.slowT; if (Math.random() < LX.frost.p) { e.stun = Math.max(e.stun, LX.frost.sec * (BIG.includes(e.t) ? 0.5 : 1)); this.ui.float('凍結', e.x, e.z, 'gain'); } }
+    if (me.includes('frost')) { e.slow = FX.slowT; if (Math.random() < LX.frost.p) { e.stun = Math.max(e.stun, LX.frost.sec * (isBig(e.t) ? 0.5 : 1)); this.ui.float('凍結', e.x, e.z, 'gain'); } }
   }
   /** me：玩家親手造成的傷害才有，內容為武器詞綴與傳說效果 */
   damage(e: Enemy, dmg: number, sneaky: boolean, byPet = false, me?: string[]) {
     if (e.hp <= 0) return;
     const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly');
-    const real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && BIG.includes(e.t) ? 1 + LX.judge.elite : 1));
+    const real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1));
     if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
@@ -824,15 +829,15 @@ export class Game {
     if (me?.includes('reap') && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + real * LX.reap.heal);
     if (me?.length) this.legendHit(e, real, me);
     const was = e.hp;
-    e.hp -= real; if (me?.includes('judge') && !BIG.includes(e.t) && e.hp > 0 && e.hp < e.max * LX.judge.below) { e.hp = 0; this.ui.float('審判', e.x, e.z, 'crit'); } e.actor.hit(); sfx.hit();
+    e.hp -= real; if (me?.includes('judge') && !isBig(e.t) && e.hp > 0 && e.hp < e.max * LX.judge.below) { e.hp = 0; this.ui.float('審判', e.x, e.z, 'crit'); } e.actor.hit(); sfx.hit();
     this.ui.float(stab ? `背刺 ${real}` : crit ? `致命 ${real}` : `${real}`, e.x, e.z, stab || crit ? 'crit' : 'dmg');
     if (e.hp > 0) {
       this.alert(e);
-      if (e.t === 'boss') this.summon(e, was);
-      if (me?.includes('knock') && e.t !== 'boss' && e.t !== 'titan') {
-        const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1, k = FX.knock * (e.t === 'brute' || e.t === 'breaker' ? 0.5 : 1), q = resolve(this.cs, e.x + (e.x - this.p.x) / d * k, e.z + (e.z - this.p.z) / d * k, 0.4);
+      if (KIN[e.t]) this.summon(e, was, ...KIN[e.t]!);
+      if (me?.includes('knock') && !isBoss(e.t)) {
+        const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1, k = FX.knock * (isBig(e.t) ? 0.5 : 1), q = resolve(this.cs, e.x + (e.x - this.p.x) / d * k, e.z + (e.z - this.p.z) / d * k, 0.4);
         e.x = q.x; e.z = q.z;
-      } else if (e.t !== 'brute' && e.t !== 'boss' && e.t !== 'titan' && e.t !== 'breaker' && !byPet) { const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1; e.x += (e.x - this.p.x) / d * 0.25; e.z += (e.z - this.p.z) / d * 0.25; }
+      } else if (!isBig(e.t) && !byPet) { const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1; e.x += (e.x - this.p.x) / d * 0.25; e.z += (e.z - this.p.z) / d * 0.25; }
       for (const o of this.enemies) if (o !== e && !isAnimal(o.t) && !isAnimal(e.t) && Math.hypot(o.x - e.x, o.z - e.z) < 5) this.alert(o);
       return;
     }
@@ -847,23 +852,22 @@ export class Game {
     if (!isAnimal(e.t)) this.s.stats.kills++;
     this.quest({ k: 'kill', t: e.t });
     if (storyKill(this.s, e.t)) { const full = storyReady(this.s); this.ui.toast(full ? '村長的任務達成，回河谷村回報' : storyText(this.s, storyOf(this.s)!), full ? 'good' : 'info'); if (full) sfx.craft(); }
-    if (e.t === 'boss' || e.t === 'titan') { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
+    if (isBoss(e.t)) { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
-    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare) this.giveRare(e.t === 'boss' || e.t === 'titan' ? 2 : undefined);
+    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
     if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain'));
     if (me && Math.random() < boon(this.s, 'greed')) this.give('token', 1, e.x, e.z);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     this.xp(Math.round(def.xp * Math.max(1, e.max / def.hp))); this.goals();
   }
-  /** 首領在血量剩 2/3 與 1/3 時召喚爬行者 */
-  private summon(e: Enemy, was: number) {
+  private summon(e: Enemy, was: number, kin: EnemyType, n: number) {
     const max = e.max;
     if (![2 / 3, 1 / 3].some((k) => was > max * k && e.hp <= max * k)) return;
-    sfx.roar(); this.view.shake = 1; this.ui.toast('巨怪咆哮，爬行者從暗處湧出！', 'bad');
-    for (let i = 0; i < 3; i++) {
-      const a = i * 2.1 + Math.random(), q = resolve(this.cs, e.x + Math.sin(a) * 3.5, e.z + Math.cos(a) * 3.5, 0.4);
-      this.spawn('crawler', q.x, q.z, `night${this.spawnSeq++}`);
+    sfx.roar(); this.view.shake = 1; this.ui.toast(`${ENEMIES[e.t].name}咆哮，${ENEMIES[kin].name}從暗處湧出！`, 'bad');
+    for (let i = 0; i < n; i++) {
+      const a = i * 6.28 / n + Math.random(), q = resolve(this.cs, e.x + Math.sin(a) * 3.5, e.z + Math.cos(a) * 3.5, 0.4);
+      this.spawn(kin, q.x, q.z, `night${this.spawnSeq++}`);
       this.enemies.at(-1)!.mode = 'chase';
     }
   }
@@ -937,7 +941,7 @@ export class Game {
         e.tx = e.x * home + Math.sin(a) * 5; e.tz = e.z * home + Math.cos(a) * 5;
       }
       const wx = e.tx - e.x, wz = e.tz - e.z;
-      if (e.mode === 'idle' && Math.hypot(wx, wz) > 0.6) { dir = Math.atan2(wx, wz); speed = Math.min(1, def.speed * 0.45); }
+      if (e.mode === 'idle' && e.t !== 'mannequin' && Math.hypot(wx, wz) > 0.6) { dir = Math.atan2(wx, wz); speed = Math.min(1, def.speed * 0.45); }
     } else if (e.mode === 'flee') {
       dir = Math.atan2(-dx, -dz) + e.side * 0.3; speed = def.speed;
       if (e.timer <= 0) { if (dist < def.sight) e.timer = 2; else { e.mode = 'idle'; e.tx = e.x; e.tz = e.z; } }
@@ -950,6 +954,7 @@ export class Game {
       if (e.skill === 'charge') dir = Math.atan2(dx, dz);
       if (e.timer <= 0) {
         if (e.skill === 'charge') { e.mode = 'charge'; e.timer = 0.9; e.dir = dir; sfx.roar(); }
+        else if (e.skill === 'bomb') this.bombs(e, def.dmg);
         else this.scream(e);
         e.skill = '';
       }
@@ -959,7 +964,7 @@ export class Game {
         e.mode = 'chase'; e.cd = def.cd; e.actor.attack();
         if (goal) { if (dist < range + 0.45) this.siege!.hit(goal.part, def.dmg * (def.smash ?? 1), p.x, p.z); }
         else if (e.t === 'bloater') this.shoot(e.x, e.z, dir, 9, 1.2, def.dmg, false, 'spit');
-        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = e.t === 'stalker' && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n, e); }
+        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = (e.t === 'stalker' || e.t === 'mannequin') && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n, e); }
       }
     } else {
       const wall = !goal && !!blocked(this.cs, e.x, e.z, p.x, p.z);
@@ -968,10 +973,11 @@ export class Game {
       else if (wall && !onPet) dir = this.nav?.dir(e.x, e.z) ?? dir;
       e.lost = dist > def.sight * 1.9 && !e.id.startsWith('horde') && !this.siege ? e.lost + dt : 0;
       if (e.lost > 3) { e.mode = 'idle'; e.timer = 1; e.tx = e.x; e.tz = e.z; }
-      if (!goal && !wall && (e.t === 'breaker' || e.t === 'titan') && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
+      if (!goal && !wall && CHARGERS.includes(e.t) && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
+      else if (e.t === 'clown' && !wall && e.skillCd <= 0 && dist > 2.5 && dist < 12) { e.mode = 'windup'; e.skill = 'bomb'; e.timer = 0.6; this.ui.float('嘻嘻嘻！', e.x, e.z, 'crit'); sfx.groan(); }
       else if (e.t === 'screamer' && e.skillCd <= 0 && e.screams < 2 && dist < 12 && (goal || !wall)) { e.mode = 'windup'; e.skill = 'scream'; e.timer = 1.5; this.ui.float('吸氣…', e.x, e.z, 'crit'); }
-      else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = e.t === 'boss' || e.t === 'titan' ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
-      else speed = def.speed;
+      else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = isBoss(e.t) ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
+      else speed = def.speed * (e.t === 'inmate' ? 1 + 0.12 * Math.min(3, this.enemies.filter((o) => o !== e && o.t === 'inmate' && o.mode !== 'idle' && Math.hypot(o.x - e.x, o.z - e.z) < 7).length) : 1);
     }
     if (e.hp <= 0) return; // 被反彈的傷害擊倒
     if (speed) {
@@ -998,7 +1004,7 @@ export class Game {
     if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2;
     e.dir += turn * Math.min(1, dt * 9);
     e.actor.root.position.set(e.x, 0, e.z); e.actor.root.rotation.y = e.dir;
-    e.actor.update(dt, speed, { chase: (e.mode === 'chase' || e.mode === 'windup') && e.stun <= 0, sneak: e.mode === 'charge' || e.skill === 'charge' });
+    if (e.t !== 'mannequin' || e.mode !== 'idle') e.actor.update(dt, speed, { chase: (e.mode === 'chase' || e.mode === 'windup') && e.stun <= 0, sneak: e.mode === 'charge' || e.skill === 'charge' });
     if (e.t === 'stalker') {
       const near = Math.hypot(this.p.x - e.x, this.p.z - e.z) < 4.5 || e.mode === 'windup';
       e.seen = near ? Math.min(1, e.seen + dt * 3) : Math.max(0, e.seen - dt * 0.5);
@@ -1008,6 +1014,14 @@ export class Game {
     e.bar.position.set(e.x, 2.25 * def.scale, e.z);
     const f = Math.max(0.001, e.hp / e.max); e.bar.children[1].scale.x = f; e.bar.children[1].position.x = (f - 1) / 2;
   }
+  /** 小丑：在目標周圍丟出會延遲爆炸的炸彈，血量少於一半時更多 */
+  private bombs(e: Enemy, dmg: number) {
+    const n = e.hp < e.max / 2 ? 5 : 3, a = Math.random() * 6.28;
+    e.mode = 'chase'; e.skillCd = 4.5; e.actor.attack(); sfx.swing();
+    for (let i = 0; i < n; i++) { const r = i ? 2.8 : 0; this.powers.bomb(this.p.x + Math.sin(a + i * 6.28 / (n - 1)) * r, this.p.z + Math.cos(a + i * 6.28 / (n - 1)) * r, dmg, 1.1 + i * 0.12); }
+  }
+  /** 敵人的爆炸波及玩家 */
+  blastMe(x: number, z: number, r: number, dmg: number) { if (Math.hypot(this.p.x - x, this.p.z - z) < r && !blocked(this.cs, x, z, this.p.x, this.p.z)) this.hurt(dmg); }
   /** 尖叫：驚動四周的喪屍，並引來兩隻遊蕩者 */
   private scream(e: Enemy) {
     e.mode = 'chase'; e.screams++; e.skillCd = 12;
@@ -1277,10 +1291,10 @@ export class Game {
   private sky: { w: W.Weather; season: number; cold: boolean } | null = null;
   /** 每分鐘更新體溫，並提示天氣與季節變化 */
   private climate(min: number) {
-    const s = this.s, p = this.p, home = p.zone === 'home', off = offhand(s.equip);
+    const s = this.s, p = this.p, home = p.zone === 'home';
     W.tickWarm(s, min, {
       fire: home && s.builds.some((b) => FIRES.includes(b.t) && Math.hypot(b.x * 2 + 1 - p.x, b.z * 2 + 1 - p.z) < 4.5),
-      roof: home && s.builds.some((b) => b.t === 'floor' && this.nearBuild(b, p.x, p.z, 0)), torch: !!off && !!item(off.id).light,
+      roof: home && s.builds.some((b) => b.t === 'floor' && this.nearBuild(b, p.x, p.z, 0)), torch: this.lit,
     });
     const now = { w: W.weatherAt(s.time), season: W.seasonAt(s.time), cold: W.warmOf(s) < W.CHILLY }, was = this.sky;
     this.sky = now;
@@ -1415,7 +1429,7 @@ export class Game {
     let speed = 0;
     if (this.powers.dashing) mx = mz = 0;
     if (mx || mz) {
-      speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
+      speed = (this.sneak ? 2.1 : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
       const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
@@ -1436,8 +1450,8 @@ export class Game {
     if (this.gatherCd <= 0) this.actor.hold(this.handItem?.id ?? '');
     const off = offhand(this.s.equip);
     this.actor.holdLeft(off?.id ?? '');
-    this.view.lantern = !!off && !!item(off.id).light;
-    if (this.view.lantern && (this.view.dark || R.isNight(this.s.time)) && (this.burnT += min) > 6) {
+    this.view.lantern = this.lit;
+    if (off?.id === 'torch' && (this.view.dark || R.isNight(this.s.time)) && (this.burnT += min) > 6) {
       this.burnT = 0; this.ui.dirty();
       if (wear(this.s.equip, LEFT)) this.ui.toast('火把燒完了', 'bad');
     }

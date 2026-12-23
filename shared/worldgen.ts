@@ -6,6 +6,8 @@ import type { SaveData, ZoneState } from './save.ts';
 import type { ShopId } from './village.ts';
 import { LOOT, NODES, SALVAGE, ZONES } from './zones.ts';
 import type { BoxType, EnemyType, NodeType, ZoneId } from './zones.ts';
+import { buildSite } from './sites.ts';
+import { isBoss } from './zones.ts';
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -22,20 +24,20 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number }
-export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[] }
+export interface World { nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[] }
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
 /** 村莊的房屋；大門朝南 */
 export interface House extends Rect { id: ShopId }
-export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube'; x: number; z: number; rot: number }
+export interface Decor { t: 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower'; x: number; z: number; rot: number }
 /** 裝飾的碰撞尺寸；沒有列出的可以穿過 */
-export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5] };
+export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5], train: [13, 2.8], turnstile: [0.5, 1.4], fountain: [4, 4], mannequin: [0.5, 0.5], tower: [3, 3] };
 /** 電梯位置與出電梯時的位置；三層相同 */
 export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
 export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up ? LIFT.z + 2.8 : ZONES[z].half - 5 });
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -210,6 +212,7 @@ export function generate(zone: ZoneId, seed: number): World {
   }
   if (def.layout === 'hospital') hospital(w, used);
   if (def.layout === 'base' || def.layout === 'bunker' || def.layout === 'lab') base(w, used, def.layout);
+  if (def.layout === 'subway' || def.layout === 'mall' || def.layout === 'prison') buildSite(w, used, def.layout);
   if (def.layout === 'station') {
     // 商店建築：南側留出入口，東側留後門
     const wall = (x: number, z: number, ww: number, d: number) => w.walls.push({ x, z, w: ww, d });
@@ -246,13 +249,16 @@ export function generate(zone: ZoneId, seed: number): World {
   for (const [t, n] of Object.entries(def.enemies) as [EnemyType, number][]) {
     for (let i = 0; i < n; i++) {
       if (t === 'brute') { w.enemies.push({ id: `${t}${i}`, t, x: 6.5, z: -11 }); continue; }
+      if (w.lair && isBoss(t)) { w.enemies.push({ id: `${t}${i}`, t, ...w.lair }); continue; }
       if (t === 'titan') { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: 19 }); continue; }
       for (let k = 0; k < 40; k++) {
         const x = (R() * 2 - 1) * (h - 5), z = (R() * 2 - 1) * (h - 5);
         const clear = w.boxes.every((b) => Math.hypot(b.x - x, b.z - z) > 3)
           && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + 1 || Math.abs(q.z - z) > q.d / 2 + 1)
           && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1)
-          && (!w.lift || Math.hypot(w.lift.x - x, w.lift.z - z) > 4 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > (d.t === 'tank' ? 4 : 2)));
+          && (!w.lift || Math.hypot(w.lift.x - x, w.lift.z - z) > 4 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > (d.t === 'tank' ? 4 : 2)))
+          && (!w.lair || Math.hypot(w.lair.x - x, w.lair.z - z) > 6 && (t !== 'mannequin' || Math.abs(x) < 26 && z < 6 && z > -30)
+            && w.decor.every((d) => { const q = DECOR_SIZE[d.t]; return !q || Math.abs(d.x - x) > q[0] / 2 + 1 || Math.abs(d.z - z) > q[1] / 2 + 1; }));
         if (clear && Math.hypot(x - spawn.x, z - spawn.z) > 15) { w.enemies.push({ id: `${t}${i}`, t, x, z }); break; }
       }
     }

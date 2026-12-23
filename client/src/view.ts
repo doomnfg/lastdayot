@@ -1,3 +1,5 @@
+import { SITE_LOOK } from '../../shared/sites.ts';
+import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
 import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
@@ -5,7 +7,7 @@ import { ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
-import { bunkerWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -128,9 +130,9 @@ export class View {
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.world.clear();
-    this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up || zone === 'maze';
+    this.dark = ZONES[zone].layout === 'cave' || !!ZONES[zone].up || !!ZONES[zone].dark || zone === 'maze';
     const theme = zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null;
-    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8' } as Record<string, string>;
+    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
@@ -164,7 +166,7 @@ export class View {
       trees.setMatrixAt(i, m);
     }
     trees.castShadow = true;
-    trees.visible = !def.up && !theme;
+    trees.visible = !def.up && !theme && !def.dark;
     this.world.add(trees);
     this.owned.push(trees);
 
@@ -212,6 +214,13 @@ export class View {
       }
       for (const r of w.walls) { const o = mesh(bunkerWall(r.w, r.d, lab)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       const o = mesh(liftGeo()); o.position.set(w.lift.x, 0, w.lift.z); this.world.add(o);
+    } else if (w.lair) {
+      const look = SITE_LOOK[def.layout as SiteId];
+      for (const [x, z, ww, d, color, y] of look.slabs) {
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
+      }
+      for (const r of w.walls) { const o = mesh(siteWall(r.w, r.d, look.wall)); o.position.set(r.x, 0, r.z); this.world.add(o); }
     } else if (w.walls.length) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color });

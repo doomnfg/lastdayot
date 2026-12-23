@@ -6,17 +6,17 @@ import { BRANCHES } from '../../shared/branch.ts';
 import { maxHp } from '../../shared/rules.ts';
 import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
-import { BIG } from './game.ts';
+import { isBig } from '../../shared/zones.ts';
 import type { Enemy, Game } from './game.ts';
-import { droneGeo, mesh, trapGeo, turretGeo } from './models.ts';
+import { bombGeo, droneGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { resolve } from './physics.ts';
 
-type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone';
-interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D }
+type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb';
+interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number }
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const flat = (g: THREE.BufferGeometry, color: string, opacity: number) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 /** 體型大的敵人暈眩時間減半 */
-const stunOf = (e: Enemy, sec: number) => (BIG.includes(e.t) ? sec / 2 : sec);
+const stunOf = (e: Enemy, sec: number) => (isBig(e.t) ? sec / 2 : sec);
 
 /** 職業的主動技能：冷卻、衝刺、陷阱、治療圈與臨時砲塔 */
 export class Powers {
@@ -140,8 +140,8 @@ export class Powers {
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
     for (const s of [...this.put]) {
-      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'shell') this.boom(s.x, s.z, lv); continue; }
-      if (s.k === 'shell') continue;
+      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'shell') this.boom(s.x, s.z, lv); else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if (s.k === 'shell' || s.k === 'bomb') continue;
       if (s.k === 'gas') {
         s.cd -= dt; const tick = s.cd <= 0; if (tick) s.cd = 0.5;
         for (const e of [...g.enemies]) if (Math.hypot(e.x - s.x, e.z - s.z) < GAS.r) { e.slow = Math.max(e.slow, 0.6); if (tick) g.damage(e, DMG.gas(lv) / 2, false, false, []); }
@@ -186,6 +186,11 @@ export class Powers {
       if (!this.shield.parent) g.view.world.add(this.shield);
       this.shield.position.set(p.x, 0.1, p.z); this.shield.scale.setScalar(1.1); (this.shield.material as THREE.MeshBasicMaterial).color.set(this.bastion > 0 ? '#8fd8ff' : '#7dffa0');
     } else if (this.shield.parent) this.shield.removeFromParent();
+  }
+  /** 小丑的炸彈：紅圈提示落點，時間到就爆炸 */
+  bomb(x: number, z: number, dmg: number, sec: number) {
+    const o = new THREE.Group(), ring = flat(ringGeo, '#ff3a5a', 0.9), disc = flat(discGeo, '#ff3a5a', 0.25), ball = mesh(bombGeo());
+    ring.scale.setScalar(1.9); disc.scale.setScalar(1.9); o.add(ring, disc, ball); o.position.y = 0.09; this.place('bomb', x, z, sec, o); this.put.at(-1)!.dmg = dmg;
   }
   private boom(x: number, z: number, lv: number) {
     const g = this.g;

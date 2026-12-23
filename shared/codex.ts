@@ -33,12 +33,14 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, deer: 15, boar: 10 };
+export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, deer: 15, boar: 10 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
   screamer: '停下來吸氣時打中牠就能中斷尖叫，否則會引來同伴。', stalker: '離你遠時幾乎看不見，留意地上的影子；第一擊特別痛。', breaker: '低頭蓄力後會直線衝撞，往旁邊閃，撞牆會暈眩。對牆與大門的破壞力很強。',
   soldier: '戴著鋼盔，比一般喪屍耐打，常掉彈藥。', titan: '會低頭衝撞，引牠撞上柱子就能趁暈眩時輸出。',
+  rat: '成群撲上來，退到門口或用霰彈槍一次清掉。', butcher: '會提刀直衝，引他撞上柱子；血量下降時會召來鼠群。', mannequin: '站著不動時與真的假人一模一樣，也不會出現在小地圖上。走近前先用遠程或背刺試探。', clown: '地上出現紅圈就快離開，炸彈馬上會落下；血少時丟得更多。',
+  inmate: '附近有同伴一起追擊時會愈跑愈快，分批引開再打。', warden: '會衝撞，也會吹哨召來囚犯，帶足彈藥並善用柱子。',
   deer: '聽到聲音就跑，潛行靠近或用弓。', boar: '受傷會反擊，先瞄準再出手。',
 };
 export const killsOf = (s: SaveData, t: EnemyType) => s.codex.kills[t] ?? 0;
@@ -62,6 +64,9 @@ export const ACHS: Ach[] = [
   { id: 'brute', group: '戰鬥', icon: '👊', name: '以小搏大', desc: '擊倒 3 隻巨屍', n: 3, val: (s) => killsOf(s, 'brute'), token: 20, item: ['parts', 5] },
   { id: 'boss', group: '戰鬥', icon: '👹', name: '洞穴征服者', desc: '擊倒洞穴巨怪', n: 1, val: (s) => killsOf(s, 'boss'), token: 30, item: ['skill_book', 1], title: '洞穴征服者' },
   { id: 'titan', group: '戰鬥', icon: '☣️', name: '零號終結者', desc: '擊倒軍事基地 B2 的零號實驗體', n: 1, val: (s) => killsOf(s, 'titan'), token: 40, item: ['skill_book', 1], title: '零號終結者' },
+  { id: 'butcher', group: '戰鬥', icon: '🔪', name: '末班車', desc: '擊倒地鐵站的隧道屠夫', n: 1, val: (s) => killsOf(s, 'butcher'), token: 30, item: ['skill_book', 1], title: '夜行列車長' },
+  { id: 'clown', group: '戰鬥', icon: '🤡', name: '散場', desc: '擊倒購物中心的小丑', n: 1, val: (s) => killsOf(s, 'clown'), token: 30, item: ['skill_book', 1], title: '最後的觀眾' },
+  { id: 'warden', group: '戰鬥', icon: '🔒', name: '越獄', desc: '擊倒監獄的典獄長', n: 1, val: (s) => killsOf(s, 'warden'), token: 35, item: ['skill_book', 1], title: '越獄者' },
   { id: 'study', group: '戰鬥', icon: '🔬', name: '喪屍學者', desc: '完成 6 種喪屍的研究', n: 6, val: (s) => ZOMBIES.filter((t) => studied(s, t)).length, token: 30, item: ['skill_book', 1], title: '喪屍學者' },
   { id: 'lv10', group: '生存', icon: '⭐', name: '老練', desc: '達到等級 10', n: 10, val: (s) => s.player.level, token: 20 },
   { id: 'lv20', group: '生存', icon: '🌟', name: '傳奇', desc: '達到等級 20', n: 20, val: (s) => s.player.level, token: 50, item: ['skill_book', 1], title: '傳奇' },

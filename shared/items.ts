@@ -20,6 +20,8 @@ export interface ItemDef {
   block?: number;
   /** 手套加快攻擊與採集的比例 */
   grip?: number;
+  /** 鞋子增加移動速度的比例 */
+  speed?: number;
   /** 可照明 */
   light?: boolean;
   weapon?: { dmg: number; range: number; cd: number; ammo?: string; pellets?: number; noise?: number; /** 彈道隨機偏移（弧度） */ spread?: number; /** 傳說武器的專屬效果 */ legend?: LegendId };
@@ -37,6 +39,7 @@ const ICON = {
   pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
   torch: gun(`<path d="M14 12h4l-1 11h-2z" fill="${W}"/><path d="M16 0c5 5 5 8 3 12h-6c-3-4 1-6 3-12z" fill="#ff9a2e"/><path d="M16 5c2 3 2 5 1 7h-2c-2-2 0-4 1-7z" fill="#ffe07a"/>`),
   rod: gun(`<path d="M3 22L25 3" stroke="${W}" stroke-width="2"/><path d="M25 3v13" stroke="#dfe6ea" stroke-width=".7"/><circle cx="25" cy="17" r="2" fill="#d8493c"/><rect x="6" y="15" width="4" height="4" rx="2" fill="${D}"/>`),
+  headlamp: gun(`<path d="M4 13c0-6 24-6 24 0v3H4z" fill="#4a5157"/><circle cx="16" cy="12" r="5" fill="#ffe07a"/><circle cx="16" cy="12" r="2.500" fill="#fffbe6"/><path d="M13 4l-1-3M19 4l1-3M16 4V0" stroke="#ffe07a" stroke-width="1.200"/>`),
   silencer: gun(`<rect x="4" y="9" width="20" height="6" rx="2" fill="#4a5157"/><rect x="24" y="11" width="4" height="2" fill="${S}"/><path d="M8 9v6M12 9v6M16 9v6M20 9v6" stroke="#2c3135"/>`),
   mag: gun(`<path d="M12 3h8l2 18h-8z" fill="${D}"/><path d="M13 3h6V1h-6z" fill="#d8a93a"/><path d="M13 8h7M13.500 12h7M14 16h7" stroke="#4a5157"/>`),
   pistol: gun(`<path d="M4 6h23v6H14l-1 3h-3l-1 6H4l1-9H4z" fill="${S}"/><rect x="4" y="6" width="23" height="2" fill="${D}"/>`),
@@ -155,6 +158,10 @@ export const ITEMS = {
   medic_coat: { name: '醫護袍', icon: '🥼', stack: 1, cat: '防具', dur: 130, equip: 'body', armor: 12, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   medic_gloves: { name: '醫護手套', icon: '🧤', stack: 1, cat: '防具', dur: 90, equip: 'hands', armor: 2, grip: 0.08, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   medic_shoes: { name: '醫護鞋', icon: '👟', stack: 1, cat: '防具', dur: 90, equip: 'feet', armor: 4, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
+  headlamp: { name: '頭燈', icon: ICON.headlamp, stack: 1, cat: '防具', dur: 160, equip: 'head', armor: 6, light: true, desc: '戴在頭上照明，效果與火把相同但不會燒完，左手可以空出來。只在地鐵站找得到。' },
+  sneakers: { name: '名牌跑鞋', icon: '👟', stack: 1, cat: '防具', dur: 160, equip: 'feet', armor: 5, speed: 0.1, desc: '移動速度 +10%。只在購物中心找得到。' },
+  riot_shield: { name: '鎮暴盾', icon: '🛡️', stack: 1, cat: '防具', dur: 220, equip: 'left', block: 0.5, desc: '警用透明盾牌。只在監獄找得到。' },
+  swat_vest: { name: '防彈背心', icon: '🦺', stack: 1, cat: '防具', dur: 280, equip: 'body', armor: 32, desc: '特警裝備，防護最好的上衣。只在監獄找得到。' },
   small_bag: { name: '小背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 5, desc: '增加 5 格。' },
   large_bag: { name: '中背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 10, desc: '增加 10 格。' },
   huge_bag: { name: '大背包', icon: '🧳', stack: 1, cat: '防具', equip: 'bag', slots: 20, desc: '增加 20 格。' },
