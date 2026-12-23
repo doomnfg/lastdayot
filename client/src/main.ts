@@ -15,6 +15,9 @@ import { TdGame } from './td.ts';
 import * as TD from '../../shared/td.ts';
 import { item } from '../../shared/items.ts';
 import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficulty.ts';
+import { newPlot } from '../../shared/plot.ts';
+import type { PlotId } from '../../shared/plot.ts';
+import { pickPlot, plotCards } from './plot.ts';
 import type { Difficulty } from '../../shared/difficulty.ts';
 
 const view = new View($<HTMLCanvasElement>('view'));
@@ -83,11 +86,24 @@ function pickDiff(m: HTMLElement, set: (d: Difficulty) => void) {
   m.querySelectorAll<HTMLElement>('[data-diff]').forEach((b) => { b.onclick = () => { m.querySelectorAll('[data-diff]').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.diff as Difficulty); }; });
 }
 function newGame(p: { id: number; name: string }, slot: number) {
-  let diff: Difficulty = 'normal';
-  const m = modal(`<div class="card wide"><h2>選擇難度</h2>${diffCards(diff)}<p>之後可以在暫停選單隨時更改。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes">開始遊戲</button><button id="no">返回</button></div></div>`, 'title');
-  pickDiff(m, (d) => { diff = d; });
-  $('no').onclick = () => void slots(p).catch(() => login());
-  $('yes').onclick = async () => { ($('yes') as HTMLButtonElement).disabled = true; try { await start(p.id, slot, true, diff); } catch (e) { const el = m.querySelector('.err'); if (el) el.textContent = msg(e); const y = document.getElementById('yes') as HTMLButtonElement | null; if (y) y.disabled = false; } };
+  let diff: Difficulty = 'normal', plot: PlotId | null = null;
+  const back = () => void slots(p).catch(() => login());
+  const first = () => {
+    const m = modal(`<div class="card wide"><h2>選擇難度</h2>${diffCards(diff)}<p>之後可以在暫停選單隨時更改。</p><div class="row"><button class="main" id="next">下一步</button><button id="no">返回</button></div></div>`, 'title');
+    pickDiff(m, (d) => { diff = d; });
+    $('no').onclick = back; $('next').onclick = second;
+  };
+  const second = () => {
+    const m = modal(`<div class="card wide"><h2>選擇主線劇情</h2>${plotCards(plot)}<p>途中的抉擇會決定結局。完成後可以在同一個存檔換另一條主線。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes" ${plot ? '' : 'disabled'}>開始遊戲</button><button id="no">返回</button></div></div>`, 'title');
+    const yes = $('yes') as HTMLButtonElement;
+    pickPlot(m, (id) => { plot = id; yes.disabled = false; });
+    $('no').onclick = first;
+    yes.onclick = async () => {
+      yes.disabled = true;
+      try { await start(p.id, slot, true, diff, plot!); ui.openPlot(); } catch (e) { const el = m.querySelector('.err'); if (el) el.textContent = msg(e); yes.disabled = false; }
+    };
+  };
+  first();
 }
 function diffMenu() {
   const g = game!, m = modal(`<div class="card wide"><h2>難度</h2>${diffCards(g.s.diff ?? 'normal')}<p>更改後，新出現的敵人才會套用新的強度；換區域後全部生效。</p><div class="row"><button class="main" id="dfok">返回</button></div></div>`);
@@ -115,10 +131,11 @@ async function backups(p: { id: number; name: string }, slot: number) {
 }
 
 // ---------- 遊戲 ----------
-async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty) {
+async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId) {
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
   if (diff) data.diff = diff;
+  if (plot) data.plot = newPlot(plot);
   if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
   sync = sy;
   game = new Game(data, view, ui);
@@ -138,6 +155,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('hud').hidden = false;
   $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
   $('autobtn').onclick = () => { if (!game!.paused) game!.auto.toggle(); };
+  $('goal').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openPlot(); } };
   $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
   $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openJob(); } };
   $('talentbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openTalent(); } };
@@ -207,6 +225,7 @@ addEventListener('keydown', (e) => {
     if (ui.codexOpen) return ui.closeCodex();
     if (ui.talentOpen) return ui.closeTalent();
     if (ui.jobOpen) return ui.closeJob();
+    if (ui.plotOpen) return ui.closePlot();
     if (game.paused) return;
     if (ui.open) return ui.closePanel();
     if (game.buildTool) return ui.toggleBuild();
@@ -215,6 +234,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyK' && ui.skillsOpen && !e.repeat) return ui.closeSkills();
   if (e.code === 'KeyJ' && ui.codexOpen && !e.repeat) return ui.closeCodex();
   if (e.code === 'KeyT' && ui.talentOpen && !e.repeat) return ui.closeTalent();
+  if (e.code === 'KeyL' && ui.plotOpen && !e.repeat) return ui.closePlot();
   if (e.code === 'KeyG' && ui.jobOpen && !e.repeat) return ui.closeJob();
   if (e.code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
   if (game.paused) return;
@@ -226,6 +246,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyK') { game.keys.clear(); ui.openSkills(); }
   else if (e.code === 'KeyJ') { game.keys.clear(); ui.openCodex(); }
   else if (e.code === 'KeyT') { game.keys.clear(); ui.openTalent(); }
+  else if (e.code === 'KeyL') { game.keys.clear(); ui.openPlot(); }
   else if (e.code === 'KeyG') { game.keys.clear(); ui.openJob(); }
   else if (['KeyZ', 'KeyX', 'KeyV'].includes(e.code)) { if (!game.buildTool) game.powers.cast(['KeyZ', 'KeyX', 'KeyV'].indexOf(e.code)); }
   else if (e.code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }

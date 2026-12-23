@@ -15,6 +15,8 @@ import type { TalentState } from './talent.ts';
 import { isJob } from './job.ts';
 import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
+import { validEnds, validPlot } from './plot.ts';
+import type { PlotState } from './plot.ts';
 import type { Happening } from './happen.ts';
 import { BRANCHES, isBranch } from './branch.ts';
 import type { BranchId } from './branch.ts';
@@ -81,6 +83,10 @@ export interface SaveData {
   job?: JobId;
   /** 隨機事件 */
   event?: Happening;
+  /** 主線劇情；舊存檔尚未選擇時沒有 */
+  plot?: PlotState;
+  /** 達成過的結局，格式為「主線:結局」 */
+  ends?: string[];
   /** 職業進階的分支 */
   branch?: BranchId;
   /** 角色天賦 */
@@ -229,6 +235,8 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
+  if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
+  if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';

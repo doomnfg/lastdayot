@@ -33,6 +33,8 @@ import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/
 import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
 import { endEvent, eventKill, eventNow, EVENTS, eventScene, rescueReward, tickEvent } from '../../shared/happen.ts';
 import type { Scene } from '../../shared/happen.ts';
+import { advancePlot, clueIn, findClue, plotKill, plotReady } from '../../shared/plot.ts';
+import type { Clue } from '../../shared/plot.ts';
 import { LX } from '../../shared/legend.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
@@ -46,7 +48,7 @@ import { difficultyOf, foePower } from '../../shared/difficulty.ts';
 import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
-import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
+import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
 import { Drones } from './drone.ts';
 import { Nav } from './nav.ts';
 import { Auto } from './auto.ts';
@@ -70,7 +72,7 @@ const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden'];
 const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3] };
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; mesh: THREE.Mesh }
 export type Target =
-  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit };
+  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit } | { k: 'clue'; o: Clue };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
@@ -83,6 +85,7 @@ export type BuildTool = BuildType | 'upgrade' | 'demolish';
 export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
 export interface Hooks {
+  openPlot(found?: string): void;
   toast(msg: string, kind?: 'info' | 'bad' | 'good'): void;
   float(text: string, x: number, z: number, cls: string): void;
   dirty(): void;
@@ -204,6 +207,7 @@ export class Game {
     this.rebuild();
     const sc = this.scene as Scene | null;
     if (sc) { for (const e of sc.foes) { const q = resolve(this.cs, e.x, e.z, 0.5); this.spawn(e.t, q.x, q.z, e.id); } const ev = eventNow(this.s); this.powers.smoke(ev ? sc : null, ev?.k === 'camp' ? '#4a4440' : ev?.k === 'rescue' ? '#ff9a48' : '#ff4a3a'); if (ev) this.ui.toast(`${EVENTS[ev.k].name}：${EVENTS[ev.k].here}`, 'good'); }
+    this.syncClue();
     const start = this.world.start, stuck = (o: { x: number; z: number }) => !!blocked(this.cs, o.x, o.z, o.x + 0.01, o.z);
     if (start && stuck(this.p)) Object.assign(this.p, start); // 迷宮重新排列後，原位置可能變成岩壁
     for (const b of this.s.bags) if (bagHere(this.s, b)) { if (start && stuck(b)) Object.assign(b, { x: start.x, z: start.z + 1.2 }); this.drawBag(b); }
@@ -274,6 +278,32 @@ export class Game {
     if (sc?.box) this.world.boxes.push(sc.box);
     if (sc && e?.k === 'camp') { this.put('evtent0', mesh(tentGeo()), sc.x - 3, sc.z - 2.2, 0.5); this.put('evtent1', mesh(tentGeo()), sc.x + 3, sc.z - 2.2, -0.5); }
   }
+  /** 本章在這張地圖上的線索 */
+  clue: Clue | null = null;
+  private syncClue() {
+    this.drop('clue'); this.drop('cluemark');
+    const c = this.clue = clueIn(this.s, this.p.zone, this.world);
+    if (!c) return;
+    this.put('clue', mesh(clueGeo()), c.x, c.z, 0.4);
+    const mark = mesh(markGeo()); this.put('cluemark', mark, c.x, c.z); mark.position.y = 1.1;
+    for (const e of c.foes) if (!this.zone.killed.includes(e.id) && !this.enemies.some((o) => o.id === e.id)) { const q = resolve(this.cs, e.x, e.z, 0.5); this.spawn(e.t, q.x, q.z, e.id); }
+  }
+  private get clueGuarded() { return this.enemies.some((e) => e.id.startsWith('plot')); }
+  private inspect(c: Clue) {
+    if (this.clueGuarded) { sfx.error(); this.ui.toast('先清掉看守的敵人', 'bad'); return; }
+    findClue(this.s, c); this.syncClue(); this.target = null; this.keys.clear();
+    sfx.craft(); this.xp(30); this.ui.dirty(); this.ui.save(); this.ui.openPlot(c.got);
+  }
+  /** 完成主線章節並發放獎勵；回傳原因表示不能推進 */
+  plotNext(choice?: string) {
+    const r = advancePlot(this.s, choice);
+    if (typeof r === 'string') return r;
+    this.give('token', r.token); for (const [id, n] of r.items) this.give(id, n);
+    sfx.level(); this.xp(r.xp); this.syncClue(); this.goals(); this.ui.save();
+    return r;
+  }
+  /** 選好主線後，馬上放出這張地圖上的線索 */
+  plotStarted() { this.syncClue(); this.ui.dirty(); this.ui.save(); }
   /** 完成隨機事件 */
   private finishEvent(text: string) {
     if (!endEvent(this.s)) return;
@@ -890,6 +920,7 @@ export class Game {
     if (!isAnimal(e.t) && !isHuman(e.t)) this.s.stats.kills++;
     this.quest({ k: 'kill', t: e.t });
     if (storyKill(this.s, e.t)) { const full = storyReady(this.s); this.ui.toast(full ? '村長的任務達成，回河谷村回報' : storyText(this.s, storyOf(this.s)!), full ? 'good' : 'info'); if (full) sfx.craft(); }
+    if (plotKill(this.s, e.t) && plotReady(this.s)) { sfx.craft(); this.ui.toast('主線目標完成，按 L 推進劇情', 'good'); }
     if (isBoss(e.t)) { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
     if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
@@ -1167,6 +1198,8 @@ export class Game {
       const cx = b.x * 2 + (edge && b.dir ? 0 : 1), cz = b.z * 2 + (edge && !b.dir ? 0 : 1);
       test(Math.hypot(cx - x, cz - z) - (edge ? 0.5 : 0.8), { k: 'build', o: b });
     }
+    const cl = this.clue;
+    if (cl) test(Math.hypot(cl.x - x, cl.z - z) - 0.6, { k: 'clue', o: cl }, 1);
     const v = this.visitor;
     if (v) test(Math.hypot(v.x - x, v.z - z) - 0.7, v.k === 'stray' ? { k: 'stray' } : { k: 'trader' }, 1);
     if (!this.siege) for (const n of this.npcs) test(Math.hypot(n.x - x, n.z - z) - 0.7, { k: 'npc', o: n }, 1);
@@ -1198,6 +1231,7 @@ export class Game {
     if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
+    if (t.k === 'clue') return this.clueGuarded ? '先清掉看守的敵人' : `E 調查${t.o.name}`;
     if (t.k === 'stair') return t.o.k === 'portal' ? 'E 使用傳送門' : t.o.k === 'down' ? `E 往下到第 ${this.s.maze.d + 1} 層` : this.s.maze.d === 1 ? 'E 離開迷宮' : `E 往上到第 ${this.s.maze.d - 1} 層`;
     if (t.k === 'lift') return 'E 搭電梯（1F／B1／B2）';
     if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
@@ -1251,6 +1285,7 @@ export class Game {
       else this.ui.toast(`流浪狗吃得很開心（${this.s.tame}/${EV.TAME_NEED}）`);
       this.ui.dirty(); this.ui.save();
     }
+    else if (t.k === 'clue') this.inspect(t.o);
     else if (t.k === 'stair') { this.keys.clear(); this.ui.openStair(t.o.k); }
     else if (t.k === 'lift') { this.keys.clear(); this.ui.openLift(); }
     else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });

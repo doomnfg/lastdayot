@@ -256,3 +256,10 @@ kbd { display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 5px;
 .brhead { display: flex; align-items: baseline; gap: 12px; margin: 4px 0 -6px; } .brhead small { font-weight: 400; font-size: 14px; color: var(--dim); } .jobs4.branches { grid-template-columns: 1fr 1fr; }
 .rnl { color: #ffc24a; } .slot.legend { border-color: #ffb03a; box-shadow: inset 0 0 14px #ffb03a88; } .info .fx.leg, .recipe small.leg { color: #ffd27a; } .recipe .rnl small:not(.leg) { color: var(--dim); }
 #clock .alarm.event { background: #8a5410e8; } .map .evt { position: absolute; top: -14px; right: -10px; font-style: normal; font-size: 20px; }
+.plotcards button { gap: 6px; } .plotcards .tag { color: var(--accent); font-style: normal; font-size: 13px; }
+#goal { pointer-events: auto; cursor: pointer; } @media (max-width: 860px) { .quests.plothud { display: block; } }
+.story { white-space: pre-line; line-height: 1.8; font-size: 16px; } .story.found { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--cell); }
+.plotgoals { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 6px; } .plotgoals li { padding: 8px 12px; background: var(--cell); border-radius: 6px; } .plotgoals .ok { color: var(--good); }
+.picks { display: grid; gap: 10px; margin: 14px 0; } .picks button { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: left; background: var(--cell); } .picks small { color: #cfc5b4; font-size: 14px; } .picks .lack { color: #ff8a78; }
+.ending { text-align: center; } .ending .big { font-size: 64px; } .ending .story { text-align: left; }
+.ends { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 10px 0 16px; } .ends div { padding: 10px 12px; background: var(--cell); border-radius: 6px; font-size: 14px; } .ends .off { opacity: .6; } .ends small { display: block; color: #cfc5b4; margin-top: 3px; }

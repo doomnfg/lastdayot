@@ -31,6 +31,7 @@ npm run typecheck
 | K | 技能：每升一級得 1 點，可隨時重新分配 |
 | T | 角色天賦：抽取與更換 |
 | G | 職業：選擇與轉職 |
+| L | 主線劇情：查看、推進與抉擇 |
 | Z、X、V | 施放職業技能；V 在等級 15 職業進階後解鎖 |
 | J | 成就與圖鑑：領獎、配戴稱號、查看敵人研究與套裝 |
 | F | 寵物：餵食、馱袋、跟隨或留守 |
@@ -54,6 +55,7 @@ npm run typecheck
 - **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
 - **天氣與季節**：規則、機率與體溫在 `shared/weather.ts`，完全由遊戲時間推算，不寫入存檔；體溫存在 `player.warm`。集雨器與菜圃的速度由 `finishAt` 依天氣、季節計算。
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
+- **主線劇情**：三條主線的章節、抉擇、結局條件與獎勵都在 `shared/plot.ts`（`PLOTS`、`advancePlot`），畫面在 `client/src/plot.ts`。
 - **隨機事件**：機率、地點、陣容與獎勵在 `shared/happen.ts`。
 - **地鐵站、購物中心、監獄**：佈局與配色在 `shared/sites.ts`。
 - **傳說武器**：效果數值在 `shared/legend.ts`，武器本體在 `shared/items.ts`。
