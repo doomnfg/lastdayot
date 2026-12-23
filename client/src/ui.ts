@@ -1,3 +1,4 @@
+import { foeName, recipeOpen, worldOf, WORLDS } from '../../shared/world.ts';
 import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, offhand, quickMove, slotOf, sortBag, sortSlots } from '../../shared/inventory.ts';
 import type { Ref, Slot } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
@@ -731,7 +732,7 @@ export class UI implements Hooks {
     }
     // 兩處都列出全部配方；先排目前就能動手的，再依等級排列
     const here = b ? 'workbench' : 'hand';
-    const list = RECIPES.filter((r) => r.at === 'hand' || r.at === 'workbench').sort((x, y) => Number(y.at === here) - Number(x.at === here) || x.lv - y.lv).filter((r) => {
+    const list = RECIPES.filter((r) => (r.at === 'hand' || r.at === 'workbench') && recipeOpen(this.g.s, r)).sort((x, y) => Number(y.at === here) - Number(x.at === here) || x.lv - y.lv).filter((r) => {
       const c = item(r.out).cat;
       return this.tab === '全部' || (this.tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === this.tab);
     });
@@ -849,12 +850,12 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   private bossbar() {
     const g = this.g, e = g.enemies.find((x) => isBoss(x.t) && x.mode !== 'idle' && Math.hypot(x.x - g.p.x, x.z - g.p.z) < 32), el = $('boss');
     el.hidden = !e;
-    if (e) el.innerHTML = `<b>${ENEMIES[e.t].name}</b>${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
+    if (e) el.innerHTML = `<b>${foeName(e.t)}</b>${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
   }
   /** 季節與天氣 */
   private sky() {
-    const g = this.g, t = g.s.time, se = W.seasonOf(t), w = W.WEATHERS[W.weatherAt(t)];
-    return `<div class="sky">${se.icon} ${se.name}季・剩 ${W.seasonLeft(t)} 天・${W.outdoor(g.p.zone) ? `${w.icon} ${w.name}` : '不受天氣影響'}</div>`;
+    const g = this.g, t = g.s.time, se = W.seasonOf(t), w = W.WEATHERS[W.weatherAt(t)], wd = WORLDS[worldOf(g.s)], tag = g.s.plot ? `<span style="color:${wd.color}">${wd.icon} ${wd.name}</span>・` : '';
+    return `<div class="sky">${tag}${se.icon} ${se.name}季・剩 ${W.seasonLeft(t)} 天・${W.outdoor(g.p.zone) ? `${w.icon} ${w.name}` : '不受天氣影響'}</div>`;
   }
   /** 快捷欄右側的職業技能與冷卻 */
   private powerbar() {
@@ -893,6 +894,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
     const dot = (x: number, z: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(75 + x * k, 75 + z * k, r, 0, 7); c.fill(); };
     c.fillStyle = g.def.ground[0]; c.fillRect(0, 0, 150, 150);
+    const tint = worldOf(g.s); if (tint !== 'doom') { c.fillStyle = tint === 'tech' ? '#2f7f9a77' : '#6a45b077'; c.fillRect(0, 0, 150, 150); }
     if (g.world.pond) dot(g.world.pond.x, g.world.pond.z, g.world.pond.r * k, '#3d7188');
     for (const n of g.world.nodes) if (n.t === 'tree' || n.t === 'rock' || n.t === 'iron') dot(n.x, n.z, 1.5, n.t === 'tree' ? '#24402a' : n.t === 'iron' ? '#e08a42' : '#a8a8a2');
     c.fillStyle = '#d8d0bc';
@@ -910,7 +912,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
       if (e.seen < 0.3) continue; // 隱身中的潛伏者
       if (isAnimal(e.t) ? d < 18 : g.siege || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
     }
-    for (const e of [g.boss?.e, g.festBoss]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(ENEMIES[e.t].name, x, y); c.fillText(ENEMIES[e.t].name, x, y); }
+    for (const e of [g.boss?.e, g.festBoss]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(foeName(e.t), x, y); c.fillText(foeName(e.t), x, y); }
     if (g.scene && eventNow(g.s)) { c.strokeStyle = '#ff9a48'; c.lineWidth = 2; c.beginPath(); c.arc(75 + g.scene.x * k, 75 + g.scene.z * k, 8, 0, 7); c.stroke(); }
     const cl = g.clue;
     if (cl) { const left = cl.x > 0, x = 75 + cl.x * k + (left ? -6 : 6), y = 75 + cl.z * k; dot(cl.x, cl.z, 4, '#ffd23a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.textAlign = left ? 'right' : 'left'; c.strokeText('線索', x, y); c.fillText('線索', x, y); }

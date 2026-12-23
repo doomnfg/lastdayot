@@ -106,7 +106,7 @@ function newGame(p: { id: number; name: string }, slot: number) {
     $('no').onclick = back; $('next').onclick = second;
   };
   const second = () => {
-    const m = modal(`<div class="card wide"><h2>選擇主線劇情</h2>${plotCards(plot)}<p>途中的抉擇會決定結局。完成後可以在同一個存檔換另一條主線。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes" ${plot ? '' : 'disabled'}>開始遊戲</button><button id="no">返回</button></div></div>`, 'title');
+    const m = modal(`<div class="card wide"><h2>選擇主線與世界</h2>${plotCards(plot)}<p>主線決定你身處的世界，途中的抉擇決定結局。完成後可以在同一個存檔換另一條主線，世界也會跟著改變。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes" ${plot ? '' : 'disabled'}>開始遊戲</button><button id="no">返回</button></div></div>`, 'title');
     const yes = $('yes') as HTMLButtonElement;
     pickPlot(m, (id) => { plot = id; yes.disabled = false; });
     $('no').onclick = first;

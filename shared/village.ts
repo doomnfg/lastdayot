@@ -1,3 +1,4 @@
+import { foeName } from './world.ts';
 import { CREW_MAX, CREW_NAMES } from './crew.ts';
 import type { Job } from './crew.ts';
 import { hasEnd } from './after.ts';
@@ -16,7 +17,7 @@ import type { SaveData, ZoneState } from './save.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
 import { irand, rng } from './worldgen.ts';
 import type { GBox, World } from './worldgen.ts';
-import { ENEMIES, ZONES } from './zones.ts';
+import { ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 export type ShopId = 'chief' | 'store' | 'smith' | 'clinic' | 'tavern';
@@ -258,7 +259,7 @@ export const storyReady = (s: SaveData) => {
   return !!q && s.village.on && (q.kill ? s.village.prog >= q.kill[1] : canPay(s, q.bring!));
 };
 /** 任務進度文字，例如「遊蕩者 3/8」 */
-export const storyText = (s: SaveData, q: Story) => q.kill ? `${ENEMIES[q.kill[0]].name} ${Math.min(q.kill[1], s.village.prog)}/${q.kill[1]}`
+export const storyText = (s: SaveData, q: Story) => q.kill ? `${foeName(q.kill[0])} ${Math.min(q.kill[1], s.village.prog)}/${q.kill[1]}`
   : Object.entries(q.bring!).map(([id, n]) => `${item(id).name} ${Math.min(n, stock(s, id))}/${n}`).join('、');
 export function acceptStory(s: SaveData): string | null {
   if (!storyOf(s) || s.village.on) return '沒有可接的任務';

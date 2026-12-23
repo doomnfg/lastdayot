@@ -1,3 +1,4 @@
+import type { WorldId } from './world.ts';
 import type { ItemId } from './items.ts';
 
 export type Cost = Partial<Record<ItemId, number>>;
@@ -11,6 +12,8 @@ export interface Recipe {
   lv: number;
   /** hand / workbench 為真實秒數；其他設施為遊戲分鐘 */
   time: number;
+  /** 只在該世界觀開放 */
+  world?: WorldId;
 }
 const r = (at: Station, lv: number, out: ItemId, n: number, time: number, cost: Cost): Recipe =>
   ({ id: `${at}:${out}`, at, lv, out, n, time, cost });
@@ -72,6 +75,11 @@ export const RECIPES: Recipe[] = [
   r('workbench', 7, 'smg', 1, 4, { parts: 8, iron_bar: 8, tape: 3 }),
   r('workbench', 8, 'ammo_rifle', 5, 2, { iron_bar: 1, gunpowder: 2 }),
   r('workbench', 9, 'rifle', 1, 4, { parts: 10, iron_bar: 12, plank: 4 }),
+  // 世界觀專屬
+  { ...r('workbench', 3, 'energy_cell', 10, 2, { scrap: 2, charcoal: 1 }), world: 'tech' },
+  { ...r('workbench', 6, 'plasma_rifle', 1, 6, { energy_cell: 30, parts: 8, iron_bar: 8, tape: 2 }), world: 'tech' },
+  { ...r('workbench', 3, 'mana_crystal', 10, 2, { stone: 3, fiber: 4 }), world: 'magic' },
+  { ...r('workbench', 6, 'star_staff', 1, 6, { mana_crystal: 30, plank: 8, leather: 3, iron_bar: 4 }), world: 'magic' },
   // 傳說武器
   r('workbench', 12, 'storm_bow', 1, 8, { blueprint: 8, bow: 1, parts: 10, iron_bar: 10, rope: 6 }),
   r('workbench', 12, 'blood_blade', 1, 8, { blueprint: 8, machete: 1, iron_bar: 15, leather: 8, medkit: 3 }),

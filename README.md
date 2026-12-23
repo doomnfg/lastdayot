@@ -58,7 +58,8 @@ npm run typecheck
 - **天氣與季節**：規則、機率與體溫在 `shared/weather.ts`，完全由遊戲時間推算，不寫入存檔；體溫存在 `player.warm`。集雨器與菜圃的速度由 `finishAt` 依天氣、季節計算。
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
 - **技能熟練度**：升級門檻、每次強化的幅度與重選費用在 `shared/mastery.ts`。
-- **主線劇情**：三條主線的章節、抉擇、結局條件與獎勵都在 `shared/plot.ts`（`PLOTS`、`advancePlot`），畫面在 `client/src/plot.ts`。
+- **世界觀**：主線決定身處末日、科技或魔法世界（`PLOT_WORLD`）；規則、敵人名稱與掉落在 `shared/world.ts`，色調與光點在 `client/src/view.ts` 的 `TONES`，樹木、地標與敵人外觀在 `client/src/models.ts` 的 `WORLD_NODES`、`landmarkGeo`、`WARP_*`。
+- **主線劇情**：五條主線的章節、抉擇、結局條件與獎勵都在 `shared/plot.ts`（`PLOTS`、`advancePlot`），畫面在 `client/src/plot.ts`。
 - **隨機事件**：機率、地點、陣容與獎勵在 `shared/happen.ts`。
 - **地鐵站、購物中心、監獄**：佈局與配色在 `shared/sites.ts`。
 - **傳說武器**：效果數值在 `shared/legend.ts`，武器本體在 `shared/items.ts`。

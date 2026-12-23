@@ -1,3 +1,4 @@
+import { foeName } from '../../shared/world.ts';
 import { FEST_IDS, FESTS } from '../../shared/festival.ts';
 import { ACHS, achDone, achReady, claimAch, ITEM_TOTAL, killsOf, STUDY, STUDY_BONUS, studied, TIPS, titleOf, wearTitle } from '../../shared/codex.ts';
 import { ITEMS, item } from '../../shared/items.ts';
@@ -9,10 +10,10 @@ import type { EnemyType } from '../../shared/zones.ts';
 
 export type CodexTab = 'ach' | 'foe' | 'item' | 'set';
 const TABS: Record<CodexTab, string> = { ach: '成就', foe: '敵人', item: '物品', set: '套裝' };
-const FACE: Record<EnemyType, string> = { walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗' };
+const FACE: Record<EnemyType, string> = { walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', eden: '🤖', mora: '🔮', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
 /** 只在屍潮或村莊防衛戰出現的補充說明不列，僅列野外地區 */
-const where = (t: EnemyType) => ZONE_IDS.filter((z) => ZONES[z].enemies[t]).map((z) => ZONES[z].name).join('、') || (t === 'zero' || t === 'siren' || t === 'raven' ? '主線劇情' : FEST_IDS.some((f) => FESTS[f].boss === t) ? `${FESTS[FEST_IDS.find((f) => FESTS[f].boss === t)!].name}活動・松樹林` : isHuman(t) ? '隨機事件：掠奪者營地' : '屍潮');
+const where = (t: EnemyType) => ZONE_IDS.filter((z) => ZONES[z].enemies[t]).map((z) => ZONES[z].name).join('、') || (t === 'zero' || t === 'siren' || t === 'raven' || t === 'eden' || t === 'mora' ? '主線劇情' : FEST_IDS.some((f) => FESTS[f].boss === t) ? `${FESTS[FEST_IDS.find((f) => FESTS[f].boss === t)!].name}活動・松樹林` : isHuman(t) ? '隨機事件：掠奪者營地' : '屍潮');
 
 function ach(s: SaveData) {
   return (['戰鬥', '生存', '收藏', '村莊'] as const).map((g) => `<h3>${g}</h3><div class="achs">${ACHS.filter((a) => a.group === g).map((a) => {
@@ -25,7 +26,7 @@ function foes(s: SaveData) {
   return `<p>擊倒足夠數量就完成研究，之後你對這種敵人的傷害 +${STUDY_BONUS * 100}%。</p><div class="achs">${(Object.keys(ENEMIES) as EnemyType[]).map((t) => {
     const n = killsOf(s, t), d = ENEMIES[t], max = STUDY[t];
     if (!n) return '<div class="ach unknown"><span class="ic">❔</span><div><b>尚未發現</b><small>擊倒一次後登錄</small></div></div>';
-    return `<div class="ach ${studied(s, t) ? 'got' : ''}"><span class="ic">${FACE[t]}</span><div><b>${d.name}</b><small>生命 ${d.hp}・傷害 ${d.dmg}・出沒：${where(t)}</small><small>${TIPS[t]}</small></div><span class="${studied(s, t) ? 'ok' : ''}">${studied(s, t) ? '研究完成' : `研究 ${n}/${max}`}<small>${isAnimal(t) ? '獵得' : '擊倒'} ${n}</small></span></div>`;
+    return `<div class="ach ${studied(s, t) ? 'got' : ''}"><span class="ic">${FACE[t]}</span><div><b>${foeName(t)}</b><small>生命 ${d.hp}・傷害 ${d.dmg}・出沒：${where(t)}</small><small>${TIPS[t]}</small></div><span class="${studied(s, t) ? 'ok' : ''}">${studied(s, t) ? '研究完成' : `研究 ${n}/${max}`}<small>${isAnimal(t) ? '獵得' : '擊倒'} ${n}</small></span></div>`;
   }).join('')}</div>`;
 }
 function items(s: SaveData) {

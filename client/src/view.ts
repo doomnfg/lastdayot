@@ -1,3 +1,5 @@
+import type { WorldId } from '../../shared/world.ts';
+import { landmarkGeo } from './models.ts';
 import { parseRes, pixelRatio, tooSlow } from '../../shared/screen.ts';
 import type { Resolution } from '../../shared/screen.ts';
 import { SITE_LOOK } from '../../shared/sites.ts';
@@ -103,6 +105,7 @@ export class View {
   setWeather(w: Weather, dt: number, snap = false) {
     const [near, far, dim] = w === 'fog' ? [19, 39, 0.8] : w === 'rain' ? [34, 66, 0.62] : w === 'snow' ? [30, 60, 0.85] : [42, 78, 1], k = snap ? 1 : 1 - Math.exp(-dt * 1.2), h = this.haze;
     h.near += (near - h.near) * k; h.far += (far - h.far) * k; h.dim += (dim - h.dim) * k;
+    this.drift(dt);
     const fog = this.scene.fog as THREE.Fog; fog.near = h.near * this.zoom; fog.far = h.far * this.zoom;
     this.rain.visible = w === 'rain'; this.snow.visible = w === 'snow';
     if (w !== 'rain' && w !== 'snow') return;
@@ -115,13 +118,34 @@ export class View {
     });
     attr.needsUpdate = true;
   }
+  /** 世界觀的色調與漂浮光點；depth 為轉變程度 */
+  private tone: { w: WorldId; depth: number } = { w: 'doom', depth: 0 };
+  private motes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3)), new THREE.PointsMaterial({ size: 0.15, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+  setTone(w: WorldId, depth: number) {
+    this.tone = { w, depth };
+    this.motes.visible = w !== 'doom'; this.motes.frustumCulled = false;
+    if (w !== 'doom') (this.motes.material as THREE.PointsMaterial).color.set(TONES[w].mote);
+    if (!this.motes.parent) this.scene.add(this.motes);
+    this.paintGround(this.season);
+  }
+  private drift(dt: number) {
+    if (this.tone.w === 'doom') return;
+    const a = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute, tech = this.tone.w === 'tech', wrap = (v: number, c: number) => c - 20 + (((v - c + 20) % 40) + 40) % 40, n = Math.round(MOTES * (0.35 + 0.65 * this.tone.depth));
+    this.moteT += dt;
+    for (let i = 0; i < MOTES; i++) {
+      const p = i * 12.9898, y = i >= n ? -9 : ((i * 0.37 + this.moteT * (tech ? 0.9 : 0.28) * (0.6 + (i % 5) * 0.2)) % 5.5) + 0.2;
+      a.setXYZ(i, wrap(p + (tech ? 0 : Math.sin(this.moteT * 0.5 + i) * 1.6), this.focus.x), y, wrap(p * 1.7 + (tech ? 0 : Math.cos(this.moteT * 0.4 + i) * 1.6), this.focus.z));
+    }
+    a.needsUpdate = true;
+  }
+  private moteT = 0;
   private groundCol: { base: Float32Array; attr: THREE.BufferAttribute } | null = null;
   paintGround(season: number) {
     this.season = season;
     const g = this.groundCol, tint = SEASON_TINT[season];
     if (!g) return;
-    const c = new THREE.Color(tint[0]).toArray();
-    for (let i = 0; i < g.base.length; i++) g.attr.array[i] = g.base[i] + (c[i % 3] - g.base[i]) * tint[1];
+    const c = new THREE.Color(tint[0]).toArray(), w = this.tone.w, k = w === 'doom' ? 0 : 0.58 * this.tone.depth, d = new THREE.Color(w === 'doom' ? '#fff' : TONES[w].ground).toArray();
+    for (let i = 0; i < g.base.length; i++) { const v = g.base[i] + (c[i % 3] - g.base[i]) * tint[1]; g.attr.array[i] = v + (d[i % 3] - v) * k; }
     g.attr.needsUpdate = true;
   }
   /** 村莊的房屋，倒塌時壓扁 */
@@ -177,6 +201,14 @@ export class View {
     trees.visible = !def.up && !theme && !def.dark;
     this.world.add(trees);
     this.owned.push(trees);
+    if (trees.visible && this.tone.w !== 'doom') {
+      const marks = new THREE.InstancedMesh(landmarkGeo(this.tone.w), gmTree, 12);
+      for (let i = 0; i < 12; i++) {
+        const side = i % 4, t = ((i * 0.618034) % 1 * 2 - 1) * def.half * 0.85, d = def.half + 2, [x, z] = side === 0 ? [t, -d] : side === 1 ? [t, d] : side === 2 ? [-d, t] : [d, t];
+        marks.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, side === 0 ? 0 : i), new THREE.Vector3(1, 1, 1)));
+      }
+      marks.castShadow = true; this.world.add(marks); this.owned.push(marks);
+    }
 
     if (w.pond) {
       const pg = new THREE.CircleGeometry(w.pond.r, 22).rotateX(-Math.PI / 2), pm = new THREE.MeshLambertMaterial({ color: '#3d7188' });
@@ -272,8 +304,10 @@ export class View {
     const mix = (n: 1 | 2) => a[n] + (b[n] - a[n]) * k;
     this.sun.intensity = mix(1) * this.haze.dim ** 1.5; this.amb.intensity = mix(2) * (0.4 + this.haze.dim * 0.6);
     this.c1.set(a[3]).lerp(this.c2.set(b[3]), k).multiplyScalar(this.haze.dim);
+    const tone = this.tone.w === 'doom' ? null : TONES[this.tone.w];
+    if (tone) this.c1.lerp(this.c2.set(tone.sky).multiplyScalar(Math.max(this.c1.r, this.c1.g, this.c1.b) * 1.1), 0.7 * this.tone.depth);
     (this.scene.background as THREE.Color).copy(this.c1); this.scene.fog!.color.copy(this.c1);
-    this.sun.color.set(a[4]).lerp(this.c2.set(b[4]), k);
+    this.sun.color.set(a[4]).lerp(this.c2.set(b[4]), k); if (tone) this.sun.color.lerp(this.c2.set(tone.sun), 0.4 * this.tone.depth);
     const ang = ((h - 6) / 14) * Math.PI, day = h > 5.5 && h < 20.2;
     this.sun.position.set(this.focus.x + (day ? Math.cos(ang) * 22 : -12), day ? 12 + Math.max(0, Math.sin(ang)) * 22 : 30, this.focus.z + 9);
     this.torch.intensity = 26 * THREE.MathUtils.clamp((1.3 - mix(1)) / 1, 0, 1);
@@ -330,6 +364,10 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 }
+const MOTES = 140;
+const TONES: Record<'tech' | 'magic', { sky: string; sun: string; ground: string; mote: string }> = {
+  tech: { sky: '#7fd0e8', sun: '#c8f0ff', ground: '#3f7484', mote: '#8ff0ff' }, magic: { sky: '#b48ae8', sun: '#f0c8ff', ground: '#6a4fa6', mote: '#ffd8ff' },
+};
 /** 各季的地面色調與濃度：春、夏、秋、冬 */
 const SEASON_TINT: [string, number][] = [['#ffffff', 0], ['#a39a45', 0.16], ['#9a5f2a', 0.3], ['#c2ccd4', 0.6]];
 /** 迷宮每 3 層換一種外觀：岩窟、苔原、冰窖、熔岩、深淵 */

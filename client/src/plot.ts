@@ -1,3 +1,4 @@
+import { PLOT_WORLD, WORLD_IDS, WORLDS } from '../../shared/world.ts';
 import { item } from '../../shared/items.ts';
 import { chapterOf, goalText, plotReady, PLOT_IDS, PLOTS, startPlot } from '../../shared/plot.ts';
 import type { PlotId, PlotStep } from '../../shared/plot.ts';
@@ -8,7 +9,7 @@ import { $, modal } from './ui.ts';
 import type { UI } from './ui.ts';
 
 /** 主線卡片；新遊戲與遊戲中共用 */
-export const plotCards = (now: PlotId | null) => `<div class="diffcards plotcards">${PLOT_IDS.map((id) => { const d = PLOTS[id]; return `<button data-plot="${id}" class="${id === now ? 'on' : ''}"><b>${d.icon} ${d.name}</b><i class="tag">${d.tag}</i><small>${d.desc}</small><small>${d.chapters.length} 章・${d.endings.length} 種結局</small></button>`; }).join('')}</div>`;
+export const plotCards = (now: PlotId | null) => `<div class="worlds plotcards">${WORLD_IDS.map((w) => { const d = WORLDS[w]; return `<section class="${w}"><h3 style="color:${d.color}">${d.icon} ${d.name}</h3><p>${d.desc}</p><ul>${d.rules.map((x) => `<li>${x}</li>`).join('')}</ul><div>${PLOT_IDS.filter((id) => PLOT_WORLD[id] === w).map((id) => { const p = PLOTS[id]; return `<button data-plot="${id}" class="${id === now ? 'on' : ''}"><b>${p.icon} ${p.name}</b><i class="tag">${p.tag}</i><small>${p.desc}</small><small>${p.chapters.length} 章・${p.endings.length} 種結局</small></button>`; }).join('')}</div></section>`; }).join('')}</div>`;
 export function pickPlot(m: HTMLElement, set: (id: PlotId) => void) {
   m.querySelectorAll<HTMLElement>('[data-plot]').forEach((b) => { b.onclick = () => { m.querySelectorAll('[data-plot]').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.plot as PlotId); }; });
 }
@@ -23,7 +24,7 @@ export function plotPanel(ui: UI, found?: string) {
   const choose = () => {
     let id: PlotId | null = null;
     const got = s.ends ?? [];
-    const m = modal(`<div class="card wide"><h2>選擇主線劇情</h2>${plotCards(null)}${got.length ? `<p>已達成 ${got.length} 種結局：${got.map((k) => { const [a, b] = k.split(':'); return PLOTS[a as PlotId].endings.find((e) => e.id === b)!.name; }).join('、')}</p>` : ''}<div class="row"><button class="main" id="plgo" disabled>開始這條主線</button><button id="plx">關閉</button></div></div>`);
+    const m = modal(`<div class="card wide"><h2>選擇主線與世界</h2><p>主線決定你身處的世界，並隨章節逐漸改變。</p>${plotCards(null)}${got.length ? `<p>已達成 ${got.length} 種結局：${got.map((k) => { const [a, b] = k.split(':'); return PLOTS[a as PlotId].endings.find((e) => e.id === b)!.name; }).join('、')}</p>` : ''}<div class="row"><button class="main" id="plgo" disabled>開始這條主線</button><button id="plx">關閉</button></div></div>`);
     pickPlot(m, (x) => { id = x; ($('plgo') as HTMLButtonElement).disabled = false; });
     $('plgo').onclick = () => { if (id && !startPlot(s, id)) { sfx.level(); g.plotStarted(); chapter(); } };
     $('plx').onclick = close;

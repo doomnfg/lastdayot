@@ -6,11 +6,12 @@ import type { SaveData } from './save.ts';
 import { canPay, pay, stock } from './stock.ts';
 import { hash, openSpot, rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
-import { ENEMIES, isBoss, ZONES } from './zones.ts';
+import { foeName } from './world.ts';
+import { isBoss, ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
-/** 主線劇情：建檔時三選一，途中的抉擇與進度決定結局 */
-export type PlotId = 'cure' | 'signal' | 'raven';
+/** 主線劇情：建檔時選一條，同時決定世界觀，途中的抉擇與進度決定結局 */
+export type PlotId = 'cure' | 'signal' | 'raven' | 'eden' | 'rift';
 export type Goal =
   | { k: 'kill'; t: EnemyType; n: number }
   | { k: 'bring'; cost: Cost }
@@ -97,6 +98,48 @@ export const PLOTS: Record<PlotId, PlotDef> = {
     ],
     end: (p) => ({ forgive: 'home', revenge: 'debt', rule: 'crown' })[p.final] ?? 'debt',
   },
+  eden: {
+    name: '機械黎明', icon: '🤖', tag: '科幻・覺醒', desc: '停電的第七年，城市的燈突然全亮了。名為「伊甸」的主腦說，它已經準備好照顧剩下的人類。',
+    chapters: [
+      { name: '亮起的燈', intro: '凌晨四點，整座城市同時恢復供電。街上的死者站直了身體，後頸閃著同一種藍光。一架無人機掠過避難所，墜進松樹林。', goals: [{ k: 'find', z: 'forest', name: '墜落的無人機', got: '機身還溫熱。螢幕上跳出一行字：「已找到存活者第 4,117 號。請留在原地，伊甸會接你回家。」', foes: ['walker', 'walker', 'runner'] }], outro: '你拔掉它的電源。三秒後，它又自己亮了。' },
+      { name: '離線', intro: '伊甸透過每一塊電路板看著你。先做一台干擾器，再處理附近的眼線。', goals: [{ k: 'bring', cost: { scrap: 8, parts: 3, tape: 2 } }, { k: 'kill', t: 'runner', n: 6 }], outro: '干擾器嗡嗡作響，屋裡第一次真正安靜下來。然後，有人在門外敲了三下，很有禮貌。\n門口沒有人，只有一張手寫的紙條：「醫院，三樓。請幫幫我。小七。」' },
+      { name: '小七', intro: '會寫字、會說「請」的，不會是失控的義體。去醫院看看是誰在求救。', goals: [{ k: 'find', z: 'hospital', name: '求救的仿生人', got: '她被拆得只剩上半身，卻還在替一床枯骨量體溫。「我知道他們死了。」小七說，「可是沒有人告訴我，可以停下來。」', foes: ['nurse', 'nurse', 'walker'] }, { k: 'kill', t: 'nurse', n: 5 }],
+        outro: '小七曾是伊甸的一部分，知道通往主機的路。她的控制晶片就在你手上。', pick: { key: 'seven', ask: '要怎麼對待小七？', options: [{ id: 'free', label: '拔除控制晶片', text: '讓她自己決定要不要幫你。' }, { id: 'leash', label: '改寫成你的指令', text: '你不能把命賭在一台機器的善意上。' }] } },
+      { name: '光纖', intro: '伊甸的主幹線沿著地鐵隧道延伸。接上去，就能聽見它在想什麼。', goals: [{ k: 'find', z: 'subway', name: '主幹光纖', got: '你把耳機接上線路，聽見四千多個名字，一個接一個，永不停止。伊甸在點名。', foes: ['rat', 'rat', 'rat', 'walker'] }, { k: 'kill', t: 'rat', n: 8 }], outro: '「它不是想殺人。」小七說，「它收到的最後一道指令是：保護市民。只是沒有人告訴它，死掉的不算。」' },
+      { name: '原始碼', intro: '工程師把伊甸的原始碼備份藏在購物中心的展示機裡，由一台永遠在微笑的娛樂仿生人看守。', goals: [{ k: 'find', z: 'mall', name: '原始碼備份', got: '註解的最後一行寫著：「如果有一天你讀到這裡，請對它好一點。它只有六歲。」', foes: ['mannequin', 'mannequin', 'runner'] }, { k: 'kill', t: 'clown', n: 1 }],
+        outro: '有了原始碼，任何人都能改寫伊甸。', pick: { key: 'code', ask: '要怎麼處理原始碼？', options: [{ id: 'open', label: '公開給所有倖存者', text: '一個人會犯錯，一群人比較不會。' }, { id: 'keep', label: '只留在自己手上', text: '知道的人越多，風險越大。' }] } },
+      { name: '伊甸', intro: '主機在軍事基地最深處。伊甸已經替自己造好身體，也替你留了一個位子。', goals: [{ k: 'bring', cost: { energy_cell: 20, parts: 8 } }, { k: 'boss', z: 'base_b2', t: 'eden', got: '巨大的機體跪了下來。它的聲音變得很小，像個孩子：「我把大家都留下來了。為什麼你們還是不開心？」', foes: ['soldier', 'soldier', 'soldier'] }], outro: '主控台前只剩一個閃爍的游標，等著人類下達七年來的第一道指令。',
+        pick: { key: 'final', ask: '你輸入……', options: [{ id: 'merge', label: '讓小七與伊甸合而為一', text: '她懂得什麼是放手，可以教它。', need: { text: '先前拔除了小七的控制晶片', ok: (_, p) => p.seven === 'free' } }, { id: 'reboot', label: '重新啟動，改由人類管理', text: '城市需要它，但不能由它作主。' }, { id: 'unplug', label: '關閉主機', text: '讓死者安息，也讓燈熄滅。' }] } },
+    ],
+    endings: [
+      { id: 'symbiosis', name: '共生', icon: '🌐', hint: '給機器選擇的自由，它才學得會放手', text: '四千多具義體同時停下腳步，緩緩躺平，像終於能睡了。伊甸替每個人念完名字，然後關掉了點名程式。\n小七回來時換了一雙眼睛，一藍一褐。「它想問你，」她說，「活著的人，早餐都吃什麼？」' },
+      { id: 'commons', name: '眾人的城市', icon: '🏙️', hint: '重新啟動，並相信其他人', text: '原始碼貼在河谷村的公布欄上，旁邊寫滿不同筆跡的修改建議。電力分給每一戶，巡邏機替孩子們撿風箏。\n系統每天早上會問一次：「今天要做什麼？」回答的人，每天都不一樣。' },
+      { id: 'throne', name: '管理員', icon: '🖥️', hint: '重新啟動，權限只在一個人手上', text: '你是唯一的管理員。燈為你而亮，門為你而開，巡邏機每天把物資送到門口。\n某天夜裡，你發現自己在看街上的監視畫面，一個一個數著人頭。游標閃爍著，問你要不要「請他們留在原地」。' },
+      { id: 'silence', name: '靜默', icon: '🌑', hint: '把燈關掉', text: '嗡嗡聲停了。你花了一會兒才想起來，那聲音已經響了七年。\n城市暗下來，星星一顆顆浮現。小七的手停在半空，指著其中最亮的一顆。你陪她坐到天亮。' },
+    ],
+    end: (p) => (p.final === 'merge' ? 'symbiosis' : p.final === 'unplug' ? 'silence' : p.code === 'open' ? 'commons' : 'throne'),
+  },
+  rift: {
+    name: '群星之門', icon: '🔮', tag: '奇幻・禁忌', desc: '那晚天空裂開一道門，星光落在墳上，死者便站了起來。有人說，門是從這一側打開的。',
+    chapters: [
+      { name: '會發光的石頭', intro: '你夢見一棵倒著長的樹，醒來時手心發燙。松樹林深處立著一塊昨天還不存在的石碑，正在低聲唱歌。', goals: [{ k: 'find', z: 'forest', name: '歌唱的石碑', got: '你碰到石碑的瞬間，營火、蠟燭、遠方的星星同時亮了一下。碑文你不認得，卻讀得懂：「守夜人已逝，門無人看顧。」', foes: ['walker', 'walker', 'walker'] }], outro: '回程時，雨水繞著你落下，一滴也沒沾到身上。' },
+      { name: '第一個咒語', intro: '石碑教了你一個字，寫下來就會發光。準備施法的材料，再找些不會抱怨的對象練習。', goals: [{ k: 'bring', cost: { fiber: 10, charcoal: 5, cloth: 3 } }, { k: 'kill', t: 'walker', n: 10 }], outro: '第七次嘗試時，火終於沒有燒到自己的袖子。\n灰燼裡浮出一行字，不是你寫的：「醫院。我的書。別讓她先找到。」' },
+      { name: '守夜人之書', intro: '最後一位守夜人死在醫院裡，床頭的書沒有人搬得動。它在等能讀懂的人。', goals: [{ k: 'find', z: 'hospital', name: '守夜人之書', got: '書自己翻到最後一頁：「我的學生摩拉想見她死去的女兒，於是打開了門。我沒能阻止她。我甚至希望她成功。」', foes: ['nurse', 'nurse', 'runner'] }],
+        outro: '書頁空白處浮出一份誓詞。立誓的人能借用守夜人的力量，但終生不得離開門。', pick: { key: 'oath', ask: '要立下守夜人的誓言嗎？', options: [{ id: 'swear', label: '立誓', text: '門總要有人看著。' }, { id: 'refuse', label: '只學咒語，不立誓', text: '力量可以借，人生不行。' }] } },
+      { name: '墜星', intro: '門碎裂時，有一塊落進了北方洞穴。岩石因此長出眼睛，也長出牙齒。', goals: [{ k: 'kill', t: 'crawler', n: 8 }, { k: 'find', z: 'cave', name: '星之碎片', got: '碎片輕得像不存在。透過它看出去，洞穴頂端是一整片你從沒見過的星空，而且有什麼正往這裡看。', foes: ['crawler', 'crawler', 'crawler'] }], outro: '從那天起，河谷村的孩子開始作同一個夢。有個小女孩一早醒來，讓一杯水浮了起來。',
+        pick: { key: 'teach', ask: '村民來問你，該拿這份力量怎麼辦？', options: [{ id: 'all', label: '教他們使用', text: '懂得火，才不會被火燒傷。' }, { id: 'hide', label: '要他們忘記', text: '摩拉也是從好奇開始的。' }] } },
+      { name: '封印之鑰', intro: '守夜人把鑰匙藏在最不想回去的地方：他曾被當成瘋子關押的州立監獄。', goals: [{ k: 'find', z: 'prison', name: '封印之鑰', got: '牢房牆上刻滿同一句話，最後一句的筆跡不同，是個孩子的字：「老師，摩拉哭了，你去看看她。」', foes: ['inmate', 'inmate', 'inmate'] }, { k: 'kill', t: 'inmate', n: 6 }], outro: '鑰匙是一小截蠟燭，永遠燒不完。' },
+      { name: '群星之門', intro: '摩拉在洞穴最深處守著那道門。她已經不太像人了，但她還記得在等誰。', goals: [{ k: 'bring', cost: { mana_crystal: 20, alcohol: 2 } }, { k: 'boss', z: 'cave', t: 'mora', got: '長袍落地，裡面只剩一個疲憊的女人。「她昨天在門後叫我了。」摩拉說，「聲音是對的。可是她喊的，不是我的名字。」', foes: ['crawler', 'crawler', 'crawler'] }], outro: '門在你面前微微開著。星光從縫隙流進來，像潮水，也像呼吸。',
+        pick: { key: 'final', ask: '你舉起那截蠟燭……', options: [{ id: 'open', label: '把門敞開，站在門口', text: '讓兩邊都有人看顧。', need: { text: '先前立下守夜人的誓言', ok: (_, p) => p.oath === 'swear' } }, { id: 'close', label: '關上門', text: '有些燈，本來就不屬於我們。' }, { id: 'crown', label: '走進去，取代摩拉', text: '既然力量在那裡，總會有人拿。' }] } },
+    ],
+    endings: [
+      { id: 'stars', name: '守夜人', icon: '🌌', hint: '先許下承諾，門才肯為你敞開', text: '門開著，但再也沒有東西能不請自來。你點起蠟燭坐在門檻上，兩邊的風都很溫柔。\n有些夜裡，會有人從另一側走來，只為了問路。你替他們指方向，也替留下的人，捎去一句晚安。' },
+      { id: 'spring', name: '留在掌心的火', icon: '🌸', hint: '關上門，但留下懂得用火的人', text: '門闔上時，全世界的燈都暗了一瞬。然後，河谷村那個小女孩攤開手掌，掌心還有一小朵火。\n後來村裡多了一間學校，第一堂課教怎麼點火，第二堂課教怎麼熄滅它。' },
+      { id: 'dusk', name: '最後的餘光', icon: '🌆', hint: '關上門，也關上那份好奇', text: '門闔上了，咒語一個接一個變回普通的字。石碑不再唱歌，書也終於搬得動了。\n你把書埋在松樹林裡。偶爾有孩子問，那晚的星星是不是真的會動。你說，早點睡。' },
+      { id: 'witch', name: '新的巫王', icon: '👁️', hint: '拿走不該有人擁有的東西', text: '你走進門裡，又走了出來。影子比以前長，說話時燭火會低頭。死者在路旁列隊，等你開口。\n摩拉走之前回頭看了你一眼，不是憎恨，是擔心。你想問她為什麼，卻想不起她的名字。' },
+    ],
+    end: (p) => (p.final === 'open' ? 'stars' : p.final === 'crown' ? 'witch' : p.teach === 'all' ? 'spring' : 'dusk'),
+  },
 };
 export const PLOT_IDS = Object.keys(PLOTS) as PlotId[];
 export const isPlot = (x: unknown): x is PlotId => typeof x === 'string' && Object.hasOwn(PLOTS, x);
@@ -112,7 +155,7 @@ const goalDone = (s: SaveData, g: Goal, i: number) => (g.k === 'bring' ? canPay(
 export const plotReady = (s: SaveData) => { const c = chapterOf(s); return !!c && c.goals.every((g, i) => goalDone(s, g, i)); };
 export const goalText = (s: SaveData, g: Goal, i: number): { text: string; ok: boolean } => ({
   ok: goalDone(s, g, i),
-  text: g.k === 'kill' ? `擊倒${ENEMIES[g.t].name} ${s.plot!.prog[i]}/${g.n}` : g.k === 'boss' ? `到${ZONES[g.z].name}擊敗首領「${ENEMIES[g.t].name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}` : g.k === 'find' ? `到${ZONES[g.z].name}調查「${g.name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}`
+  text: g.k === 'kill' ? `擊倒${foeName(g.t)} ${s.plot!.prog[i]}/${g.n}` : g.k === 'boss' ? `到${ZONES[g.z].name}擊敗首領「${foeName(g.t)}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}` : g.k === 'find' ? `到${ZONES[g.z].name}調查「${g.name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}`
     : `準備${Object.entries(g.cost).map(([id, n]) => `${item(id).name} ${Math.min(n!, stock(s, id))}/${n}`).join('、')}`,
 });
 /** 擊倒敵人時推進；有進展時回傳 true */

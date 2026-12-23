@@ -1,3 +1,5 @@
+import type { PlotId } from './plot.ts';
+import { PLOT_WORLD } from './world.ts';
 import { FEST_BOSSES } from './festival.ts';
 import { LEGEND_ITEMS } from './legend.ts';
 import { giveItem } from './inventory.ts';
@@ -34,7 +36,7 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10 };
+export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
@@ -43,6 +45,7 @@ export const TIPS: Record<EnemyType, string> = {
   rat: '成群撲上來，退到門口或用霰彈槍一次清掉。', butcher: '會提刀直衝，引他撞上柱子；血量下降時會召來鼠群。', mannequin: '站著不動時與真的假人一模一樣，也不會出現在小地圖上。走近前先用遠程或背刺試探。', clown: '地上出現紅圈就快離開，炸彈馬上會落下；血少時丟得更多。',
   inmate: '附近有同伴一起追擊時會愈跑愈快，分批引開再打。', warden: '會衝撞，也會吹哨召來囚犯，帶足彈藥並善用柱子。',
   raider: '動作快又會成群包夾，退到轉角逐一解決。', gunner: '會在遠處開槍，躲到樹或牆後面再繞近；身上常有彈藥。', raidlord: '耐打的老大，先清掉周圍的手下。',
+  eden: '科技世界的主線首領。雷射走直線，看到標示就橫移；半血後連放兩圈電磁脈衝，各翻一次。', mora: '魔法世界的主線首領。影步會落在你腳下，看到圓圈馬上離開；打斷手臂就不能再放星屑。',
   krampus: '聖誕節限定，在松樹林出沒。雪橇衝撞走直線，往旁邊閃；打斷腿就衝不了。', chrono: '新年限定。倒數時會連放三圈光環，數著節奏逐一翻過去。', nian: '農曆新年限定。衝撞前會低頭，繞到側面打腿；半血後會震天吼。',
   drowned: '端午節限定。潛水後會從你腳下浮出，看到地上的圓圈就離開。', moonhare: '中秋節限定。跳躍前會標出落點；動作很快，用遠程武器較輕鬆。', jack: '萬聖節限定。南瓜炸彈一次落下好幾顆，往空隙走；打斷手臂就不會放蝙蝠。',
   zero: '地上出現紅色範圍就翻滾離開；打斷手臂後不會再砸地。半血後的光環要迎著翻過去。', siren: '尖嘯只打前方，繞到側面；回聲會連放兩圈，看準時機各翻一次。', raven: '掠襲前會標出直線，往旁邊閃；打斷腿就不能再衝，打斷手臂就不能擲飛羽。',
@@ -91,6 +94,7 @@ export const ACHS: Ach[] = [
   { id: 'talent', group: '生存', icon: '✨', name: '天選之人', desc: '擁有 S 級以上的天賦', n: 1, val: (s) => Number([s.talent.has, s.talent.alt, ...(s.talent.bag ?? [])].some((t) => t && GRADES.indexOf(t.g) >= 3)), token: 20, title: '天選之人' },
   { id: 'loop', group: '生存', icon: '♾️', name: '輪迴者', desc: '開始第一次輪迴', n: 1, val: (s) => s.loop ?? 0, token: 60, item: ['skill_book', 1], title: '輪迴者' },
   { id: 'weekly', group: '生存', icon: '🏆', name: '挑戰者', desc: '在每週挑戰抵達第 9 層', n: 3, val: (s) => s.weekly?.tier ?? 0, token: 40, item: ['skill_book', 1], title: '挑戰者' },
+  { id: 'worlds', group: '收藏', icon: '🌍', name: '三個世界', desc: '在末日、科技、魔法世界各達成一種結局', n: 3, val: (s) => new Set((s.ends ?? []).map((k) => PLOT_WORLD[k.split(':')[0] as PlotId])).size, token: 150, item: ['skill_book', 4], title: '越界者' },
   { id: 'fest1', group: '生存', icon: '🎉', name: '應景', desc: '擊敗任一節慶首領', n: 1, val: (s) => FEST_BOSSES.filter((t) => killsOf(s, t)).length, token: 30, item: ['skill_book', 1] },
   { id: 'fest2', group: '收藏', icon: '🎊', name: '四季同歡', desc: '擊敗全部 6 種節慶首領', n: 6, val: (s) => FEST_BOSSES.filter((t) => killsOf(s, t)).length, token: 150, item: ['skill_book', 5], title: '節慶之王' },
   { id: 'item1', group: '收藏', icon: '📦', name: '收藏家', desc: '圖鑑登錄 40 種物品', n: 40, val: (s) => s.codex.items.length, token: 15 },

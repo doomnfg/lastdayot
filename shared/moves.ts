@@ -23,6 +23,18 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
     { k: 'slam', name: '撕抓', max: 4, wind: 0.7, cd: 5, dmg: 1.3, r: 3.4, lose: 'arm' },
     { k: 'rain', name: '音爆', min: 4, max: 14, wind: 0.85, cd: 6, dmg: 0.9, r: 2.2, n: 5, rage: true },
   ],
+  eden: [
+    { k: 'line', name: '貫穿雷射', max: 13, wind: 0.85, cd: 5, dmg: 1.3, r: 13, lose: 'arm' },
+    { k: 'rain', name: '衛星打擊', min: 2, max: 14, wind: 1, cd: 6, dmg: 0.9, r: 2.1, n: 6 },
+    { k: 'slam', name: '液壓重踏', max: 5, wind: 0.9, cd: 5, dmg: 1.4, r: 4.5 },
+    { k: 'ring', name: '電磁脈衝', max: 12, wind: 0.85, cd: 6, dmg: 1, r: 13, n: 2, rage: true },
+  ],
+  mora: [
+    { k: 'fan', name: '星屑', min: 1.5, max: 13, wind: 0.7, cd: 5, dmg: 0.7, r: 13, n: 7, lose: 'arm' },
+    { k: 'blink', name: '影步', max: 14, wind: 0.8, cd: 6, dmg: 1.2, r: 3 },
+    { k: 'ring', name: '月蝕', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13 },
+    { k: 'rain', name: '群星墜落', min: 2, max: 14, wind: 0.95, cd: 6, dmg: 0.9, r: 2.2, n: 7, rage: true },
+  ],
   krampus: [{ k: 'line', name: '雪橇衝撞', max: 10, wind: 0.85, cd: 5, dmg: 1.4, r: 10, lose: 'leg' }, { k: 'rain', name: '禮物轟炸', min: 3, max: 13, wind: 1, cd: 6, dmg: 0.9, r: 2, n: 5 }],
   chrono: [{ k: 'ring', name: '三、二、一', max: 11, wind: 0.9, cd: 7, dmg: 0.9, r: 12, n: 3 }, { k: 'cone', name: '煙火噴射', max: 7, wind: 0.85, cd: 5, dmg: 1.2, r: 7.5, lose: 'arm' }],
   nian: [{ k: 'line', name: '年獸衝撞', max: 11, wind: 0.8, cd: 4.5, dmg: 1.4, r: 11, lose: 'leg' }, { k: 'slam', name: '踏地', max: 5, wind: 0.9, cd: 5.5, dmg: 1.3, r: 4.4 }, { k: 'ring', name: '震天吼', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13, rage: true }],

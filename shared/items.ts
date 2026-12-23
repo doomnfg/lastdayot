@@ -51,6 +51,8 @@ const ICON = {
   dragon: gun(`<rect x="11" y="8" width="20" height="2.4" fill="#ffb04a"/><rect x="11" y="10.8" width="16" height="2" fill="#c8452a"/><rect x="18" y="10.6" width="7" height="3.4" rx="1" fill="#5a2a1e"/><path d="M12 8v5l-4 1-7 5v-6l6-5z" fill="#5a2a1e"/>`),
   frost: gun(`<path d="M7 7h16v5H7z" fill="#a8e4ff"/><rect x="23" y="8" width="7" height="2" fill="#4f8fc0"/><path d="M15 12h4l1 9h-4z" fill="#4f8fc0"/><path d="M9 12h4l-2 7H8z" fill="#a8e4ff"/><path d="M1 8h6v2H3v5H1z" fill="#4f8fc0"/>`),
   judge: gun(`<rect x="13" y="10" width="18" height="2" fill="#ffe07a"/><path d="M14 9.500h7v4h-7l-5 1-8 4v-5l7-4z" fill="#4a3a66"/><rect x="11" y="5" width="9" height="3" rx="1.2" fill="#c79a34"/><rect x="14" y="8" width="2" height="2" fill="#c79a34"/>`),
+  plasma: gun(`<rect x="12" y="8" width="17" height="5" rx="1" fill="#3a4a58"/><rect x="14" y="9.500" width="15" height="2" fill="#5fe0ff"/><path d="M12 9v6l-4 1-6 4v-6l5-5z" fill="#6a7c8a"/><circle cx="30" cy="10.500" r="1.800" fill="#d8fbff"/>`),
+  staff: gun(`<path d="M5 23L21 7" stroke="#6a4a8a" stroke-width="2.400"/><path d="M24 0l2 4 5 1-4 3 1 5-4-3-5 2 2-5-3-4 5 1z" fill="#ffe9a0"/><circle cx="24" cy="6" r="2" fill="#c98aff"/>`),
   rifle: gun(`<rect x="13" y="10" width="18" height="2" fill="${S}"/><path d="M14 9.500h7v4h-7l-5 1-8 4v-5l7-4z" fill="${W}"/><rect x="11" y="5" width="9" height="3" rx="1.2" fill="${D}"/><rect x="14" y="8" width="2" height="2" fill="${D}"/>`),
 };
 
@@ -133,6 +135,8 @@ export const ITEMS = {
   machete: { name: '開山刀', icon: '🔪', stack: 1, cat: '武器', dur: 110, weapon: { dmg: 30, range: 2.1, cd: 0.55 } },
   bow: { name: '獵弓', twoHanded: true, icon: '🏹', stack: 1, cat: '武器', dur: 80, desc: '安靜，適合潛行狙殺。', weapon: { dmg: 28, range: 15, cd: 0.95, ammo: 'arrow', noise: 4 } },
   pistol: { name: '手槍', icon: ICON.pistol, stack: 1, cat: '武器', dur: 120, desc: '槍聲會引來附近的喪屍。', weapon: { dmg: 34, range: 16, cd: 0.38, ammo: 'ammo_9mm', noise: 18 } },
+  plasma_rifle: { name: '電漿步槍', twoHanded: true, icon: ICON.plasma, stack: 1, cat: '武器', dur: 420, desc: '科技世界限定。扣下扳機時沒有槍聲，只有空氣燃燒的味道。', weapon: { dmg: 44, range: 15, cd: 0.42, ammo: 'energy_cell', noise: 9, legend: 'plasma' } },
+  star_staff: { name: '星辰法杖', twoHanded: true, icon: ICON.staff, stack: 1, cat: '武器', dur: 420, desc: '魔法世界限定。杖頭的星星從來不是同一顆。', weapon: { dmg: 58, range: 13, cd: 0.62, ammo: 'mana_crystal', noise: 5, legend: 'arcane' } },
   shotgun: { name: '霰彈槍', twoHanded: true, icon: ICON.shotgun, stack: 1, cat: '武器', dur: 80, desc: '近距離威力驚人，槍聲極大。', weapon: { dmg: 19, range: 10, cd: 1.05, ammo: 'shell', pellets: 6, noise: 25 } },
   pipe_pistol: { name: '土製手槍', icon: ICON.pipe, stack: 1, cat: '武器', dur: 45, desc: '用廢料拼成，容易損壞，但很早就能做。', weapon: { dmg: 24, range: 11, cd: 0.8, ammo: 'scrap_shot', noise: 16, spread: 0.05 } },
   smg: { name: '衝鋒槍', twoHanded: true, icon: ICON.smg, stack: 1, cat: '武器', dur: 260, desc: '按住連射，適合對付屍潮，但很耗子彈。', weapon: { dmg: 17, range: 13, cd: 0.12, ammo: 'ammo_9mm', noise: 20, spread: 0.12 } },
@@ -142,6 +146,8 @@ export const ITEMS = {
   ammo_rifle: { name: '步槍彈', icon: '🔶', stack: 99, cat: '彈藥' },
   arrow: { name: '箭矢', icon: '➶', stack: 99, cat: '彈藥' },
   ammo_9mm: { name: '9mm 子彈', icon: '🔸', stack: 99, cat: '彈藥' },
+  energy_cell: { name: '能源電池', icon: '🔋', stack: 99, cat: '彈藥', desc: '電漿步槍的彈藥。在科技世界擊倒敵人時掉落。' },
+  mana_crystal: { name: '魔晶', icon: '💠', stack: 99, cat: '彈藥', desc: '施放星辰法杖所需的魔力。在魔法世界擊倒敵人時掉落。' },
   shell: { name: '霰彈', icon: '🟥', stack: 99, cat: '彈藥' },
   // 工具（也能勉強當武器）
   hatchet: { name: '石斧', icon: '🪓', stack: 1, cat: '工具', dur: 50, tool: { kind: 'axe', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.75 } },

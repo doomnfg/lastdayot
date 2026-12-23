@@ -1,3 +1,4 @@
+import { foeName } from './world.ts';
 import { giveItem } from './inventory.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
@@ -5,7 +6,7 @@ import { dayOf } from './rules.ts';
 import type { SaveData } from './save.ts';
 import { pay, snapshot, stock } from './stock.ts';
 import { irand, rng } from './worldgen.ts';
-import { ENEMIES, ZONE_IDS, ZONES } from './zones.ts';
+import { ZONE_IDS, ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 export type Quest = { n: number; diff: number; reward: { xp: number; token: number; id: ItemId; n: number } } & (
@@ -48,7 +49,7 @@ export function questsOf(day: number, lv: number): Quest[] {
   ];
 }
 export const questOf = (q: QuestState): Quest => questsOf(q.day, q.lv)[q.i];
-export const questName = (q: Quest) => q.k === 'collect' ? `收集${item(q.id).name}` : q.k === 'kill' ? `獵殺${ENEMIES[q.t].name}` : q.k === 'mail' ? `送信到${ZONES[q.z].name}` : '搜刮箱子';
+export const questName = (q: Quest) => q.k === 'collect' ? `收集${item(q.id).name}` : q.k === 'kill' ? `獵殺${foeName(q.t)}` : q.k === 'mail' ? `送信到${ZONES[q.z].name}` : '搜刮箱子';
 export const questHint = (q: Quest) => q.k === 'collect' ? '帶來或放在避難所的箱子裡，領獎時扣除。'
   : q.k === 'kill' ? `出沒地點：${ZONE_IDS.filter((z) => ZONES[z].enemies[q.t]).map((z) => ZONES[z].name).join('、')}。`
     : q.k === 'mail' ? '把信交給當地的倖存者，再回來領獎。' : '打開還沒搜過的箱子、櫃子或車輛。';

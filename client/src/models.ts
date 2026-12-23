@@ -1,3 +1,5 @@
+import { nowWorld, WORLDS } from '../../shared/world.ts';
+import type { WorldId } from '../../shared/world.ts';
 import type { FestId } from '../../shared/festival.ts';
 import type { Gear, Outfit } from '../../shared/look.ts';
 import * as THREE from 'three';
@@ -56,7 +58,26 @@ const NODE_PARTS: Record<NodeType, () => Part[]> = {
   mushroom: () => [cyl(0.05, 0.08, 0.3, [0, 0.15, 0], '#d8e8e0', 6), cyl(0.05, 0.24, 0.16, [0, 0.36, 0], '#4fe0c8', 8), cyl(0.04, 0.06, 0.2, [0.25, 0.1, 0.1], '#d8e8e0', 6), cyl(0.04, 0.17, 0.12, [0.25, 0.25, 0.1], '#69f0d8', 8), cyl(0.03, 0.05, 0.14, [-0.18, 0.07, 0.2], '#d8e8e0', 6), cyl(0.03, 0.13, 0.1, [-0.18, 0.18, 0.2], '#3cc8b4', 8)],
   pebble: () => [ico(0.2, [0, 0.1, 0], '#a5a59d', 0.7), ico(0.14, [0.26, 0.07, 0.1], '#8f8f88', 0.7), ico(0.12, [-0.12, 0.06, 0.24], '#b2b2aa', 0.7)],
 };
-export const nodeGeo = (t: NodeType) => geo(`n:${t}`, NODE_PARTS[t]);
+/** 科技與魔法世界的樹木與地景 */
+const WORLD_NODES: Partial<Record<WorldId, Partial<Record<NodeType, () => Part[]>>>> = {
+  tech: {
+    tree: () => [cyl(0.13, 0.22, 4, [0, 2, 0], '#6d7c88', 6), ...[[1.15, 1.7], [0.95, 2.6], [0.7, 3.4]].flatMap(([w, y]) => [cyl(w, w, 0.12, [0, y, 0], '#2f6f8a', 6), cyl(w * 0.72, w * 0.72, 0.15, [0, y, 0], '#56c8e8', 6)]), ico(0.2, [0, 4.15, 0], '#c8f8ff')],
+    rock: () => [ico(0.95, [0, 0.45, 0], '#6c7883', 0.8), ico(0.5, [0.65, 0.25, 0.35], '#596570', 0.8, [0.4, 1, 0]), box(0.5, 0.08, 0.06, [0, 0.62, 0.72], '#5fe0ff', [-0.5, 0, 0])],
+    grass: () => Array.from({ length: 6 }, (_, i) => cyl(0.015, 0.03, 0.6 + (i % 3) * 0.2, [Math.cos(i * 2.4) * 0.22, 0.34, Math.sin(i * 2.4) * 0.22], i % 2 ? '#6fd0d8' : '#4a8f9c', 4)),
+    bush: () => [box(0.7, 0.5, 0.6, [0, 0.25, 0], '#4d5f6c'), box(0.72, 0.06, 0.62, [0, 0.4, 0], '#5fe0ff'), ...[[-0.2, 0.15], [0.2, -0.1], [0, 0.2]].map(([x, z]) => ico(0.12, [x, 0.56, z], '#ff9ab8'))],
+  },
+  magic: {
+    tree: () => [cyl(0.12, 0.3, 2, [0, 1, 0], '#54406a', 6), cyl(0.06, 0.1, 1, [0.4, 1.9, 0], '#54406a', 5, [0, 0, -0.9]), ico(1.15, [0, 2.6, 0], '#7d52b4', 0.8), ico(0.8, [0.75, 2.2, 0.3], '#9a66cc', 0.8), ico(0.75, [-0.6, 3.1, -0.2], '#b983e2', 0.8), ...[[0.9, 1.7, 0.7], [-0.8, 2, 0.7], [0.2, 3.5, 0.5], [-0.3, 1.7, 0.95]].map((p) => ico(0.12, p as V3, '#ffeaa8'))],
+    rock: () => [ico(0.95, [0, 0.45, 0], '#6d6388', 0.8), cyl(0, 0.2, 0.9, [0.35, 0.95, 0.1], '#c98aff', 5, [0, 0, -0.35]), cyl(0, 0.15, 0.65, [-0.25, 0.95, 0.2], '#e2b8ff', 5, [0.2, 0, 0.3])],
+    grass: () => Array.from({ length: 7 }, (_, i) => cyl(0, 0.07, 0.7 + (i % 3) * 0.18, [Math.cos(i * 2.4) * 0.22, 0.38, Math.sin(i * 2.4) * 0.22], i % 2 ? '#c38ae0' : '#8a6fd0', 3, [Math.sin(i) * 0.3, 0, Math.cos(i) * 0.3])),
+    bush: () => [ico(0.55, [0, 0.4, 0], '#5a4a90'), ico(0.4, [0.4, 0.32, 0.2], '#6e58a8'), ico(0.4, [-0.35, 0.3, -0.2], '#4c3f7c'), ...[[0.2, 0.75, 0.35], [-0.2, 0.65, 0.4], [0.5, 0.55, 0.45], [0.1, 0.9, 0]].map((p) => ico(0.1, p as V3, '#7ff0d8'))],
+  },
+};
+export const nodeGeo = (t: NodeType) => { const w = nowWorld(), own = WORLD_NODES[w]?.[t]; return own ? geo(`n:${w}:${t}`, own) : geo(`n:${t}`, NODE_PARTS[t]); };
+/** 地圖邊緣的地標：訊號塔與浮空水晶 */
+export const landmarkGeo = (w: 'tech' | 'magic') => geo(`mark:${w}`, () => w === 'tech'
+  ? [cyl(0.5, 0.8, 0.5, [0, 0.25, 0], '#3c4a56', 8), cyl(0.16, 0.3, 6, [0, 3.2, 0], '#7a8a96', 6), cyl(1.1, 1.1, 0.1, [0, 4.4, 0], '#5fe0ff', 16), cyl(0.7, 0.7, 0.1, [0, 5.3, 0], '#5fe0ff', 16), box(1.4, 0.8, 0.08, [0, 2.6, 0.35], '#2a7f9c'), box(1.1, 0.1, 0.1, [0, 2.8, 0.36], '#c8f8ff'), box(0.7, 0.1, 0.1, [-0.2, 2.55, 0.36], '#c8f8ff'), ico(0.3, [0, 6.4, 0], '#d8fbff')]
+  : [cyl(0.9, 1.1, 0.4, [0, 0.2, 0], '#54406a', 7), cyl(0, 0.75, 1.7, [0, 3.5, 0], '#c98aff', 6), cyl(0.75, 0, 1.3, [0, 2, 0], '#a566e8', 6), ...[0, 1, 2, 3].map((i) => cyl(0, 0.16, 0.6, [Math.cos(i * 1.57) * 1.4, 2.2 + (i % 2) * 0.8, Math.sin(i * 1.57) * 1.4], '#ffe9a0', 5)), ...[0, 1, 2, 3, 4].map((i) => box(0.3, 0.9, 0.2, [Math.cos(i * 1.257) * 1.7, 0.45, Math.sin(i * 1.257) * 1.7], '#7a6f98', [0, -i * 1.257, 0.1]))]);
 
 const bedFrame = (): Part[] => [box(1.05, 0.1, 2.05, [0, 0.45, 0], '#9aa4a8'), box(0.98, 0.16, 1.95, [0, 0.57, 0], '#eef1ee'), box(1.05, 0.6, 0.06, [0, 0.65, -1.02], '#b8c2c6'), box(1.05, 0.35, 0.06, [0, 0.55, 1.02], '#b8c2c6'), box(0.6, 0.1, 0.35, [0, 0.69, -0.75], '#ffffff'), ...([[-0.45, -0.9], [0.45, -0.9], [-0.45, 0.9], [0.45, 0.9]] as [number, number][]).map(([x, z]) => cyl(0.05, 0.05, 0.42, [x, 0.21, z], '#6d767a', 6))];
 const BOX_PARTS: Record<BoxType, () => Part[]> = {
@@ -248,7 +269,7 @@ export const hospitalWall = (w: number, d: number) => geo(`hw:${w}:${d}`, () => 
 export const pumpGeo = () => geo('pump', () => [box(1.6, 0.16, 1.1, [0, 0.08, 0], '#8c8c88'), box(0.75, 1.5, 0.5, [0, 0.85, 0], '#b84a38'), box(0.55, 0.35, 0.54, [0, 1.25, 0], '#ddd8c8')]);
 export const stationWall = (w: number, d: number) => geo(`sw:${w}:${d}`, () => [box(w, 1.7, d, [0, 0.85, 0], '#a8a294'), box(w + 0.1, 0.12, d + 0.1, [0, 1.72, 0], '#b84a38'), box(w + 0.03, 0.25, d + 0.03, [0, 0.13, 0], '#77736a')]);
 export const trapGeo = () => geo('trap', () => [cyl(0.5, 0.55, 0.08, [0, 0.05, 0], '#5a5f64', 12), ...Array.from({ length: 10 }, (_, i) => { const a = i * 0.628; return cyl(0, 0.07, 0.3, [Math.sin(a) * 0.46, 0.2, Math.cos(a) * 0.46], '#c8ccd0', 4); }), cyl(0.16, 0.16, 0.06, [0, 0.11, 0], '#b8443a', 8)]);
-export const projGeo = (k: string) => geo(`p:${k}`, () => k === 'arrow' ? [box(0.05, 0.05, 0.8, [0, 0, 0], '#d8c090'), cyl(0, 0.07, 0.16, [0, 0, 0.45], '#888', 4, [Math.PI / 2, 0, 0])]
+export const projGeo = (k: string) => geo(`p:${k}`, () => k === 'plasma' ? [box(0.12, 0.12, 0.7, [0, 0, 0], '#7fe6ff'), box(0.06, 0.06, 0.8, [0, 0, 0], '#ffffff')] : k === 'star' ? [ico(0.17, [0, 0, 0], '#ffe9a0'), ico(0.11, [0, 0, -0.3], '#d58aff'), ico(0.07, [0, 0, -0.52], '#d58aff')] : k === 'arrow' ? [box(0.05, 0.05, 0.8, [0, 0, 0], '#d8c090'), cyl(0, 0.07, 0.16, [0, 0, 0.45], '#888', 4, [Math.PI / 2, 0, 0])]
   : k === 'spit' ? [ico(0.22, [0, 0, 0], '#9fd13a')] : [box(0.06, 0.06, 0.45, [0, 0, 0], '#ffe08a')]);
 
 const steel = '#c8ccd0', haft = '#7d5a33';
@@ -276,12 +297,26 @@ function heldParts(id: string): Part[] {
     case 'quake_hammer': return [cyl(0.045, 0.045, 1.3, [0, 0, 0.45], haft, 6, [Math.PI / 2, 0, 0]), ico(0.3, [0, 0, 1.1], '#6f6680'), ico(0.17, [0.12, 0.14, 1.2], '#ff9a48')];
     case 'dragon_shotgun': return [...dye(heldParts('shotgun'), '#c8452a'), box(0.12, 0.14, 0.14, [0, 0.03, 0.92], '#ffb04a')];
     case 'frost_smg': return [...dye(heldParts('smg'), '#6fb0dc'), ico(0.08, [0, 0.12, 0.35], '#e2f6ff')];
+    case 'plasma_rifle': return [box(0.1, 0.15, 0.95, [0, 0.03, 0.38], '#3f5263'), box(0.12, 0.05, 0.7, [0, 0.07, 0.42], '#5fe0ff'), box(0.09, 0.2, 0.12, [0, -0.1, 0.02], '#2b3743'), ico(0.08, [0, 0.03, 0.9], '#d8fbff')];
+    case 'star_staff': return [cyl(0.03, 0.045, 1.5, [0, 0, 0.35], '#6a4a8a', 6, [Math.PI / 2, 0, 0]), ico(0.17, [0, 0, 1.2], '#ffe9a0'), ...[0, 1, 2].map((i) => ico(0.06, [Math.cos(i * 2.1) * 0.24, Math.sin(i * 2.1) * 0.24, 1.12], '#c98aff'))];
     case 'judge_rifle': return [...dye(heldParts('rifle'), '#c79a34'), box(0.03, 0.03, 0.4, [0, 0.12, 0.9], '#ffe07a')];
     default: return [];
   }
 }
 export const heldGeo = (id: string) => { const p = heldParts(id); return p.length ? geo(`h:${id}`, () => p) : null; };
 
+/** 科技與魔法世界的敵人：沿用體型，換上義體或咒文 */
+const blend = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
+const warp = (l: Look, w: WorldId): Look => w === 'tech' ? { ...l, skin: blend(l.skin, '#a4b2be', 0.8), shirt: blend(l.shirt, '#3f5263', 0.6), pants: blend(l.pants, '#2b3743', 0.65), hair: '#5a6a78' }
+  : w === 'magic' ? { ...l, skin: blend(l.skin, '#b9a6d8', 0.65), shirt: blend(l.shirt, '#43306e', 0.6), pants: blend(l.pants, '#2a2046', 0.65), hair: '#2c2048' } : l;
+const WARP_HEAD: Record<'tech' | 'magic', Part[]> = {
+  tech: [box(0.38, 0.1, 0.05, [0, 0.21, 0.18], '#5fe0ff'), cyl(0.02, 0.02, 0.3, [0.17, 0.55, 0], '#8fa0ac', 4), ico(0.045, [0.17, 0.72, 0], '#ff5a5a')],
+  magic: [cyl(0, 0.06, 0.32, [-0.15, 0.56, 0.05], '#e8dcf4', 5, [0, 0, 0.35]), cyl(0, 0.06, 0.32, [0.15, 0.56, 0.05], '#e8dcf4', 5, [0, 0, -0.35]), box(0.08, 0.05, 0.03, [-0.09, 0.2, 0.19], '#ff8aff'), box(0.08, 0.05, 0.03, [0.09, 0.2, 0.19], '#ff8aff')],
+};
+const WARP_BODY: Record<'tech' | 'magic', (f: number) => Part[]> = {
+  tech: (f) => [cyl(0.09, 0.09, 0.04, [0, 0.08, 0.17 * f], '#7fe6ff', 8, [Math.PI / 2, 0, 0]), box(0.16, 0.42, 0.12, [0, 0.02, -0.2 * f], '#55656f')],
+  magic: (f) => [box(0.14, 0.14, 0.03, [0, 0.08, 0.17 * f], '#d58aff', [0, 0, Math.PI / 4]), box(0.62 * f, 0.5, 0.06, [0, -0.3, -0.18 * f], '#3a2a5e', [0.15, 0, 0])],
+};
 export interface Look { skin: string; shirt: string; pants: string; hair: string; fat?: number }
 export const LOOKS: Record<Exclude<EnemyType, 'deer' | 'boar' | 'rat'>, Look> = {
   raider: { skin: '#c99870', shirt: '#4a3a2e', pants: '#3a3630', hair: '#2a2018' },
@@ -289,6 +324,8 @@ export const LOOKS: Record<Exclude<EnemyType, 'deer' | 'boar' | 'rat'>, Look> = 
   raidlord: { skin: '#b98760', shirt: '#6a1f24', pants: '#26221f', hair: '#1a1614', fat: 1.25 },
   zero: { skin: '#b8dcc0', shirt: '#e6ece6', pants: '#8fa8a0', hair: '#5fe0a0', fat: 1.5 },
   siren: { skin: '#d8ccd8', shirt: '#3a2a4a', pants: '#2a2034', hair: '#d8ccd8', fat: 1.1 },
+  eden: { skin: '#dfe8ee', shirt: '#c4d2dc', pants: '#5a6c7a', hair: '#5fe0ff', fat: 1.5 },
+  mora: { skin: '#d8c8e4', shirt: '#3a2466', pants: '#241846', hair: '#efe6ff', fat: 1.1 },
   krampus: { skin: '#a9b89a', shirt: '#b3262a', pants: '#8a1c20', hair: '#f2f0ea', fat: 1.5 },
   chrono: { skin: '#a8b0c4', shirt: '#232a48', pants: '#1a1f36', hair: '#ffd76a', fat: 1.1 },
   nian: { skin: '#d0452e', shirt: '#d0452e', pants: '#e0a030', hair: '#ffcf4a', fat: 1.5 },
@@ -341,6 +378,8 @@ const FOE_HEAD: Record<string, Part[]> = {
   raidlord: [box(0.1, 0.26, 0.5, [0, 0.52, -0.02], '#c23a2a'), box(0.14, 0.08, 0.04, [-0.09, 0.24, 0.19], '#111'), box(0.44, 0.03, 0.4, [0, 0.27, 0], '#111')],
   zero: [cyl(0, 0.07, 0.4, [-0.2, 0.52, 0], '#5fe0a0', 5, [0, 0, 0.5]), cyl(0, 0.07, 0.4, [0.2, 0.52, 0], '#5fe0a0', 5, [0, 0, -0.5]), cyl(0, 0.07, 0.46, [0, 0.58, -0.06], '#8dffc4', 5), box(0.3, 0.07, 0.04, [0, 0.22, 0.2], '#8dffc4'), box(0.26, 0.1, 0.05, [0, 0.05, 0.19], '#3a5a4a')],
   siren: [cyl(0.34, 0.06, 0.4, [-0.38, 0.24, 0.04], '#8a7a9a', 10, [0, 0, 1.3]), cyl(0.34, 0.06, 0.4, [0.38, 0.24, 0.04], '#8a7a9a', 10, [0, 0, -1.3]), box(0.26, 0.3, 0.06, [0, 0.06, 0.18], '#4a0f24'), box(0.3, 0.12, 0.3, [0, -0.12, 0.05], '#d8ccd8')],
+  eden: [box(0.4, 0.12, 0.06, [0, 0.22, 0.18], '#5fe0ff'), cyl(0.42, 0.42, 0.05, [0, 0.72, 0], '#7fe6ff', 16), box(0.1, 0.4, 0.3, [-0.25, 0.3, 0], '#8fa4b2'), box(0.1, 0.4, 0.3, [0.25, 0.3, 0], '#8fa4b2')],
+  mora: [...[-0.24, -0.12, 0, 0.12, 0.24].map((x, i) => cyl(0, 0.05, 0.34 + (i % 2) * 0.16, [x, 0.6, 0], '#ffe9a0', 5, [0, 0, -x])), box(0.44, 0.6, 0.08, [0, 0.05, -0.2], '#efe6ff'), box(0.08, 0.05, 0.03, [-0.09, 0.2, 0.19], '#ff8aff'), box(0.08, 0.05, 0.03, [0.09, 0.2, 0.19], '#ff8aff')],
   krampus: [...santaHat, box(0.34, 0.24, 0.1, [0, 0.04, 0.2], '#f2f0ea'), box(0.3, 0.12, 0.08, [0, -0.12, 0.2], '#f2f0ea')],
   chrono: [cyl(0.3, 0.3, 0.1, [0, 0.62, 0], '#ffd76a', 12, [Math.PI / 2, 0, 0]), cyl(0.24, 0.24, 0.12, [0, 0.62, 0], '#f4f0e0', 12, [Math.PI / 2, 0, 0]), box(0.03, 0.18, 0.02, [0, 0.69, 0.07], '#232a48'), box(0.13, 0.03, 0.02, [0.05, 0.62, 0.07], '#c23c30')],
   nian: [cyl(0, 0.08, 0.5, [-0.2, 0.62, 0], '#ffe9a0', 5, [0, 0, 0.4]), cyl(0, 0.08, 0.5, [0.2, 0.62, 0], '#ffe9a0', 5, [0, 0, -0.4]), box(0.6, 0.5, 0.2, [0, 0.2, -0.16], '#ffcf4a'), box(0.36, 0.2, 0.26, [0, 0.08, 0.26], '#a82c1c'), ...[-0.12, 0.12].map((x) => cyl(0, 0.035, 0.14, [x, 0.02, 0.38], '#fff8e0', 4, [Math.PI, 0, 0]))],
@@ -360,6 +399,8 @@ const FOE_HEAD: Record<string, Part[]> = {
 const FOE_TORSO: Record<string, Part[]> = {
   zero: [cyl(0.08, 0.08, 0.6, [-0.2, 0.1, -0.26], '#5fe0a0', 7), cyl(0.08, 0.08, 0.6, [0.2, 0.1, -0.26], '#5fe0a0', 7), box(0.16, 0.5, 0.05, [0, 0, 0.25], '#8dffc4'), box(0.5, 0.08, 0.05, [0, 0.08, 0.25], '#8dffc4')],
   siren: [box(0.5, 0.06, 0.4, [0, 0.12, 0.02], '#b79ac8'), box(0.5, 0.06, 0.4, [0, -0.04, 0.02], '#b79ac8'), box(0.5, 0.06, 0.4, [0, -0.2, 0.02], '#b79ac8')],
+  eden: [cyl(0.17, 0.17, 0.06, [0, 0.06, 0.26], '#5fe0ff', 12, [Math.PI / 2, 0, 0]), box(0.4, 0.3, 0.5, [0.56, 0.32, 0], '#8fa4b2'), box(0.4, 0.3, 0.5, [-0.56, 0.32, 0], '#8fa4b2'), ...[-0.5, 0.5].map((x) => box(0.16, 0.9, 0.12, [x, 0.4, -0.36], '#5a6c7a', [0, 0, x < 0 ? 0.5 : -0.5])), ...[-0.72, 0.72].map((x) => box(0.05, 0.6, 0.14, [x, 0.72, -0.36], '#7fe6ff', [0, 0, x < 0 ? 0.5 : -0.5]))],
+  mora: [box(0.86, 1.1, 0.07, [0, -0.25, -0.22], '#2a1a50', [0.14, 0, 0]), box(0.12, 0.62, 0.04, [0, 0, 0.18], '#ffe9a0'), cyl(0.5, 0.62, 0.5, [0, -0.5, 0], '#3a2466', 8), ...[0, 1, 2].map((i) => ico(0.1, [Math.cos(i * 2.1) * 0.85, 0.3 + i * 0.12, Math.sin(i * 2.1) * 0.85], '#c98aff'))],
   krampus: [box(0.92, 0.1, 0.52, [0, -0.2, 0], '#1f1a18'), box(0.16, 0.12, 0.54, [0, -0.2, 0], '#ffd76a'), box(0.14, 0.62, 0.5, [0, 0, 0], '#f2f0ea'), ico(0.42, [0, 0.1, -0.5], '#7a4f2c')],
   nian: [box(0.95, 0.24, 0.56, [0, 0.26, 0], '#ffcf4a'), box(0.95, 0.12, 0.54, [0, -0.16, 0], '#e0a030')],
   chrono: [box(0.1, 0.5, 0.38, [0.12, 0.02, 0], '#ffd76a'), box(0.1, 0.5, 0.38, [-0.12, 0.02, 0], '#ffd76a')],
@@ -477,8 +518,10 @@ export class Actor {
     this.deer = kind === 'deer' || kind === 'boar' || kind === 'rat' || dog;
     this.low = kind === 'crawler';
     this.zombie = !this.deer && kind !== 'player' && !merchant && kind !== 'raider' && kind !== 'gunner' && kind !== 'raidlord' && kind !== 'raven';
+    // 只有會改名的敵人才換裝，主線與節慶首領維持自己的樣子
+    const here = nowWorld(), odd = here !== 'doom' && kind !== 'rat' && Object.hasOwn(WORLDS[here].names, kind) ? here : null, k0 = odd ? LOOKS[kind as keyof typeof LOOKS] : null;
     const add = (name: string, parts: () => Part[], at: V3) => {
-      const m = mesh(geo(`a:${kind}:${name}`, parts), this.mat);
+      const m = mesh(geo(`a:${kind}:${name}${odd ? `:${odd}` : ''}`, odd ? () => [...parts(), ...(name === 'head' ? WARP_HEAD[odd] : name === 'torso' ? WARP_BODY[odd](k0?.fat ?? 1) : [])] : parts), this.mat);
       m.position.set(...at);
       this.parts[name] = m;
       this.root.add(m);
@@ -509,7 +552,7 @@ export class Actor {
       for (const [n, x, z] of [['legL', -0.15, 0.4], ['legR', 0.15, 0.4], ['armL', 0.15, -0.4], ['armR', -0.15, -0.4]] as const) add(n, () => [box(0.11, 0.75, 0.12, [0, -0.37, 0], d)], [x, 0.75, z]);
       return;
     }
-    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
+    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
     add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
     add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
     for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);

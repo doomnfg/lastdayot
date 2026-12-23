@@ -1,3 +1,4 @@
+import { foeName } from './world.ts';
 import { hasEnd } from './after.ts';
 import { giveItem } from './inventory.ts';
 import { item } from './items.ts';
@@ -6,7 +7,6 @@ import { questDay } from './quests.ts';
 import type { Cost } from './recipes.ts';
 import type { SaveData } from './save.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
-import { ENEMIES } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 好感度：聊天、送禮與個人委託 */
@@ -96,7 +96,7 @@ export function gift(s: SaveData, id: BondId, it: string): BondStep | string {
 export const errandOf = (s: SaveData, id: BondId): Errand | undefined => BONDS[id].tasks[bondOf(s, id).task];
 export const errandOpen = (s: SaveData, id: BondId) => heartsOf(s, id) >= (TASK_AT[bondOf(s, id).task] ?? 9);
 export const errandReady = (s: SaveData, id: BondId) => { const e = errandOf(s, id), b = bondOf(s, id); return !!e && b.on && (e.kill ? b.prog >= e.kill[1] : canPay(s, e.bring!)); };
-export const errandText = (s: SaveData, id: BondId) => { const e = errandOf(s, id)!; return e.kill ? `${ENEMIES[e.kill[0]].name} ${Math.min(e.kill[1], bondOf(s, id).prog)}/${e.kill[1]}` : Object.entries(e.bring!).map(([k, n]) => `${item(k).name} ${Math.min(n!, stock(s, k))}/${n}`).join('、'); };
+export const errandText = (s: SaveData, id: BondId) => { const e = errandOf(s, id)!; return e.kill ? `${foeName(e.kill[0])} ${Math.min(e.kill[1], bondOf(s, id).prog)}/${e.kill[1]}` : Object.entries(e.bring!).map(([k, n]) => `${item(k).name} ${Math.min(n!, stock(s, k))}/${n}`).join('、'); };
 export function errandStart(s: SaveData, id: BondId): string | null {
   if (!errandOf(s, id) || bondOf(s, id).on) return '沒有可接的委託';
   if (!errandOpen(s, id)) return '交情還不夠';

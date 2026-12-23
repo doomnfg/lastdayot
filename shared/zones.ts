@@ -2,7 +2,7 @@ import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | SiteId;
-export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar';
+export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
@@ -150,6 +150,8 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   zero: { name: '零號', hp: 2100, dmg: 31, speed: 2.7, sight: 15, range: 2.4, cd: 1.7, scale: 2.2, xp: 520, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 6, 10, 1], ['adrenaline', 2, 3, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1, tier: 'boss' },
   siren: { name: '回聲', hp: 1500, dmg: 27, speed: 2.9, sight: 16, range: 2, cd: 1.5, scale: 1.8, xp: 460, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 6, 10, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 1]], smash: 2, rare: 1, tier: 'boss' },
   raven: { name: '渡鴉', hp: 1350, dmg: 26, speed: 3.6, sight: 16, range: 1.8, cd: 1.1, scale: 1.12, xp: 480, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['ammo_rifle', 10, 18, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 1]], rare: 1, tier: 'boss' },
+  eden: { name: '主腦・伊甸', hp: 2100, dmg: 30, speed: 2.6, sight: 16, range: 2.5, cd: 1.7, scale: 2.1, xp: 520, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 8, 12, 1], ['energy_cell', 30, 50, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1, tier: 'boss' },
+  mora: { name: '巫王・摩拉', hp: 1500, dmg: 26, speed: 3, sight: 16, range: 2, cd: 1.5, scale: 1.7, xp: 480, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['medkit', 2, 3, 1], ['mana_crystal', 30, 50, 1], ['skill_book', 1, 1, 1]], rare: 1, tier: 'boss' },
   krampus: { name: '暴走聖誕老人', hp: 950, dmg: 20, speed: 2.7, sight: 13, range: 2.2, cd: 1.6, scale: 1.8, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   chrono: { name: '倒數魔', hp: 800, dmg: 18, speed: 3, sight: 13, range: 1.8, cd: 1.4, scale: 1.5, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   nian: { name: '年獸', hp: 1050, dmg: 22, speed: 3, sight: 13, range: 2.4, cd: 1.7, scale: 1.9, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },

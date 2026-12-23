@@ -24,8 +24,8 @@ function play(s: SaveData, id: P.PlotId, picks: Record<string, string>) {
 const combos = (id: P.PlotId) => P.PLOTS[id].chapters.reduce<Record<string, string>[]>((all, c) => (c.pick ? all.flatMap((a) => c.pick!.options.map((o) => ({ ...a, [c.pick!.key]: o.id }))) : all), [{}]);
 const rich = () => { const s = newSave(); s.inv.fill(null); s.village.rep = 60; s.builds.push(...[1, 2].map((i) => ({ id: s.nextId++, t: 'bed' as const, x: i, z: 1, dir: 0 as const, tier: 0 as const, hp: 10 }))); return s; };
 
-test('三條主線各有 2 到 4 種結局，而且每種都走得到', () => {
-  expect(P.PLOT_IDS).toHaveLength(3);
+test('每條主線各有 2 到 4 種結局，而且每種都走得到', () => {
+  expect(P.PLOT_IDS).toHaveLength(5);
   for (const id of P.PLOT_IDS) {
     const d = P.PLOTS[id], seen = new Set<string>(); expect(d.endings.length).toBeGreaterThanOrEqual(2); expect(d.endings.length).toBeLessThanOrEqual(4);
     for (const c of combos(id)) { const r = play(rich(), id, c); if (typeof r === 'string') expect(r).toMatch(/^條件不足/); else seen.add(r.end!.id); }
