@@ -11,6 +11,6 @@
   "vars": { "GOOGLE_CLIENT_ID": "", "MAX_PLAYERS": "500" },
   "d1_databases": [
     // 執行 npx wrangler d1 create lastdawn 後，把 database_id 換成它顯示的值
-    { "binding": "DB", "database_name": "lastdawn", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "cloud/migrations" }
+    { "binding": "DB", "database_name": "lastdawn", "database_id": "90bd01e5-f920-4c83-b993-3ca4cab7f79f", "migrations_dir": "cloud/migrations" }
   ]
 }
