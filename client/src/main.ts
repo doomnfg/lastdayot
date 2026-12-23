@@ -1,3 +1,4 @@
+import { codeOf } from './keys.ts';
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
 import { clock, dayOf, maxHp } from '../../shared/rules.ts';
 import { generate } from '../../shared/worldgen.ts';
@@ -144,7 +145,7 @@ async function backups(p: { id: number; name: string }, slot: number) {
 
 // ---------- 遊戲 ----------
 /** 切換目前操作的遊戲 */
-function use(g: Game) { game = g; ui.g = g; ui.dirty(); if (import.meta.env.DEV) Object.assign(window, { __game: g, __ui: ui }); }
+function use(g: Game) { focusView(); game = g; ui.g = g; ui.dirty(); if (import.meta.env.DEV) Object.assign(window, { __game: g, __ui: ui }); }
 async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId) {
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
@@ -261,12 +262,20 @@ function menu() {
 }
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
 
+/** 離開輸入框並把焦點交給畫面，中文輸入法才不會繼續攔截按鍵 */
+function focusView() { (document.activeElement as HTMLElement | null)?.blur?.(); $('view').focus({ preventScroll: true }); }
+let imeTold = -Infinity;
 addEventListener('keydown', (e) => {
   if (!game || (e.target as HTMLElement).tagName === 'INPUT') return;
-  if (td) { if (e.code === 'Escape' && !e.repeat) { if (td.paused) td.resume(); else td.confirmQuit(); } return; }
+  const code = codeOf(e);
+  if (!code) { // 輸入法完全攔截，無法得知按了哪個鍵
+    if (!e.repeat && e.key === 'Process' && performance.now() - imeTold > 15000 && !game.paused) { imeTold = performance.now(); focusView(); ui.toast('按鍵被輸入法攔截，請切換成英文輸入', 'bad'); }
+    return;
+  }
+  if (td) { if (code === 'Escape' && !e.repeat) { if (td.paused) td.resume(); else td.confirmQuit(); } return; }
   // 遊戲進行中攔下捲動與按鈕觸發；對話框內保留瀏覽器原本行為
-  if (!game.paused && (['Tab', 'Space'].includes(e.code) || e.code.startsWith('Arrow'))) e.preventDefault();
-  if (e.code === 'Escape') {
+  if (!game.paused && (['Tab', 'Space'].includes(code) || code.startsWith('Arrow'))) e.preventDefault();
+  if (code === 'Escape') {
     if (menuOpen) return closeMenu();
     if (ui.mapOpen) return ui.closeMap();
     if (ui.skillsOpen) return ui.closeSkills();
@@ -280,34 +289,35 @@ addEventListener('keydown', (e) => {
     if (game.buildTool) return ui.toggleBuild();
     return menu();
   }
-  if (e.code === 'KeyK' && ui.skillsOpen && !e.repeat) return ui.closeSkills();
-  if (e.code === 'KeyJ' && ui.codexOpen && !e.repeat) return ui.closeCodex();
-  if (e.code === 'KeyT' && ui.talentOpen && !e.repeat) return ui.closeTalent();
-  if (e.code === 'KeyL' && ui.plotOpen && !e.repeat) return ui.closePlot();
-  if (e.code === 'KeyG' && ui.jobOpen && !e.repeat) return ui.closeJob();
-  if (e.code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
+  if (code === 'KeyK' && ui.skillsOpen && !e.repeat) return ui.closeSkills();
+  if (code === 'KeyJ' && ui.codexOpen && !e.repeat) return ui.closeCodex();
+  if (code === 'KeyT' && ui.talentOpen && !e.repeat) return ui.closeTalent();
+  if (code === 'KeyL' && ui.plotOpen && !e.repeat) return ui.closePlot();
+  if (code === 'KeyG' && ui.jobOpen && !e.repeat) return ui.closeJob();
+  if (code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
   if (game.paused) return;
-  if (e.repeat) { game.keys.add(e.code); return; }
-  game.keys.press(e.code);
-  if (e.code === 'Tab' || e.code === 'KeyI') ui.toggleBag();
-  else if (e.code === 'KeyB') ui.toggleBuild();
-  else if (e.code === 'KeyM') { game.keys.clear(); ui.openMap(false); }
-  else if (e.code === 'KeyK') { game.keys.clear(); ui.openSkills(); }
-  else if (e.code === 'KeyJ') { game.keys.clear(); ui.openCodex(); }
-  else if (e.code === 'KeyT') { game.keys.clear(); ui.openTalent(); }
-  else if (e.code === 'KeyL') { game.keys.clear(); ui.openPlot(); }
-  else if (e.code === 'KeyG') { game.keys.clear(); ui.openJob(); }
-  else if (['KeyZ', 'KeyX', 'KeyV'].includes(e.code)) { if (!game.buildTool) game.powers.cast(['KeyZ', 'KeyX', 'KeyV'].indexOf(e.code)); }
-  else if (e.code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
-  else if (e.code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
-  else if (e.code === 'KeyR') game.fillBottles();
-  else if (e.code === 'KeyQ') game.auto.toggle();
-  else if (e.code === 'KeyC') game.sneak = !game.sneak;
-  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
-  else if (e.code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
-  else if (/^Digit[1-6]$/.test(e.code)) game.pressSlot(Number(e.code[5]) - 1);
+  if (e.repeat) { game.keys.add(code); return; }
+  game.keys.press(code);
+  if (code === 'Tab' || code === 'KeyI') ui.toggleBag();
+  else if (code === 'KeyB') ui.toggleBuild();
+  else if (code === 'KeyM') { game.keys.clear(); ui.openMap(false); }
+  else if (code === 'KeyK') { game.keys.clear(); ui.openSkills(); }
+  else if (code === 'KeyJ') { game.keys.clear(); ui.openCodex(); }
+  else if (code === 'KeyT') { game.keys.clear(); ui.openTalent(); }
+  else if (code === 'KeyL') { game.keys.clear(); ui.openPlot(); }
+  else if (code === 'KeyG') { game.keys.clear(); ui.openJob(); }
+  else if (['KeyZ', 'KeyX', 'KeyV'].includes(code)) { if (!game.buildTool) game.powers.cast(['KeyZ', 'KeyX', 'KeyV'].indexOf(code)); }
+  else if (code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
+  else if (code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
+  else if (code === 'KeyR') game.fillBottles();
+  else if (code === 'KeyQ') game.auto.toggle();
+  else if (code === 'KeyC') game.sneak = !game.sneak;
+  else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
+  else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
+  else if (/^Digit[1-6]$/.test(code)) game.pressSlot(Number(code[5]) - 1);
 });
-addEventListener('keyup', (e) => game?.keys.release(e.code));
+addEventListener('keyup', (e) => { const code = codeOf(e); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
+addEventListener('compositionstart', () => game?.keys.clear());
 addEventListener('blur', () => { if (game) game.keys.clear(); });
 addEventListener('mousemove', (e) => { if (game) { game.mouse.x = e.clientX; game.mouse.y = e.clientY; } });
 // 點過按鈕後移開焦點，避免空白鍵攻擊時誤觸

@@ -1,3 +1,4 @@
+import { codeOf } from './keys.ts';
 import * as THREE from 'three';
 import * as T from '../../shared/td.ts';
 import type { Diff, Foe, Tower, TowerType } from '../../shared/td.ts';
@@ -62,10 +63,11 @@ export class TdGame {
     this.el.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-t]'); if (b) this.act(b.dataset.t!); }, on);
     addEventListener('keydown', (e) => {
       if (this.paused || this.ended || e.repeat) return;
-      if (/^Digit[1-4]$/.test(e.code)) this.act(`tool:${T.TOWER_IDS[Number(e.code[5]) - 1]}`);
-      else if (e.code === 'Space') { e.preventDefault(); this.act('wave'); }
-      else if (e.code === 'KeyF') this.act('speed');
-      else if (e.code === 'KeyU') this.act('up');
+      const code = codeOf(e);
+      if (/^Digit[1-4]$/.test(code)) this.act(`tool:${T.TOWER_IDS[Number(code[5]) - 1]}`);
+      else if (code === 'Space') { e.preventDefault(); this.act('wave'); }
+      else if (code === 'KeyF') this.act('speed');
+      else if (code === 'KeyU') this.act('up');
     }, on);
   }
   private ground() {

@@ -73,13 +73,15 @@ const DOUBLE_MS = 300;
 const TABS = ['全部', '工具', '武器', '防具', '材料', '其他'] as const;
 
 /** 顯示對話框；html 只能由程式常數組成，使用者輸入請用 textContent 填入 */
+/** 移除輸入框前先解除焦點，避免輸入法停留在作用中 */
+const letGo = (m: HTMLElement) => { const a = document.activeElement; if (a instanceof HTMLElement && m.contains(a)) a.blur(); };
 export function modal(html: string, cls = '') {
-  const m = $('modal');
+  const m = $('modal'); letGo(m);
   m.className = cls;
   m.innerHTML = html;
   return m;
 }
-export const closeModal = () => { $('modal').innerHTML = ''; };
+export const closeModal = () => { const m = $('modal'); letGo(m); m.innerHTML = ''; };
 
 export class UI implements Hooks {
   g!: Game;
@@ -175,6 +177,7 @@ export class UI implements Hooks {
   closePanel() {
     this.lastTap = null;
     this.endSpin();
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 搜尋框還留著焦點時，移動鍵會失效
     this.open = false; this.sel = null; this.g.panel = null; this.stale = true; this.find = ''; this.bagTab = ''; this.typing = false;
     this.g.cleanBags();
   }
