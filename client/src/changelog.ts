@@ -3,6 +3,10 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.41.1', date: '2026-12-23', title: '修正自動採集遇怪卡住',
+    items: ['修正自動採集途中有怪靠近時，角色左右來回走不停', '隔著障礙物打不到怪時，會先放棄並繼續採集，不再站著不動'],
+  },
+  {
     version: '0.41.0', date: '2026-12-23', title: '可放上 Cloudflare 免費方案',
     items: ['新增正式站版本：以 Google 帳號登入，每個人只能讀寫自己的存檔', '正式站可更改暱稱、登出，以及刪除帳號與所有資料', '正式站每 30 秒上傳一次進度，切換分頁或離開時立即上傳；期間的進度會先存在瀏覽器', '本機玩法不變，仍以暱稱登入'],
   },

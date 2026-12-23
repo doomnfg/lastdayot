@@ -13,6 +13,8 @@ import { blocked } from './physics.ts';
 const GUARD = 5, CHASED = 11;
 /** 離地圖邊緣保留的距離，避免觸發離開區域 */
 const MARGIN = 1.9;
+/** 對同一個敵人 GIVE_UP 秒沒有傷到也沒有更靠近，就在 IGNORE 秒內不理會 */
+const GIVE_UP = 4, IGNORE = 6;
 /** 低於 HEAL_HP 自動補血；沒有補品且低於 LOW_HP 時停止 */
 const HEAL_HP = 0.5, LOW_HP = 0.3, HEAL_CD = 1.2;
 
@@ -23,9 +25,13 @@ export class Auto {
   private node: GNode | null = null;
   private nav: Nav | null = null;
   private navCs: unknown = null;
+  /** 目前路線的終點；換目標時要重算，否則會被舊路線拉回去 */
+  private navTo: GNode | Enemy | null = null;
   private navT = 0;
   private skip = new Set<string>();
   private stuck = 0;
+  private duel: { e: Enemy; hp: number; d: number; t: number } | null = null;
+  private ignore = new Map<Enemy, number>();
   private healT = 0;
   private lastX = 0;
   private lastZ = 0;
@@ -33,7 +39,7 @@ export class Auto {
 
   toggle() {
     if (this.on) return this.stop('自動採集已關閉');
-    this.skip.clear(); this.reset(); this.stuck = 0;
+    this.skip.clear(); this.ignore.clear(); this.duel = null; this.reset(); this.stuck = 0;
     this.on = true;
     this.g.ui.toast('自動採集中，移動即可停止', 'good');
   }
@@ -42,11 +48,12 @@ export class Auto {
     this.on = false; this.reset();
     if (msg) this.g.ui.toast(msg, kind);
   }
-  private reset() { this.node = null; this.nav = null; this.navT = 0; }
+  private reset() { this.node = null; this.nav = null; this.navTo = null; this.navT = 0; }
 
   /** 決定這一格的移動方向，並在到位時採集或攻擊 */
   step(dt: number): [number, number] {
-    const g = this.g, p = g.p, foe = this.threat(), healed = this.heal(dt);
+    for (const [e, t] of this.ignore) if (t <= dt) this.ignore.delete(e); else this.ignore.set(e, t - dt);
+    const g = this.g, p = g.p, foe = this.engage(this.threat(), dt), healed = this.heal(dt);
     let go: [number, number] = [0, 0];
     if (foe) { this.node = null; go = this.fight(foe, dt); }
     else if (!healed && p.hp < maxHp(g.s) * LOW_HP) this.stop('生命偏低且沒有補血物品，自動採集已停止', 'bad');
@@ -77,10 +84,20 @@ export class Auto {
   get limit() { return this.g.def.half - MARGIN; }
 
   // ---------- 反擊 ----------
+  /** 追蹤與目前敵人的進展；一直沒有進展（例如隔著障礙打不到）就先放棄，回去採集 */
+  private engage(e: Enemy | null, dt: number): Enemy | null {
+    if (!e) return this.duel = null;
+    const d = Math.hypot(e.x - this.g.p.x, e.z - this.g.p.z), was = this.duel;
+    if (!was || was.e !== e || e.hp < was.hp || d < was.d - 0.5) { this.duel = { e, hp: e.hp, d, t: 0 }; return e; }
+    if ((was.t += dt) < GIVE_UP) return e;
+    this.ignore.set(e, IGNORE); this.duel = null; this.reset();
+    return null;
+  }
   private threat(): Enemy | null {
     const g = this.g, { x, z } = g.p;
     let best: Enemy | null = null, bd = Infinity;
     for (const e of g.enemies) {
+      if (this.ignore.has(e)) continue;
       const d = Math.hypot(e.x - x, e.z - z), angry = e.mode === 'chase' || e.mode === 'windup';
       if (d >= bd || d > (angry ? CHASED : GUARD) || (!angry && isAnimal(e.t))) continue;
       if (Math.max(Math.abs(e.x), Math.abs(e.z)) > this.limit + 1.5) continue;
@@ -110,7 +127,7 @@ export class Auto {
     const range = w?.range ?? 1.6;
     if (!wall && d <= range) { g.attack(true); if (w?.ammo || d < Math.min(range * 0.8, ENEMIES[e.t].range)) return [0, 0]; }
     if (!wall && d < 2.5) return [e.x - p.x, e.z - p.z];
-    return this.path(e.x, e.z, dt, null) ?? [e.x - p.x, e.z - p.z];
+    return this.path(e, dt, null) ?? [e.x - p.x, e.z - p.z];
   }
 
   // ---------- 採集 ----------
@@ -143,15 +160,15 @@ export class Auto {
     }
     const n = this.node, r = NODES[n.t].solid ? NODES[n.t].r * n.s : 0, dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz);
     if (d < r + 0.85 && !blocked(g.cs, p.x, p.z, n.x, n.z)) { g.gather(n); return [0, 0]; }
-    return this.path(n.x, n.z, dt, n) ?? [dx, dz];
+    return this.path(n, dt, n) ?? [dx, dz];
   }
   /** 沿距離場走向目標；目標本身的障礙不算，才能走到它旁邊 */
-  private path(x: number, z: number, dt: number, n: GNode | null): [number, number] | null {
+  private path(to: GNode | Enemy, dt: number, n: GNode | null): [number, number] | null {
     const g = this.g;
-    if (!this.nav || this.navCs !== g.cs || (this.navT -= dt) <= 0) {
-      this.navCs = g.cs; this.navT = n ? 5 : 0.4;
+    if (!this.nav || this.navTo !== to || this.navCs !== g.cs || (this.navT -= dt) <= 0) {
+      this.navTo = to; this.navCs = g.cs; this.navT = n ? 5 : 0.4;
       this.nav = new Nav(g.def.half, n ? g.cs.filter((c) => c.x !== n.x || c.z !== n.z) : g.cs);
-      this.nav.update(x, z);
+      this.nav.update(to.x, to.z);
     }
     const a = this.nav.dir(g.p.x, g.p.z);
     return a === null ? null : [Math.sin(a), Math.cos(a)];
