@@ -979,6 +979,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const title = titleOf(g.s);
     const tl = g.s.talent.has;
     $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('體力', g.stamina, STAMINA, '#c9a53a', false) + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + (W.seasonOf(g.s.time).cold || W.warmOf(g.s) < 99 ? bar('體溫', W.warmOf(g.s), 100, '#c9743a') : '') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
+    const vit = $('vitals'), rows = `${vit.childElementCount}:${innerWidth}`; // 數值列數會變，地點與動態要接在它下方
+    if (touch.on && vit.dataset.rows !== rows) { vit.dataset.rows = rows; document.body.style.setProperty('--vh', `${vit.offsetHeight}px`); }
     $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.sky()}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const ch = chapterOf(g.s), ready = plotReady(g.s);

@@ -441,3 +441,20 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 .realm .pair { grid-template-columns: 1fr 1fr; } .realm blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid #cfc8dc; background: #0004; font-size: 17px; line-height: 1.8; }
 @media (max-width: 700px) { .realm .pair { grid-template-columns: 1fr; } }
 .realm .jobs4 { grid-template-columns: 1fr; }
+/* 手機：上方只留地點、時間與最重要的一則，點一下展開 */
+@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-width: 600px) {
+  .touch #clock { pointer-events: auto; padding: 0 8px 4px; border-radius: 6px; z-index: 5; } .touch #clock.more { background: #15130fe8; }
+  .touch #clock .alarm { margin-top: 2px; padding: 1px 10px; font-size: 12px; }
+  .touch #clock:not(.more) :is(.sky, .festbar), .touch #clock:not(.more) .news:not(:has(.soon)), .touch #clock:not(.more) .alarm ~ .event { display: none; }
+  .touch #hud:has(#boss:not([hidden])) #clock:not(.more) :is(.event, .news) { display: none; } .touch #toasts > div:nth-last-child(n + 3) { display: none; }
+  .touch #pauto small { font-size: 10px; white-space: nowrap; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .touch #clock .alarm { white-space: nowrap; } .touch #boss { left: 46%; top: 66px; } .touch #toasts { padding-bottom: 112px; } }
+/* 直向手機：依畫面寬度縮放快捷欄；地點與動態接在左上數值下方，不和右側目標欄重疊 */
+@media (orientation: portrait) and (max-width: 600px) {
+  .touch #hotbar .slot { width: min(42px, calc((100vw - var(--l) - var(--r) - 38px) / 8)); height: 42px; }
+  .touch #clock { top: calc(var(--t) + max(128px, var(--vh, 0px) + 6px)); } .touch #clock:not(.more) { max-width: calc(100vw - var(--l) - var(--r) - 182px); padding-left: 0; } .touch #clock .alarm { padding: 1px 7px; }
+  .touch #goal { max-height: 152px; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .touch #goal { max-height: 112px; } }
+@media (orientation: portrait) and (max-width: 345px) { .touch #vitals { width: 108px; } }

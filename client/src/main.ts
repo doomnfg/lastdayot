@@ -31,6 +31,7 @@ import { View } from './view.ts';
 import { TdGame } from './td.ts';
 import { displayMenu } from './display.ts';
 import { installButton } from './install.ts';
+import { initTurn, turnButton, turnName, turnScreen } from './turn.ts';
 import { Guide } from './guide.ts';
 import { padMenu } from './padmenu.ts';
 import * as TD from '../../shared/td.ts';
@@ -68,7 +69,7 @@ function signIn(err = '') {
   modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   document.querySelector('.err')!.textContent = err;
   besideRanks($('modal'));
-  installButton(document.querySelector('.foot')!, () => signIn());
+  installButton(document.querySelector('.foot')!, () => signIn()); turnButton(document.querySelector('.foot')!, () => signIn());
   $('gsign').onclick = () => { location.href = '/api/auth/google'; };
   $('screen').onclick = () => displayMenu(view, () => signIn(), 'title');
   $('notes').onclick = () => releaseNotes(() => signIn(), 'title');
@@ -107,7 +108,7 @@ function login(typed?: string) {
   const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes">版本說明</button></div></div>`, 'title');
   besideRanks(m);
   const input = $<HTMLInputElement>('name');
-  installButton(m.querySelector('.foot')!, () => login(input.value));
+  installButton(m.querySelector('.foot')!, () => login(input.value)); turnButton(m.querySelector('.foot')!, () => login(input.value));
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
   $('screen').onclick = () => { const keep = input.value; displayMenu(view, () => login(keep), 'title'); };
   $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
@@ -397,12 +398,13 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
     const c = b.dataset.go!;
     if (c === 'zoom') { view.zoom = [0.75, 1, 1.35][(at + 1) % 3]; view.render(); return sheet(); }
+    if (c === 'turn') return void turnScreen(closeMenu, sheet);
     if (c === 'screen') return displayMenu(view, sheet);
     if (c === 'sound') return soundMenu(sheet);
     if (c === 'pad') return padMenu(sheet, true);
@@ -413,6 +415,9 @@ function sheet() {
     closeMenu(); command(c);
   }; });
 }
+initTurn();
+// 橫向手機的上方資訊預設只留一行，點一下展開或收合
+$('clock').addEventListener('pointerdown', () => { if (touch.on) $('clock').classList.toggle('more'); });
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
 
 /** 離開輸入框並把焦點交給畫面，中文輸入法才不會繼續攔截按鍵 */
