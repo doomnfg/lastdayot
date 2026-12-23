@@ -27,7 +27,7 @@ import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questRe
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
 import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, rollLoot, rollPrize, salvage } from '../../shared/worldgen.ts';
-import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
+import type { Decor, Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
@@ -73,7 +73,9 @@ import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
 import { powerMul } from '../../shared/mastery.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
-import { Actor, bagGeo, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
+import * as INN from '../../shared/inn.ts';
+import { canPaint, paint } from '../../shared/paint.ts';
+import { Actor, bagGeo, MAT, boxGeo, buildGeo, cropGeo, mesh, nodeGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
 import { Drones } from './drone.ts';
 import { Nav } from './nav.ts';
 import { Auto } from './auto.ts';
@@ -104,17 +106,19 @@ const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler',
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 瞄準的部位 */ part?: Limb; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; mesh: THREE.Mesh }
 export type Target =
   | { k: 'gate' } | { k: 'rite'; o: Rite }
-  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit } | { k: 'clue'; o: Clue };
+  | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond' } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit } | { k: 'clue'; o: Clue } | { k: 'bench'; o: Decor };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
   ...(Object.fromEntries(SHOP_IDS.map((k) => [k, [SHOPS[k].who, SHOPS[k].color]])) as Record<ShopId, [string, string]>),
-  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], dealer: ['賭場荷官', '#ff9ec4'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
+  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], dealer: ['賭場荷官', '#ff9ec4'], inn: ['旅店老闆', '#8fc4ff'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
 const MARK_Y = 2.8;
-export interface Npc { k: 'dealer' | 'chen' | 'host' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
-export type BuildTool = BuildType | 'upgrade' | 'demolish';
+export interface Npc { k: 'dealer' | 'inn' | 'chen' | 'host' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
+export type BuildTool = BuildType | 'upgrade' | 'demolish' | 'paint' | 'move';
+/** 點選既有建築的工具，不是放置新的 */
+const onBuilt = (t: BuildTool): t is 'upgrade' | 'demolish' | 'paint' | 'move' => t === 'upgrade' || t === 'demolish' || t === 'paint' || t === 'move';
 /** 開啟中的容器或設施 */
-export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; casino?: boolean; /** 酒館的牌桌分頁 */ poker?: boolean; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
+export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; casino?: boolean; inn?: boolean; /** 村莊的公共工作台 */ bench?: boolean; /** 酒館的牌桌分頁 */ poker?: boolean; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
 export interface Hooks {
   openPlot(found?: string): void;
@@ -140,7 +144,7 @@ const REACH = 1.5;
 /** 可以取暖的設施 */
 const FIRES: BuildType[] = ['campfire', 'furnace', 'kitchen'];
 const barGeo = new THREE.PlaneGeometry(1, 0.12), barBg = new THREE.MeshBasicMaterial({ color: '#1a1a1a', depthTest: false, transparent: true }), barFg = new THREE.MeshBasicMaterial({ color: '#d2463c', depthTest: false, transparent: true });
-const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: true, opacity: 0.55 }), ghostBad = new THREE.MeshBasicMaterial({ color: '#e0584a', transparent: true, opacity: 0.5 });
+const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: true, opacity: 0.55 }), ghostBad: THREE.Material = new THREE.MeshBasicMaterial({ color: '#e0584a', transparent: true, opacity: 0.5 });
 
 export class Game {
   s: SaveData;
@@ -153,6 +157,10 @@ export class Game {
   buildTool: BuildTool | null = null;
   /** 放置家具時的朝向，按 R 旋轉 */
   buildRot = 0;
+  /** 建造與配色工具選的顏色；null 為原色 */
+  buildColor: number | null = null;
+  /** 移動工具已拿起、等著選新位置的建築 */
+  moving: Building | null = null;
   /** 製作排程，第一筆正在製作；t 為目前這份剩餘秒數 */
   orders: R.CraftOrder[] = [];
   craftT = 0;
@@ -206,7 +214,7 @@ export class Game {
   private nodeHp = new Map<string, number>();
   private objs = new Map<string, THREE.Object3D>();
   private shots: Shot[] = [];
-  private ghost = new THREE.Mesh(buildGeo('floor'), ghostOk);
+  private ghost = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(buildGeo('floor'), ghostOk);
   private spawnSeq = 0;
 
   constructor(s: SaveData, view: View, ui: Hooks) {
@@ -533,7 +541,7 @@ export class Game {
       this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
     };
     if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 18, 0.6); }
-    else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); const c = this.world.casino; if (c && !has('dealer')) add('dealer', c.x + c.w / 2 - 0.6, c.z + c.d / 2 + 1.1, 0.6); }
+    else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); const c = this.world.casino; if (c && !has('dealer')) add('dealer', c.x + c.w / 2 - 0.6, c.z + c.d / 2 + 1.1, 0.6); const q = this.world.inn; if (q && !has('inn')) add('inn', q.x - q.w / 2 + 0.6, q.z + q.d / 2 + 1.1, 0.6); }
     else {
       if (mailHere(s, z) && !has('tenant')) { add('tenant', side * (h - 7), -h * 0.3, 0.8); this.ui.toast('收信的倖存者在地圖上的藍點', 'good'); }
       const who = stranded(s, z, this.zone);
@@ -541,7 +549,7 @@ export class Game {
     }
     if (z !== 'home') this.syncFest();
     if (this.scene?.who !== undefined && eventNow(s) && !has('survivor')) add('survivor', this.scene.x, this.scene.z, 0.6, this.scene.who);
-    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'dealer' ? false : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
+    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'dealer' || n.k === 'inn' ? false : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
   }
   /** 今天的節慶首領 */
   festBoss: Enemy | null = null;
@@ -702,7 +710,7 @@ export class Game {
     if (b.zone === 'maze') b.d ??= this.s.maze.d; if (b.zone === 'realm') b.d ??= this.s.realm!.now!.d;
     this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
   private drawBuild(b: Building) {
-    const o = mesh(buildGeo(b.t, b.tier, b.lv)), kind = BUILDS[b.t].kind;
+    const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c)), kind = BUILDS[b.t].kind;
     if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
     else {
       this.put(`d${b.id}`, o, b.x * 2 + 1, b.z * 2 + 1, -(b.rot ?? 0) * Math.PI / 2);
@@ -763,7 +771,7 @@ export class Game {
       else if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: p.t === 'tank' || p.t === 'train' || p.t === 'tower' });
     }
     if (w.lift) this.cs.push({ ...w.lift, tall: true });
-    for (const h of [...w.houses ?? [], ...w.casino ? [w.casino] : []]) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
+    for (const h of [...w.houses ?? [], ...w.casino ? [w.casino] : [], ...w.inn ? [w.inn] : []]) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
     for (const o of w.rites ?? []) if (o.k !== 'relic') this.cs.push({ x: o.x, z: o.z, r: 0.75, tall: false });
     if (this.p.zone !== 'maze' && this.p.zone !== 'realm') for (const q of w.stairs ?? []) if (q.k === 'up') this.cs.push({ x: q.x, z: q.z, ...STAIR_SIZE, tall: true });
     if (this.siege && this.siege.gate.hp > 0) this.cs.push({ ...GATE, tall: false });
@@ -1540,6 +1548,7 @@ export class Game {
     for (const u of this.defense.units) test(Math.hypot(u.x - x, u.z - z) - 0.5, { k: 'crew', o: u });
     v?.machines.forEach((m, i) => test(Math.hypot(m.x - x, m.z - z) - 0.7, { k: 'slot', i }, 1));
     for (const o of this.world.stairs ?? []) test(Math.hypot(o.x - x, o.z - z) - 1.3, { k: 'stair', o }, 1);
+    if (this.p.zone === 'village' && !this.siege) for (const o of this.world.decor) if (o.t === 'bench') test(Math.hypot(o.x - x, o.z - z) - 0.8, { k: 'bench', o });
     const lift = this.world.lift;
     if (lift) test(Math.hypot(lift.x - x, lift.z + lift.d / 2 + 0.3 - z) - 1.2, { k: 'lift' }, 1);
     const w = this.world.pond;
@@ -1566,6 +1575,8 @@ export class Game {
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
     if (t.k === 'npc' && t.o.k === 'host') return `E ${festOf(this.s)?.name ?? '節慶'}活動`;
     if (t.k === 'npc' && t.o.k === 'dealer') return 'E 進入賭場';
+    if (t.k === 'npc' && t.o.k === 'inn') return 'E 投宿';
+    if (t.k === 'bench') return 'E 使用公共工作台';
     if (t.k === 'npc' && t.o.k === 'chen') return 'E 與阿辰聊聊';
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
     if (t.k === 'clue') return this.clueGuarded ? '先清掉看守的敵人' : `E 調查${t.o.name}`;
@@ -1615,6 +1626,7 @@ export class Game {
       if (t.o.k === 'giver') this.ui.openPanel({ title: '每日任務', quest: true, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'host') this.ui.openPanel({ title: `${festOf(this.s)?.icon ?? ''} ${festOf(this.s)?.name ?? '節慶'}活動`, fest: true, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'dealer') this.ui.openPanel({ title: '河谷賭場', casino: true, x: t.o.x, z: t.o.z });
+      else if (t.o.k === 'inn') this.ui.openPanel({ title: '河谷旅店', inn: true, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'chen') this.ui.openPanel({ title: '阿辰', bond: 'chen', x: t.o.x, z: t.o.z });
       else if (isShop(t.o.k)) this.ui.openPanel({ title: SHOPS[t.o.k].name, shop: t.o.k, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'captive') this.rescue(t.o);
@@ -1629,6 +1641,7 @@ export class Game {
       else this.ui.toast(`流浪狗吃得很開心（${this.s.tame}/${EV.TAME_NEED}）`);
       this.ui.dirty(); this.ui.save();
     }
+    else if (t.k === 'bench') this.ui.openPanel({ title: '公共工作台', bench: true, x: t.o.x, z: t.o.z });
     else if (t.k === 'clue') this.inspect(t.o);
     else if (t.k === 'gate') { this.keys.clear(); this.ui.openGate(); }
     else if (t.k === 'rite') { this.keys.clear(); if (t.o.k === 'relic') this.takeRelic(t.o); else this.ui.openRite(t.o); }
@@ -1732,25 +1745,20 @@ export class Game {
     if (now.w !== was.w && W.outdoor(p.zone)) { const d = W.WEATHERS[now.w]; this.ui.toast(now.w === 'clear' ? '天氣放晴了' : `${d.icon} 天氣轉為${d.name}：${d.text}`); }
   }
   private sleep() {
-    const h = R.hourOf(this.s.time);
-    if (h > 6 && h < 18) return this.ui.toast('18:00 之後才能睡覺', 'bad');
+    if (INN.tooEarly(this.s)) return this.ui.toast('18:00 之後才能睡覺', 'bad');
     if (EV.hordeTonight(this.s)) return this.ui.toast('今晚有屍潮，不能睡！', 'bad');
     if (this.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t))) return this.ui.toast('附近有敵人，無法入睡', 'bad');
-    const min = (30 - h) % 24 * 60;
-    this.s.time += min; EV.tickPet(this.s, min);
-    this.p.food = Math.max(5, this.p.food - min * 0.018); this.p.water = Math.max(5, this.p.water - min * 0.022);
-    this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + 45);
-    this.p.warm = Math.max(W.warmOf(this.s), this.s.builds.some((b) => FIRES.includes(b.t)) ? 100 : 50);
+    INN.sleepOver(this.s, 45, Math.max(W.warmOf(this.s), this.s.builds.some((b) => FIRES.includes(b.t)) ? 100 : 50));
     for (const e of [...this.enemies]) if (e.id.startsWith('night')) this.removeEnemy(e);
     this.ui.toast('你睡到了清晨 6 點', 'good'); this.ui.dirty(); this.ui.save();
   }
 
   // ---------- 建造 ----------
   /** 目前選的是可以旋轉的家具 */
-  get canTurn() { const t = this.buildTool; return !!t && t !== 'upgrade' && t !== 'demolish' && BUILDS[t].kind === 'furniture'; }
+  get canTurn() { const t = this.buildTool === 'move' ? this.moving?.t ?? null : this.buildTool; return !!t && !onBuilt(t) && BUILDS[t].kind === 'furniture'; }
   private buildSpot(t: BuildTool): { x: number; z: number; dir: 0 | 1 } {
     const m = this.view.pick(this.mouse.x, this.mouse.y), x = Math.floor(m.x / 2), z = Math.floor(m.z / 2);
-    if (t === 'upgrade' || t === 'demolish' || BUILDS[t].kind !== 'edge') return { x, z, dir: 0 };
+    if (onBuilt(t) || BUILDS[t].kind !== 'edge') return { x, z, dir: 0 };
     const fx = m.x / 2 - x, fz = m.z / 2 - z;
     const c: [number, number, number, 0 | 1][] = [[fz, x, z, 0], [1 - fz, x, z + 1, 0], [fx, x, z, 1], [1 - fx, x + 1, z, 1]];
     const [, ex, ez, dir] = c.sort((a, b) => a[0] - b[0])[0];
@@ -1762,8 +1770,8 @@ export class Game {
     return this.s.builds.filter((b) => this.nearBuild(b, m.x, m.z, BUILDS[b.t].kind === 'edge' ? 0.2 : 0))
       .sort((a, b) => rank[BUILDS[a.t].kind] - rank[BUILDS[b.t].kind])[0] ?? null;
   }
-  private placeError(t: BuildType, x: number, z: number, dir: 0 | 1): string | null {
-    const err = R.canBuild(this.s, t, x, z, dir);
+  private placeError(t: BuildType, x: number, z: number, dir: 0 | 1, self?: Building): string | null {
+    const err = R.canBuild(this.s, t, x, z, dir, self);
     if (err) return err;
     const b: Building = { id: -1, t, x, z, dir, tier: 0, hp: 1 };
     if (this.world.nodes.some((n) => this.nearBuild(b, n.x, n.z, NODES[n.t].r * 0.7)) || this.world.boxes.some((n) => this.nearBuild(b, n.x, n.z, 0.5))) return '請先清除障礙物';
@@ -1773,15 +1781,27 @@ export class Game {
     return null;
   }
   private updateGhost() {
-    const t = this.buildTool;
+    const t = this.buildTool, m = this.moving;
+    if (m && (t !== 'move' || !this.s.builds.includes(m))) this.moving = null;
     this.ghost.visible = !!t;
     if (!t) return;
-    if (t === 'upgrade' || t === 'demolish') {
+    if (this.moving) {
+      const b = this.moving, { x, z, dir } = this.buildSpot(b.t);
+      this.poseGhost(b.t, x, z, dir, this.buildRot);
+      this.ghost.material = this.placeError(b.t, x, z, dir, b) ? ghostBad : ghostOk;
+      return;
+    }
+    if (onBuilt(t)) {
       const b = this.hovered();
       this.ghost.visible = !!b;
       if (!b) return;
       this.poseGhost(b.t, b.x, b.z, b.dir, b.rot);
-      this.ghost.material = t === 'upgrade' ? ghostOk : ghostBad;
+      if (t === 'paint' && canPaint(b.t)) { // 直接預覽換色後的樣子；開著的門跟著目前角度
+        this.ghost.geometry = buildGeo(b.t, b.tier, b.lv, this.buildColor ?? undefined); this.ghost.material = MAT;
+        if (BUILDS[b.t].kind === 'edge') this.ghost.rotation.y = this.doorAngle(b);
+        return;
+      }
+      this.ghost.material = t === 'upgrade' || (t === 'move' && BUILDS[b.t].kind !== 'floor') ? ghostOk : ghostBad;
       return;
     }
     const { x, z, dir } = this.buildSpot(t);
@@ -1803,9 +1823,26 @@ export class Game {
     const t = this.buildTool;
     if (!t) return;
     const fail = (m: string) => { sfx.error(); this.ui.toast(m, 'bad'); };
-    if (t === 'demolish' || t === 'upgrade') {
+    if (this.moving) {
+      const b = this.moving, { x, z, dir } = this.buildSpot(b.t), err = this.placeError(b.t, x, z, dir, b) ?? R.moveBuild(this.s, b, x, z, dir, this.buildRot);
+      if (err) return fail(err);
+      this.moving = null; this.drawBuild(b); sfx.build(); this.rebuild(); this.ui.dirty(); this.ui.save();
+      return;
+    }
+    if (onBuilt(t)) {
       const b = this.hovered();
       if (!b) return;
+      if (t === 'move') {
+        if (BUILDS[b.t].kind === 'floor') return fail('地板不能移動，請拆除後重鋪');
+        this.moving = b; this.buildRot = b.rot ?? 0; sfx.pick(); this.ui.dirty();
+        return;
+      }
+      if (t === 'paint') {
+        const err = paint(b, this.buildColor);
+        if (err) return fail(err);
+        this.drawBuild(b); sfx.build(); this.ui.save();
+        return;
+      }
       if (t === 'demolish') {
         const err = R.demolish(this.s, b);
         if (err) return fail(err);
@@ -1827,6 +1864,7 @@ export class Game {
       if (err) return fail(err);
       const b = R.placeBuild(this.s, t, x, z, dir, this.buildRot);
       if (typeof b === 'string') return fail(b === '材料不足' ? this.lacking(R.buildCost(this.s, t)) : b);
+      if (this.buildColor !== null && canPaint(t)) paint(b, this.buildColor);
       this.drawBuild(b); sfx.build(); this.xp(4); this.ui.dirty();
     }
     this.rebuild(); this.goals(); this.ui.save();

@@ -12,7 +12,7 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL } from '../../shared/worldgen.ts';
-import { casinoGeo, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -242,6 +242,9 @@ export class View {
       for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       for (const h of w.houses ?? []) this.drawHouse(h);
       if (w.casino) { path(-7.4, -9.6, 2.2, 8, 0.022); path(-10, -13.6, 7.4, 1.8, 0.021); const o = mesh(casinoGeo(w.casino.w, w.casino.d)); o.position.set(w.casino.x, 0, w.casino.z); this.world.add(o); }
+      if (w.inn) { path(7.4, -9.6, 2.2, 8, 0.022); path(10, -13.6, 7.4, 1.8, 0.021); const o = mesh(innGeo(w.inn.w, w.inn.d)); o.position.set(w.inn.x, 0, w.inn.z); this.world.add(o); }
+      const bench = w.decor.find((d) => d.t === 'bench');
+      if (bench) { const o = nameTag('公共工作台', '#ffd9a0'); o.position.set(bench.x, 2.7, bench.z); this.world.add(o); }
     } else if (w.lift) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);

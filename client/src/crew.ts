@@ -96,7 +96,8 @@ export class Defense {
   private fire(g: Game, b: Building, dt: number) {
     const x = b.x * 2 + 1, z = b.z * 2 + 1;
     let t = this.guns.get(b.id);
-    if (!t) { t = { o: mesh(turretGeo()), cd: 0, warn: false }; t.o.position.set(x, 1.05, z); g.view.world.add(t.o); this.guns.set(b.id, t); }
+    if (!t) { t = { o: mesh(turretGeo()), cd: 0, warn: false }; g.view.world.add(t.o); this.guns.set(b.id, t); }
+    t.o.position.set(x, 1.05, z);
     t.cd -= dt;
     const foe = foeNear(g, x, z, TURRET_RANGE);
     if (!foe) { t.o.rotation.y += dt * 0.4; return; }

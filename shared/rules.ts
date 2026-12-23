@@ -294,12 +294,14 @@ const same = (a: Building, t: BuildType, x: number, z: number, dir: 0 | 1) => {
   return BUILDS[a.t].kind === k && a.x === x && a.z === z && (k !== 'edge' || a.dir === dir);
 };
 export const buildAt = (s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1) => s.builds.find((b) => same(b, t, x, z, dir));
-export function canBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1): string | null {
+/** self：移動既有建築時傳入本身，不受等級限制，也不算占住原位 */
+export function canBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1, self?: Building): string | null {
   const def = BUILDS[t];
   const edge = def.kind === 'edge' ? 1 : 0;
   if (x < -BUILD_LIMIT || z < -BUILD_LIMIT || x >= BUILD_LIMIT + edge || z >= BUILD_LIMIT + edge) return '超出可建造範圍';
-  if (s.player.level < def.lv) return `需要等級 ${def.lv}`;
-  if (buildAt(s, t, x, z, dir)) return '這裡已有建築';
+  if (!self && s.player.level < def.lv) return `需要等級 ${def.lv}`;
+  const there = buildAt(s, t, x, z, dir);
+  if (there && there !== self) return '這裡已有建築';
   if (edge) {
     const [ox, oz] = dir === 0 ? [x, z - 1] : [x - 1, z];
     if (!buildAt(s, 'floor', x, z, 0) && !buildAt(s, 'floor', ox, oz, 0)) return '必須緊鄰地板';
@@ -320,6 +322,17 @@ export function placeBuild(s: SaveData, t: BuildType, x: number, z: number, dir:
   s.builds.push(b);
   s.stats.built[t] = (s.stats.built[t] ?? 0) + 1;
   return b;
+}
+/** 移動既有的牆、門、家具與設施；免費，內容、進度、等級與配色都保留 */
+export function moveBuild(s: SaveData, b: Building, x: number, z: number, dir: 0 | 1, rot = 0): string | null {
+  const kind = BUILDS[b.t].kind;
+  if (kind === 'floor') return '地板不能移動，請拆除後重鋪';
+  const err = canBuild(s, b.t, x, z, dir, b);
+  if (err) return err;
+  Object.assign(b, { x, z, dir });
+  if (b.open) b.open = false;
+  if (kind === 'furniture') { if (rot) b.rot = rot; else delete b.rot; }
+  return null;
 }
 export function upgradeBuild(s: SaveData, b: Building): string | null {
   const cost = BUILDS[b.t].upgrade;

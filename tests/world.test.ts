@@ -118,15 +118,15 @@ describe('農作機器人', () => {
   it('放置前就成熟的作物不會倒回過去連續收成；儲物格滿了會停', () => {
     const { s, b, near } = farm(); near.job = { r: 'garden:carrot', left: 0, start: 0, out: 1 }; s.time = 9000; addItem(b.box!, 'seeds', 5);
     runRobots(s, () => 0.9); expect(count(b.box!, 'carrot')).toBe(3); expect(near.job).toMatchObject({ start: 9000, out: 0 });
-    b.box!.fill(newStack('stone', 20)); s.time += 500; runRobots(s, () => 0); expect(near.job!.out).toBe(1);
+    b.box!.fill(newStack('stone', 50)); s.time += 500; runRobots(s, () => 0); expect(near.job!.out).toBe(1);
   });
   it('作物先放進儲物箱，滿了才留在身上，有空位時補放', () => {
     const { s, b, near } = farm(); addItem(s.inv, 'wood', 20); const chest = placeBuild(s, 'chest', 5, 5, 0); if (typeof chest === 'string') throw new Error(chest);
     expect(b.box).toHaveLength(5); const ripe = () => { near.job = { r: 'garden:carrot', left: 0, start: 0, out: 2 }; };
     ripe(); runRobots(s, () => 0.9); expect([count(chest.box!, 'carrot'), count(b.box!, 'carrot')]).toEqual([6, 0]); expect(near.job).toBeUndefined();
-    chest.box!.fill(newStack('stone', 20)); ripe(); runRobots(s, () => 0.9); expect(count(b.box!, 'carrot')).toBe(6);
+    chest.box!.fill(newStack('stone', 50)); ripe(); runRobots(s, () => 0.9); expect(count(b.box!, 'carrot')).toBe(6);
     chest.box![0] = null; runRobots(s, () => 0.9); expect([count(chest.box!, 'carrot'), count(b.box!, 'carrot')]).toEqual([6, 0]);
-    chest.box!.fill(newStack('stone', 20)); b.box!.fill(newStack('stone', 20)); b.box![0] = newStack('carrot', 16); ripe(); runRobots(s, () => 0); expect(near.job).toMatchObject({ out: 1 }); expect(count(b.box!, 'carrot')).toBe(19); expect(validateSave(s)).toBeNull();
+    chest.box!.fill(newStack('stone', 50)); b.box!.fill(newStack('stone', 50)); b.box![0] = newStack('carrot', 46); ripe(); runRobots(s, () => 0); expect(near.job).toMatchObject({ out: 1 }); expect(count(b.box!, 'carrot')).toBe(49); expect(validateSave(s)).toBeNull();
   });
   it('先用身上的種子，用完才從儲物箱拿，都沒有就停', () => {
     const { s, b, near } = farm(); addItem(s.inv, 'wood', 20); const chest = placeBuild(s, 'chest', 5, 5, 0); if (typeof chest === 'string') throw new Error(chest);
@@ -137,9 +137,9 @@ describe('農作機器人', () => {
   });
   it('舊存檔的 12 格縮成 5 格，物品一件不少', () => {
     const { s, b } = farm(); addItem(s.inv, 'wood', 20); const chest = placeBuild(s, 'chest', 5, 5, 0); if (typeof chest === 'string') throw new Error(chest);
-    b.box = Array.from({ length: 12 }, (_, i) => newStack(i % 2 ? 'seeds' : 'carrot', 20)); chest.box!.fill(newStack('stone', 20)); chest.box![3] = null;
-    expect(validateSave(s)).toBeNull(); upgradeSave(s); expect(b.box).toHaveLength(5); expect(count(b.box!, 'seeds')).toBe(100);
-    const bag = s.bags.at(-1)!; for (const id of ['seeds', 'carrot']) expect(count(b.box!, id) + count(chest.box!, id) + count(bag.items, id)).toBe(120);
+    b.box = Array.from({ length: 12 }, (_, i) => newStack(i % 2 ? 'seeds' : 'carrot', 50)); chest.box!.fill(newStack('stone', 50)); chest.box![3] = null;
+    expect(validateSave(s)).toBeNull(); upgradeSave(s); expect(b.box).toHaveLength(5); expect(count(b.box!, 'seeds')).toBe(250);
+    const bag = s.bags.at(-1)!; for (const id of ['seeds', 'carrot']) expect(count(b.box!, id) + count(chest.box!, id) + count(bag.items, id)).toBe(300);
     expect(validateSave(s)).toBeNull(); const n = s.bags.length; upgradeSave(s); expect(s.bags).toHaveLength(n);
   });
   it('不會清掉玩家排隊的種子，種完後才接手播種', () => {

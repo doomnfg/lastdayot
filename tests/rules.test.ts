@@ -53,8 +53,8 @@ describe('內容完整性', () => {
 describe('背包', () => {
   it('堆疊、溢出與移除', () => {
     const inv = Array(2).fill(null);
-    expect(addItem(inv, 'wood', 45)).toBe(5);
-    expect(count(inv, 'wood')).toBe(40);
+    expect(addItem(inv, 'wood', 105)).toBe(5);
+    expect(count(inv, 'wood')).toBe(100);
   });
   it('裝上背包擴充格數，放不下時不能卸下', () => {
     const s = rich();

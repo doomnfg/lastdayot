@@ -24,6 +24,6 @@ it('可用箱子裡的空瓶，也能取回；沒清空不能拆', () => {
   expect(unloadRain(s, b)).toBe(3); expect(unloadRain(s, b)).toBe('沒有空瓶'); collectJob(s, b); expect(demolish(s, b)).toBeNull();
 });
 it('背包滿時水留在集雨器，不會遺失', () => {
-  const { s, b, wait } = setup(4); loadRain(s, b); wait(4); s.inv.forEach((_, i) => { s.inv[i] = newStack('stone', 20); }); expect(collectJob(s, b)).toBe('背包已滿'); expect(b.full).toBe(4);
-  s.inv[0] = newStack('water', 18); expect(collectJob(s, b)).toEqual({ id: 'water', n: 2 }); expect(b.full).toBe(2); expect(validateSave(s)).toBeNull();
+  const { s, b, wait } = setup(4); loadRain(s, b); wait(4); s.inv.forEach((_, i) => { s.inv[i] = newStack('stone', 50); }); expect(collectJob(s, b)).toBe('背包已滿'); expect(b.full).toBe(4);
+  s.inv[0] = newStack('water', 48); expect(collectJob(s, b)).toEqual({ id: 'water', n: 2 }); expect(b.full).toBe(2); expect(validateSave(s)).toBeNull();
 });

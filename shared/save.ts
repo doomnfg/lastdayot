@@ -25,6 +25,7 @@ import { validWeekly } from './weekly.ts';
 import { validRaid } from './raid.ts';
 import type { RaidGot } from './raid.ts';
 import { validLook } from './look.ts';
+import { validPaint } from './paint.ts';
 import type { LookState } from './look.ts';
 import { upgradeAfter, validAfter } from './after.ts';
 import type { After } from './after.ts';
@@ -60,6 +61,8 @@ export interface Building {
   tier: 0 | 1; hp: number; open?: boolean;
   /** 家具朝向，單位為 90 度 */
   rot?: number;
+  /** 配色，COLORS 的索引；沒有就是原色 */
+  c?: number;
   box?: Slot[];
   /** 儲物箱已升級的次數 */
   lv?: number;
@@ -226,6 +229,7 @@ export function validateSave(d: unknown): string | null {
     if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
       || (b.dir !== 0 && b.dir !== 1) || (b.tier !== 0 && b.tier !== 1) || !num(b.hp, 0)) return 'builds 內容錯誤';
     if (b.rot !== undefined && !(Number.isInteger(b.rot) && num(b.rot, 0, 3))) return '家具朝向錯誤';
+    if (!validPaint(b.t as BuildType, b.c)) return '建築配色錯誤';
     const def = BUILDS[b.t as BuildType];
     if (b.lv !== undefined && !(Number.isInteger(b.lv) && num(b.lv, 0, def.storage?.length ?? 0))) return '儲物箱等級錯誤';
     const up = b.lv ? def.storage![(b.lv as number) - 1] : undefined;

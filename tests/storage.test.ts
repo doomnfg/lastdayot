@@ -59,11 +59,11 @@ it('拆除時退回一半的升級材料', () => {
 it('整理會合併同類、依種類排序，且數量、耐久與配件不變', () => {
   const { s, b, box } = setup(); max(s, b);
   const gun = { ...newStack('smg'), m: ['scope'] }, worn = { ...newStack('machete'), d: 5 };
-  box[1] = newStack('wood', 18); box[4] = newStack('bandage', 2); box[7] = { ...worn }; box[9] = newStack('wood', 50); box[12] = { ...gun }; box[20] = newStack('machete'); box[39] = newStack('wood', 7);
+  box[1] = newStack('wood', 18); box[4] = newStack('bandage', 2); box[7] = { ...worn }; box[9] = newStack('wood', 140); box[12] = { ...gun }; box[20] = newStack('machete'); box[39] = newStack('wood', 27);
   const size = box.length; sortSlots(box, 3);
-  expect(box).toHaveLength(size); expect(count(box, 'wood')).toBe(75);
+  expect(box).toHaveLength(size); expect(count(box, 'wood')).toBe(185);
   const got = box.filter(Boolean); expect(box.slice(0, got.length)).toEqual(got);
-  expect(got.slice(-3).map((x) => [x!.id, x!.n])).toEqual([['bandage', 2], ['wood', 60], ['wood', 15]]);
+  expect(got.slice(-3).map((x) => [x!.id, x!.n])).toEqual([['bandage', 2], ['wood', 150], ['wood', 35]]);
   expect(got).toContainEqual(gun); expect(got.filter((x) => x!.id === 'machete').map((x) => x!.d)).toEqual([item('machete').dur, 5]);
   expect(validateSave(s)).toBeNull(); const once = structuredClone(box); sortSlots(box, 3); expect(box).toEqual(once);
   const full = Array.from({ length: 4 }, () => newStack('machete')); sortSlots(full); expect(full.filter(Boolean)).toHaveLength(4);
@@ -94,7 +94,7 @@ it('熔爐有 1 格：成品自動移入並可當材料，格子被占用時留�
   expect(b.box).toEqual([{ id: 'iron_bar', n: 3 }]); expect(b.job).toBeUndefined(); expect(stock(s, 'iron_bar')).toBe(3); expect(s.stats.crafted.iron_bar).toBe(3); expect(stores(s)).toHaveLength(0);
   // 換別的配方不必先取出；格子裡是別種物品，成品留在爐裡
   expect(startJob(s, b, by('furnace:charcoal'), 25)).toBeNull(); expect(run()).toBe(0); expect(b.job).toMatchObject({ left: 0, out: 25 }); expect(demolish(s, b)).toBe('請先清空熔爐的儲存格');
-  b.box![0] = null; expect(stowJob(s, b)).toBe(20); expect(b.job!.out).toBe(5); expect(validateSave(s)).toBeNull();
+  b.box![0] = newStack('charcoal', 30); expect(stowJob(s, b)).toBe(20); expect(b.job!.out).toBe(5); b.box![0]!.n = 20; expect(validateSave(s)).toBeNull();
   expect(collectJob(s, b)).toEqual({ id: 'charcoal', n: 25 }); expect(b.box).toEqual([null]); expect(b.job).toBeUndefined(); expect(count(s.inv, 'charcoal')).toBe(25); expect(s.stats.crafted.charcoal).toBe(25);
   s.builds[0].box = undefined; expect(upgradeSave(s).builds[0].box).toEqual([null]);
 });

@@ -59,6 +59,9 @@ button.danger { color: #ffb3a6; }
 #buildbar p { margin: 8px 0 0; font-size: 13px; }
 #buildbar .note { position: sticky; bottom: -8px; margin: 8px -10px -8px; padding: 1px 10px 8px; background: #1b1915; border-top: 1px solid var(--line); }
 #buildbar .no { color: var(--bad); font-weight: 700; } #buildbar p span { white-space: nowrap; }
+#buildbar .paints { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 4px; }
+#buildbar .paints button { height: 24px; padding: 0; background: var(--c); border: 2px solid #0006; } #buildbar .paints button.on { background: var(--c); border-color: #0006; outline: 2px solid var(--accent); }
+.touch #buildbar .paints { display: flex; gap: 6px; overflow-x: auto; margin: 2px 0; padding: 3px; } .touch #buildbar .paints button { flex: 0 0 34px; height: 32px; }
 #buildbar .tip { margin-top: 2px; color: var(--dim); }
 #buildbtn, #skillbtn, #autobtn, #codexbtn, #talentbtn, #jobbtn { position: absolute; left: 18px; bottom: 38px; pointer-events: auto; background: var(--bg); }
 #skillbtn { bottom: 82px; } #autobtn { bottom: 126px; } #codexbtn { bottom: 170px; } #talentbtn { bottom: 214px; background: var(--accent); color: #1c130a; } #codexbtn.main { background: var(--accent); color: #1c130a; } #autobtn.main { background: var(--accent); color: #1c130a; } #skillbtn.main { background: var(--accent); }

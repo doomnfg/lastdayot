@@ -5,6 +5,9 @@ import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
 import { BUILDS, RECIPES, recipeById } from '../../shared/recipes.ts';
 import type { BuildType, Cost, Recipe } from '../../shared/recipes.ts';
+import { innLock, innPrice, innSkips, stayInn } from '../../shared/inn.ts';
+import { COLORS } from '../../shared/look.ts';
+import { canPaint } from '../../shared/paint.ts';
 import * as R from '../../shared/rules.ts';
 import { precious, preview, recycle, yields } from '../../shared/recycle.ts';
 import { canPay, isNook, stock, stores } from '../../shared/stock.ts';
@@ -129,6 +132,7 @@ export class UI implements Hooks {
   private typing = false;
   /** 店鋪面板繪製時是否營業，開關門時重畫 */
   private shopOpen = true;
+  private innWhy: string | null = null;
   /** 轉動中的拉霸；end 前不揭曉，獎品在揭曉時發放 */
   private roll: { r: Spin; end: number; tick: number } | null = null;
   private lastSpin: Spin | null = null;
@@ -170,7 +174,9 @@ export class UI implements Hooks {
     bar.addEventListener('click', (e) => { const r = ref(e); if (!r) return; if (this.open) this.tap(r); else if (r.c === 'inv') this.g.pressSlot(r.i); });
     $('buildbar').addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-b]');
-      if (b) { this.g.buildTool = b.dataset.b as BuildTool; this.renderBuildbar(); }
+      if (b) { this.g.buildTool = b.dataset.b as BuildTool; this.g.moving = null; this.renderBuildbar(); }
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-color]');
+      if (c) { this.g.buildColor = c.dataset.color ? Number(c.dataset.color) : null; this.renderBuildbar(); }
     });
   }
 
@@ -636,6 +642,10 @@ export class UI implements Hooks {
     else if (act === 'close') return this.closePanel();
     else if (act === 'craft' || act === 'craft5' || act === 'craftmax') g.startCraft(recipeById.get(v)!, act === 'craft' ? 1 : act === 'craft5' ? 5 : R.CRAFT_MAX);
     else if (act === 'craftstop') g.cancelCraft();
+    else if (act === 'innstay') {
+      const err = stayInn(g.s);
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { this.closePanel(); this.toast('你在旅店睡到了清晨 6 點，精神飽滿', 'good'); this.save(); }
+    }
     else if (act === 'job' || act === 'job5' || act === 'jobmax') {
       const b = g.panel?.build, r = recipeById.get(v)!;
       if (b) {
@@ -848,6 +858,10 @@ export class UI implements Hooks {
     if (who && this.bondOn) return `<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`;
     if (p?.shop === 'tavern' && p.poker) return `<h2>${p.title}</h2>${tabs}${this.casino.pokerHtml()}`;
     if (p?.casino) return this.casino.html(() => this.slotHtml(this.casino.machine));
+    if (p?.inn) {
+      const why = innLock(g.s); this.innWhy = why;
+      return `<h2>${p.title}</h2><p class="note">「樓上有乾淨的床，外面有人守夜，放心睡。」</p><div class="job"><b>住宿一晚・🪙 ${innPrice(g.s)}</b><p>睡到清晨 6 點，生命全滿、身體回暖。食物與水分照常消耗。</p>${innSkips(g.s) ? '<p class="note bad">今晚避難所有屍潮。住在這裡時不會發生，會順延到下次在家過夜。</p>' : ''}</div><div class="row" style="margin-top:12px"><button class="main" data-act="innstay" ${why ? 'disabled' : ''}>${why ?? '投宿'}</button></div>`;
+    }
     if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return tabs + villagePanel(g.s, p.shop, (c) => this.cost(c)); }
     if (p?.slot !== undefined) return this.slotHtml(p.slot);
     if (p?.crew) {
@@ -893,12 +907,12 @@ export class UI implements Hooks {
       return `<h2>${p!.title}</h2>${isNook(b.t) ? this.benchBox(b) : ''}${head}${this.poolNote()}<div class="scroll">${RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r)).join('')}</div>`;
     }
     // 兩處都列出全部配方；先排目前就能動手的，再依等級排列
-    const here = b ? 'workbench' : 'hand';
+    const bench = b || p?.bench, here = bench ? 'workbench' : 'hand';
     const list = RECIPES.filter((r) => (r.at === 'hand' || r.at === 'workbench') && recipeOpen(this.g.s, r)).sort((x, y) => Number(y.at === here) - Number(x.at === here) || x.lv - y.lv).filter((r) => {
       const c = item(r.out).cat;
       return this.tab === '全部' || (this.tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === this.tab);
     });
-    return `<h2>${b ? '工作台' : '製作'}</h2>${this.orderHead()}${b ? this.benchBox(b) + this.modHead() + this.gemHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !b && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，只能使用身上的材料，沒有儲存格。</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button><div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
@@ -948,12 +962,15 @@ export class UI implements Hooks {
     el.hidden = !t;
     if (!t) return;
     const btn = (id: string, icon: string, name: string, locked = false) => `<button data-b="${id}" class="${id === t ? 'on' : ''} ${locked ? 'locked' : ''}"><b>${icon}</b>${name}</button>`;
-    const note = t === 'upgrade' ? '點選建築：受損時修補，完好時升級（木造變石造、儲物箱擴充容量）' : t === 'demolish' ? '點選建築拆除，退回一半材料'
+    const note = t === 'upgrade' ? '點選建築：受損時修補，完好時升級（木造變石造、儲物箱擴充容量）' : t === 'demolish' ? '點選建築拆除，退回一半材料' : t === 'paint' ? '選顏色，再點選家具、牆、門或地板換色（免費）'
+      : t === 'move' ? (g.moving ? `正在移動：${BUILDS[g.moving.t].icon} ${BUILDS[g.moving.t].name}。選擇新位置` : '點選牆、門、床、家具或設施，再點新位置（免費，箱內物品與進度會保留）')
       : `${BUILDS[t].desc}${g.p.level < BUILDS[t].lv ? `<span class="no">（等級 ${BUILDS[t].lv} 解鎖）</span>` : ''}<br>需要：${this.cost(R.buildCost(g.s, t))}`;
 const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class="group"><h3>${k}</h3><div class="list">${(Object.keys(BUILDS) as BuildType[]).filter((b) => BUILDS[b].group === k).map((b) => btn(b, BUILDS[b].icon, BUILDS[b].name, g.p.level < BUILDS[b].lv)).join('')}</div></div>`).join('');
-    const at = el.querySelector('.groups')?.scrollLeft ?? 0;
-    el.innerHTML = `<div class="groups">${groups}<div class="group"><h3>工具</h3><div class="list">${btn('upgrade', '🔨', '升級修補')}${btn('demolish', '❌', '拆除')}</div></div></div><div class="note"><p>${note}</p><p class="tip">${touch.on ? '點地面選位置，再點「執行」' : '左鍵放置・R 旋轉家具・B 或右鍵結束'}</p></div>`;
-    el.querySelector('.groups')!.scrollLeft = at;
+    const at = el.querySelector('.groups')?.scrollLeft ?? 0, cat = el.querySelector('.paints')?.scrollLeft ?? 0;
+    const sw = (v: string, name: string, c: string) => { const on = v === String(g.buildColor ?? ''); return `<button data-color="${v}" class="${on ? 'on' : ''} ${v ? '' : 'raw'}" style="--c:${c}" title="${name}" aria-label="${name}" aria-pressed="${on}">${v ? '' : '原'}</button>`; };
+    const paints = t === 'paint' || (t !== 'upgrade' && t !== 'demolish' && t !== 'move' && canPaint(t)) ? `<p class="hue">顏色：${g.buildColor === null ? '原色' : COLORS[g.buildColor][0]}</p><div class="paints">${sw('', '原色', '#4a4238')}${COLORS.map(([n, c], i) => sw(String(i), n, c)).join('')}</div>` : '';
+    el.innerHTML = `<div class="groups"><div class="group"><h3>工具</h3><div class="list">${btn('move', '✋', '移動')}${btn('demolish', '❌', '拆除')}${btn('upgrade', '🔨', '升級修補')}${btn('paint', '🎨', '配色')}</div></div>${groups}</div><div class="note"><p>${note}</p>${paints}<p class="tip">${touch.on ? t === 'paint' ? '點要換色的東西，再點「執行」' : t === 'move' ? g.moving ? '點新位置，再點「執行」；換工具可取消' : '點要移動的東西，再點「執行」' : '點地面選位置，再點「執行」' : t === 'paint' ? '左鍵換色・B 或右鍵結束' : t === 'move' ? g.moving ? '左鍵放下・R 旋轉家具・B 或右鍵取消' : '左鍵拿起・B 或右鍵結束' : '左鍵放置・R 旋轉家具・B 或右鍵結束'}</p></div>`;
+    el.querySelector('.groups')!.scrollLeft = at; const pr = el.querySelector('.paints'); if (pr) pr.scrollLeft = cat;
   }
   frame(dt: number) {
     const g = this.g, p = g.p;
@@ -979,6 +996,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     }
     if ((this.hudT -= dt) > 0) return;
     this.hudT = 0.12;
+    if (g.panel?.inn && innLock(g.s) !== this.innWhy) this.stale = true;
     if (g.panel?.shop && shopOpen(g.panel.shop, g.s.time) !== this.shopOpen) this.stale = true;
     const mhp = R.maxHp(g.s), need = R.xpNeed(p.level);
     const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
@@ -1086,6 +1104,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.gate) { const now = g.s.realm!.now!, left = g.gate.x > 0, x = 75 + g.gate.x * k + (left ? -8 : 8), y = 75 + g.gate.z * k, col = REALM_GRADES[now.g].color; dot(g.gate.x, g.gate.z, 5, '#fff'); dot(g.gate.x, g.gate.z, 3.6, col); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = col; c.textAlign = left ? 'right' : 'left'; c.strokeText('傳送門', x, y); c.fillText('傳送門', x, y); }
     for (const o of g.world.rites ?? []) if (o.k !== 'relic' || Math.hypot(o.x - g.p.x, o.z - g.p.z) < 12) dot(o.x, o.z, 3.4, o.k === 'altar' ? '#ffd23a' : o.k === 'stele' ? '#cfc8dc' : '#8ff0e0');
     if (g.p.zone !== 'maze' && g.p.zone !== 'realm' && g.world.stairs) { c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = '#fff'; for (const p of g.world.stairs) { c.strokeText('樓梯', 81 + p.x * k, 75 + p.z * k); c.fillText('樓梯', 81 + p.x * k, 75 + p.z * k); } }
+    if (g.world.inn) { const r = g.world.inn; c.fillStyle = '#5a86a8'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
+    const pb = g.world.decor.find((d) => d.t === 'bench'); if (pb) dot(pb.x, pb.z, 3, '#ffd9a0');
     if (g.world.casino) { const r = g.world.casino; c.fillStyle = '#b0567f'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
     c.fillStyle = '#b98f5a';
     for (const r of g.world.houses ?? []) { const hp = g.siege?.houses.find((x) => x.id === r.id); c.fillStyle = !hp || hp.hp >= hp.max / 2 ? '#b98f5a' : hp.hp ? '#d2463c' : '#3d342c'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
