@@ -217,7 +217,7 @@ addEventListener('keyup', (e) => game?.keys.release(e.code));
 addEventListener('blur', () => { if (game) game.keys.clear(); });
 addEventListener('mousemove', (e) => { if (game) { game.mouse.x = e.clientX; game.mouse.y = e.clientY; } });
 // 點過按鈕後移開焦點，避免空白鍵攻擊時誤觸
-addEventListener('click', () => { if (game && !game.paused) (document.activeElement as HTMLElement | null)?.blur(); });
+addEventListener('click', () => { if (game && !game.paused && document.activeElement?.tagName !== 'INPUT') (document.activeElement as HTMLElement | null)?.blur(); });
 $('view').addEventListener('mousedown', (e) => {
   if (!game || game.paused || e.button !== 0) return;
   if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');

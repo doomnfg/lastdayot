@@ -2,14 +2,15 @@ import { item, EQUIP_ORDER, isItem, ITEMS, LEFT, RIGHT } from './items.ts';
 import type { ItemDef } from './items.ts';
 import { validForge } from './forge.ts';
 import { validMods } from './mods.ts';
-import { validAffix } from './affix.ts';
+import { affix, validAffix } from './affix.ts';
 import type { Cost } from './recipes.ts';
 
-/** d：剩餘耐久；m：已加裝的武器配件；u：強化等級；a：稀有武器的詞綴 */
-export interface Stack { id: string; n: number; d?: number; m?: string[]; u?: number; a?: string[] }
+/** d：剩餘耐久；m：已加裝的武器配件；u：強化等級；a：稀有武器的詞綴；k：已鎖定，不能丟棄或放進箱子 */
+export interface Stack { id: string; n: number; d?: number; m?: string[]; u?: number; a?: string[]; k?: 1 }
 export type Slot = Stack | null;
 export const BASE_SLOTS = 15;
 export const HOTBAR = 6;
+export const LOCKED = '物品已鎖定，請先解鎖';
 
 export const count = (s: Slot[], id: string) => s.reduce((a, x) => a + (x?.id === id ? x.n : 0), 0);
 export const newStack = (id: string, n = 1): Stack => {
@@ -35,7 +36,8 @@ export function addStack(slots: Slot[], st: Stack, mul = 1): number {
   for (let i = 0; i < slots.length && left; i++) {
     if (slots[i]) continue;
     const m = Math.min(left, cap);
-    slots[i] = { ...st, n: m };
+    const { k: _, ...free } = st; // 換了地方就不再鎖定
+    slots[i] = { ...free, n: m };
     left -= m;
   }
   return left;
@@ -114,6 +116,7 @@ export function moveSlot(c: Carry, box: Slot[] | null, from: Ref, to: Ref, amoun
   if (A === B && from.i === to.i) return null;
   const a = A[from.i], b = B[to.i];
   if (!a) return '沒有物品';
+  if ((to.c === 'box' && a.k) || (from.c === 'box' && b?.k && b.id !== a.id)) return LOCKED;
   const fits = (s: Slot, r: Ref) => r.c !== 'equip' || !s || slotOf(s.id) === EQUIP_ORDER[r.i];
   if (!fits(a, to)) return '這個部位不能裝備此物品';
   const cap = (id: string, r: Ref) => maxStack(id, r.c === 'box' ? mul : r.c === 'inv' ? bagMul(c) : 1);
@@ -146,14 +149,14 @@ function mergeAll(inv: Slot[]) {
   inv.forEach((s, i) => {
     if (!s || maxStack(s.id) === 1) return;
     const f = first.get(s.id);
-    if (f) { f.n += s.n; inv[i] = null; } else first.set(s.id, s);
+    if (f) { f.n += s.n; if (s.k) f.k = 1; inv[i] = null; } else first.set(s.id, s);
   });
 }
 
 /** 整疊快速轉移 */
 export function quickMove(src: Slot[], i: number, dst: Slot[], mul = 1): boolean {
   const s = src[i];
-  if (!s) return false;
+  if (!s || s.k) return false;
   const left = addStack(dst, s, mul);
   if (left === s.n) return false;
   if (left) s.n = left; else src[i] = null;
@@ -171,6 +174,22 @@ export function sortSlots(slots: Slot[], mul = 1) {
   slots.splice(0, slots.length, ...out);
 }
 
+/** 整理背包：快捷欄與鎖定的格子留在原位，其餘依種類排序 */
+export function sortBag(inv: Slot[], mul = 1) {
+  const at = inv.flatMap((s, i) => (i < HOTBAR || s?.k ? [] : [i])), list = at.map((i) => inv[i]);
+  sortSlots(list, mul);
+  at.forEach((i, j) => { inv[i] = list[j]; });
+}
+
+/** 背包篩選的分類；「其他」為未列出的種類 */
+export const BAG_TABS: Record<string, ItemDef['cat'][]> = { 武器: ['武器', '彈藥'], 防具: ['防具'], 工具: ['工具'], 補給: ['食物', '醫療'], 材料: ['材料'], 其他: ['書籍', '貨幣'] };
+/** 物品是否符合搜尋文字與分類；文字比對名稱、種類與詞綴 */
+export function matches(s: Stack, text: string, tab = ''): boolean {
+  const d = item(s.id), q = text.trim().toLowerCase();
+  if (tab && !BAG_TABS[tab]?.includes(d.cat)) return false;
+  return !q || [d.name, d.cat, ...(s.a ?? []).map((a) => affix(a).name)].some((x) => x.toLowerCase().includes(q));
+}
+
 /** 消耗耐久；損壞時移除並回傳 true */
 export function wear(slots: Slot[], i: number, by = 1): boolean {
   const s = slots[i];
@@ -186,6 +205,6 @@ export function validSlot(s: unknown, mul = 1): s is Slot {
   const x = s as Stack;
   if (typeof x !== 'object' || !isItem(x.id) || !Number.isInteger(x.n) || x.n < 1) return false;
   const def = item(x.id);
-  if (x.n > maxStack(x.id, mul) || !validMods(x.id, x.m) || !validForge(x.id, x.u) || !validAffix(x.id, x.a)) return false;
+  if ((x.k !== undefined && x.k !== 1) || x.n > maxStack(x.id, mul) || !validMods(x.id, x.m) || !validForge(x.id, x.u) || !validAffix(x.id, x.a)) return false;
   return def.dur ? typeof x.d === 'number' && x.d > 0 && x.d <= def.dur : x.d === undefined;
 }

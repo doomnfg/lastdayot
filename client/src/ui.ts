@@ -1,4 +1,4 @@
-import { bagMul, capacity, count, HOTBAR, moveSlot, offhand, quickMove, slotOf, sortSlots } from '../../shared/inventory.ts';
+import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, offhand, quickMove, slotOf, sortBag, sortSlots } from '../../shared/inventory.ts';
 import type { Ref, Slot } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
@@ -84,6 +84,10 @@ export class UI implements Hooks {
   private stale = true;
   private tab: (typeof TABS)[number] = '全部';
   private hudT = 0;
+  /** 背包搜尋文字與分類；中文輸入法組字時暫停重畫 */
+  private find = '';
+  private bagTab = '';
+  private typing = false;
   /** 店鋪面板繪製時是否營業，開關門時重畫 */
   private shopOpen = true;
   /** 轉動中的拉霸；end 前不揭曉，獎品在揭曉時發放 */
@@ -105,10 +109,17 @@ export class UI implements Hooks {
     }
     w.addEventListener('click', (e) => {
       const r = ref(e);
+      if (r && e.altKey) return this.lock(r);
       if (r) return e.shiftKey ? this.quick(r) : this.tap(r);
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (b) this.act(b.dataset.act!, b.dataset.v ?? '');
     });
+    const box = (e: Event) => ((e.target as HTMLElement).id === 'bagfind' ? e.target as HTMLInputElement : null);
+    w.addEventListener('compositionstart', () => { this.typing = true; });
+    w.addEventListener('compositionend', (e) => { this.typing = false; const b = box(e); if (b) { this.find = b.value; this.dim(); } });
+    w.addEventListener('input', (e) => { const b = box(e); if (b) { this.find = b.value; this.dim(); } });
+    w.addEventListener('focusout', () => { this.typing = false; });
+    w.addEventListener('keydown', (e) => { const b = box(e); if (b && !e.isComposing && (e.key === 'Escape' || e.key === 'Enter')) { b.blur(); e.stopPropagation(); } });
     bar.addEventListener('click', (e) => { const r = ref(e); if (!r) return; if (this.open) this.tap(r); else if (r.c === 'inv') this.g.pressSlot(r.i); });
     $('buildbar').addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-b]');
@@ -140,7 +151,7 @@ export class UI implements Hooks {
   closePanel() {
     this.flushSwap(); this.lastTap = null;
     this.endSpin();
-    this.open = false; this.sel = null; this.g.panel = null; this.stale = true;
+    this.open = false; this.sel = null; this.g.panel = null; this.stale = true; this.find = ''; this.bagTab = ''; this.typing = false;
     this.g.cleanBags();
   }
   toggleBag() {
@@ -380,8 +391,24 @@ export class UI implements Hooks {
   private quick(r: Ref) {
     const g = this.g, a = this.arr(r.c), st = a?.[r.i];
     if (!a || !st) return;
+    if (g.panel?.slots && r.c === 'inv' && st.k) return this.after(LOCKED);
     if (g.panel?.slots && r.c !== 'equip') return this.after(quickMove(a, r.i, r.c === 'box' ? g.s.inv : g.panel.slots, r.c === 'box' ? bagMul(g.s) : this.mul()) ? null : '空間不足');
     this.primary(r);
+  }
+  private lock(r: Ref) {
+    const st = this.arr(r.c)?.[r.i];
+    if (!st || r.c === 'box') return;
+    if (st.k) delete st.k; else st.k = 1;
+    sfx.pick(); this.stale = true; this.save();
+  }
+  /** 不符合搜尋或分類的物品變暗；直接改樣式，輸入框才不會失去焦點 */
+  private dim() {
+    const on = !!(this.find.trim() || this.bagTab); let n = 0;
+    document.querySelectorAll<HTMLElement>('#window .grid .slot[data-c]').forEach((el) => {
+      const s = this.arr(el.dataset.c as Ref['c'])?.[Number(el.dataset.i)], hit = !!s && matches(s, this.find, this.bagTab);
+      el.classList.toggle('miss', on && !hit); el.classList.toggle('hit', on && hit); if (hit) n++;
+    });
+    const t = document.getElementById('bagn'); if (t) t.textContent = on ? `找到 ${n} 格` : '';
   }
   private primary(r: Ref) {
     const g = this.g, st = this.arr(r.c)?.[r.i];
@@ -405,6 +432,9 @@ export class UI implements Hooks {
     }
     const g = this.g, sel = this.sel, a = sel && this.arr(sel.c), st = sel && a?.[sel.i];
     if (act === 'tab') this.tab = v as typeof this.tab;
+    else if (act === 'bagtab') { this.bagTab = this.bagTab === v ? '' : v; }
+    else if (act === 'sortbag') { sortBag(g.s.inv, bagMul(g.s)); this.sel = null; sfx.pick(); this.save(); }
+    else if (act === 'lock') { if (sel) this.lock(sel); return; }
     else if (act === 'close') return this.closePanel();
     else if (act === 'craft' || act === 'craft5' || act === 'craftmax') g.startCraft(recipeById.get(v)!, act === 'craft' ? 1 : act === 'craft5' ? 5 : R.CRAFT_MAX);
     else if (act === 'craftstop') g.cancelCraft();
@@ -486,6 +516,7 @@ export class UI implements Hooks {
     } else if (st && a && sel) {
       if (act === 'use') this.primary(sel);
       else if (act === 'split') { const i = a.indexOf(null); if (i < 0) this.toast('沒有空格', 'bad'); else return this.after(moveSlot(g.s, g.panel?.slots ?? null, sel, { c: sel.c, i }, Math.floor(st.n / 2), this.mul())); }
+      else if (act === 'drop' && st.k) this.after(LOCKED);
       else if (act === 'drop') { a[sel.i] = null; g.dropItem(st as NonNullable<Slot>); this.sel = null; sfx.pick(); }
       else if (act === 'repair') { const err = R.repair(g.s, a, sel.i); if (err) { sfx.error(); this.toast(err, 'bad'); } else sfx.build(); }
     }
@@ -495,7 +526,7 @@ export class UI implements Hooks {
   // ---------- 繪製 ----------
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
-    return `<div class="slot ${on ? 'sel' : ''} ${s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+    return `<div class="slot ${on ? 'sel' : ''} ${s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -507,7 +538,7 @@ export class UI implements Hooks {
   }
   private info() {
     const st = this.sel && this.arr(this.sel.c)?.[this.sel.i];
-    if (!st) return '<p>點選物品查看說明，再點另一格即可移動。點兩下或按右鍵可快速使用、裝備或轉移。</p>';
+    if (!st) return '<p>點選物品查看說明，再點另一格即可移動。點兩下或按右鍵可快速使用、裝備或轉移；Alt＋點擊可鎖定，防止誤丟。</p>';
     const d = item(st.id), t: string[] = [], u = d.use;
     const wp = weaponOf(st), one = (n: number) => Math.round(n * 10) / 10;
     if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
@@ -528,7 +559,7 @@ export class UI implements Hooks {
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const extra = [...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
-    return `<b class="${st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c === 'inv' ? b('drop', '丟棄') : ''}${mods}`;
+    return `<b class="${st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
   private jobRoom(b: Building, r: Recipe) {
@@ -632,6 +663,9 @@ export class UI implements Hooks {
     });
     return `<h2>${b ? '工作台' : '製作'}</h2>${this.orderHead()}${b ? this.modHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !b && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
+  private bagTools() {
+    return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button><div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
+  }
   /** 三個轉輪目前的圖案 */
   private faces(): string[] {
     const all = ['💎', '⭐', '🪙', '💀', '🥫'];
@@ -653,11 +687,14 @@ export class UI implements Hooks {
     $('hotbar').innerHTML = `<div class="held">${this.equipSlot(LEFT)}<small>左手</small></div><div class="held gap">${this.equipSlot(RIGHT)}<small>${ammo ? `${count(g.s.inv, ammo)} 發` : '右手'}</small></div>${g.s.inv.slice(0, HOTBAR).map((s, i) => this.slot(s, 'inv', i)).join('')}`;
     w.hidden = !this.open;
     if (this.open) {
-      const top = w.querySelector('.right .scroll')?.scrollTop ?? 0;
+      const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
       const used = g.s.inv.filter(Boolean).length;
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
+      const box = $<HTMLInputElement>('bagfind'); box.value = this.find;
+      if (was) { box.focus(); box.setSelectionRange(caret, caret); }
+      this.dim();
     }
     this.renderBuildbar();
   }
@@ -675,7 +712,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   }
   frame(dt: number) {
     const g = this.g, p = g.p;
-    if (this.stale && !this.drag) { this.stale = false; this.render(); }
+    if (this.stale && !this.drag && !this.typing) { this.stale = false; this.render(); }
     if (this.roll) {
       const now = performance.now(), k = Math.floor(now / 90);
       if (now >= this.roll.end) this.endSpin();
