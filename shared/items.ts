@@ -4,6 +4,8 @@ export type EquipSlot = 'head' | 'body' | 'feet' | 'bag' | 'hands' | 'right' | '
 export const EQUIP_ORDER: EquipSlot[] = ['head', 'body', 'feet', 'bag', 'hands', 'right', 'left'];
 export const HANDS = 4, RIGHT = 5, LEFT = 6;
 
+import type { LegendId } from './legend.ts';
+
 export interface ItemDef {
   name: string;
   icon: string;
@@ -20,7 +22,7 @@ export interface ItemDef {
   grip?: number;
   /** 可照明 */
   light?: boolean;
-  weapon?: { dmg: number; range: number; cd: number; ammo?: string; pellets?: number; noise?: number; /** 彈道隨機偏移（弧度） */ spread?: number };
+  weapon?: { dmg: number; range: number; cd: number; ammo?: string; pellets?: number; noise?: number; /** 彈道隨機偏移（弧度） */ spread?: number; /** 傳說武器的專屬效果 */ legend?: LegendId };
   tool?: { kind: 'axe' | 'pick'; power: number };
   equip?: EquipSlot;
   armor?: number;
@@ -40,6 +42,12 @@ const ICON = {
   pistol: gun(`<path d="M4 6h23v6H14l-1 3h-3l-1 6H4l1-9H4z" fill="${S}"/><rect x="4" y="6" width="23" height="2" fill="${D}"/>`),
   smg: gun(`<path d="M7 7h16v5H7z" fill="${S}"/><rect x="23" y="8" width="7" height="2" fill="${D}"/><path d="M15 12h4l1 9h-4z" fill="${D}"/><path d="M9 12h4l-2 7H8z" fill="${S}"/><path d="M1 8h6v2H3v5H1z" fill="${D}"/>`),
   shotgun: gun(`<rect x="11" y="8" width="20" height="2.4" fill="${S}"/><rect x="11" y="10.8" width="16" height="2" fill="${D}"/><rect x="18" y="10.6" width="7" height="3.4" rx="1" fill="${W}"/><path d="M12 8v5l-4 1-7 5v-6l6-5z" fill="${W}"/>`),
+  storm: gun(`<path d="M9 2c11 3 11 17 0 20" fill="none" stroke="#6fb6ff" stroke-width="2.4"/><path d="M9 2v20" stroke="#dfe6ea" stroke-width=".8"/><path d="M6 12h20l-3-2.500M26 12l-3 2.500" stroke="#ffe07a" stroke-width="1.4" fill="none"/>`),
+  blade: gun(`<path d="M8 19L25 2l3 1-2 4L12 21z" fill="#e0465a"/><path d="M10 19L26 3" stroke="#ffb3bd" stroke-width=".9"/><path d="M6 14l7 7M8 19l-5 4" stroke="#3a2a30" stroke-width="2.600"/>`),
+  hammer: gun(`<path d="M5 23L18 9" stroke="${W}" stroke-width="2.600"/><path d="M13 5l6-4 9 8-5 6z" fill="#8a7f9c"/><path d="M17 4l8 7M20 3l-3 5" stroke="#ff9a48" stroke-width="1.3"/>`),
+  dragon: gun(`<rect x="11" y="8" width="20" height="2.4" fill="#ffb04a"/><rect x="11" y="10.8" width="16" height="2" fill="#c8452a"/><rect x="18" y="10.6" width="7" height="3.4" rx="1" fill="#5a2a1e"/><path d="M12 8v5l-4 1-7 5v-6l6-5z" fill="#5a2a1e"/>`),
+  frost: gun(`<path d="M7 7h16v5H7z" fill="#a8e4ff"/><rect x="23" y="8" width="7" height="2" fill="#4f8fc0"/><path d="M15 12h4l1 9h-4z" fill="#4f8fc0"/><path d="M9 12h4l-2 7H8z" fill="#a8e4ff"/><path d="M1 8h6v2H3v5H1z" fill="#4f8fc0"/>`),
+  judge: gun(`<rect x="13" y="10" width="18" height="2" fill="#ffe07a"/><path d="M14 9.500h7v4h-7l-5 1-8 4v-5l7-4z" fill="#4a3a66"/><rect x="11" y="5" width="9" height="3" rx="1.2" fill="#c79a34"/><rect x="14" y="8" width="2" height="2" fill="#c79a34"/>`),
   rifle: gun(`<rect x="13" y="10" width="18" height="2" fill="${S}"/><path d="M14 9.500h7v4h-7l-5 1-8 4v-5l7-4z" fill="${W}"/><rect x="11" y="5" width="9" height="3" rx="1.2" fill="${D}"/><rect x="14" y="8" width="2" height="2" fill="${D}"/>`),
 };
 
@@ -87,11 +95,18 @@ export const ITEMS = {
   adrenaline: { name: '強心針', icon: '💉', stack: 20, cat: '醫療', desc: '危急時的救命藥。', use: { hp: 130, food: 5, water: 5 } },
   // 貨幣與書籍
   token: { name: '代幣', icon: '🪙', stack: 999, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
+  blueprint: { name: '圖紙碎片', icon: '📜', stack: 20, cat: '材料', desc: '傳說武器的設計圖殘頁。首領必定掉落，巨屍與迷宮深層的傳送門也會取得；集滿後在工作台製作。' },
   keycard: { name: '門禁卡', icon: '💳', stack: 20, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止。' },
   skill_book: { name: '技能書', icon: '📘', stack: 20, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },
   nail_bat: { name: '釘棒', icon: '🏏', stack: 1, cat: '武器', dur: 70, weapon: { dmg: 22, range: 2.1, cd: 0.7 } },
+  storm_bow: { name: '雷霆弓', twoHanded: true, icon: ICON.storm, stack: 1, cat: '武器', dur: 260, desc: '弓弦間總有電光流竄。', weapon: { dmg: 36, range: 16, cd: 0.9, ammo: 'arrow', noise: 5, legend: 'chain' } },
+  blood_blade: { name: '飲血刀', icon: ICON.blade, stack: 1, cat: '武器', dur: 320, desc: '刀身的紅色擦不掉。', weapon: { dmg: 38, range: 2.4, cd: 0.5, legend: 'reap' } },
+  quake_hammer: { name: '隕石錘', twoHanded: true, icon: ICON.hammer, stack: 1, cat: '武器', dur: 320, desc: '錘頭是一塊還在發燙的隕石。', weapon: { dmg: 68, range: 2.6, cd: 1, legend: 'quake' } },
+  dragon_shotgun: { name: '龍息霰彈槍', twoHanded: true, icon: ICON.dragon, stack: 1, cat: '武器', dur: 240, desc: '每一發都是一道火牆。', weapon: { dmg: 20, range: 10, cd: 1, ammo: 'shell', pellets: 6, noise: 25, legend: 'inferno' } },
+  frost_smg: { name: '霜噬衝鋒槍', twoHanded: true, icon: ICON.frost, stack: 1, cat: '武器', dur: 700, desc: '槍管永遠結著一層霜。', weapon: { dmg: 19, range: 13, cd: 0.12, ammo: 'ammo_9mm', noise: 18, spread: 0.1, legend: 'frost' } },
+  judge_rifle: { name: '審判者', twoHanded: true, icon: ICON.judge, stack: 1, cat: '武器', dur: 260, desc: '扣下扳機之前，結果就已經決定。', weapon: { dmg: 115, range: 22, cd: 1.1, ammo: 'ammo_rifle', noise: 28, legend: 'judge' } },
   machete: { name: '開山刀', icon: '🔪', stack: 1, cat: '武器', dur: 110, weapon: { dmg: 30, range: 2.1, cd: 0.55 } },
   bow: { name: '獵弓', twoHanded: true, icon: '🏹', stack: 1, cat: '武器', dur: 80, desc: '安靜，適合潛行狙殺。', weapon: { dmg: 28, range: 15, cd: 0.95, ammo: 'arrow', noise: 4 } },
   pistol: { name: '手槍', icon: ICON.pistol, stack: 1, cat: '武器', dur: 120, desc: '槍聲會引來附近的喪屍。', weapon: { dmg: 34, range: 16, cd: 0.38, ammo: 'ammo_9mm', noise: 18 } },

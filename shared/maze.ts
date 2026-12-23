@@ -37,7 +37,7 @@ export function gotoFloor(s: SaveData, d: number): MazePrize | null {
   m.best = Math.max(m.best, m.d);
   if (!isGate(m.d) || m.d <= m.gate) return null;
   m.gate = m.d;
-  const items: [ItemId, number][] = [['medkit', 1], ...(m.d % 6 === 0 ? [['skill_book', 1] as [ItemId, number]] : [['parts', 3] as [ItemId, number]])];
+  const items: [ItemId, number][] = [['medkit', 1], ...(m.d % 6 === 0 ? [['skill_book', 1] as [ItemId, number]] : [['parts', 3] as [ItemId, number]]), ...(m.d >= 9 ? [['blueprint', Math.min(5, Math.floor(m.d / 6))] as [ItemId, number]] : [])];
   return { token: 8 + m.d * 2, items };
 }
 /** 發獎；放不下的回傳給畫面丟在地上 */

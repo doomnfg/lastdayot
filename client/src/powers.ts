@@ -6,6 +6,7 @@ import { BRANCHES } from '../../shared/branch.ts';
 import { maxHp } from '../../shared/rules.ts';
 import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
+import { BIG } from './game.ts';
 import type { Enemy, Game } from './game.ts';
 import { droneGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { resolve } from './physics.ts';
@@ -15,7 +16,7 @@ interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THRE
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const flat = (g: THREE.BufferGeometry, color: string, opacity: number) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 /** 體型大的敵人暈眩時間減半 */
-const stunOf = (e: Enemy, sec: number) => (['brute', 'boss', 'titan', 'breaker'].includes(e.t) ? sec / 2 : sec);
+const stunOf = (e: Enemy, sec: number) => (BIG.includes(e.t) ? sec / 2 : sec);
 
 /** 職業的主動技能：冷卻、衝刺、陷阱、治療圈與臨時砲塔 */
 export class Powers {
@@ -32,6 +33,7 @@ export class Powers {
   private rush: { x: number; z: number; left: number; hit: Set<Enemy> } | null = null;
   private put: Placed[] = [];
   private waves: { o: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; t: number; r: number }[] = [];
+  private bolts: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>; t: number }[] = [];
   private aura = flat(ringGeo, '#ff9a48', 0.7);
   private shield = flat(ringGeo, '#8fd8ff', 0.8);
   constructor(g: Game) { this.g = g; this.aura.scale.setScalar(0.9); }
@@ -41,7 +43,8 @@ export class Powers {
   clear() {
     for (const p of this.put) p.o.removeFromParent();
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
-    this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = 0; this.reveal(true);
+    for (const b of this.bolts) this.unbolt(b);
+    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = 0; this.reveal(true);
   }
   reset() { this.clear(); this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
   /** 出手後現身 */
@@ -118,6 +121,13 @@ export class Powers {
     o.position.x = x; o.position.z = z; this.g.view.world.add(o); this.put.push({ k, x, z, t, cd: 0, o });
   }
   private remove(p: Placed) { p.o.removeFromParent(); this.put.splice(this.put.indexOf(p), 1); }
+  private unbolt(b: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> }) { b.o.removeFromParent(); b.o.geometry.dispose(); b.o.material.dispose(); }
+  /** 兩點間一閃而過的電弧 */
+  bolt(x1: number, z1: number, x2: number, z2: number) {
+    const n = 7, j = (i: number) => (i && i < n ? (Math.random() - 0.5) * 0.6 : 0);
+    const o = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x1 + (x2 - x1) * i / n + j(i), 1.1 + j(i), z1 + (z2 - z1) * i / n + j(i)))), new THREE.LineBasicMaterial({ color: '#bfe6ff', transparent: true }));
+    this.g.view.world.add(o); this.bolts.push({ o, t: 0.25 });
+  }
   /** 向外擴散的光圈 */
   wave(color: string, r: number, x = this.g.p.x, z = this.g.p.z) {
     const o = flat(ringGeo, color, 0.9); o.position.set(x, 0.15, z);
@@ -155,6 +165,7 @@ export class Powers {
         else g.shoot(s.x + Math.sin(a) * 0.7, s.z + Math.cos(a) * 0.7, a, 42, def.range / 40, dmg, true, 'bullet', false, []);
       }
     }
+    for (const b of [...this.bolts]) { b.t -= dt; b.o.material.opacity = Math.max(0, b.t * 4); if (b.t <= 0) { this.unbolt(b); this.bolts.splice(this.bolts.indexOf(b), 1); } }
     for (const w of [...this.waves]) {
       w.t += dt * 2.6; w.o.scale.setScalar(Math.max(0.01, w.r * Math.min(1, w.t))); w.o.material.opacity = Math.max(0, 0.9 * (1.3 - w.t));
       if (w.t >= 1.3) { w.o.removeFromParent(); w.o.material.dispose(); this.waves.splice(this.waves.indexOf(w), 1); }

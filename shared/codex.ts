@@ -1,3 +1,4 @@
+import { LEGEND_ITEMS } from './legend.ts';
 import { giveItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { isItem, ITEMS } from './items.ts';
@@ -78,6 +79,7 @@ export const ACHS: Ach[] = [
   { id: 'item1', group: '收藏', icon: '📦', name: '收藏家', desc: '圖鑑登錄 40 種物品', n: 40, val: (s) => s.codex.items.length, token: 15 },
   { id: 'item2', group: '收藏', icon: '🏺', name: '博物館長', desc: '圖鑑登錄 80 種物品', n: 80, val: (s) => s.codex.items.length, token: 40, item: ['skill_book', 1], title: '博物館長' },
   { id: 'rare', group: '收藏', icon: '💠', name: '稀世珍品', desc: '取得一把有詞綴的武器', n: 1, val: (s) => s.codex.tally.rare ?? 0, token: 10, item: ['repair_kit', 1] },
+  { id: 'legend', group: '收藏', icon: '🌟', name: '神兵在手', desc: '製作一把傳說武器', n: 1, val: (s) => LEGEND_ITEMS.reduce((a, id) => a + (s.stats.crafted[id] ?? 0), 0), token: 40, item: ['skill_book', 1], title: '傳說工匠' },
   { id: 'set', group: '收藏', icon: '🥋', name: '整裝待發', desc: '穿齊任一套裝 4 件', n: 1, val: (s) => s.codex.tally.fullset ?? 0, token: 15 },
   { id: 'jackpot', group: '收藏', icon: '🎰', name: '手氣正旺', desc: '拉霸機開出大獎', n: 1, val: (s) => s.codex.tally.jackpot ?? 0, token: 10, title: '幸運兒' },
   { id: 'quest', group: '村莊', icon: '📜', name: '使命必達', desc: '完成 20 個每日任務', n: 20, val: (s) => s.quests.total, token: 25, item: ['parts', 5] },

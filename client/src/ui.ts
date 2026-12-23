@@ -25,6 +25,7 @@ import { achReady, count1, titleOf } from '../../shared/codex.ts';
 import { GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
 import type { Talent } from '../../shared/talent.ts';
 import { activeSets, setCount, setOf } from '../../shared/sets.ts';
+import { LEGENDS } from '../../shared/legend.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
@@ -541,7 +542,7 @@ export class UI implements Hooks {
   // ---------- 繪製 ----------
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
-    return `<div class="slot ${on ? 'sel' : ''} ${s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+    return `<div class="slot ${on ? 'sel' : ''} ${d?.weapon?.legend ? 'legend' : s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -573,8 +574,9 @@ export class UI implements Hooks {
     const b = (a: string, l: string) => `<button data-act="${a}">${l}</button>`;
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
-    const extra = [...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
-    return `<b class="${st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
+    const lg = d.weapon?.legend;
+    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
+    return `<b class="${lg ? 'rnl' : st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
   private jobRoom(b: Building, r: Recipe) {
@@ -591,7 +593,8 @@ export class UI implements Hooks {
       : needBench ? '<button disabled>需工作台</button>'
       : job ? `<span class="row">${([['job', r.at === 'garden' ? '播種' : r.at === 'furnace' ? '放入' : '煮 1 份', 1], ['job5', '×5', 5], ['jobmax', more > 1 ? `全部 ×${more}` : '全部', 2]] as const).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${more >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`
         : `<span class="row">${([['craft', '製作', 1], ['craft5', '×5', 5], ['craftmax', '最多', 2]] as const).slice(0, d.stack > 1 ? 3 : 1).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${room >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`;
-    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div>${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}<small>${this.cost(r.cost)}</small></div>${btn}</div>`;
+    const lg = d.weapon?.legend;
+    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small></div>${btn}</div>`;
   }
   /** 儲物箱目前的容量與下一級升級 */
   private storeHead(b: Building) {

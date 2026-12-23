@@ -72,6 +72,13 @@ export const RECIPES: Recipe[] = [
   r('workbench', 7, 'smg', 1, 4, { parts: 8, iron_bar: 8, tape: 3 }),
   r('workbench', 8, 'ammo_rifle', 5, 2, { iron_bar: 1, gunpowder: 2 }),
   r('workbench', 9, 'rifle', 1, 4, { parts: 10, iron_bar: 12, plank: 4 }),
+  // 傳說武器
+  r('workbench', 12, 'storm_bow', 1, 8, { blueprint: 8, bow: 1, parts: 10, iron_bar: 10, rope: 6 }),
+  r('workbench', 12, 'blood_blade', 1, 8, { blueprint: 8, machete: 1, iron_bar: 15, leather: 8, medkit: 3 }),
+  r('workbench', 13, 'quake_hammer', 1, 8, { blueprint: 10, iron_bar: 20, stone: 40, leather: 6 }),
+  r('workbench', 14, 'dragon_shotgun', 1, 8, { blueprint: 12, shotgun: 1, parts: 14, gunpowder: 20 }),
+  r('workbench', 14, 'frost_smg', 1, 8, { blueprint: 12, smg: 1, parts: 16, alcohol: 8 }),
+  r('workbench', 15, 'judge_rifle', 1, 8, { blueprint: 15, rifle: 1, parts: 20, iron_bar: 20 }),
   r('workbench', 8, 'shotgun', 1, 4, { parts: 9, iron_bar: 10, plank: 4 }),
   r('campfire', 1, 'cooked_meat', 1, 20, { raw_meat: 1, wood: 1 }),
   r('campfire', 1, 'cooked_fish', 1, 20, { raw_fish: 1, wood: 1 }),

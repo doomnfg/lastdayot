@@ -225,6 +225,8 @@ export const projGeo = (k: string) => geo(`p:${k}`, () => k === 'arrow' ? [box(0
   : k === 'spit' ? [ico(0.22, [0, 0, 0], '#9fd13a')] : [box(0.06, 0.06, 0.45, [0, 0, 0], '#ffe08a')]);
 
 const steel = '#c8ccd0', haft = '#7d5a33';
+/** 第一個零件以外沿用原色，傳說武器只換主體顏色 */
+const dye = (p: Part[], c: string): Part[] => p.map((x, i) => (i % 3 === 2 ? x : { ...x, c }));
 function heldParts(id: string): Part[] {
   switch (id) {
     case 'spear': return [cyl(0.035, 0.035, 1.9, [0, 0, 0.5], haft, 5, [Math.PI / 2, 0, 0]), cyl(0, 0.08, 0.3, [0, 0, 1.55], '#aaa', 4, [Math.PI / 2, 0, 0])];
@@ -242,6 +244,12 @@ function heldParts(id: string): Part[] {
     case 'shotgun': return [box(0.08, 0.1, 1, [0, 0.03, 0.4], '#33373a'), box(0.1, 0.13, 0.35, [0, -0.02, -0.15], haft)];
     case 'hatchet': case 'iron_hatchet': return [cyl(0.035, 0.035, 0.75, [0, 0, 0.3], haft, 5, [Math.PI / 2, 0, 0]), box(0.06, 0.32, 0.2, [0, 0.08, 0.6], id === 'hatchet' ? '#85857f' : steel)];
     case 'pickaxe': case 'iron_pickaxe': return [cyl(0.035, 0.035, 0.85, [0, 0, 0.3], haft, 5, [Math.PI / 2, 0, 0]), box(0.07, 0.8, 0.1, [0, 0, 0.68], id === 'pickaxe' ? '#85857f' : steel)];
+    case 'storm_bow': return [...dye(heldParts('bow'), '#4f8fe0'), ico(0.09, [0, 0, 0.18], '#bfe6ff')];
+    case 'blood_blade': return [box(0.05, 0.06, 0.28, [0, 0, 0], '#2a1c20'), box(0.035, 0.2, 0.95, [0, 0.03, 0.6], '#d63a50'), box(0.12, 0.26, 0.06, [0, 0, 0.14], '#3a2a30')];
+    case 'quake_hammer': return [cyl(0.045, 0.045, 1.3, [0, 0, 0.45], haft, 6, [Math.PI / 2, 0, 0]), ico(0.3, [0, 0, 1.1], '#6f6680'), ico(0.17, [0.12, 0.14, 1.2], '#ff9a48')];
+    case 'dragon_shotgun': return [...dye(heldParts('shotgun'), '#c8452a'), box(0.12, 0.14, 0.14, [0, 0.03, 0.92], '#ffb04a')];
+    case 'frost_smg': return [...dye(heldParts('smg'), '#6fb0dc'), ico(0.08, [0, 0.12, 0.35], '#e2f6ff')];
+    case 'judge_rifle': return [...dye(heldParts('rifle'), '#c79a34'), box(0.03, 0.03, 0.4, [0, 0.12, 0.9], '#ffe07a')];
     default: return [];
   }
 }
