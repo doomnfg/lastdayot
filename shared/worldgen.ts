@@ -1,3 +1,5 @@
+import type { ItemId } from './items.ts';
+import { NORMAL, PRIZES, TIERS } from './tier.ts';
 import { canAffix, rollAffix } from './affix.ts';
 import { addStack, count, newStack, removeItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
@@ -267,18 +269,25 @@ export function generate(zone: ZoneId, seed: number): World {
 }
 
 /** 箱中武器帶有詞綴的機率 */
-const RARE_LOOT = 0.6;
-export function rollLoot(t: BoxType, seed: number, always = true): Slot[] {
-  const R = rng(seed), def = LOOT[t], out: Slot[] = Array(10).fill(null);
+/** 困難以上才會出現的珍貴物資 */
+export function rollPrize(R: () => number): [ItemId, number] {
+  let k = R() * PRIZES.reduce((a, x) => a + x[1], 0);
+  const [id, , lo, hi] = PRIZES.find((x) => (k -= x[1]) < 0) ?? PRIZES[0];
+  return [id, irand(R, lo, hi)];
+}
+/** tier 為關卡難易度；普通時結果與過去相同 */
+export function rollLoot(t: BoxType, seed: number, always = true, tier = NORMAL): Slot[] {
+  const R = rng(seed), def = LOOT[t], T = TIERS[tier], out: Slot[] = Array(tier > NORMAL ? 15 : 10).fill(null), wt = (w: number) => w ** T.flat;
   if (always && def.always) addStack(out, newStack(def.always));
-  const total = def.table.reduce((a, x) => a + x[1], 0);
-  for (let i = irand(R, ...def.rolls); i > 0; i--) {
+  const total = def.table.reduce((a, x) => a + wt(x[1]), 0);
+  for (let i = Math.max(1, irand(R, ...def.rolls) + T.rolls); i > 0; i--) {
     let k = R() * total;
-    const row = def.table.find((x) => (k -= x[1]) < 0) ?? def.table[0];
+    const row = def.table.find((x) => (k -= wt(x[1])) < 0) ?? def.table[0];
     const st = newStack(row[0], irand(R, row[2], row[3]));
-    if (canAffix(st.id) && R() < RARE_LOOT) st.a = rollAffix(st.id, R);
+    if (canAffix(st.id) && R() < T.affix) st.a = rollAffix(st.id, R);
     addStack(out, st);
   }
+  if (always && T.prize && R() < T.prize) { const [id, n] = rollPrize(R); addStack(out, newStack(id, n)); }
   return out;
 }
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -332,4 +341,4 @@ export function salvage(st: ZoneState, b: GBox, r: () => number = Math.random): 
   st.gone.push(BOX_GONE + b.id);
   return SALVAGE[b.t].map(([id, lo, hi]) => ({ id, n: irand(r, lo, hi) }));
 }
-export const openBox = (st: ZoneState, b: GBox) => (st.loot[b.id] ??= rollLoot(b.t, (st.seed ^ hash(b.id)) >>> 0));
+export const openBox = (st: ZoneState, b: GBox, tier = NORMAL) => (st.loot[b.id] ??= rollLoot(b.t, (st.seed ^ hash(b.id)) >>> 0, true, tier));

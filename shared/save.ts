@@ -1,6 +1,7 @@
 import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { isNook, stores } from './stock.ts';
+import { validTier } from './tier.ts';
 import { EQUIP_ORDER, item, RIGHT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
@@ -62,7 +63,7 @@ export interface Building {
   /** 農作機器人上次執行的遊戲時間 */
   last?: number;
 }
-export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]> }
+export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number }
 export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層 */ d?: number }
 export interface SaveData {
   version: number;
@@ -219,7 +220,7 @@ export function validateSave(d: unknown): string | null {
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
   for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999))) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
-  const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40));
+  const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40)) && validTier(z.tier);
   for (const [k, z] of Object.entries(d.zones)) if (!zone(k) || !area(z)) return 'zones 內容錯誤';
   // 以下為後來新增的欄位，舊存檔可以沒有
   if (d.books !== undefined && !(Number.isInteger(d.books) && num(d.books, 0, 9999))) return 'books 錯誤';

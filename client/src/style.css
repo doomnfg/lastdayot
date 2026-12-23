@@ -288,3 +288,4 @@ h3 > small { margin-left: 8px; font-weight: 400; color: var(--dim); }
 .benchbox > div:nth-child(2) { flex: 1; }
 .benchbox small { display: block; }
 .note a { color: var(--accent); }
+.tiers { flex-wrap: wrap; } .tiers button { min-width: 110px; } .tiers small { display: block; } .tiers em { flex-basis: 100%; font-style: normal; font-size: 14px; color: var(--dim); }

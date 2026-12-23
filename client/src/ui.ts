@@ -51,6 +51,7 @@ import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
 import type { Prize, Spin } from '../../shared/slots.ts';
 import { ENEMIES, isAnimal, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
+import { hasTier, NORMAL, tierLocked, tierLv, TIERS } from '../../shared/tier.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
 import { PART_NAME, STAMINA } from '../../shared/fight.ts';
 import { ruleOf } from '../../shared/weekly.ts';
@@ -209,7 +210,7 @@ export class UI implements Hooks {
     }).join('');
     const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="stay">留在這裡</button></div></div>`);
     $('wk').hidden = g.s.week !== undefined; $('wk').onclick = () => { this.closeMap(); this.onWeekly(); };
-    let pick: ZoneId | null = null, diff: Diff | null = null, floor = 1;
+    let pick: ZoneId | null = null, diff: Diff | null = null, floor = 1, tier = NORMAL;
     const special = document.createElement('button');
     special.className = 'special'; special.style.cssText = 'left:50%;top:87%';
     special.innerHTML = '防衛戰<small>特殊地圖・塔防</small>';
@@ -234,6 +235,17 @@ export class UI implements Hooks {
         row.querySelectorAll<HTMLElement>('[data-from]').forEach((b) => { b.onclick = () => { floor = Number(b.dataset.from); row.querySelectorAll('button').forEach((o) => o.classList.toggle('on', o === b)); }; });
         $('go').scrollIntoView({ block: 'nearest' });
       }
+      if (hasTier(z) && z !== here && !lock) {
+        const fixed = tierLocked(g.s, z, t.minutes), row = document.createElement('span');
+        if (g.p.level < tierLv(z, tier)) tier = NORMAL;
+        row.className = 'diffs tiers';
+        const draw = () => {
+          const now = fixed ?? tier;
+          row.innerHTML = TIERS.map((d, i) => { const low = g.p.level < tierLv(z, i); return `<button data-tier="${i}" class="${i === now ? 'on' : ''}" ${low || (fixed !== null && i !== now) ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><small>${low ? `等級 ${tierLv(z, i)} 開放` : `${'★'.repeat(i + 1)}物資`}</small></button>`; }).join('') + `<em>${TIERS[now].text}${fixed !== null ? '這裡尚未重生，難度沿用上次的選擇。' : ''}</em>`;
+          row.querySelectorAll<HTMLElement>('[data-tier]').forEach((b) => { b.onclick = () => { if (fixed === null) { tier = Number(b.dataset.tier); draw(); } }; });
+        };
+        draw(); $('zinfo').append(row); $('go').scrollIntoView({ block: 'nearest' });
+      }
       const lost = z === 'maze' ? g.s.bags.filter((b) => b.zone === 'maze' && b.corpse) : [];
       if (lost.length) $('zinfo').append(`　遺物在第 ${lost.map((b) => b.d).join('、')} 層。`);
       pick = z; special.classList.remove('on');
@@ -241,7 +253,7 @@ export class UI implements Hooks {
       m.querySelectorAll('[data-z]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.z === z));
     };
     m.querySelectorAll<HTMLElement>('[data-z]').forEach((b) => { b.onclick = () => show(b.dataset.z as ZoneId); });
-    $('go').onclick = () => { this.closeMap(); if (pick) g.travel(pick, floor); else if (diff) this.onTd(diff); };
+    $('go').onclick = () => { this.closeMap(); if (pick) g.travel(pick, floor, tier); else if (diff) this.onTd(diff); };
     $('stay').onclick = () => this.closeMap();
     show(here);
   }

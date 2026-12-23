@@ -24,7 +24,7 @@ import { benches, pay, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
-import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, rollLoot, salvage } from '../../shared/worldgen.ts';
+import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, rollLoot, rollPrize, salvage } from '../../shared/worldgen.ts';
 import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
@@ -58,6 +58,7 @@ import { sfx } from './audio.ts';
 import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
 import * as W from '../../shared/weather.ts';
+import { hasTier, NORMAL, tierLocked, tierLv, tierOf, TIERS } from '../../shared/tier.ts';
 import { difficultyOf, foePower } from '../../shared/difficulty.ts';
 import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
@@ -255,13 +256,15 @@ export class Game {
   trial = { sec: 0, at: 0, end: () => {} };
   /** 不再使用時釋放角色模型 */
   leave() { for (const e of this.enemies) e.actor.dispose(); this.enemies = []; this.actor.dispose(); this.pet?.actor.dispose(); }
-  get place() { return this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name; }
-  travel(z: ZoneId, floor = 1) {
+  get place() { return this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name + (tierOf(this.s, this.p.zone) === NORMAL ? '' : `・${this.tier().name}`); }
+  /** tier：關卡難易度；區域還沒重生時沿用原本的選擇 */
+  travel(z: ZoneId, floor = 1, tier = NORMAL) {
     const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') ? 0.5 : 1;
     this.p.food = Math.max(0, this.p.food - t.food * safe); this.p.water = Math.max(0, this.p.water - t.water * safe);
     W.travelCold(this.s, t.minutes);
     this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
     Object.assign(this.p, { zone: z }, arrival(z));
+    if (hasTier(z) && tierLocked(this.s, z) === null) enterZone(this.s, z).tier = this.p.level >= tierLv(z, tier) ? tier : NORMAL;
     if (z === 'maze') return this.enterFloor(floor, 'up', true);
     this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
     this.load(); this.goals(); this.ui.save();
@@ -836,10 +839,13 @@ export class Game {
     this.ui.openPanel({ title: g.raid ? '支援結果' : '防衛戰結果', html, x: this.p.x, z: this.p.z });
   }
   /** 敵人強度：難度與等級成長；迷宮依樓層，村莊防衛戰依關卡 */
+  /** 這個敵人適用的關卡難度；主線與節慶首領不受影響 */
+  private tier(id = '') { return TIERS[id === 'plotboss' || id === 'festboss' ? NORMAL : tierOf(this.s, this.p.zone)]; }
   private power(id: string) {
+    const T = this.tier(id);
     const maze = this.p.zone === 'maze', d = foePower(this.s, maze || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 };
     const r = ruleOf(this.s);
-    return { hp: d.hp * m.hp * (r?.hp ?? 1) * WORLDS[worldOf(this.s)].foe.hp, dmg: d.dmg * m.dmg * (r?.dmg ?? 1) * WORLDS[worldOf(this.s)].foe.dmg };
+    return { hp: T.hp * d.hp * m.hp * (r?.hp ?? 1) * WORLDS[worldOf(this.s)].foe.hp, dmg: T.dmg * d.dmg * m.dmg * (r?.dmg ?? 1) * WORLDS[worldOf(this.s)].foe.dmg };
   }
   private spawn(t: EnemyType, x: number, z: number, id: string) {
     const def = ENEMIES[t], pw = this.power(id), max = Math.round(def.hp * pw.hp), actor = new Actor(t), bar = new THREE.Group();
@@ -1058,7 +1064,7 @@ export class Game {
     if ((r.t -= dt) <= 0) this.rollMove = null;
   }
   private defeat(e: Enemy, byPet: boolean, me?: string[]) {
-    const def = ENEMIES[e.t];
+    const def = ENEMIES[e.t], T = this.tier(e.id);
     this.removeEnemy(e);
     if (e.id.startsWith('horde')) this.s.horde.left--;
     else if (e.id.startsWith('event')) eventKill(this.s, e.id);
@@ -1071,13 +1077,14 @@ export class Game {
     if (plotKill(this.s, e.t) && plotReady(this.s)) { sfx.craft(); this.ui.toast('主線目標完成，按 L 推進劇情', 'good'); }
     if (isBoss(e.t)) { sfx.level(); this.ui.toast(`${foeName(e.t)}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${foeName(e.t)}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
-    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
+    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
     if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain') + (ruleOf(this.s)?.leech ?? 0));
     if (this.s.loop && !isAnimal(e.t) && Math.random() < LOOP.token * this.s.loop) this.give('token', 1, e.x, e.z);
     if (me && Math.random() < boon(this.s, 'greed')) this.give('token', 1, e.x, e.z);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
-    for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
-    this.xp(Math.round(def.xp * Math.max(1, e.max / def.hp))); this.goals();
+    for (const [id, lo, hi, p] of def.drops) if (Math.random() < p * T.drop) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
+    if (isBoss(e.t) && Math.random() < T.prize * 2) { const [id, n] = rollPrize(Math.random); this.give(id, n, e.x, e.z); }
+    this.xp(Math.round(def.xp * T.xp * Math.max(1, e.max / (def.hp * T.hp)))); this.goals();
     this.echo(e);
     const fest = festOf(this.s);
     if (e.id === 'festboss' && fest) { this.s.fest!.boss = dayKey(Date.now()); this.festBoss = null; this.moves.clear(); this.give(fest.coin, FEST_DROP.boss, e.x, e.z); this.ui.toast('今天的節慶首領已擊敗，明天會再出現', 'good'); this.ui.save(); }
@@ -1436,9 +1443,9 @@ export class Game {
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return this.pryBox(t.o);
     this.eLatch = true;
     if (t.k === 'box') {
-      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o);
+      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o, tierOf(this.s, this.p.zone));
       if (fresh && Math.random() < bonus(this.s, 'scavenge')) {
-        const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false).find(Boolean);
+        const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false, tierOf(this.s, this.p.zone)).find(Boolean);
         if (extra) addStack(slots, extra);
       }
       if (t.o.t === 'stash' && this.s.village.tip) this.s.village.tip.open = true;
