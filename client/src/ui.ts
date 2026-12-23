@@ -6,6 +6,7 @@ import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
 import { BUILDS, RECIPES, recipeById } from '../../shared/recipes.ts';
 import type { BuildType, Cost, Recipe } from '../../shared/recipes.ts';
 import * as R from '../../shared/rules.ts';
+import { precious, preview, recycle, yields } from '../../shared/recycle.ts';
 import { canPay, isNook, stock, stores } from '../../shared/stock.ts';
 import { learn, rank, skillPoints, SKILL_IDS, SKILLS } from '../../shared/skills.ts';
 import type { SkillId } from '../../shared/skills.ts';
@@ -173,7 +174,8 @@ export class UI implements Hooks {
   onWeekly: () => void = () => {};
   dirty() { this.stale = true; }
   save() { this.onSave(); }
-  openPanel(p: Panel) { this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
+  openPanel(p: Panel) {
+    this.ask = 0; this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
   closePanel() {
     this.lastTap = null;
     this.endSpin();
@@ -547,6 +549,15 @@ export class UI implements Hooks {
       const id = Number(v), w = g.s.crew.find((x) => x.id === id);
       if (this.ask !== id) this.ask = id;
       else if (w) { this.ask = 0; g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${CREW_NAMES[w.who]}離開了避難所`); this.save(); }
+    } else if (act === 'recycle') {
+      const box = g.panel?.slots;
+      if (!box) return;
+      if (box.some(precious) && this.ask !== -1) { this.ask = -1; this.stale = true; return; }
+      this.ask = 0;
+      const out = recycle(g.s, box);
+      if (typeof out === 'string') { sfx.error(); this.toast(out, 'bad'); }
+      else { sfx.break(); this.toast(`分解完成：${out.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}`, 'good'); g.goals(); this.save(); }
+      this.stale = true;
     } else if (act === 'ammoin') {
       const box = g.panel?.slots;
       if (box) { let any = false; g.s.inv.forEach((s, i) => { if (s?.id === 'ammo_9mm' && quickMove(g.s.inv, i, box)) any = true; }); return this.after(any ? null : '背包裡沒有 9mm 子彈'); }
@@ -671,6 +682,13 @@ export class UI implements Hooks {
     const box = b.box ?? [];
     return `<div class="job benchbox"><div class="grid">${box.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div><b>${BUILDS[b.t].name}儲存格</b><small>可拖曳物品放入；${b.t === 'furnace' ? '做好的成品會自動移到' : '背包滿時，成品會放在'}這裡。格內的材料可直接用來製作。</small></div><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>取出</button></div>`;
   }
+  /** 物品分解機：放入物品、預覽材料、確認後分解 */
+  private recycler(title: string, box: Slot[]) {
+    const out = preview(box), bad = box.filter((st) => st && !yields(st)?.length), sure = this.ask === -1 && box.some(precious);
+    return `<h2>${title}</h2><p class="note">拖曳或點兩下，把不要的武器、裝備與製作品放進來。最多退回一半材料，耐久越低退得越少，武器配件會原樣退回。</p><div class="grid" style="grid-template-columns:repeat(6,56px)">${box.map((s, i) => this.slot(s, 'box', i)).join('')}</div>
+      <div class="job" style="margin-top:12px"><b>可得到</b><div>${out.map(([id, n]) => `${item(id).icon} ${item(id).name} ×${n}`).join('、') || '—'}</div>${bad.length ? `<p class="note bad">不能分解或數量太少：${[...new Set(bad.map((st) => item(st!.id).name))].join('、')}</p>` : ''}${sure ? '<p class="note bad">裡面有強化過、帶詞綴或傳說裝備，分解後無法復原。</p>' : ''}</div>
+      <div class="row" style="margin-top:12px"><button class="${sure ? 'danger' : 'main'}" data-act="recycle" ${out.length ? '' : 'disabled'}>${sure ? '確定分解' : '全部分解'}</button><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>全部取回</button></div>`;
+  }
   /** 工作台上方的武器改造；先在左側選取武器 */
   private modHead() {
     const st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, fit = st ? modsFor(st.id) : [];
@@ -728,6 +746,7 @@ export class UI implements Hooks {
     const petHead = pet ? `<div class="job">等級 ${pet.level}・攻擊 ${EV.petDamage(g.s)}${pet.level < EV.PET_MAX_LEVEL ? `・經驗 ${pet.xp}/${EV.petXpNeed(pet)}` : ''}<div class="bar" style="--c:#b8443a"><i style="width:${pet.hp / EV.petMaxHp(pet) * 100}%"></i><span>生命 ${Math.ceil(pet.hp)} / ${EV.petMaxHp(pet)}</span></div><div class="bar" style="--c:#b57f35"><i style="width:${pet.food}%"></i><span>飽足 ${Math.ceil(pet.food)}${pet.food <= 0 ? '（太餓，不肯戰鬥）' : ''}</span></div><div class="row"><button data-act="petfeed">餵食（肉或罐頭）</button><button data-act="petmode">${pet.mode === 'follow' ? '改為留守避難所' : '改為跟隨'}</button></div></div><h2>馱袋</h2>` : '';
     const botHead = b?.t === 'robot' ? `<div class="job">照顧 3 格內的菜圃：<b>${gardensOf(g.s, b).length}</b> 塊・種子 <b>${count(b.box!, 'seeds')}</b>・儲物箱種子 <b>${stores(g.s).reduce((a, x) => a + count(x.slots, 'seeds'), 0)}</b><p class="note">自動播種與收成，你離家或睡覺時也會繼續；身上沒有種子時會從儲物箱拿。作物會放進避難所的儲物箱，箱子滿了才留在機器人身上；收成時有一半機率留下種子。</p><button data-act="seedin">放入所有種子</button></div>` : '';
     const store = b && BUILDS[b.t].storage ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
+    if (p?.slots && b?.t === 'recycler') return this.recycler(p.title, p.slots);
     if (p?.slots && !isNook(b?.t)) return `<h2>${p.title}${store ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}<div class="grid scroll" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>`;
     if (b && b.t !== 'workbench') {
       const j = b.job;

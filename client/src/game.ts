@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bagMul, giveItem, addStack, count, moveSlot, newStack, offhand, removeItem, slotOf, splitStacks, wear } from '../../shared/inventory.ts';
 import type { Slot, Stack } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
-import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
+import { EQUIP_ORDER, item, LEFT, RIGHT, isRod } from '../../shared/items.ts';
 import type { ItemDef } from '../../shared/items.ts';
 import { BUILDS } from '../../shared/recipes.ts';
 import type { BuildType, Recipe } from '../../shared/recipes.ts';
@@ -478,7 +478,7 @@ export class Game {
   private updateFish(dt: number, moving: boolean) {
     const f = this.fish;
     if (!f) return;
-    if (moving || this.target?.k !== 'pond' || this.handItem?.id !== 'fishing_rod' || this.panel) return this.endFish();
+    if (moving || this.target?.k !== 'pond' || !isRod(this.handItem?.id) || this.panel) return this.endFish();
     const was = f.t;
     f.t -= dt;
     if (was > 0 && f.t <= 0) { sfx.splash(); this.ui.float('！', f.bob.position.x, f.bob.position.z, 'crit'); }
@@ -624,7 +624,7 @@ export class Game {
     const def = BUILDS[b.t];
     if (!def.solid || b.open) return null;
     if (def.kind === 'edge') return { x: b.x * 2 + (b.dir ? 0 : 1), z: b.z * 2 + (b.dir ? 1 : 0), w: b.dir ? 0.3 : 2, d: b.dir ? 2 : 0.3, tall: true, build: b };
-    const size: Partial<Record<BuildType, [number, number]>> = { workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
+    const size: Partial<Record<BuildType, [number, number]>> = { workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], recycler: [1.4, 1], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
     let [w, d] = size[b.t] ?? [1.5, 1.5];
     if ((b.rot ?? 0) % 2) [w, d] = [d, w];
     return { x: b.x * 2 + 1, z: b.z * 2 + 1, w, d, tall: false, build: b };
@@ -1416,7 +1416,7 @@ export class Game {
     if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
     if (t.k === 'pond') {
       const n = count(this.s.inv, 'empty_bottle'), fill = n ? `裝髒水（空瓶 ${n} 個）` : '裝髒水（需空瓶）';
-      return this.handItem?.id === 'fishing_rod' ? `E 拋竿釣魚・R ${fill}` : `E ${fill}・拿釣竿可釣魚`;
+      return isRod(this.handItem?.id) ? `E 拋竿釣魚・R ${fill}` : `E ${fill}・拿釣竿可釣魚`;
     }
     if (t.o.t === 'door') return t.o.open ? 'E 關門' : 'E 開門';
     if (t.o.t === 'bed') return 'E 睡覺';
@@ -1470,7 +1470,7 @@ export class Game {
     else if (t.k === 'stair') { this.keys.clear(); this.ui.openStair(t.o.k); }
     else if (t.k === 'lift') { this.keys.clear(); this.ui.openLift(); }
     else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });
-    else if (t.k === 'pond' && this.handItem?.id === 'fishing_rod') this.cast();
+    else if (t.k === 'pond' && isRod(this.handItem?.id)) this.cast();
     else if (t.k === 'pond') this.fillBottles();
     else {
       const b = t.o;

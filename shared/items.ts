@@ -132,6 +132,10 @@ export const ITEMS = {
   dragon_shotgun: { name: '龍息霰彈槍', twoHanded: true, icon: ICON.dragon, stack: 1, cat: '武器', dur: 240, desc: '每一發都是一道火牆。', weapon: { dmg: 20, range: 10, cd: 1, ammo: 'shell', pellets: 6, noise: 25, legend: 'inferno' } },
   frost_smg: { name: '霜噬衝鋒槍', twoHanded: true, icon: ICON.frost, stack: 1, cat: '武器', dur: 700, desc: '槍管永遠結著一層霜。', weapon: { dmg: 19, range: 13, cd: 0.12, ammo: 'ammo_9mm', noise: 18, spread: 0.1, legend: 'frost' } },
   judge_rifle: { name: '審判者', twoHanded: true, icon: ICON.judge, stack: 1, cat: '武器', dur: 260, desc: '扣下扳機之前，結果就已經決定。', weapon: { dmg: 115, range: 22, cd: 1.1, ammo: 'ammo_rifle', noise: 28, legend: 'judge' } },
+  iron_spear: { name: '鐵矛', icon: '🔱', stack: 1, cat: '武器', dur: 120, desc: '近戰武器中攻擊距離最遠。', weapon: { dmg: 24, range: 2.9, cd: 0.7 } },
+  iron_sword: { name: '鐵劍', icon: '🗡️', stack: 1, cat: '武器', dur: 170, desc: '出手快，傷害穩定。', weapon: { dmg: 36, range: 2.3, cd: 0.55 } },
+  iron_hammer: { name: '鐵鎚', twoHanded: true, icon: '🔨', stack: 1, cat: '武器', dur: 180, desc: '沉重緩慢，但一鎚就很痛。', weapon: { dmg: 58, range: 2.4, cd: 0.95 } },
+  battle_axe: { name: '鐵戰斧', twoHanded: true, icon: '🪓', stack: 1, cat: '武器', dur: 200, desc: '能戰鬥也能砍樹，砍樹效率與鐵斧相同。', tool: { kind: 'axe', power: 2 }, weapon: { dmg: 48, range: 2.3, cd: 0.75 } },
   machete: { name: '開山刀', icon: '🔪', stack: 1, cat: '武器', dur: 110, weapon: { dmg: 30, range: 2.1, cd: 0.55 } },
   bow: { name: '獵弓', twoHanded: true, icon: '🏹', stack: 1, cat: '武器', dur: 80, desc: '安靜，適合潛行狙殺。', weapon: { dmg: 28, range: 15, cd: 0.95, ammo: 'arrow', noise: 4 } },
   pistol: { name: '手槍', icon: ICON.pistol, stack: 1, cat: '武器', dur: 120, desc: '槍聲會引來附近的喪屍。', weapon: { dmg: 34, range: 16, cd: 0.38, ammo: 'ammo_9mm', noise: 18 } },
@@ -154,6 +158,9 @@ export const ITEMS = {
   pickaxe: { name: '石鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 50, tool: { kind: 'pick', power: 1 }, weapon: { dmg: 9, range: 1.9, cd: 0.85 } },
   iron_hatchet: { name: '鐵斧', icon: '🪓', stack: 1, cat: '工具', dur: 140, tool: { kind: 'axe', power: 2 }, weapon: { dmg: 15, range: 1.9, cd: 0.7 } },
   iron_pickaxe: { name: '鐵鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 140, tool: { kind: 'pick', power: 2 }, weapon: { dmg: 15, range: 1.9, cd: 0.8 } },
+  steel_hatchet: { name: '精鐵斧', icon: '🪓', stack: 1, cat: '工具', dur: 340, desc: '砍樹比鐵斧更快，耐用得多。', tool: { kind: 'axe', power: 3 }, weapon: { dmg: 21, range: 1.9, cd: 0.7 } },
+  steel_pickaxe: { name: '精鐵鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 340, desc: '採礦比鐵鎬更快，耐用得多。', tool: { kind: 'pick', power: 3 }, weapon: { dmg: 21, range: 1.9, cd: 0.8 } },
+  iron_rod: { name: '鐵釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 150, equip: 'right', desc: '用法與釣竿相同，耐用得多。' },
   farm_robot: { name: '農作機器人', icon: '🤖', stack: 1, cat: '工具', desc: '在避難所按 B，從「設施」放置。會自動照顧附近的菜圃。' },
   fishing_rod: { name: '釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 40, equip: 'right', desc: '拿在右手，到松樹林水塘按 E 拋竿，浮標下沉時再按 E 收竿。' },
   scope: { name: '瞄準鏡', icon: '🔭', stack: 20, cat: '工具', desc: '武器配件：射程 +25%、傷害 +10%、散射減半。可裝在弓與槍械。' },
@@ -201,3 +208,5 @@ export const item = (id: string): ItemDef => {
   if (!isItem(id)) throw new Error(`未知物品：${id}`);
   return ITEMS[id];
 };
+/** 能用來釣魚的釣竿 */
+export const isRod = (id?: string) => id === 'fishing_rod' || id === 'iron_rod';

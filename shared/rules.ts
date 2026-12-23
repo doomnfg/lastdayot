@@ -337,7 +337,7 @@ export function upgradeStorage(s: SaveData, b: Building): string | null {
 }
 /** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
 export function demolish(s: SaveData, b: Building): string | null {
-  if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : '請先清空儲物箱';
+  if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : `請先清空${b.t === 'recycler' ? '物品分解機' : '儲物箱'}`;
   if (b.t !== 'rain' && b.job) return '請先取出成品';
   if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';
   if (b.t === 'floor') {

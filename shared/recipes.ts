@@ -47,6 +47,13 @@ export const RECIPES: Recipe[] = [
   r('workbench', 3, 'scrap_shot', 8, 1.5, { scrap: 1, charcoal: 1 }),
   r('workbench', 4, 'iron_hatchet', 1, 2.5, { iron_bar: 4, plank: 2 }),
   r('workbench', 4, 'iron_pickaxe', 1, 2.5, { iron_bar: 4, plank: 2 }),
+  r('workbench', 4, 'iron_spear', 1, 2.5, { iron_bar: 3, plank: 3, rope: 1 }),
+  r('workbench', 5, 'iron_rod', 1, 2.5, { iron_bar: 3, rope: 4 }),
+  r('workbench', 6, 'iron_sword', 1, 3, { iron_bar: 9, leather: 2 }),
+  r('workbench', 7, 'iron_hammer', 1, 3.5, { iron_bar: 14, plank: 4, leather: 2 }),
+  r('workbench', 8, 'battle_axe', 1, 3.5, { iron_bar: 12, plank: 4, leather: 3 }),
+  r('workbench', 9, 'steel_hatchet', 1, 4, { iron_hatchet: 1, iron_bar: 10, charcoal: 8, leather: 1 }),
+  r('workbench', 9, 'steel_pickaxe', 1, 4, { iron_pickaxe: 1, iron_bar: 10, charcoal: 8, leather: 1 }),
   r('workbench', 4, 'leather_vest', 1, 3, { leather: 5, rope: 2 }),
   r('workbench', 4, 'boots', 1, 2.5, { leather: 3, rope: 2 }),
   r('workbench', 4, 'leather_cap', 1, 2.5, { leather: 2, rope: 1 }),
@@ -105,7 +112,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug';
 export interface BuildDef {
   name: string; icon: string; kind: 'floor' | 'edge' | 'furniture';
   group: '結構' | '設施' | '家具';
@@ -133,6 +140,7 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   spikes: { name: '尖刺陷阱', icon: '🔺', kind: 'furniture', group: '結構', cost: { wood: 8, rope: 1 }, lv: 2, hp: 60, solid: false, desc: '踩上去的喪屍會受傷。' },
   garden: { name: '菜圃', icon: '🌱', kind: 'furniture', group: '設施', cost: { wood: 8, fiber: 6 }, lv: 2, hp: 80, solid: false, desc: '播下種子，種出胡蘿蔔。' },
   robot: { name: '農作機器人', icon: '🤖', kind: 'furniture', group: '設施', slots: 5, fullRefund: true, cost: { farm_robot: 1 }, lv: 5, hp: 160, solid: true, desc: '自動替 3 格內的菜圃播種與收成，作物放進儲物箱。先在工作台製作。' },
+  recycler: { name: '物品分解機', icon: '♻️', kind: 'furniture', group: '設施', slots: 6, cost: { iron_bar: 6, scrap: 8, plank: 4 }, lv: 4, hp: 200, solid: true, desc: '把不要的武器、裝備與製作品拆回材料，最多退回一半。' },
   turret: { name: '自動砲塔', icon: '🔫', kind: 'furniture', group: '設施', slots: 6, cost: { iron_bar: 8, parts: 4, scrap: 8 }, lv: 6, hp: 260, solid: true, desc: '自動射擊附近的喪屍，要放入 9mm 子彈。' },
   bed: { name: '床', icon: '🛏️', kind: 'furniture', group: '家具', cost: { plank: 6, cloth: 5 }, lv: 2, hp: 100, solid: true, desc: '睡過夜晚並恢復體力；每位倖存者也需要一張。' },
   rain: { name: '集雨器', icon: '🛢️', kind: 'furniture', group: '設施', cost: { plank: 8, cloth: 4 }, lv: 3, hp: 100, solid: true, desc: '自動收集乾淨的水，可先放入一排空瓶，裝滿後直接取出。' },
