@@ -1,3 +1,4 @@
+import type { Gear, Outfit } from '../../shared/look.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildType } from '../../shared/recipes.ts';
@@ -384,6 +385,33 @@ export const TRADER_LOOK: Look = { skin: '#c99870', shirt: '#7a5a2e', pants: '#3
 export const PLAYER_LOOK: Look = { skin: '#d9a97e', shirt: '#4f6b85', pants: '#4a4436', hair: '#4a2f1d' };
 
 /** 可動角色：四肢各自為 mesh，以程式動畫擺動 */
+/** 各裝備的預設顏色 */
+const GEAR_COLOR: Record<string, string> = {
+  cloth_cap: '#9a8a6a', helmet: '#5d6a4e', leather_cap: '#7a4f2c', fur_cap: '#8a6f55', medic_cap: '#f0f0ea', headlamp: '#3c4046',
+  cloth_shirt: '#a4926c', leather_vest: '#744a2a', plate_vest: '#8b9298', fur_coat: '#8a6f55', medic_coat: '#f0f0ea', swat_vest: '#2b3038',
+  cloth_gloves: '#b0a07c', leather_gloves: '#7a4f2c', combat_gloves: '#34383c', medic_gloves: '#8fd0d8',
+  sandals: '#c2a35e', boots: '#5c3a20', steel_boots: '#4a4f55', medic_shoes: '#f0f0ea', sneakers: '#d8443a',
+  small_bag: '#7a5c38', large_bag: '#5f6b3f', huge_bag: '#8a4a30', tactical_bag: '#3f4636', dimension_bag: '#5a3fa0',
+};
+const headGear = (id: string, c: string): Part[] => id === 'helmet' ? [cyl(0.2, 0.29, 0.2, [0, 0.46, 0], c, 9), cyl(0.3, 0.31, 0.05, [0, 0.36, 0], c, 9), box(0.05, 0.2, 0.4, [0.2, 0.22, 0.01], '#2a2a26', [0.1, 0, 0]), box(0.05, 0.2, 0.4, [-0.2, 0.22, 0.01], '#2a2a26', [0.1, 0, 0])]
+  : id === 'leather_cap' ? [cyl(0.38, 0.38, 0.04, [0, 0.42, 0], c, 10), cyl(0.18, 0.24, 0.2, [0, 0.53, 0], c, 9), cyl(0.245, 0.245, 0.05, [0, 0.46, 0], '#2f2018', 9)]
+  : id === 'fur_cap' ? [box(0.46, 0.2, 0.46, [0, 0.47, 0], c), box(0.1, 0.3, 0.26, [0.23, 0.26, 0], c), box(0.1, 0.3, 0.26, [-0.23, 0.26, 0], c), box(0.44, 0.1, 0.06, [0, 0.43, 0.23], '#e2d6c2')]
+  : id === 'medic_cap' ? [box(0.42, 0.15, 0.4, [0, 0.48, 0], c), box(0.14, 0.04, 0.02, [0, 0.49, 0.21], '#cf3b34'), box(0.04, 0.13, 0.02, [0, 0.49, 0.212], '#cf3b34')]
+  : id === 'headlamp' ? [box(0.43, 0.07, 0.43, [0, 0.36, 0], c), cyl(0.07, 0.07, 0.08, [0, 0.36, 0.24], '#fff3b0', 8, [Math.PI / 2, 0, 0])]
+  : [box(0.43, 0.13, 0.43, [0, 0.45, 0], c), box(0.32, 0.04, 0.2, [0, 0.4, 0.29], c)];
+/** 蓋在上衣外的部分；上衣本身已改成裝備的顏色 */
+const bodyGear = (id: string, c: string): Part[] => id === 'plate_vest' ? [box(0.5, 0.46, 0.4, [0, 0.03, 0], c), box(0.44, 0.03, 0.42, [0, 0.12, 0], '#5c6166'), box(0.44, 0.03, 0.42, [0, -0.06, 0], '#5c6166'), ...[-0.18, 0.18].map((x) => cyl(0.02, 0.02, 0.42, [x, 0.2, 0], '#d8d2bc', 5, [Math.PI / 2, 0, 0]))]
+  : id === 'swat_vest' ? [box(0.52, 0.5, 0.4, [0, 0.03, 0], c), ...[-0.15, 0, 0.15].map((x) => box(0.11, 0.14, 0.06, [x, -0.1, 0.22], '#1c2026')), box(0.24, 0.07, 0.02, [0, 0.15, 0.21], '#e8e6df')]
+  : id === 'leather_vest' ? [box(0.6, 0.6, 0.36, [0, 0, 0], c), box(0.1, 0.56, 0.02, [0, 0.02, 0.185], '#d8c9a4'), box(0.12, 0.1, 0.02, [0.18, -0.1, 0.19], '#4c2f1a')]
+  : id === 'fur_coat' ? [box(0.62, 0.9, 0.4, [0, -0.14, 0], c), box(0.5, 0.14, 0.46, [0, 0.29, 0], '#e2d6c2'), box(0.64, 0.08, 0.42, [0, -0.56, 0], '#e2d6c2')]
+  : id === 'medic_coat' ? [box(0.6, 0.92, 0.37, [0, -0.15, 0], c), box(0.03, 0.88, 0.02, [0, -0.15, 0.19], '#a9b4b8'), box(0.13, 0.04, 0.02, [0.16, 0.12, 0.19], '#cf3b34'), box(0.04, 0.13, 0.02, [0.16, 0.12, 0.192], '#cf3b34')] : [];
+const bagGear = (id: string, c: string): Part[] => {
+  const straps = [-0.17, 0.17].map((x) => box(0.06, 0.6, 0.42, [x, 0.03, 0], '#3a2c1e'));
+  return id === 'small_bag' ? [box(0.38, 0.4, 0.17, [0, 0.02, -0.26], c), ...straps] : id === 'large_bag' ? [box(0.46, 0.54, 0.24, [0, 0.03, -0.3], c), box(0.34, 0.2, 0.08, [0, -0.08, -0.45], '#3f4630'), ...straps]
+    : id === 'huge_bag' ? [box(0.54, 0.72, 0.3, [0, 0.1, -0.33], c), cyl(0.1, 0.1, 0.56, [0, 0.52, -0.33], '#c9b98a', 8, [0, 0, Math.PI / 2]), ...straps]
+    : id === 'tactical_bag' ? [box(0.52, 0.76, 0.3, [0, 0.12, -0.33], c), ...[-0.14, 0.14].map((x) => box(0.2, 0.24, 0.1, [x, -0.06, -0.52], '#2c3126')), box(0.44, 0.03, 0.32, [0, 0.3, -0.34], '#22261d'), ...straps]
+    : [box(0.46, 0.62, 0.24, [0, 0.06, -0.31], c), cyl(0.15, 0.15, 0.03, [0, 0.08, -0.44], '#9ff4ff', 10, [Math.PI / 2, 0, 0]), cyl(0.09, 0.09, 0.04, [0, 0.08, -0.45], '#140a2e', 10, [Math.PI / 2, 0, 0]), ...straps];
+};
 export class Actor {
   root = new THREE.Group();
   mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -442,6 +470,24 @@ export class Actor {
     add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
     for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);
     for (const [n, x] of [['legL', 0.15], ['legR', -0.15]] as const) add(n, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], k.pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], '#2a2320')], [x * f, 0.77, 0]);
+  }
+  private worn = '';
+  /** 依實際裝備與染色更換外觀；只用於玩家 */
+  dress(o: Outfit) {
+    const key = JSON.stringify(o);
+    if (key === this.worn) return;
+    this.worn = key;
+    const { wear: w, color: c } = o, k = PLAYER_LOOK, tint = (g: Gear) => c[g] ?? GEAR_COLOR[w[g]!] ?? '#888';
+    // 背心類露出便服袖子，其他上衣連袖子一起換色
+    const vest = w.body === 'plate_vest' || w.body === 'swat_vest' || w.body === 'leather_vest';
+    const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = c.pants ?? k.pants, hair = c.hair ?? k.hair;
+    const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = geo(`w:${n}:${id}`, parts); };
+    put('torso', `${w.body}:${w.body && tint('body')}:${shirt}:${w.bag}:${w.bag && tint('bag')}`, () => [box(0.56, 0.62, 0.32, [0, 0, 0], shirt), box(0.58, 0.1, 0.34, [0, -0.29, 0], '#2d2620'), ...(w.body ? bodyGear(w.body, tint('body')) : []), ...(w.bag ? bagGear(w.bag, tint('bag')) : [])]);
+    put('head', `${w.head}:${w.head && tint('head')}:${hair}`, () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], hair), ...[-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], '#222')), ...(w.head ? headGear(w.head, tint('head')) : [])]);
+    for (const n of ['armL', 'armR']) put(n, `${shirt}:${w.hands && tint('hands')}`, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin), ...(w.hands ? [box(0.18, 0.2, 0.19, [0, -0.54, 0], tint('hands'))] : [])]);
+    const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes';
+    for (const n of ['legL', 'legR']) put(n, `${pants}:${w.feet}:${w.feet && tint('feet')}`, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], w.feet ? tint('feet') : '#2a2320'),
+      ...(w.feet ? [box(0.25, 0.04, 0.37, [0, -0.755, 0.04], w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814'), ...(low ? [] : [box(0.25, 0.24, 0.27, [0, -0.55, 0], tint('feet'))]), ...(w.feet === 'steel_boots' ? [box(0.24, 0.1, 0.1, [0, -0.7, 0.18], '#c3c9ce')] : [])] : [])]);
   }
   hold(id: string) {
     if (id === this.heldId || !this.parts.armR) return;

@@ -17,6 +17,8 @@ import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
 import { validEnds, validPlot } from './plot.ts';
 import type { PlotId, PlotState } from './plot.ts';
+import { validLook } from './look.ts';
+import type { LookState } from './look.ts';
 import { upgradeAfter, validAfter } from './after.ts';
 import type { After } from './after.ts';
 import { validBond } from './bond.ts';
@@ -96,6 +98,8 @@ export interface SaveData {
   ends?: string[];
   /** 各主線結局的後續影響 */
   after?: Partial<Record<PlotId, After>>;
+  /** 染色與外觀 */
+  look?: LookState;
   /** 與 NPC 的好感 */
   bond?: Partial<Record<BondId, Bond>>;
   /** 職業進階的分支 */
@@ -252,6 +256,7 @@ export function validateSave(d: unknown): string | null {
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
   if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';
   if (d.after !== undefined && !validAfter(d.after)) return '結局影響錯誤';
+  if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';

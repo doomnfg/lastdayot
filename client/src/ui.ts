@@ -52,6 +52,7 @@ import type { ZoneId } from '../../shared/zones.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
 import { PART_NAME, STAMINA } from '../../shared/fight.ts';
 import { errandReady, heartsOf } from '../../shared/bond.ts';
+import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
@@ -302,6 +303,9 @@ export class UI implements Hooks {
     };
     draw();
   }
+  outfitOpen = false;
+  openOutfit() { this.closePanel(); this.g.keys.clear(); this.outfitOpen = true; this.g.paused = true; outfitPanel(this); }
+  closeOutfit() { this.outfitOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   /** 主線劇情；found 為剛調查到的內容 */
   openPlot(found?: string) { this.plotOpen = true; this.g.paused = true; plotPanel(this, found); }
   closePlot() { this.plotOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
@@ -473,6 +477,7 @@ export class UI implements Hooks {
   private act(act: string, v: string) {
     this.lastTap = null;
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
+    if (act === 'outfit') return this.openOutfit();
     if (act === 'bondtab') { this.bondOn = v === '1'; this.said = ''; this.stale = true; return; }
     const bd = bondAct(this.g.s, act, v), out = bd ?? villageAct(this.g.s, act, v);
     if (bd?.said) this.said = bd.said;
@@ -747,7 +752,7 @@ export class UI implements Hooks {
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
       const used = g.s.inv.filter(Boolean).length;
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}</span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}<br><button data-act="outfit" class="mini">外觀染色</button></span></div>${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info">${this.info()}</div></div><div class="right">${this.right()}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
       const box = $<HTMLInputElement>('bagfind'); box.value = this.find;

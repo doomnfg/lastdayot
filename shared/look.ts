@@ -1,0 +1,40 @@
+import { count, removeItem } from './inventory.ts';
+import { EQUIP_ORDER } from './items.ts';
+import type { EquipSlot } from './items.ts';
+import type { SaveData } from './save.ts';
+
+/** 外觀：裝備染色與便服配色；只影響樣子，不影響數值 */
+export type Gear = Extract<EquipSlot, 'head' | 'body' | 'hands' | 'feet' | 'bag'>;
+export type DyePart = Gear | 'shirt' | 'pants' | 'hair';
+export const DYE_NAME: Record<DyePart, string> = { head: '頭部', body: '身體', hands: '手部', feet: '腳部', bag: '背包', shirt: '便服上衣', pants: '褲子', hair: '頭髮' };
+export const GEARS: Gear[] = ['head', 'body', 'hands', 'feet', 'bag'];
+export const DYE_PARTS = Object.keys(DYE_NAME) as DyePart[];
+/** 存檔記錄索引，只能在尾端新增 */
+export const COLORS: [string, string][] = [
+  ['雪白', '#e8e6df'], ['鐵灰', '#7c8288'], ['墨黑', '#26262b'], ['磚紅', '#a83a30'], ['橘', '#d9762e'], ['芥黃', '#d3a52f'], ['草綠', '#5f8f3e'],
+  ['軍綠', '#4b5338'], ['青', '#2f8f8a'], ['天藍', '#5a9fd6'], ['深藍', '#2d4470'], ['紫', '#75509c'], ['粉紅', '#d9809c'], ['棕', '#7a5230'],
+];
+export const DYE_COST = 5;
+/** 便服與頭髮免費 */
+export const dyePrice = (p: DyePart) => ((GEARS as DyePart[]).includes(p) ? DYE_COST : 0);
+export interface LookState { dye: Partial<Record<DyePart, number>>; /** 不顯示頭部裝備 */ bare?: boolean }
+export function dye(s: SaveData, p: DyePart, c: number | null): string | null {
+  const now = s.look?.dye[p];
+  if (c === null) { if (s.look) delete s.look.dye[p]; return null; }
+  if (!COLORS[c]) return '沒有這個顏色';
+  if (now === c) return null;
+  const cost = dyePrice(p);
+  if (cost && count(s.inv, 'token') < cost) return `代幣不足，需要 ${cost} 枚`;
+  if (cost) removeItem(s.inv, 'token', cost);
+  (s.look ??= { dye: {} }).dye[p] = c;
+  return null;
+}
+export interface Outfit { wear: Partial<Record<Gear, string>>; color: Partial<Record<DyePart, string>> }
+export function outfitOf(s: SaveData): Outfit {
+  const wear: Outfit['wear'] = {}, color: Outfit['color'] = {};
+  for (const g of GEARS) { const st = s.equip[EQUIP_ORDER.indexOf(g)]; if (st && !(g === 'head' && s.look?.bare)) wear[g] = st.id; }
+  for (const [p, c] of Object.entries(s.look?.dye ?? {})) color[p as DyePart] = COLORS[c][1];
+  return { wear, color };
+}
+export const validLook = (x: unknown) => { const l = x as LookState; return typeof l === 'object' && l !== null && (l.bare === undefined || typeof l.bare === 'boolean') && typeof l.dye === 'object' && l.dye !== null
+  && Object.entries(l.dye).every(([p, c]) => Object.hasOwn(DYE_NAME, p) && Number.isInteger(c) && c >= 0 && c < COLORS.length); };

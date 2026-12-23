@@ -37,6 +37,7 @@ import { advancePlot, beatBoss, bossIn, clueIn, findClue, plotKill, plotReady } 
 import { chenFix, dueGifts, hasEnd } from '../../shared/after.ts';
 import { bondKill, bondOf, errandReady, errandText, isBond } from '../../shared/bond.ts';
 import type { BondId } from '../../shared/bond.ts';
+import { outfitOf } from '../../shared/look.ts';
 import type { Scene as Sound } from './music.ts';
 import type { BossSpot, Clue } from '../../shared/plot.ts';
 import { LX } from '../../shared/legend.ts';
@@ -334,6 +335,12 @@ export class Game {
   }
   /** 選好主線後，馬上放出這張地圖上的線索 */
   plotStarted() { this.syncClue(); this.ui.dirty(); this.ui.save(); }
+  private dressed = '';
+  /** 裝備或染色改變時更新外觀 */
+  dress() {
+    const s = this.s, key = `${s.equip.slice(0, 5).map((e) => e?.id)}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}`;
+    if (key !== this.dressed) { this.dressed = key; this.actor.dress(outfitOf(s)); }
+  }
   /** 目前的場景，供配樂與環境音使用 */
   sound(): Sound {
     const s = this.s, def = ZONES[this.p.zone];
@@ -1629,7 +1636,7 @@ export class Game {
     if (e && !this.buildTool) this.interact();
     if (this.gatherCd <= 0) this.actor.hold(this.handItem?.id ?? '');
     const off = offhand(this.s.equip);
-    this.actor.holdLeft(off?.id ?? '');
+    this.actor.holdLeft(off?.id ?? ''); this.dress();
     this.view.lantern = this.lit;
     if (off?.id === 'torch' && (this.view.dark || R.isNight(this.s.time)) && (this.burnT += min) > 6) {
       this.burnT = 0; this.ui.dirty();

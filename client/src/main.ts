@@ -228,6 +228,7 @@ addEventListener('keydown', (e) => {
     if (ui.talentOpen) return ui.closeTalent();
     if (ui.jobOpen) return ui.closeJob();
     if (ui.plotOpen) return ui.closePlot();
+    if (ui.outfitOpen) return ui.closeOutfit();
     if (game.paused) return;
     if (ui.open) return ui.closePanel();
     if (game.buildTool) return ui.toggleBuild();
