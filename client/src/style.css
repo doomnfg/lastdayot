@@ -287,3 +287,4 @@ h3 > small { margin-left: 8px; font-weight: 400; color: var(--dim); }
 .benchbox .grid { grid-template-columns: 56px; flex: none; }
 .benchbox > div:nth-child(2) { flex: 1; }
 .benchbox small { display: block; }
+.note a { color: var(--accent); }

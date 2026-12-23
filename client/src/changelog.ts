@@ -3,6 +3,10 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.41.0', date: '2026-12-23', title: '可放上 Cloudflare 免費方案',
+    items: ['新增正式站版本：以 Google 帳號登入，每個人只能讀寫自己的存檔', '正式站可更改暱稱、登出，以及刪除帳號與所有資料', '正式站每 30 秒上傳一次進度，切換分頁或離開時立即上傳；期間的進度會先存在瀏覽器', '本機玩法不變，仍以暱稱登入'],
+  },
+  {
     version: '0.40.1', date: '2026-12-23', title: '活動與商人改為合併計算',
     items: ['向節慶使者兌換時，活動代幣以背包加避難所儲物箱合計，不用帶在身上', '與行動商人、旅行商人交易，以及使用拉霸機時，代幣與物資也改為合計', '會優先使用背包裡的，不足的部分再從箱子扣除'],
   },

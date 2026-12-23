@@ -10,14 +10,14 @@ import { soundMenu } from './sound.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
-import { api, SaveSync, weekly } from './net.ts';
+import { api, clearPending, SaveSync, weekly } from './net.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
 import { claimTiers, trialSave, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
 import { nextLoop } from '../../shared/loop.ts';
 import * as EV from '../../shared/events.ts';
-import type { Summary } from './net.ts';
+import type { Session, Summary } from './net.ts';
 import { $, closeModal, modal, UI } from './ui.ts';
 import { View } from './view.ts';
 import { TdGame } from './td.ts';
@@ -49,7 +49,46 @@ function releaseNotes(back: () => void, cls = '') {
 }
 
 // ---------- 標題與存檔選單 ----------
+let google = false;
+/** 正式站：以 Google 帳號登入 */
+function signIn(err = '') {
+  modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  document.querySelector('.err')!.textContent = err;
+  $('gsign').onclick = () => { location.href = '/api/auth/google'; };
+  $('screen').onclick = () => displayMenu(view, () => signIn(), 'title');
+  $('notes').onclick = () => releaseNotes(() => signIn(), 'title');
+}
+/** 第一次登入時取暱稱，之後可以更改 */
+function nickname(old: string, back?: () => void) {
+  const m = modal(`<div class="card"><h2>${back ? '更改暱稱' : '取一個暱稱'}</h2><p>會顯示在每週挑戰的排行榜，請不要使用真實姓名。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">確定</button><p class="err" role="alert"></p></form>${back ? '<button id="no">返回</button>' : ''}</div>`, 'title');
+  const input = $<HTMLInputElement>('name');
+  input.value = old; input.focus();
+  if (back) $('no').onclick = back;
+  m.querySelector('form')!.onsubmit = async (e) => {
+    e.preventDefault(); unlockAudio();
+    try { await slots(await api.rename(input.value)); } catch (err) { const el = m.querySelector('.err'); if (el) el.textContent = msg(err); }
+  };
+}
+function eraseAccount(p: { id: number; name: string }) {
+  modal('<div class="card"><h2>刪除帳號？</h2><p>帳號、所有存檔、備份與排行榜成績都會永久刪除，無法復原。</p><div class="row"><button class="danger" id="yes">永久刪除</button><button id="no">取消</button></div><p class="err" role="alert"></p></div>', 'title');
+  $('no').onclick = () => void slots(p).catch(() => login());
+  $('yes').onclick = async () => { try { await api.erase(); for (let i = 1; i <= SAVE_SLOTS; i++) clearPending(p.id, i); signIn('帳號已刪除'); } catch (e) { document.querySelector('.err')!.textContent = msg(e); } };
+}
+/** 依 Server 的登入方式決定第一個畫面 */
+async function boot() {
+  const why = new URLSearchParams(location.search).get('login');
+  if (why) history.replaceState(null, '', '/');
+  let s: Session;
+  try { s = await api.session(); } catch { return login(); }
+  google = s.mode === 'google';
+  if (!google) return login();
+  SaveSync.gap = 30_000;
+  if (!s.me) return signIn(why === 'full' ? '玩家名額已滿，暫時無法建立新帳號' : why ? 'Google 登入沒有完成，請再試一次' : '');
+  if (!s.me.name) return nickname('');
+  try { await slots(s.me as { id: number; name: string }); } catch (e) { signIn(msg(e)); }
+}
 function login(typed?: string) {
+  if (google) return signIn();
   const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes">版本說明</button></div></div>`, 'title');
   const input = $<HTMLInputElement>('name');
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
@@ -68,10 +107,11 @@ function login(typed?: string) {
 }
 async function slots(p: { id: number; name: string }) {
   const list = await api.list(p.id);
-  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><button id="back">更換暱稱</button></div>`, 'title');
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p>${google ? '<div class="row"><button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button></div>' : '<button id="back">更換暱稱</button>'}</div>`, 'title');
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
-  $('back').onclick = () => login();
   const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
+  $('back').onclick = async () => { try { if (google) await api.logout(); login(); } catch (e) { fail(e); } };
+  if (google) { $('rename').onclick = () => nickname(p.name, () => void slots(p).catch(() => login())); $('erase').onclick = () => eraseAccount(p); }
   const btn = (text: string, fn: () => Promise<void> | void, cls = '') => {
     const b = document.createElement('button');
     b.textContent = text; b.className = cls;
@@ -161,6 +201,11 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   sy.onStatus = (s, m) => {
     ui.sync(s);
     if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
+    if (s === 'expired') {
+      game!.paused = true;
+      modal('<div class="card"><h2>登入已過期</h2><p>進度已保留在這個瀏覽器。重新登入並開啟同一份存檔，就會接續目前的進度。</p><button class="main" id="reload">重新登入</button></div>');
+      $('reload').onclick = () => location.reload();
+    }
     if (s === 'conflict') {
       game!.paused = true;
       modal(`<div class="card"><h2>這份存檔已在別處更新</h2><p>可能是另一個分頁或裝置正在使用同一份存檔。為避免覆蓋進度，這裡已停止存檔。</p><button class="main" id="reload">重新載入</button></div>`);
@@ -257,7 +302,7 @@ function menu() {
     const go = () => location.reload();
     sync!.onStatus = (s) => { if (s !== 'saving') go(); };
     setTimeout(go, 3000);
-    sync!.save(mine().s);
+    sync!.save(mine().s, true);
   };
 }
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
@@ -330,7 +375,7 @@ addEventListener('mouseup', () => game?.keys.release('Mouse'));
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.buildTool) ui.toggleBuild(); });
 $('view').addEventListener('wheel', (e) => { view.zoom = Math.max(0.65, Math.min(1.35, view.zoom + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
 addEventListener('pagehide', () => { if (game && sync) sync.stash(mine().s); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(mine().s); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(mine().s, true); });
 
 // 標題畫面背景
 {
@@ -356,4 +401,4 @@ view.renderer.setAnimationLoop((now: number) => {
   view.follow(Math.sin(t0 * 0.06) * 12, Math.cos(t0 * 0.05) * 10 + 6, dt);
   view.render();
 });
-login();
+void boot();

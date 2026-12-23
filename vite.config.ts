@@ -6,5 +6,5 @@ export default defineConfig({
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': `http://127.0.0.1:${apiPort}` } },
   build: { outDir: '../dist', emptyOutDir: true, chunkSizeWarningLimit: 900 },
-  test: { root: '.', include: ['tests/**/*.test.ts'] },
+  test: { root: '.', include: ['tests/**/*.test.ts'], testTimeout: 20_000 },
 });

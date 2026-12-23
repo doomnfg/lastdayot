@@ -1,7 +1,7 @@
 {
   "name": "last-dawn-survival",
   "private": true,
-  "version": "0.40.1",
+  "version": "0.41.0",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -12,7 +12,9 @@
     "serve": "node server/index.ts",
     "start": "vite build && node server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "cloud:dev": "vite build && wrangler d1 migrations apply lastdawn --local && wrangler dev --port 8790",
+    "cloud:deploy": "vite build && wrangler d1 migrations apply lastdawn --remote && wrangler deploy"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -24,6 +26,7 @@
     "@types/three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

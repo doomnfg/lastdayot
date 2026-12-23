@@ -434,7 +434,7 @@ export class UI implements Hooks {
   }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
-    const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['離線：進度暫存於瀏覽器', 'var(--bad)'], conflict: ['存檔衝突', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
+    const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['離線：進度暫存於瀏覽器', 'var(--bad)'], conflict: ['存檔衝突', 'var(--bad)'], expired: ['需要重新登入', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
     $('sync').textContent = t; $('sync').style.color = c;
   }
 

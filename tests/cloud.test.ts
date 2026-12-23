@@ -1,0 +1,91 @@
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Db, Env, Stmt } from '../cloud/http.ts';
+import { handle, HITS } from '../cloud/api.ts';
+import { newSave } from '../shared/save.ts';
+import { weekOf } from '../shared/weekly.ts';
+
+/** 以 node:sqlite 模擬 D1：batch 為一個交易 */
+function fakeD1(): Db {
+  const db = new DatabaseSync(':memory:'); db.exec('PRAGMA foreign_keys = ON'); db.exec(readFileSync('cloud/migrations/0001_init.sql', 'utf8'));
+  const prepare = (sql: string): Stmt => {
+    let a: never[] = []; const st = db.prepare(sql);
+    const self: Stmt = { bind: (...v) => { a = v as never[]; return self; }, first: async <T>() => (st.get(...a) as T) ?? null, all: async <T>() => ({ results: st.all(...a) as T[] }), run: async () => ({ meta: { changes: Number(st.run(...a).changes) } }) };
+    return self;
+  };
+  return { prepare, async batch(list) { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
+}
+const SITE = 'https://lastdawn.example.workers.dev', A = 'writer-aaaa', B = 'writer-bbbb';
+let env: Env, now = 0;
+beforeEach(() => { now = Date.UTC(2026, 11, 23); env = { DB: fakeD1(), GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret' }; });
+const req = async (method: string, path: string, sid = '', data?: unknown, origin = SITE, net?: typeof fetch) => {
+  const r = await handle(new Request(SITE + path, { method, headers: { origin, ...(sid ? { cookie: sid } : {}) }, body: data === undefined ? undefined : JSON.stringify(data) }), env, now, net);
+  const t = await r.text(); return { code: r.status, head: r.headers, body: t && r.headers.get('content-type')?.includes('json') ? JSON.parse(t) : null };
+};
+const idToken = (over: object) => `x.${Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'cid', exp: now / 1000 + 600, sub: 'g1', ...over })).toString('base64url')}.y`;
+/** 走完登入流程，回傳登入 cookie */
+async function signIn(sub = 'g1', over: object = {}, tamper = false) {
+  const a = await req('GET', '/api/auth/google'), to = new URL(a.head.get('location')!), flow = a.head.getSetCookie()[0].split(';')[0];
+  expect(to.origin).toBe('https://accounts.google.com'); expect(to.searchParams.get('scope')).toBe('openid'); expect(to.searchParams.get('redirect_uri')).toBe(`${SITE}/api/auth/callback`);
+  const net = (async (_u: string, i: RequestInit) => { expect(String(i.body)).toContain('code_verifier='); return Response.json({ id_token: idToken({ sub, ...over }) }); }) as unknown as typeof fetch;
+  const r = await req('GET', `/api/auth/callback?code=c&state=${tamper ? 'other' : to.searchParams.get('state')}`, flow, undefined, SITE, net);
+  const c = r.head.getSetCookie().find((x) => x.startsWith('__Host-sid=')) ?? '';
+  return { to: r.head.get('location'), raw: c, sid: c.split(';')[0] };
+}
+const player = async (sub = 'g1', name = '小明') => { const { sid } = await signIn(sub), id = (await req('POST', '/api/me', sid, { name })).body.id as number; return { sid, id, url: `/api/players/${id}/saves/1` }; };
+const at = (level: number) => { const s = newSave(); s.player.level = level; return s; };
+
+describe('Google 登入', () => {
+  it('同一帳號得到同一玩家；cookie 有安全設定，登出後失效', async () => {
+    const a = await signIn(), b = await signIn(); for (const f of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(a.raw).toContain(f);
+    const me = (await req('GET', '/api/me', a.sid)).body; expect(me).toEqual({ mode: 'google', me: { id: 1, name: null } }); expect((await req('GET', '/api/me', b.sid)).body).toEqual(me);
+    expect((await req('POST', '/api/logout', a.sid)).code).toBe(204); expect((await req('GET', '/api/me', a.sid)).body.me).toBeNull(); expect((await req('GET', '/api/me', b.sid)).body.me).not.toBeNull();
+    now += 31 * 864e5; expect((await req('GET', '/api/me', b.sid)).body.me).toBeNull();
+  });
+  it('拒絕偽造的 state、錯誤的對象、過期的憑證與額滿', async () => {
+    expect(await signIn('g1', {}, true)).toMatchObject({ to: '/?login=failed', sid: '' });
+    for (const over of [{ aud: 'other' }, { iss: 'https://evil.test' }, { exp: 1 }, { sub: '' }]) expect((await signIn('g1', over)).to).toBe('/?login=failed');
+    env.MAX_PLAYERS = '1'; await signIn('g1'); expect((await signIn('g2')).to).toBe('/?login=full'); expect((await signIn('g1')).to).toBe('/');
+    env.GOOGLE_CLIENT_SECRET = ''; expect((await req('GET', '/api/auth/google')).code).toBe(503);
+  });
+  it('暱稱不可重複、可更改', async () => {
+    const a = await player(), b = await signIn('g2'); expect((await req('POST', '/api/me', b.sid, { name: '小明' })).code).toBe(409);
+    for (const name of ['', 'x'.repeat(17), 'a\nb', 5]) expect((await req('POST', '/api/me', a.sid, { name })).code).toBe(400);
+    expect((await req('POST', '/api/me', a.sid, { name: ' 小華 ' })).body.name).toBe('小華');
+  });
+});
+describe('正式站存檔', () => {
+  it('未登入、別人的帳號與其他網站發出的請求都被擋下', async () => {
+    const a = await player(), b = await player('g2', '小華'); await req('POST', a.url, a.sid, { writer: A, data: at(7) });
+    for (const m of ['GET', 'PUT', 'POST', 'DELETE']) { const d = m === 'GET' || m === 'DELETE' ? undefined : { rev: 1, writer: B, data: at(1) }; expect((await req(m, a.url, '', d)).code, m).toBe(401); expect((await req(m, a.url, b.sid, d)).code, m).toBe(403); }
+    for (const p of ['/saves', '/saves/1/backups', '/weekly']) expect((await req('GET', `/api/players/${a.id}${p}`, b.sid)).code).toBe(403);
+    expect((await req('DELETE', a.url, a.sid, undefined, 'https://evil.test')).code).toBe(403); expect((await req('GET', a.url, a.sid)).body.data.player.level).toBe(7);
+  });
+  it('建立、讀回、摘要、版本衝突與壞資料', async () => {
+    const { sid, url, id } = await player(); expect((await req('POST', url, sid, { writer: A, data: newSave() })).code).toBe(201); expect((await req('POST', url, sid, { writer: B, data: newSave() })).code).toBe(409);
+    expect((await req('GET', url, sid)).body).toMatchObject({ slot: 1, rev: 1, writer: A, data: newSave() }); expect((await req('GET', `/api/players/${id}/saves`, sid)).body).toEqual([{ slot: 1, rev: 1, updatedAt: now, level: 1, time: newSave().time, zone: 'home', kills: 0 }]);
+    expect((await req('PUT', url, sid, { rev: 1, writer: B, data: at(5) })).body.rev).toBe(2); expect((await req('PUT', url, sid, { rev: 1, writer: A, data: at(2) })).code).toBe(409); expect((await req('PUT', url, sid, { rev: 1, writer: B, data: at(6) })).body.rev).toBe(3);
+    const bad = newSave(); bad.inv[0] = { id: 'nuke', n: 1 }; for (const data of [bad, {}, null]) expect((await req('PUT', url, sid, { rev: 3, writer: B, data })).code).toBe(400);
+    expect((await req('PUT', url, sid, { rev: 3, writer: B, data: 'x'.repeat(600_000) })).code).toBe(413); expect((await req('GET', url.replace(/1$/, '4'), sid)).code).toBe(400);
+  });
+  it('備份最多 5 份；還原最舊的一份也正確；刪除後連同備份消失', async () => {
+    const { sid, url } = await player(); await req('POST', url, sid, { writer: A, data: at(1) });
+    for (let i = 1; i < 10; i++) { now += 6 * 60_000; await req('PUT', url, sid, { rev: i, writer: A, data: at(i + 1) }); }
+    await req('PUT', url, sid, { rev: 10, writer: A, data: at(11) }); const l = (await req('GET', `${url}/backups`, sid)).body; expect(l.map((b: { level: number }) => b.level)).toEqual([9, 8, 7, 6, 5]);
+    expect((await req('POST', `${url}/restore`, sid, { backup: l[4].id, writer: B })).body.rev).toBe(12); expect((await req('GET', url, sid)).body.data.player.level).toBe(5); expect((await req('GET', `${url}/backups`, sid)).body[0].level).toBe(11);
+    const o = await player('g2', '小華'); await req('POST', o.url, o.sid, { writer: A, data: at(1) }); expect((await req('POST', `${o.url}/restore`, o.sid, { backup: l[0].id, writer: B })).code).toBe(404);
+    expect((await req('DELETE', url, sid)).code).toBe(204); expect((await req('GET', url, sid)).code).toBe(404); expect((await req('GET', `${url}/backups`, sid)).body).toEqual([]);
+  });
+  it('存檔過於頻繁會被限流，過一段時間恢復', async () => {
+    const { sid, url } = await player(); await req('POST', url, sid, { writer: A, data: at(1) });
+    for (let i = 1; i <= HITS; i++) expect((await req('PUT', url, sid, { rev: i, writer: A, data: at(1) })).code).toBe(200);
+    expect((await req('PUT', url, sid, { rev: HITS + 1, writer: A, data: at(1) })).code).toBe(429); now += 10 * 60_000; expect((await req('PUT', url, sid, { rev: HITS + 1, writer: A, data: at(1) })).code).toBe(200);
+  });
+  it('每週挑戰只留最佳；刪除帳號清掉所有資料', async () => {
+    const a = await player(), b = await player('g2', '小華'), w = weekOf(now), go = (p: typeof a, depth: number, seconds: number) => req('POST', `/api/players/${p.id}/weekly`, p.sid, { week: w, depth, seconds });
+    await go(a, 5, 300); await go(b, 6, 900); expect((await go(a, 3, 10)).body).toMatchObject({ rows: [{ name: '小華', depth: 6 }, { name: '小明', depth: 5 }], me: { rank: 2, depth: 5 } }); expect((await req('POST', `/api/players/${a.id}/weekly`, a.sid, { week: w - 2, depth: 5, seconds: 1 })).code).toBe(400);
+    await req('POST', b.url, b.sid, { writer: A, data: at(1) }); expect((await req('DELETE', '/api/me', b.sid)).code).toBe(204); expect((await req('GET', '/api/me', b.sid)).body.me).toBeNull(); expect((await req('GET', `/api/players/${a.id}/weekly`, a.sid)).body.rows).toHaveLength(1);
+    for (const t of ['players', 'saves', 'sessions', 'weekly']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(t === 'saves' ? 0 : 1);
+  });
+});

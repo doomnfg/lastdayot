@@ -93,7 +93,7 @@ npm run typecheck
 
 環境變數：`PORT`（預設 8787）、`HOST`（預設 127.0.0.1）、`DB_FILE`。
 
-遊戲沒有密碼，知道暱稱就能開啟該玩家的存檔。`HOST=0.0.0.0` 只適合在信任的區網使用，公開上線前必須加上帳號驗證。
+遊戲沒有密碼，知道暱稱就能開啟該玩家的存檔。`HOST=0.0.0.0` 只適合在信任的區網使用，公開上線請使用 Cloudflare 版（Google 登入），步驟見 [上架說明.md](上架說明.md)。
 
 ## 版本
 
@@ -105,4 +105,5 @@ npm run typecheck
 
 - `shared/`：物品、配方、區域、規則與存檔格式，前後端共用。調整平衡主要改這裡。
 - `server/`：API 與資料存取。換資料庫只需重做 `db.ts` 的 `Store`。
+- `cloud/`：正式站（Cloudflare Workers + D1）的 API、Google 登入與資料表；路徑與 `server/` 相同，改 API 時兩邊都要改。
 - `client/`：Three.js 畫面、遊戲邏輯與介面。

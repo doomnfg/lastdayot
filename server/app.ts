@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { SAVE_SLOTS, validateSave } from '../shared/save.ts';
+import { cleanName } from '../shared/name.ts';
 import type { SaveData } from '../shared/save.ts';
 import { weekOf } from '../shared/weekly.ts';
 import type { Store } from './db.ts';
@@ -17,12 +18,14 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
   const app = Fastify({ bodyLimit: 2 * 1024 * 1024 });
 
   app.get('/api/health', () => ({ ok: true }));
+  // 本機版只用暱稱；正式站（cloud/api.ts）會回傳 google
+  app.get('/api/me', () => ({ mode: 'name', me: null }));
 
   app.post<{ Body: { name: string } }>('/api/login', {
     schema: { body: { type: 'object', required: ['name'], properties: { name: { type: 'string', maxLength: 60 } } } },
   }, (req, rep) => {
-    const name = req.body.name.normalize('NFKC').trim();
-    if (!name || [...name].length > 16 || /\p{C}/u.test(name)) return rep.code(400).send({ error: '暱稱需為 1 到 16 個字' });
+    const name = cleanName(req.body.name);
+    if (!name) return rep.code(400).send({ error: '暱稱需為 1 到 16 個字' });
     return rep.send(store.login(name));
   });
 

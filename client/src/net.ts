@@ -28,7 +28,13 @@ const pendKey = (p: number, s: number) => `lastdawn:pending:${p}:${s}`;
 const newWriter = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const clearPending = (p: number, s: number) => localStorage.removeItem(pendKey(p, s));
 
+/** name：本機以暱稱登入；google：正式站 */
+export interface Session { mode: 'name' | 'google'; me: { id: number; name: string | null } | null }
 export const api = {
+  session: () => call<Session>('GET', '/api/me'),
+  rename: (name: string) => call<{ id: number; name: string }>('POST', '/api/me', { name }),
+  logout: () => call<void>('POST', '/api/logout'),
+  erase: () => call<void>('DELETE', '/api/me'),
   login: (name: string) => call<{ id: number; name: string }>('POST', '/api/login', { name }),
   list: (p: number) => call<Summary[]>('GET', base(p)),
   async remove(p: number, s: number) { await call('DELETE', `${base(p)}/${s}`); clearPending(p, s); },
@@ -44,7 +50,7 @@ export const weekly = {
   score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/weekly`, { week, depth, seconds }),
 };
 
-export type SaveStatus = 'saved' | 'saving' | 'offline' | 'conflict' | 'error';
+export type SaveStatus = 'saved' | 'saving' | 'offline' | 'conflict' | 'error' | 'expired';
 
 /** 存檔同步：先寫入瀏覽器暫存，再送 Server；失敗會重試 */
 export class SaveSync {
@@ -52,6 +58,11 @@ export class SaveSync {
   private rev = 0;
   private writer = newWriter();
   private next: string | null = null;
+  /** 兩次上傳至少間隔多久；正式站拉長以節省免費額度，期間的進度仍即時寫入瀏覽器暫存 */
+  static gap = 0;
+  private at = -Infinity;
+  private wait = 0;
+  private urgent = false;
   private busy = false;
   private dead = false;
   private timer = 0;
@@ -90,14 +101,21 @@ export class SaveSync {
     }
     return json;
   }
-  save(data: SaveData) {
+  /** now：不等間隔，立刻上傳（離開或切換分頁時） */
+  save(data: SaveData, now = false) {
     if (this.dead) return;
     this.next = this.stash(data);
-    void this.flush();
+    this.urgent ||= now;
+    this.queue();
+  }
+  private queue() {
+    const left = this.at + SaveSync.gap - Date.now();
+    if (this.urgent || left <= 0) void this.flush();
+    else this.wait ||= window.setTimeout(() => { this.wait = 0; this.queue(); }, left);
   }
   /** 先存好目前進度並強制備份，再整份換成新的；任何一步失敗都不會更動 */
   async replace(now: SaveData, data: SaveData) {
-    this.save(now);
+    this.save(now, true);
     for (let i = 0; this.next !== null || this.busy; i++) { if (i > 80 || this.dead) throw new ApiError(0, '目前無法存檔，請稍後再試'); await new Promise((r) => setTimeout(r, 100)); }
     this.busy = true;
     try {
@@ -105,12 +123,12 @@ export class SaveSync {
       this.rev = r.rev; clearPending(this.player, this.slot);
     } finally { this.busy = false; }
   }
-  stop() { this.dead = true; clearTimeout(this.timer); }
+  stop() { this.dead = true; clearTimeout(this.timer); clearTimeout(this.wait); }
 
   private async flush() {
     if (this.busy || this.next === null || this.dead) return;
-    this.busy = true;
-    clearTimeout(this.timer);
+    this.busy = true; this.urgent = false; this.at = Date.now();
+    clearTimeout(this.timer); clearTimeout(this.wait); this.wait = 0;
     const json = this.next;
     this.onStatus('saving');
     try {
@@ -121,9 +139,10 @@ export class SaveSync {
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 409 || err.status === 404) { this.stop(); clearPending(this.player, this.slot); this.onStatus('conflict', err.message); }
+      else if (err.status === 401) { this.stop(); this.onStatus('expired', err.message); } // 暫存保留，重新登入後會接續
       else if (err.status === 400) { this.next = null; this.onStatus('error', err.message); }
       else { this.onStatus('offline'); this.timer = window.setTimeout(() => void this.flush(), 8000); }
     } finally { this.busy = false; }
-    if (this.next !== null && this.next !== json) void this.flush();
+    if (this.next !== null && this.next !== json) this.queue();
   }
 }
