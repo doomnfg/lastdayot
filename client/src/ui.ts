@@ -87,7 +87,6 @@ export class UI implements Hooks {
   /** 等待再次確認請離的倖存者 */
   private ask = 0;
   private lastTap: { r: Ref; t: number } | null = null;
-  private swap: { from: Ref; to: Ref; timer: number } | null = null;
   private drag: Ref | null = null;
   private stale = true;
   private tab: (typeof TABS)[number] = '全部';
@@ -108,12 +107,15 @@ export class UI implements Hooks {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.slot[data-c]');
       return el ? { c: el.dataset.c as Ref['c'], i: Number(el.dataset.i) } : null;
     };
+    let over: HTMLElement | null = null;
+    /** 拖曳時標示滑鼠所在的格子 */
+    const mark = (el: HTMLElement | null) => { if (el === over) return; over?.classList.remove('over'); over = el; el?.classList.add('over'); };
     for (const root of [w, bar]) {
       root.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = ref(e); if (r && this.open) this.quick(r); });
       root.addEventListener('dragstart', (e) => { this.drag = ref(e); e.dataTransfer?.setData('text/plain', 'slot'); });
-      root.addEventListener('dragover', (e) => { if (ref(e)) e.preventDefault(); });
-      root.addEventListener('drop', (e) => { e.preventDefault(); const to = ref(e); if (this.drag && to) this.move(this.drag, to); this.drag = null; });
-      root.addEventListener('dragend', () => { this.drag = null; this.stale = true; });
+      root.addEventListener('dragover', (e) => { const on = this.drag && ref(e); if (on) e.preventDefault(); mark(on ? (e.target as HTMLElement).closest<HTMLElement>('.slot') : null); });
+      root.addEventListener('drop', (e) => { e.preventDefault(); mark(null); const to = ref(e); if (this.drag && to) this.move(this.drag, to); this.drag = null; });
+      root.addEventListener('dragend', () => { mark(null); this.drag = null; this.stale = true; });
     }
     w.addEventListener('click', (e) => {
       const r = ref(e);
@@ -157,7 +159,7 @@ export class UI implements Hooks {
   save() { this.onSave(); }
   openPanel(p: Panel) { this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
   closePanel() {
-    this.flushSwap(); this.lastTap = null;
+    this.lastTap = null;
     this.endSpin();
     this.open = false; this.sel = null; this.g.panel = null; this.stale = true; this.find = ''; this.bagTab = ''; this.typing = false;
     this.g.cleanBags();
@@ -394,22 +396,12 @@ export class UI implements Hooks {
   }
   private mul() { return this.g.panel?.bag ? Infinity : R.storageMul(this.g.panel?.build); }
   private move(a: Ref, b: Ref) { this.after(moveSlot(this.g.s, this.g.panel?.slots ?? null, a, b, undefined, this.mul())); }
-  /** 點一下選取或移動，點兩下快速轉移；要與另一件物品交換時稍等，避免把點兩下誤當成交換 */
+  /** 點一下只顯示說明，點兩下快速轉移；移動與交換只能用拖曳 */
   private tap(r: Ref) {
-    const l = this.lastTap, now = performance.now();
-    if (l && l.r.c === r.c && l.r.i === r.i && now - l.t < DOUBLE_MS) { this.lastTap = null; this.dropSwap(); this.sel = null; return this.quick(r); }
-    this.flushSwap();
-    const st = this.arr(r.c)?.[r.i], from = this.sel;
-    this.lastTap = st ? { r, t: now } : null; // 空格不算，移入後不會立刻又被搬走
-    if (st && from && (from.c !== r.c || from.i !== r.i)) this.swap = { from, to: r, timer: window.setTimeout(() => this.flushSwap(), DOUBLE_MS) };
-    else this.pick(r);
-  }
-  private dropSwap() { if (this.swap) clearTimeout(this.swap.timer); this.swap = null; }
-  private flushSwap() { const s = this.swap; this.dropSwap(); if (s) this.move(s.from, s.to); }
-  private pick(r: Ref) {
-    if (this.sel && (this.sel.c !== r.c || this.sel.i !== r.i)) return this.move(this.sel, r);
-    this.sel = this.sel || !this.arr(r.c)?.[r.i] ? null : r;
-    this.stale = true;
+    const l = this.lastTap, now = performance.now(), st = this.arr(r.c)?.[r.i];
+    if (l && l.r.c === r.c && l.r.i === r.i && now - l.t < DOUBLE_MS) { this.lastTap = null; this.sel = null; return this.quick(r); }
+    this.lastTap = st ? { r, t: now } : null;
+    this.sel = st ? r : null; this.stale = true;
   }
   /** 右鍵：有容器時轉移，否則使用、裝備或卸下 */
   private quick(r: Ref) {
@@ -445,7 +437,7 @@ export class UI implements Hooks {
     if (to) this.move(r, { c: 'equip', i: EQUIP_ORDER.indexOf(to) });
   }
   private act(act: string, v: string) {
-    this.flushSwap(); this.lastTap = null;
+    this.lastTap = null;
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
     const out = villageAct(this.g.s, act, v);
     if (out) {
@@ -562,7 +554,7 @@ export class UI implements Hooks {
   }
   private info() {
     const st = this.sel && this.arr(this.sel.c)?.[this.sel.i];
-    if (!st) return '<p>點選物品查看說明，再點另一格即可移動。點兩下或按右鍵可快速使用、裝備或轉移；Alt＋點擊可鎖定，防止誤丟。</p>';
+    if (!st) return '<p>點選物品查看說明，拖曳到另一格可移動或交換。點兩下或按右鍵可快速使用、裝備或轉移；Alt＋點擊可鎖定，防止誤丟。</p>';
     const d = item(st.id), t: string[] = [], u = d.use;
     const wp = weaponOf(st), one = (n: number) => Math.round(n * 10) / 10;
     if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
