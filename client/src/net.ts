@@ -1,4 +1,5 @@
 import { upgradeSave, validateSave } from '../../shared/save.ts';
+import type { Board } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
 
 export interface Summary { slot: number; rev: number; updatedAt: number; level: number; time: number; zone: string; kills: number }
@@ -36,6 +37,11 @@ export const api = {
     await call('POST', `${base(p)}/${s}/restore`, { backup, writer: newWriter() });
     clearPending(p, s);
   },
+};
+
+export const weekly = {
+  board: (p: number) => call<Board>('GET', `/api/players/${p}/weekly`),
+  score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/weekly`, { week, depth, seconds }),
 };
 
 export type SaveStatus = 'saved' | 'saving' | 'offline' | 'conflict' | 'error';
@@ -88,6 +94,16 @@ export class SaveSync {
     if (this.dead) return;
     this.next = this.stash(data);
     void this.flush();
+  }
+  /** 先存好目前進度並強制備份，再整份換成新的；任何一步失敗都不會更動 */
+  async replace(now: SaveData, data: SaveData) {
+    this.save(now);
+    for (let i = 0; this.next !== null || this.busy; i++) { if (i > 80 || this.dead) throw new ApiError(0, '目前無法存檔，請稍後再試'); await new Promise((r) => setTimeout(r, 100)); }
+    this.busy = true;
+    try {
+      const r = await call<{ rev: number }>('PUT', `${base(this.player)}/${this.slot}`, { rev: this.rev, writer: this.writer, data, backup: true });
+      this.rev = r.rev; clearPending(this.player, this.slot);
+    } finally { this.busy = false; }
   }
   stop() { this.dead = true; clearTimeout(this.timer); }
 

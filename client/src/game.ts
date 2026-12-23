@@ -37,6 +37,8 @@ import { advancePlot, beatBoss, bossIn, clueIn, findClue, plotKill, plotReady } 
 import { chenFix, dueGifts, hasEnd } from '../../shared/after.ts';
 import { bondKill, bondOf, errandReady, errandText, isBond } from '../../shared/bond.ts';
 import type { BondId } from '../../shared/bond.ts';
+import { LOOP } from '../../shared/loop.ts';
+import { ruleOf, trialWorld } from '../../shared/weekly.ts';
 import { outfitOf } from '../../shared/look.ts';
 import type { Scene as Sound } from './music.ts';
 import type { BossSpot, Clue } from '../../shared/plot.ts';
@@ -197,6 +199,7 @@ export class Game {
     this.zone = z === 'maze' ? mazeFloor(this.s) : enterZone(this.s, z);
     if (z === 'home') runRobots(this.s); // 補算離家期間的收成
     this.world = z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : generate(z, this.zone.seed);
+    const rule = ruleOf(this.s); if (rule) trialWorld(this.world, rule);
     for (const e of this.enemies) e.actor.dispose();
     this.pet?.actor.dispose(); this.pet = null;
     this.visitor?.actor.dispose(); this.visitor = null; this.nav = null;
@@ -237,6 +240,10 @@ export class Game {
     this.view.follow(this.p.x, this.p.z, 0, true);
     this.ui.dirty();
   }
+  /** 每週挑戰：進行秒數、抵達最深樓層時的秒數與結束時的處理 */
+  trial = { sec: 0, at: 0, end: () => {} };
+  /** 不再使用時釋放角色模型 */
+  leave() { for (const e of this.enemies) e.actor.dispose(); this.enemies = []; this.actor.dispose(); this.pet?.actor.dispose(); }
   get place() { return this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name; }
   travel(z: ZoneId, floor = 1) {
     const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') ? 0.5 : 1;
@@ -252,8 +259,9 @@ export class Game {
   /** 進入迷宮某一層，站在指定的樓梯或傳送門旁 */
   enterFloor(d: number, beside: Stair['k'], fresh = false) {
     if (fresh) startRun(this.s);
-    const prize = gotoFloor(this.s, d);
-    if (isGate(this.s.maze.d)) reachGate(this.s, this.s.maze.d, beside !== 'portal');
+    const deep = this.s.maze.best, prize = gotoFloor(this.s, d);
+    if (this.s.maze.best > deep) this.trial.at = this.trial.sec;
+    if (isGate(this.s.maze.d) || ruleOf(this.s)?.boons) reachGate(this.s, this.s.maze.d, beside !== 'portal');
     if (fresh) this.s.stats.visited.maze = (this.s.stats.visited.maze ?? 0) + 1;
     this.load();
     const st = this.world.stairs!, at = st.find((x) => x.k === beside) ?? st[0], q = resolve(this.cs, at.x, at.z + 0.9, 0.4);
@@ -673,6 +681,7 @@ export class Game {
   /** 已提示過的成就；進入遊戲時已達成的不再逐一跳通知 */
   private told: Set<string> | null = null;
   checkCodex() {
+    if (this.s.week !== undefined) return;
     discover(this.s);
     const ready = achReady(this.s), told = this.told;
     if (told) for (const a of ready) if (!told.has(a.id)) { sfx.level(); this.ui.toast(`成就達成：${a.name}，按 J 領獎`, 'good'); }
@@ -790,7 +799,8 @@ export class Game {
   /** 敵人強度：難度與等級成長；迷宮依樓層，村莊防衛戰依關卡 */
   private power(id: string) {
     const maze = this.p.zone === 'maze', d = foePower(this.s, maze || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 };
-    return { hp: d.hp * m.hp, dmg: d.dmg * m.dmg };
+    const r = ruleOf(this.s);
+    return { hp: d.hp * m.hp * (r?.hp ?? 1), dmg: d.dmg * m.dmg * (r?.dmg ?? 1) };
   }
   private spawn(t: EnemyType, x: number, z: number, id: string) {
     const def = ENEMIES[t], pw = this.power(id), max = Math.round(def.hp * pw.hp), actor = new Actor(t), bar = new THREE.Group();
@@ -833,6 +843,8 @@ export class Game {
     if (this.cd > 0 || this.rollMove) return;
     if (this.p.zone === 'village' && !this.siege) { this.cd = 1; this.ui.toast('村莊裡不能動武'); return; }
     const st = this.handItem, w = (st && weaponOf(st)) || FIST, me = [...(st?.a ?? []), ...(w.legend ? [w.legend] : [])], set = setBonus(this.s.equip);
+    const ban = ruleOf(this.s)?.ban;
+    if (ban && ban === (w.ammo ? 'ranged' : 'melee')) { this.cd = 0.8; sfx.error(); this.ui.toast(ban === 'ranged' ? '本週規則：只能用近戰武器' : '本週規則：只能用弓與槍械', 'bad'); return; }
     const [dx, dz, foe] = keyboard ? this.aimNear(w.range) : this.aim(w.range);
     this.face = Math.atan2(dx, dz);
     this.cd = w.cd * (1 - R.gripOf(this.s.equip));
@@ -944,7 +956,7 @@ export class Game {
       if (this.counter > 0) { dmg *= 1 + F.PERFECT.dmg; this.counter = 0; this.ui.float('反擊！', e.x, e.z, 'gain'); }
     }
     const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly');
-    const real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1));
+    const real = Math.round(dmg * (stab ? 3 : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1) * (ruleOf(this.s)?.mine ?? 1));
     if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
@@ -981,6 +993,7 @@ export class Game {
   }
   /** 往移動方向翻滾，期間不會受傷 */
   dodge() {
+    if (ruleOf(this.s)?.noRoll) { sfx.error(); this.ui.toast('本週規則：不能翻滾', 'bad'); return; }
     if (this.rollMove || this.powers.dashing || this.p.hp <= 0) return;
     if (this.stamina < F.ROLL_COST) { sfx.error(); this.ui.toast('體力不足', 'bad'); return; }
     const d = this.heading();
@@ -1018,7 +1031,8 @@ export class Game {
     if (isBoss(e.t)) { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
     if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
-    if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain'));
+    if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain') + (ruleOf(this.s)?.leech ?? 0));
+    if (this.s.loop && !isAnimal(e.t) && Math.random() < LOOP.token * this.s.loop) this.give('token', 1, e.x, e.z);
     if (me && Math.random() < boon(this.s, 'greed')) this.give('token', 1, e.x, e.z);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
@@ -1075,6 +1089,7 @@ export class Game {
     }
     this.paused = true;
     this.ui.closePanel();
+    if (this.s.week !== undefined) { this.trial.end(); return; }
     R.die(this.s);
     this.ui.save(); // 立即存檔，重新整理也不能逃避死亡
     this.ui.died();
@@ -1599,9 +1614,10 @@ export class Game {
     if (this.paused) return; // 暫停時保留最後一格畫面，不耗效能
     if (this.s.maze.run?.offer) { this.keys.clear(); this.ui.openBoon(); return; }
     const p = this.p, min = dt * R.MINUTES_PER_SEC;
+    if (this.s.week !== undefined) this.trial.sec += dt;
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
-    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); this.checkRaid(); this.checkEvent(); this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
+    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); if (this.s.week === undefined) { this.checkRaid(); this.checkEvent(); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
 
     let mx = 0, mz = 0;
     const k = this.keys;

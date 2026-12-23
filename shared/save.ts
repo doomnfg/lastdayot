@@ -17,6 +17,7 @@ import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
 import { validEnds, validPlot } from './plot.ts';
 import type { PlotId, PlotState } from './plot.ts';
+import { validWeekly } from './weekly.ts';
 import { validLook } from './look.ts';
 import type { LookState } from './look.ts';
 import { upgradeAfter, validAfter } from './after.ts';
@@ -98,6 +99,12 @@ export interface SaveData {
   ends?: string[];
   /** 各主線結局的後續影響 */
   after?: Partial<Record<PlotId, After>>;
+  /** 輪迴次數 */
+  loop?: number;
+  /** 每週挑戰已領取的獎勵階段 */
+  weekly?: { week: number; tier: number };
+  /** 正在進行的每週挑戰；只存在於臨時角色，不會寫入存檔 */
+  week?: number;
   /** 染色與外觀 */
   look?: LookState;
   /** 與 NPC 的好感 */
@@ -256,6 +263,9 @@ export function validateSave(d: unknown): string | null {
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
   if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';
   if (d.after !== undefined && !validAfter(d.after)) return '結局影響錯誤';
+  if (d.week !== undefined) return '挑戰角色不能存檔';
+  if (d.loop !== undefined && (!num(d.loop, 0, 10) || !Number.isInteger(d.loop))) return '輪迴錯誤';
+  if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
   if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';

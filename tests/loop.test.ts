@@ -1,0 +1,20 @@
+import { expect, test } from 'vitest';
+import { setAfter } from '../shared/after.ts';
+import { difficultyOf } from '../shared/difficulty.ts';
+import { count } from '../shared/inventory.ts';
+import { loopLock, nextLoop } from '../shared/loop.ts';
+import { maxHp } from '../shared/rules.ts';
+import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
+import { bonus } from '../shared/skills.ts';
+test('達成結局才能輪迴；保留與重置的內容', () => {
+  const s = newSave(); expect(loopLock(s)).toMatch('結局');
+  s.ends = ['raven:home']; setAfter(s, 'raven', 'home'); expect(loopLock(s)).toBeNull();
+  s.player.level = 25; s.talent = { miss: 3, total: 9, has: { id: 'wind', g: 'SS' }, alt: { id: 'giant', g: 'A' }, bag: [{ id: 'wind', g: 'C' }] };
+  s.codex.got = ['kill1']; s.look = { dye: { hair: 2 } }; s.maze.best = 12; s.maze.gate = 12; s.diff = 'hard'; s.village.rep = 200; s.bond = {};
+  const before = structuredClone(s), d = nextLoop(s); expect(s).toEqual(before);
+  expect(d.loop).toBe(1); expect(d.player.level).toBe(1); expect(d.talent).toEqual({ miss: 3, total: 9, has: s.talent.has, alt: s.talent.alt }); expect(d.codex.got).toEqual(['kill1']);
+  expect(d.maze).toMatchObject({ best: 12, gate: 0 }); expect(d.village.rep).toBe(0); expect(d.look).toEqual(s.look); expect(count(d.inv, 'token')).toBe(40);
+  expect(difficultyOf(d).hp).toBeCloseTo(1.3 * 1.35); expect(difficultyOf(d).xp).toBeGreaterThan(difficultyOf(s).xp); expect(maxHp(d)).toBe(112); expect(bonus(d, 'melee')).toBeCloseTo(0.06);
+  upgradeSave(d); expect(d.after).toEqual({}); expect(loopLock(d)).toMatch('結局'); expect(validateSave(d)).toBeNull();
+  d.loop = 11; expect(validateSave(d)).toBe('輪迴錯誤');
+});

@@ -1,7 +1,7 @@
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
-import { clock, dayOf } from '../../shared/rules.ts';
+import { clock, dayOf, maxHp } from '../../shared/rules.ts';
 import { generate } from '../../shared/worldgen.ts';
-import { ZONES } from '../../shared/zones.ts';
+import { isAnimal, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { unlockAudio } from './audio.ts';
 import { Music } from './music.ts';
@@ -9,7 +9,12 @@ import { soundMenu } from './sound.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
-import { api, SaveSync } from './net.ts';
+import { api, SaveSync, weekly } from './net.ts';
+import { weeklyPanel, weeklyResult } from './weekly.ts';
+import { claimTiers, trialSave, weekRule } from '../../shared/weekly.ts';
+import type { Board } from '../../shared/weekly.ts';
+import { nextLoop } from '../../shared/loop.ts';
+import * as EV from '../../shared/events.ts';
 import type { Summary } from './net.ts';
 import { $, closeModal, modal, UI } from './ui.ts';
 import { View } from './view.ts';
@@ -17,6 +22,7 @@ import { TdGame } from './td.ts';
 import { displayMenu } from './display.ts';
 import * as TD from '../../shared/td.ts';
 import { item } from '../../shared/items.ts';
+import type { ItemId } from '../../shared/items.ts';
 import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficulty.ts';
 import { newPlot } from '../../shared/plot.ts';
 import type { PlotId } from '../../shared/plot.ts';
@@ -136,6 +142,8 @@ async function backups(p: { id: number; name: string }, slot: number) {
 }
 
 // ---------- 遊戲 ----------
+/** 切換目前操作的遊戲 */
+function use(g: Game) { game = g; ui.g = g; ui.dirty(); if (import.meta.env.DEV) Object.assign(window, { __game: g, __ui: ui }); }
 async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId) {
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
@@ -143,10 +151,11 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   if (plot) data.plot = newPlot(plot);
   if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
   sync = sy;
-  game = new Game(data, view, ui);
-  ui.g = game;
+  use(new Game(data, view, ui));
   ui.onTd = startTd;
-  ui.onSave = () => sync?.save(game!.s);
+  ui.onSave = () => { if (!real) sync?.save(game!.s); };
+  ui.onLoop = async () => { const next = nextLoop(game!.s); await sy.replace(game!.s, next); game!.leave(); use(new Game(next, view, ui)); closeModal(); ui.closePlot(); ui.toast(`輪迴 ${next.loop} 開始了。這一次，你記得更多。`, 'good'); ui.openPlot(); };
+  ui.onWeekly = () => void openWeekly(player);
   sy.onStatus = (s, m) => {
     ui.sync(s);
     if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
@@ -166,8 +175,41 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('talentbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openTalent(); } };
   $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
   if (note) ui.toast(note);
-  sy.save(game.s);
-  if (import.meta.env.DEV) Object.assign(window, { __game: game, __ui: ui });
+  sy.save(game!.s);
+}
+// ---------- 每週挑戰 ----------
+/** 挑戰期間暫停的本人角色；存檔一律以它為準 */
+let real: Game | null = null;
+const mine = () => real ?? game!;
+async function openWeekly(player: number) {
+  const g = game!;
+  if (g.s.week !== undefined) return;
+  g.keys.clear(); g.paused = true;
+  const close = () => { closeModal(); g.paused = false; };
+  let board: Board;
+  modal('<div class="card"><p>讀取排行榜…</p></div>');
+  try { board = await weekly.board(player); } catch (e) { close(); ui.toast(`無法讀取每週挑戰：${msg(e)}`, 'bad'); return; }
+  const lock = g.p.zone !== 'home' ? '回到避難所才能開始挑戰' : EV.hordeTonight(g.s) ? '屍潮將至，現在不能離開' : g.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t)) ? '附近有敵人，現在不能離開' : null;
+  weeklyPanel(g.s, board, lock, () => {
+    sync?.save(g.s); real = g; closeModal();
+    const t = new Game(trialSave(board.week), view, ui);
+    t.p.hp = maxHp(t.s); t.trial.end = () => void endWeekly(player, board.week);
+    use(t); t.enterFloor(1, 'up', true); ui.toast(`本週規則：${weekRule(board.week).text}`);
+  }, close);
+}
+/** 送出成績並回到本人角色；送不出去時可以重試 */
+async function endWeekly(player: number, week: number) {
+  const t = game!, depth = t.s.maze.best, sec = Math.round(t.trial.at);
+  t.paused = true; menuOpen = false;
+  modal('<div class="card"><p>送出成績…</p></div>');
+  let board: Board | null = null, err = '', prize: [ItemId, number][] = [];
+  try { board = await weekly.score(player, week, depth, sec); prize = claimTiers(real!.s, week, depth); } catch (e) { err = `成績送出失敗：${msg(e)}`; }
+  weeklyResult(depth, sec, board, prize, err, () => void endWeekly(player, week), () => {
+    const g = real!;
+    t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false;
+    for (const [id, n] of prize) g.give(id, n);
+    ui.save();
+  });
 }
 // ---------- 特殊地圖：防衛戰 ----------
 let td: TdGame | null = null;
@@ -196,13 +238,16 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
   $('mute').textContent = '聲音設定';
   $('mute').onclick = () => soundMenu(menu);
   $('quality').textContent = `畫面設定：${view.size.join(' × ')}`;
   $('quality').onclick = () => displayMenu(view, menu);
-  $('diff').textContent = `難度：${difficultyOf(game.s).name}`;
+  $('diff').textContent = `難度：${difficultyOf(game.s).name}${game.s.loop ? `・輪迴 ${game.s.loop}` : ''}`;
+  $('diff').hidden = !!real; $('quit').hidden = !!real;
+  $('wk').textContent = real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
+  $('wk').onclick = () => { if (real) game!.trial.end(); else { closeMenu(); ui.onWeekly(); } };
   $('diff').onclick = diffMenu;
   $('resume').onclick = closeMenu;
   $('quit').onclick = () => {
@@ -210,7 +255,7 @@ function menu() {
     const go = () => location.reload();
     sync!.onStatus = (s) => { if (s !== 'saving') go(); };
     setTimeout(go, 3000);
-    sync!.save(game!.s);
+    sync!.save(mine().s);
   };
 }
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
@@ -273,8 +318,8 @@ $('view').addEventListener('mousedown', (e) => {
 addEventListener('mouseup', () => game?.keys.release('Mouse'));
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.buildTool) ui.toggleBuild(); });
 $('view').addEventListener('wheel', (e) => { view.zoom = Math.max(0.65, Math.min(1.35, view.zoom + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
-addEventListener('pagehide', () => { if (game && sync) sync.stash(game.s); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(game.s); });
+addEventListener('pagehide', () => { if (game && sync) sync.stash(mine().s); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(mine().s); });
 
 // 標題畫面背景
 {

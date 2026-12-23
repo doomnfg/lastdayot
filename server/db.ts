@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SaveData } from '../shared/save.ts';
+import type { Board } from '../shared/weekly.ts';
 
 const BACKUP_KEEP = 5;
 const BACKUP_EVERY = 5 * 60_000;
@@ -17,10 +18,13 @@ export interface Store {
   list(player: number): SaveSummary[];
   get(player: number, slot: number): SaveRow | null;
   create(player: number, slot: number, writer: string, data: SaveData): boolean;
-  put(player: number, slot: number, rev: number, writer: string, data: SaveData): PutResult | null;
+  put(player: number, slot: number, rev: number, writer: string, data: SaveData, backup?: boolean): PutResult | null;
   remove(player: number, slot: number): boolean;
   backups(player: number, slot: number): { id: number; createdAt: number; level: number; time: number }[];
   restore(player: number, slot: number, backup: number, writer: string): number | null;
+  /** 記錄每週挑戰成績；只留下最佳 */
+  score(player: number, week: number, depth: number, seconds: number): void;
+  board(player: number, week: number): Board;
   close(): void;
 }
 
@@ -38,6 +42,9 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL, slot INTEGER NOT NULL,
       created_at INTEGER NOT NULL, data TEXT NOT NULL,
       FOREIGN KEY (player_id, slot) REFERENCES saves(player_id, slot) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS weekly (
+      week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
+      at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
   `);
   const q = {
@@ -55,6 +62,12 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       (SELECT id FROM save_backups WHERE player_id = ? AND slot = ? ORDER BY id DESC LIMIT ${BACKUP_KEEP})`),
     backups: db.prepare('SELECT id, created_at, data FROM save_backups WHERE player_id = ? AND slot = ? ORDER BY id DESC'),
     backup: db.prepare('SELECT data FROM save_backups WHERE player_id = ? AND slot = ? AND id = ?'),
+  };
+  const w = {
+    set: db.prepare(`INSERT INTO weekly VALUES (?, ?, ?, ?, ?) ON CONFLICT (week, player_id) DO UPDATE SET depth = excluded.depth, seconds = excluded.seconds, at = excluded.at
+      WHERE excluded.depth > weekly.depth OR (excluded.depth = weekly.depth AND excluded.seconds < weekly.seconds)`),
+    // 同層同時間時先達成的在前
+    all: db.prepare('SELECT w.player_id AS id, p.name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at'),
   };
   type Raw = { slot: number; rev: number; writer: string; updated_at: number; data: string };
   const tx = <T>(fn: () => T): T => {
@@ -82,13 +95,13 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       return r ? { slot: r.slot, rev: r.rev, writer: r.writer, updatedAt: r.updated_at, data: JSON.parse(r.data) } : null;
     },
     create: (p, s, writer, data) => q.add.run(p, s, writer, now(), JSON.stringify(data)).changes === 1,
-    put: (p, s, rev, writer, data) => tx(() => {
+    put: (p, s, rev, writer, data, force) => tx(() => {
       const r = raw(p, s);
       if (!r) return null;
       // 同一分頁重送（例如上次回應遺失）視為合法；其他寫入者必須版本相符
       if (r.rev !== rev && r.writer !== writer) return { ok: false, rev: r.rev };
       const last = (q.lastBackup.get(p, s) as { t: number | null }).t;
-      if (last === null || now() - last >= BACKUP_EVERY) backup(p, s, r.data);
+      if (force || last === null || now() - last >= BACKUP_EVERY) backup(p, s, r.data);
       q.upd.run(writer, now(), JSON.stringify(data), p, s);
       return { ok: true, rev: r.rev + 1 };
     }),
@@ -104,6 +117,12 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       q.upd.run(writer, now(), b.data, p, s);
       return r.rev + 1;
     }),
+    score: (p, week, depth, seconds) => { w.set.run(week, p, depth, seconds, now()); },
+    board(p, week) {
+      const all = w.all.all(week) as { id: number; name: string; depth: number; seconds: number }[], i = all.findIndex((r) => r.id === p);
+      const row = ({ name, depth, seconds }: typeof all[number]) => ({ name, depth, seconds });
+      return { week, rows: all.slice(0, 10).map(row), me: i < 0 ? null : { ...row(all[i]), rank: i + 1 } };
+    },
     close: () => db.close(),
   };
 }

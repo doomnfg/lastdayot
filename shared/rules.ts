@@ -1,3 +1,4 @@
+import { ruleOf } from './weekly.ts';
 import { addItem, capacity, giveItem, count, offhand, payCost, wear } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
@@ -60,8 +61,9 @@ export function tickNeeds(s: SaveData, min: number) {
 }
 
 /** 使用後實際恢復的生命；醫療品受套裝加成 */
-export const healOf = (s: SaveData, id: string) => Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal + extra(s, 'heal') : 1));
+export const healOf = (s: SaveData, id: string) => ruleOf(s)?.noHeal && item(id).cat === '醫療' ? 0 : Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal + extra(s, 'heal') : 1));
 export function useItem(s: SaveData, i: number): string | null {
+  if (ruleOf(s)?.noHeal && item(s.inv[i]?.id ?? 'wood').cat === '醫療') return '本週規則：醫療品無效';
   const st = s.inv[i];
   const u = st && item(st.id).use;
   if (!st || !u) return '這個物品不能使用';

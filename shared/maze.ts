@@ -4,6 +4,7 @@ import type { ItemId } from './items.ts';
 import { DAY } from './rules.ts';
 import type { Bag, SaveData, ZoneState } from './save.ts';
 import { CAVE_CELL, hash, rng } from './worldgen.ts';
+import { weekSeed } from './weekly.ts';
 import type { World } from './worldgen.ts';
 import { ZONES } from './zones.ts';
 import type { BoxType, EnemyType, NodeType } from './zones.ts';
@@ -23,7 +24,7 @@ const MAX = 9999;
 export function mazeFloor(s: SaveData, r: () => number = Math.random): ZoneState {
   const m = s.maze;
   if (s.time >= m.resetAt) { m.floors = {}; m.resetAt = s.time + DAY; }
-  const st = m.floors[m.d] ??= { seed: Math.floor(r() * 2 ** 31), resetAt: m.resetAt, gone: [], killed: [], loot: {} };
+  const st = m.floors[m.d] ??= { seed: s.week === undefined ? Math.floor(r() * 2 ** 31) : weekSeed(s.week, m.d), resetAt: m.resetAt, gone: [], killed: [], loot: {} };
   // 走得很深時只留最近的樓層，避免存檔過大
   const far = Object.keys(m.floors).map(Number).sort((a, b) => Math.abs(a - m.d) - Math.abs(b - m.d)).slice(KEEP);
   for (const d of far) delete m.floors[d];

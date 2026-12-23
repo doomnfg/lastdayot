@@ -163,6 +163,8 @@ export class UI implements Hooks {
     setTimeout(() => d.remove(), 1100);
   }
   onTd: (d: Diff) => void = () => {};
+  onLoop: () => Promise<void> = async () => {};
+  onWeekly: () => void = () => {};
   dirty() { this.stale = true; }
   save() { this.onSave(); }
   openPanel(p: Panel) { this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
@@ -196,7 +198,8 @@ export class UI implements Hooks {
       const d = ZONES[z], body = g.s.bags.some((b) => (b.zone === z || ZONES[b.zone].up === z) && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
       return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${d.name.replace(' 1F', '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
-    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="stay">留在這裡</button></div></div>`);
+    $('wk').hidden = g.s.week !== undefined; $('wk').onclick = () => { this.closeMap(); this.onWeekly(); };
     let pick: ZoneId | null = null, diff: Diff | null = null, floor = 1;
     const special = document.createElement('button');
     special.className = 'special'; special.style.cssText = 'left:50%;top:87%';
@@ -257,6 +260,7 @@ export class UI implements Hooks {
   }
   /** 天賦：第一次免費抽取，之後用代幣重抽並決定是否更換 */
   openTalent() {
+    if (this.g.s.week !== undefined) return this.toast('每週挑戰中無法使用');
     const g = this.g, s = g.s, t = s.talent;
     this.talentOpen = true; g.paused = true;
     const card = (x: Talent, note: string) => `<div class="talent g${x.g}"><small>${note}</small><b class="grade">${x.g}</b><strong>${TALENTS[x.id].icon} ${TALENTS[x.id].name}</strong><span>${talentText(x)}</span></div>`;
@@ -307,7 +311,7 @@ export class UI implements Hooks {
   openOutfit() { this.closePanel(); this.g.keys.clear(); this.outfitOpen = true; this.g.paused = true; outfitPanel(this); }
   closeOutfit() { this.outfitOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   /** 主線劇情；found 為剛調查到的內容 */
-  openPlot(found?: string) { this.plotOpen = true; this.g.paused = true; plotPanel(this, found); }
+  openPlot(found?: string) { if (this.g.s.week !== undefined) return this.toast('每週挑戰中無法使用'); this.plotOpen = true; this.g.paused = true; plotPanel(this, found); }
   closePlot() { this.plotOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   /** 職業：第一次免費，轉職要付代幣 */
   openJob() {
@@ -352,6 +356,7 @@ export class UI implements Hooks {
   closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   closeTalent() { this.talentOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   openCodex() {
+    if (this.g.s.week !== undefined) return this.toast('每週挑戰中無法使用');
     const g = this.g, s = g.s;
     this.codexOpen = true; g.paused = true; g.checkCodex();
     const draw = (top = 0) => {
@@ -396,6 +401,7 @@ export class UI implements Hooks {
   /** 迷宮的樓梯與傳送門 */
   openStair(k: 'up' | 'down' | 'portal') {
     const g = this.g, d = g.s.maze.d;
+    if (g.s.week !== undefined && (k === 'portal' || (k === 'up' && d === 1))) return this.toast('挑戰中不能離開；要結束請按 Esc');
     if (k === 'up' && d === 1) return this.openMap(true);
     if (k !== 'portal') { const to = d + (k === 'up' ? -1 : 1); sfx.chop(); return this.fade(`第 ${to} 層${isGate(to) ? '<small>傳送門樓層</small>' : ''}`, 550, () => { g.climb(k); }); }
     this.mapOpen = true; g.paused = true;

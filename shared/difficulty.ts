@@ -1,3 +1,4 @@
+import { LOOP } from './loop.ts';
 import type { SaveData } from './save.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -11,7 +12,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
 export const DIFFICULTY_IDS = Object.keys(DIFFICULTY) as Difficulty[];
 export const isDifficulty = (x: unknown): x is Difficulty => typeof x === 'string' && Object.hasOwn(DIFFICULTY, x);
 /** 舊存檔沒有這個欄位，視為普通 */
-export const difficultyOf = (s: SaveData) => DIFFICULTY[s.diff ?? 'normal'];
+export function difficultyOf(s: SaveData): DifficultyDef {
+  const d = DIFFICULTY[s.diff ?? 'normal'], n = s.loop ?? 0;
+  return n ? { ...d, hp: d.hp * (1 + LOOP.hp * n), dmg: d.dmg * (1 + LOOP.dmg * n), xp: d.xp * (1 + LOOP.xp * n), rare: d.rare * (1 + LOOP.rare * n) } : d;
+}
 
 /** 後期平衡：等級超過 10 之後，每級敵人生命 +3%（最多 +60%）、傷害 +2%（最多 +40%） */
 export const GROW_FROM = 10;

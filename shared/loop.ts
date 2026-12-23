@@ -1,0 +1,35 @@
+import { addItem } from './inventory.ts';
+import { newSave } from './save.ts';
+import type { SaveData } from './save.ts';
+
+/** 輪迴：達成結局後重新開始，世界變難、獎勵變好 */
+export const LOOP_MAX = 10;
+export const loopOf = (s: SaveData) => s.loop ?? 0;
+/** 每次輪迴的敵人與獎勵變化 */
+export const LOOP = { hp: 0.35, dmg: 0.2, xp: 0.25, rare: 0.3, token: 0.2 };
+/** 每次輪迴的永久加成 */
+const GIFT: Record<string, number> = { melee: 0.06, ranged: 0.06, vitality: 12, harvest: 0.06, scavenge: 0.1 };
+export const loopBonus = (s: SaveData, stat: string) => (GIFT[stat] ?? 0) * loopOf(s);
+/** 這次輪迴達成過任一結局才能再開始 */
+export function loopLock(s: SaveData): string | null {
+  return loopOf(s) >= LOOP_MAX ? `已達最高輪迴 ${LOOP_MAX}` : Object.keys(s.after ?? {}).length ? null : '達成任一主線結局後才能輪迴';
+}
+export const KEPT = '目前與備用天賦、圖鑑與成就、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄';
+export const LOST = '等級、技能、職業、背包、避難所、村莊聲望、NPC 好感、天賦庫與結局的影響';
+/** 產生下一輪的新存檔；不改動原本的 */
+export function nextLoop(s: SaveData): SaveData {
+  const d = newSave(), n = loopOf(s) + 1, old = structuredClone(s);
+  const { has, alt, miss, total } = old.talent;
+  d.loop = n; d.talent = { has, alt, miss, total };
+  if (!has) delete d.talent.has;
+  if (!alt) delete d.talent.alt;
+  Object.assign(d, { codex: old.codex, ends: old.ends, after: {}, goal: old.goal, stats: old.stats });
+  if (old.look) d.look = old.look;
+  if (old.diff) d.diff = old.diff;
+  if (old.weekly) d.weekly = old.weekly;
+  d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; d.trade.total = old.trade.total;
+  // 起步物資隨輪迴次數增加
+  addItem(d.inv, 'token', 40 * n); addItem(d.inv, 'skill_book', Math.min(5, n)); addItem(d.inv, 'medkit', 2);
+  d.player.hp += loopBonus(d, 'vitality');
+  return d;
+}

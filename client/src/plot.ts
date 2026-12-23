@@ -1,6 +1,7 @@
 import { item } from '../../shared/items.ts';
 import { chapterOf, goalText, plotReady, PLOT_IDS, PLOTS, startPlot } from '../../shared/plot.ts';
 import type { PlotId, PlotStep } from '../../shared/plot.ts';
+import { KEPT, LOOP, loopLock, loopOf, LOST } from '../../shared/loop.ts';
 import { AFTER } from '../../shared/after.ts';
 import { sfx } from './audio.ts';
 import { $, modal } from './ui.ts';
@@ -37,12 +38,24 @@ export function plotPanel(ui: UI, found?: string) {
     modal(`<div class="card wide ending"><div class="big">${e.icon}</div><h2>結局：${e.name}</h2><p class="story">${r.outro}\n\n${e.text}</p>${after(s.plot!.id, e.id)}${r.first ? '<p>首次達成這個結局！</p>' : ''}${prize(r)}<div class="row"><button class="main" id="plok">繼續生存</button></div></div>`);
     $('plok').onclick = close;
   };
+  /** 輪迴前說明保留與失去的內容，按下確認才會開始 */
+  const loop = () => {
+    const n = loopOf(s) + 1, pc = (v: number) => `+${Math.round(v * n * 100)}%`;
+    const m = modal(`<div class="card wide"><h2>♾️ 開始輪迴 ${n}？</h2><p>同一個存檔會回到第 1 天重新開始，並可重新選擇主線。</p>
+      <ul><li><b>保留：</b>${KEPT}</li><li class="bad"><b>失去：</b>${LOST}</li><li><b>世界變難：</b>敵人生命 ${pc(LOOP.hp)}、傷害 ${pc(LOOP.dmg)}</li><li><b>獎勵變好：</b>經驗 ${pc(LOOP.xp)}、稀有武器機率 ${pc(LOOP.rare)}、喪屍 ${Math.round(LOOP.token * n * 100)}% 機率多掉 1 代幣</li><li><b>永久加成：</b>遠近傷害 +${6 * n}%、生命上限 +${12 * n}、採集雙倍 +${6 * n}%、箱子多一份物資 +${10 * n}%</li></ul>
+      <p>開始前會先替目前進度建立備份，可在標題的存檔選單還原；但備份只留最近 5 份，繼續玩約 25 分鐘後就會被覆蓋。</p><p class="err" role="alert"></p><div class="row"><button class="danger" id="lpgo">確定，開始輪迴</button><button class="main" id="lpno">再想想</button></div></div>`);
+    $('lpno').onclick = () => chapter();
+    $('lpgo').onclick = async () => {
+      m.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try { await ui.onLoop(); } catch (e) { loop(); document.querySelector('#modal .err')!.textContent = e instanceof Error ? e.message : String(e); }
+    };
+  };
   const chapter = (err = '') => {
     const p = s.plot!, d = PLOTS[p.id], c = chapterOf(s);
     if (!c) {
       const e = d.endings.find((x) => x.id === p.end)!;
-      modal(`<div class="card wide"><h2>${d.icon} ${d.name}</h2><h3>${e.icon} 結局：${e.name}</h3><p class="story">${e.text}</p>${after(p.id, e.id)}${endings(p.id, s.ends ?? [])}<div class="row"><button class="main" id="plnew">選擇新的主線</button><button id="plx">關閉</button></div></div>`);
-      $('plnew').onclick = choose; $('plx').onclick = close;
+      modal(`<div class="card wide"><h2>${d.icon} ${d.name}</h2><h3>${e.icon} 結局：${e.name}</h3><p class="story">${e.text}</p>${after(p.id, e.id)}${endings(p.id, s.ends ?? [])}<div class="row"><button class="main" id="plnew">選擇新的主線</button><button id="plloop" title="${loopLock(s) ?? ''}" ${loopLock(s) ? 'disabled' : ''}>♾️ 開始輪迴 ${loopOf(s) + 1}</button><button id="plx">關閉</button></div></div>`);
+      $('plloop').onclick = loop; $('plnew').onclick = choose; $('plx').onclick = close;
       return;
     }
     const ready = plotReady(s);
