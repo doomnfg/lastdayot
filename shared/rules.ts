@@ -1,4 +1,4 @@
-import { addItem, giveItem, count, offhand, payCost, wear } from './inventory.ts';
+import { addItem, capacity, giveItem, count, offhand, payCost, wear } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
 import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
@@ -8,6 +8,7 @@ import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
 import { setBonus } from './sets.ts';
 import { endRun } from './boon.ts';
+import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { bonus, extra } from './skills.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
@@ -33,12 +34,13 @@ export const clock = (t: number) => {
 
 export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality');
 export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
-/** 裝備、套裝、天賦與祝福合計的減傷比例 */
-export const guardAll = (s: SaveData) => 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - extra(s, 'guard'));
+/** 裝備、套裝、天賦與祝福合計的減傷比例；最多 80%，避免後期幾乎不受傷 */
+export const GUARD_CAP = 0.8;
+export const guardAll = (s: SaveData) => Math.min(GUARD_CAP, 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - extra(s, 'guard')));
 /** 增加經驗，回傳升了幾級 */
 export function gainXp(s: SaveData, n: number): number {
   const p = s.player;
-  p.xp += Math.round(n * (1 + extra(s, 'xp')));
+  p.xp += Math.round(n * (1 + extra(s, 'xp')) * difficultyOf(s).xp);
   let up = 0;
   while (p.xp >= xpNeed(p.level)) { p.xp -= xpNeed(p.level); p.level++; up++; }
   if (up) p.hp = Math.min(maxHp(s), p.hp + 25 * up);
@@ -49,7 +51,7 @@ const clamp = (v: number, hi = 100) => Math.max(0, Math.min(hi, v));
 /** 推進生存數值（遊戲分鐘） */
 export function tickNeeds(s: SaveData, min: number) {
   const p = s.player;
-  const eat = min * (1 - bonus(s, 'stomach')) * (1 - setBonus(s.equip).needs);
+  const eat = min * (1 - bonus(s, 'stomach')) * (1 - setBonus(s.equip).needs) * difficultyOf(s).needs;
   p.food = clamp(p.food - eat * FOOD_PER_MIN);
   p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
@@ -336,11 +338,12 @@ export function demolish(s: SaveData, b: Building): string | null {
 
 /** 死亡：物品留在原地，於避難所重生 */
 export function die(s: SaveData) {
-  const items = [...s.equip, ...s.inv].filter((x) => x !== null);
+  const d = difficultyOf(s), items = [...(d.keep ? [] : s.equip), ...s.inv].filter((x) => x !== null);
   const p = s.player;
   if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : {}) });
-  s.equip = EQUIP_ORDER.map(() => null);
-  s.inv = Array(15).fill(null);
+  if (!d.keep) s.equip = EQUIP_ORDER.map(() => null);
+  s.inv = Array(capacity(s)).fill(null);
+  p.xp = Math.round(p.xp * (1 - d.lose));
   if (s.horde.wave) endHorde(s, false);
   s.stats.deaths++;
   endRun(s);

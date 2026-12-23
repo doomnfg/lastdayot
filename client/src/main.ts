@@ -14,6 +14,8 @@ import { View } from './view.ts';
 import { TdGame } from './td.ts';
 import * as TD from '../../shared/td.ts';
 import { item } from '../../shared/items.ts';
+import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficulty.ts';
+import type { Difficulty } from '../../shared/difficulty.ts';
 
 const view = new View($<HTMLCanvasElement>('view'));
 const ui = new UI();
@@ -70,10 +72,27 @@ async function slots(p: { id: number; name: string }) {
       sm.textContent = `${ZONES[s.zone as ZoneId].name}・擊殺 ${s.kills}・${new Date(s.updatedAt).toLocaleString('zh-TW')}`;
       info.append(sm);
       acts.append(btn('繼續', () => start(p.id, i, false), 'main'), btn('備份', () => backups(p, i)), btn('刪除', () => confirmDelete(p, i), 'danger'));
-    } else acts.append(btn('新遊戲', () => start(p.id, i, true), 'main'));
+    } else acts.append(btn('新遊戲', () => newGame(p, i), 'main'));
     row.append(info, acts);
     $('slots').append(row);
   }
+}
+/** 難度卡片；新遊戲 與暫停選單共用 */
+const diffCards = (now: Difficulty) => `<div class="diffcards">${DIFFICULTY_IDS.map((id) => { const d = DIFFICULTY[id]; return `<button data-diff="${id}" class="${id === now ? 'on' : ''}"><b>${d.icon} ${d.name}</b><small>${d.text}</small></button>`; }).join('')}</div>`;
+function pickDiff(m: HTMLElement, set: (d: Difficulty) => void) {
+  m.querySelectorAll<HTMLElement>('[data-diff]').forEach((b) => { b.onclick = () => { m.querySelectorAll('[data-diff]').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.diff as Difficulty); }; });
+}
+function newGame(p: { id: number; name: string }, slot: number) {
+  let diff: Difficulty = 'normal';
+  const m = modal(`<div class="card wide"><h2>選擇難度</h2>${diffCards(diff)}<p>之後可以在暫停選單隨時更改。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes">開始遊戲</button><button id="no">返回</button></div></div>`, 'title');
+  pickDiff(m, (d) => { diff = d; });
+  $('no').onclick = () => void slots(p).catch(() => login());
+  $('yes').onclick = async () => { ($('yes') as HTMLButtonElement).disabled = true; try { await start(p.id, slot, true, diff); } catch (e) { const el = m.querySelector('.err'); if (el) el.textContent = msg(e); const y = document.getElementById('yes') as HTMLButtonElement | null; if (y) y.disabled = false; } };
+}
+function diffMenu() {
+  const g = game!, m = modal(`<div class="card wide"><h2>難度</h2>${diffCards(g.s.diff ?? 'normal')}<p>更改後，新出現的敵人才會套用新的強度；換區域後全部生效。</p><div class="row"><button class="main" id="dfok">返回</button></div></div>`);
+  pickDiff(m, (d) => { g.s.diff = d; sync!.save(g.s); });
+  $('dfok').onclick = menu;
 }
 function confirmDelete(p: { id: number; name: string }, slot: number) {
   modal(`<div class="card"><h2>刪除欄位 ${slot}？</h2><p>這個存檔與它的所有備份都會永久刪除。</p><div class="row"><button class="danger" id="yes">永久刪除</button><button id="no">取消</button></div><p class="err"></p></div>`, 'title');
@@ -96,9 +115,10 @@ async function backups(p: { id: number; name: string }, slot: number) {
 }
 
 // ---------- 遊戲 ----------
-async function start(player: number, slot: number, fresh: boolean) {
+async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty) {
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
+  if (diff) data.diff = diff;
   if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
   sync = sy;
   game = new Game(data, view, ui);
@@ -153,7 +173,7 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="quit">存檔並回到標題</button></div><p>1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
   const label = () => { $('mute').textContent = `音效：${isMuted() ? '關' : '開'}`; };
   label();
@@ -162,6 +182,8 @@ function menu() {
   const ql = () => { $('quality').textContent = `畫質：${NAMES[view.mode]}`; };
   ql();
   $('quality').onclick = () => { view.setMode(modes[(modes.indexOf(view.mode) + 1) % modes.length]); ql(); };
+  $('diff').textContent = `難度：${difficultyOf(game.s).name}`;
+  $('diff').onclick = diffMenu;
   $('resume').onclick = closeMenu;
   $('quit').onclick = () => {
     // 等 Server 確認後離開；連不上時進度仍留在瀏覽器暫存

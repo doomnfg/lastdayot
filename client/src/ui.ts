@@ -42,6 +42,7 @@ import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
 import type { Prize, Spin } from '../../shared/slots.ts';
 import { ENEMIES, isAnimal, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
+import { difficultyOf } from '../../shared/difficulty.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
 import type { BuildTool, Game, Hooks, Panel } from './game.ts';
@@ -165,7 +166,7 @@ export class UI implements Hooks {
     this.stale = true;
   }
   died() {
-    const m = modal(`<div class="card"><h2>你倒下了</h2><p>身上的物品留在原地，回到該處就能取回。你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
+    const m = modal(`<div class="card"><h2>你倒下了</h2><p>${difficultyOf(this.g.s).keep ? '背包物品留在原地，身上的裝備已保留' : '身上的物品留在原地'}，回到該處就能取回。${difficultyOf(this.g.s).lose ? `失去了當級 ${difficultyOf(this.g.s).lose * 100}% 的經驗。` : ''}你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
     m.querySelector('button')!.onclick = () => { closeModal(); this.g.respawn(); };
     m.querySelector('button')!.focus();
   }

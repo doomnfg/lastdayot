@@ -14,6 +14,8 @@ import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
 import { isJob } from './job.ts';
 import type { JobId } from './job.ts';
+import { isDifficulty } from './difficulty.ts';
+import type { Difficulty } from './difficulty.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
 import type { Maze } from './maze.ts';
 import { validRun } from './boon.ts';
@@ -69,6 +71,8 @@ export interface SaveData {
   td: TdRecord;
   /** 圖鑑與成就 */
   codex: Codex;
+  /** 難度；沒有記錄時為普通 */
+  diff?: Difficulty;
   /** 職業；尚未選擇時沒有 */
   job?: JobId;
   /** 角色天賦 */
@@ -216,6 +220,7 @@ export function validateSave(d: unknown): string | null {
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.maze !== undefined) {

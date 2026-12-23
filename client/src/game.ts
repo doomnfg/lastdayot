@@ -39,6 +39,7 @@ import { sfx } from './audio.ts';
 import { GATE, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
 import * as W from '../../shared/weather.ts';
+import { difficultyOf, foePower } from '../../shared/difficulty.ts';
 import { Powers } from './powers.ts';
 import { ROAR } from '../../shared/job.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
@@ -661,8 +662,13 @@ export class Game {
     this.syncVisitors(); this.goals(); this.ui.save();
     this.ui.openPanel({ title: g.raid ? '支援結果' : '防衛戰結果', html, x: this.p.x, z: this.p.z });
   }
+  /** 敵人強度：難度與等級成長；迷宮依樓層，村莊防衛戰依關卡 */
+  private power(id: string) {
+    const maze = this.p.zone === 'maze', d = foePower(this.s, maze || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 };
+    return { hp: d.hp * m.hp, dmg: d.dmg * m.dmg };
+  }
   private spawn(t: EnemyType, x: number, z: number, id: string) {
-    const def = ENEMIES[t], pw = this.p.zone === 'maze' ? mazePower(this.s.maze.d) : { hp: 1, dmg: 1 }, max = Math.round(def.hp * pw.hp), actor = new Actor(t), bar = new THREE.Group();
+    const def = ENEMIES[t], pw = this.power(id), max = Math.round(def.hp * pw.hp), actor = new Actor(t), bar = new THREE.Group();
     actor.root.scale.setScalar(def.scale);
     const bg = new THREE.Mesh(barGeo, barBg), fg = new THREE.Mesh(barGeo, barFg);
     bg.renderOrder = 5; fg.renderOrder = 6; bar.add(bg, fg); bar.visible = false;
@@ -801,16 +807,16 @@ export class Game {
     if (storyKill(this.s, e.t)) { const full = storyReady(this.s); this.ui.toast(full ? '村長的任務達成，回河谷村回報' : storyText(this.s, storyOf(this.s)!), full ? 'good' : 'info'); if (full) sfx.craft(); }
     if (e.t === 'boss' || e.t === 'titan') { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
-    if (def.rare && Math.random() < def.rare) this.giveRare(e.t === 'boss' || e.t === 'titan' ? 2 : undefined);
+    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare) this.giveRare(e.t === 'boss' || e.t === 'titan' ? 2 : undefined);
     if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain'));
     if (me && Math.random() < boon(this.s, 'greed')) this.give('token', 1, e.x, e.z);
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
-    this.xp(Math.round(def.xp * e.max / def.hp)); this.goals();
+    this.xp(Math.round(def.xp * Math.max(1, e.max / def.hp))); this.goals();
   }
   /** 首領在血量剩 2/3 與 1/3 時召喚爬行者 */
   private summon(e: Enemy, was: number) {
-    const max = ENEMIES.boss.hp;
+    const max = e.max;
     if (![2 / 3, 1 / 3].some((k) => was > max * k && e.hp <= max * k)) return;
     sfx.roar(); this.view.shake = 1; this.ui.toast('巨怪咆哮，爬行者從暗處湧出！', 'bad');
     for (let i = 0; i < 3; i++) {
