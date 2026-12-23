@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // 網址會是 https://<name>.<你的子網域>.workers.dev
-  "name": "lastdawn",
+  "name": "ldid",
   "main": "cloud/worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
