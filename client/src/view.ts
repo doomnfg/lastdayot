@@ -1,3 +1,5 @@
+import { parseRes, pixelRatio, tooSlow } from '../../shared/screen.ts';
+import type { Resolution } from '../../shared/screen.ts';
 import { SITE_LOOK } from '../../shared/sites.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
@@ -17,8 +19,8 @@ const SKY: [number, number, number, string, string][] = [
 ];
 
 export type QualityMode = 'auto' | 'high' | 'mid' | 'low';
-const QUALITY_KEY = 'lastdawn:quality';
-/** 畫質等級：shadow 為陰影貼圖大小（0 為關閉），pixels 為 3D 畫面的像素上限；介面文字不受影響 */
+const QUALITY_KEY = 'lastdawn:quality', RES_KEY = 'lastdawn:resolution';
+/** 畫質等級：shadow 為陰影貼圖大小（0 為關閉），pixels 為 3D 畫面的像素上限（解析度設為自動時）；介面文字不受影響 */
 const LEVELS = [
   { ratio: 2, pixels: 9e6, shadow: 2048 }, { ratio: 1, pixels: 2e6, shadow: 1024 },
   { ratio: 1, pixels: 9e5, shadow: 0 }, { ratio: 1, pixels: 4.5e5, shadow: 0 },
@@ -55,6 +57,12 @@ export class View {
   /** 玩家左手拿著火把 */
   lantern = false;
   mode = savedMode();
+  /** 玩家選擇的 3D 解析度 */
+  res = parseRes(localStorage.getItem(RES_KEY));
+  /** 最近的每秒幀數 */
+  fps = 0;
+  private fpsAt = 0;
+  private frames = 0;
   quality = startLevel(this.mode);
   private slowSum = 0;
   private slowN = 0;
@@ -280,14 +288,28 @@ export class View {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
     return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
   }
-  /** 自動模式下，畫面持續低於 25 FPS 時逐級降低畫質 */
+  /** 自動模式下，畫面持續太慢時逐級降低畫質 */
   tune(ms: number) {
-    if (this.mode !== 'auto' || ms > 1500 || this.quality >= LEVELS.length - 1) return;
+    // 視窗被遮住時瀏覽器會降到每秒 1 幀左右，不能當成電腦太慢
+    if (this.mode !== 'auto' || ms > 500 || this.quality >= LEVELS.length - 1) return;
     this.slowSum += ms; this.slowN++;
     if (this.slowSum < 1500) return;
     const avg = this.slowSum / this.slowN;
     this.slowSum = this.slowN = 0;
-    if (avg >= 40) { this.quality++; this.applyQuality(); }
+    if (tooSlow(avg, this.quality)) { this.quality++; this.applyQuality(); }
+  }
+  /** 每次畫面更新呼叫一次，統計 FPS */
+  tick(now: number) {
+    this.frames++;
+    if (now - this.fpsAt < 500) return;
+    this.fps = Math.round(this.frames * 1000 / (now - this.fpsAt)); this.fpsAt = now; this.frames = 0;
+  }
+  /** 3D 畫面實際繪製的寬高 */
+  get size(): [number, number] { const c = this.renderer.domElement; return [c.width, c.height]; }
+  setRes(r: Resolution) {
+    this.res = r; localStorage.setItem(RES_KEY, String(r));
+    this.slowSum = this.slowN = 0;
+    this.applyQuality(); this.render();
   }
   setMode(m: QualityMode) {
     this.mode = m; localStorage.setItem(QUALITY_KEY, m);
@@ -298,7 +320,7 @@ export class View {
     const l = LEVELS[this.quality], sun = this.sun;
     if (sun.castShadow !== l.shadow > 0) sun.castShadow = l.shadow > 0;
     if (l.shadow && sun.shadow.mapSize.x !== l.shadow) { sun.shadow.mapSize.set(l.shadow, l.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, l.ratio, Math.sqrt(l.pixels / (innerWidth * innerHeight))));
+    this.renderer.setPixelRatio(pixelRatio(this.res, innerWidth, innerHeight, devicePixelRatio, l));
     this.renderer.setSize(innerWidth, innerHeight, false);
   }
   render() {

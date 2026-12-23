@@ -12,6 +12,7 @@ import type { Summary } from './net.ts';
 import { $, closeModal, modal, UI } from './ui.ts';
 import { View } from './view.ts';
 import { TdGame } from './td.ts';
+import { displayMenu } from './display.ts';
 import * as TD from '../../shared/td.ts';
 import { item } from '../../shared/items.ts';
 import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficulty.ts';
@@ -38,9 +39,10 @@ function releaseNotes(back: () => void, cls = '') {
 
 // ---------- 標題與存檔選單 ----------
 function login(typed?: string) {
-  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`, 'title');
+  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes">版本說明</button></div></div>`, 'title');
   const input = $<HTMLInputElement>('name');
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
+  $('screen').onclick = () => { const keep = input.value; displayMenu(view, () => login(keep), 'title'); };
   $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
   input.focus();
   m.querySelector('form')!.onsubmit = async (e) => {
@@ -196,10 +198,8 @@ function menu() {
   const label = () => { $('mute').textContent = `音效：${isMuted() ? '關' : '開'}`; };
   label();
   $('mute').onclick = () => { setMuted(!isMuted()); label(); };
-  const NAMES = { auto: '自動', high: '高', mid: '中', low: '低（最順暢）' }, modes = Object.keys(NAMES) as (keyof typeof NAMES)[];
-  const ql = () => { $('quality').textContent = `畫質：${NAMES[view.mode]}`; };
-  ql();
-  $('quality').onclick = () => { view.setMode(modes[(modes.indexOf(view.mode) + 1) % modes.length]); ql(); };
+  $('quality').textContent = `畫面設定：${view.size.join(' × ')}`;
+  $('quality').onclick = () => displayMenu(view, menu);
   $('diff').textContent = `難度：${difficultyOf(game.s).name}`;
   $('diff').onclick = diffMenu;
   $('resume').onclick = closeMenu;
@@ -281,6 +281,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let last = performance.now(), t0 = 0;
 view.renderer.setAnimationLoop((now: number) => {
   if (!game && now - last < 48) return; // 標題背景約 20 FPS 即可
+  view.tick(now);
   const raw = now - last, dt = Math.min(0.05, raw / 1000);
   last = now;
   if (td) { view.tune(raw); td.update(dt); return; }
