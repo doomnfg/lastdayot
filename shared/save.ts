@@ -16,7 +16,11 @@ import { isJob } from './job.ts';
 import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
 import { validEnds, validPlot } from './plot.ts';
-import type { PlotState } from './plot.ts';
+import type { PlotId, PlotState } from './plot.ts';
+import { upgradeAfter, validAfter } from './after.ts';
+import type { After } from './after.ts';
+import { validBond } from './bond.ts';
+import type { Bond, BondId } from './bond.ts';
 import type { Happening } from './happen.ts';
 import { BRANCHES, isBranch } from './branch.ts';
 import type { BranchId } from './branch.ts';
@@ -90,6 +94,10 @@ export interface SaveData {
   plot?: PlotState;
   /** 達成過的結局，格式為「主線:結局」 */
   ends?: string[];
+  /** 各主線結局的後續影響 */
+  after?: Partial<Record<PlotId, After>>;
+  /** 與 NPC 的好感 */
+  bond?: Partial<Record<BondId, Bond>>;
   /** 職業進階的分支 */
   branch?: BranchId;
   /** 各職業技能的熟練度 */
@@ -140,6 +148,7 @@ export function upgradeSave(d: SaveData): SaveData {
   d.codex ??= newCodex(d);
   d.maze ??= newMaze();
   d.talent ??= newTalent();
+  upgradeAfter(d);
   for (const b of d.builds) {
     const cap = BUILDS.robot.slots!;
     if (b.t !== 'robot' || !b.box || b.box.length <= cap) continue;
@@ -242,6 +251,8 @@ export function validateSave(d: unknown): string | null {
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
   if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';
+  if (d.after !== undefined && !validAfter(d.after)) return '結局影響錯誤';
+  if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';

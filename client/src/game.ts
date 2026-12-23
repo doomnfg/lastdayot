@@ -20,20 +20,23 @@ import { Keys } from './keys.ts';
 import { Defense } from './crew.ts';
 import type { CrewUnit } from './crew.ts';
 import { pay, stock } from '../../shared/stock.ts';
-import { claimQuest, mailHere, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
+import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
 import { arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, irand, LIFT, openBox, rollLoot, salvage } from '../../shared/worldgen.ts';
 import type { Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
-import { intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
+import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/siege.ts';
 import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
 import { endEvent, eventKill, eventNow, EVENTS, eventScene, rescueReward, tickEvent } from '../../shared/happen.ts';
 import type { Scene } from '../../shared/happen.ts';
 import { advancePlot, beatBoss, bossIn, clueIn, findClue, plotKill, plotReady } from '../../shared/plot.ts';
+import { chenFix, dueGifts, hasEnd } from '../../shared/after.ts';
+import { bondKill, bondOf, errandReady, errandText, isBond } from '../../shared/bond.ts';
+import type { BondId } from '../../shared/bond.ts';
 import type { BossSpot, Clue } from '../../shared/plot.ts';
 import { LX } from '../../shared/legend.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
@@ -83,12 +86,12 @@ export type Target =
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
   ...(Object.fromEntries(SHOP_IDS.map((k) => [k, [SHOPS[k].who, SHOPS[k].color]])) as Record<ShopId, [string, string]>),
-  giver: ['聯絡員', '#ffe07a'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
+  giver: ['聯絡員', '#ffe07a'], chen: ['阿辰', '#9fd8b8'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
 const MARK_Y = 2.8;
-export interface Npc { k: 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
+export interface Npc { k: 'chen' | 'giver' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
 export type BuildTool = BuildType | 'upgrade' | 'demolish';
 /** 開啟中的容器或設施 */
-export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
+export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; slot?: number; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
 export interface Hooks {
   openPlot(found?: string): void;
@@ -234,8 +237,8 @@ export class Game {
   }
   get place() { return this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${THEMES[this.world.theme ?? 0]}）` : this.def.name; }
   travel(z: ZoneId, floor = 1) {
-    const t = ZONES[z].travel;
-    this.p.food = Math.max(0, this.p.food - t.food); this.p.water = Math.max(0, this.p.water - t.water);
+    const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') ? 0.5 : 1;
+    this.p.food = Math.max(0, this.p.food - t.food * safe); this.p.water = Math.max(0, this.p.water - t.water * safe);
     W.travelCold(this.s, t.minutes);
     this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
     Object.assign(this.p, { zone: z }, arrival(z));
@@ -330,6 +333,16 @@ export class Game {
   }
   /** 選好主線後，馬上放出這張地圖上的線索 */
   plotStarted() { this.syncClue(); this.ui.dirty(); this.ui.save(); }
+  /** 結局後續：送到避難所的物資與阿辰的修補 */
+  private aftermath() {
+    if (this.p.zone !== 'home') return;
+    if (chenFix(this.s)) for (const b of this.s.builds) this.drawBuild(b);
+    for (const g of dueGifts(this.s)) {
+      const q = resolve(this.cs, this.p.x + 1.2, this.p.z + 1.2, 0.5), bag: Bag = { id: this.s.nextId++, zone: 'home', x: q.x, z: q.z, items: g.items.map(([id, n]) => ({ ...newStack(id), n })), corpse: false };
+      this.s.bags.push(bag); this.drawBag(bag); if (g.rep) gainRep(this.s, g.rep);
+      sfx.craft(); this.ui.toast(`${g.from}送來一袋物資，就在身旁。${g.note}`, 'good'); this.ui.save();
+    }
+  }
   /** 完成隨機事件 */
   private finishEvent(text: string) {
     if (!endEvent(this.s)) return;
@@ -363,7 +376,7 @@ export class Game {
       this.view.world.add(actor.root);
       this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
     };
-    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); }
+    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); }
     else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); }
     else {
       if (mailHere(s, z) && !has('tenant')) { add('tenant', side * (h - 7), -h * 0.3, 0.8); this.ui.toast('收信的倖存者在地圖上的藍點', 'good'); }
@@ -371,7 +384,7 @@ export class Game {
       if (who !== null && !has('captive')) { add('captive', -side * (h - 7), -h * 0.45, 0.8, who); this.ui.toast('有人在求救！位置是地圖上的紫點', 'good'); }
     }
     if (this.scene?.who !== undefined && eventNow(s) && !has('survivor')) add('survivor', this.scene.x, this.scene.z, 0.6, this.scene.who);
-    for (const n of this.npcs) n.mark.visible = n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
+    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' || n.k === 'giver' ? s.quests.list.some((q) => !q.on || questReady(s, q)) : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || !mailHere(s, z)?.prog;
   }
   private rescue(n: Npc) {
     const err = recruit(this.s, n.who, this.zone);
@@ -985,6 +998,7 @@ export class Game {
     if (!isAnimal(e.t) && !isHuman(e.t)) this.s.stats.kills++;
     this.quest({ k: 'kill', t: e.t });
     if (storyKill(this.s, e.t)) { const full = storyReady(this.s); this.ui.toast(full ? '村長的任務達成，回河谷村回報' : storyText(this.s, storyOf(this.s)!), full ? 'good' : 'info'); if (full) sfx.craft(); }
+    for (const id of bondKill(this.s, e.t)) { const full = errandReady(this.s, id); this.ui.toast(full ? '委託達成，回去找對方吧' : errandText(this.s, id), full ? 'good' : 'info'); }
     if (plotKill(this.s, e.t) && plotReady(this.s)) { sfx.craft(); this.ui.toast('主線目標完成，按 L 推進劇情', 'good'); }
     if (isBoss(e.t)) { sfx.level(); this.ui.toast(`${def.name}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${def.name}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
@@ -1233,7 +1247,7 @@ export class Game {
     const dawn = hour >= 6 && hour < 20;
     if (h.left <= 0 || dawn) {
       if (h.wave >= EV.HORDE_WAVES || dawn) return this.finishHorde();
-      h.wave++; h.left = EV.hordeSize(h.n, h.wave); this.hordeWait = 10;
+      h.wave++; h.left = EV.hordeOf(this.s, h.wave); this.hordeWait = 10;
       sfx.horn(); this.ui.toast(`第 ${h.wave} 波即將到來，趁現在修補`, 'bad'); this.ui.save();
       return;
     }
@@ -1308,6 +1322,7 @@ export class Game {
     if (t.k === 'npc' && t.o.k === 'survivor') return this.enemies.some((e) => e.id.startsWith('event')) ? '先清掉周圍的喪屍' : `E 救出${CREW_NAMES[t.o.who]}`;
     if (t.k === 'npc' && t.o.k === 'captive') return `E 救援${CREW_NAMES[t.o.who]}（${costText(RECRUIT_COST)}）`;
     if (t.k === 'npc' && isShop(t.o.k)) return `E 與${SHOPS[t.o.k].who}交談${shopOpen(t.o.k, this.s.time) ? '' : '（已打烊）'}`;
+    if (t.k === 'npc' && t.o.k === 'chen') return 'E 與阿辰聊聊';
     if (t.k === 'npc') return t.o.k === 'giver' ? 'E 查看每日任務' : mailHere(this.s, this.p.zone)?.prog ? '倖存者已收到信' : 'E 把信交給倖存者';
     if (t.k === 'clue') return this.clueGuarded ? '先清掉看守的敵人' : `E 調查${t.o.name}`;
     if (t.k === 'stair') return t.o.k === 'portal' ? 'E 使用傳送門' : t.o.k === 'down' ? `E 往下到第 ${this.s.maze.d + 1} 層` : this.s.maze.d === 1 ? 'E 離開迷宮' : `E 往上到第 ${this.s.maze.d - 1} 層`;
@@ -1350,6 +1365,7 @@ export class Game {
     else if (t.k === 'slot') { const m = this.visitor!.machines[t.i]; this.ui.openPanel({ title: MACHINES[t.i].name, slot: t.i, x: m.x, z: m.z }); }
     else if (t.k === 'npc') {
       if (t.o.k === 'giver') this.ui.openPanel({ title: '每日任務', quest: true, x: t.o.x, z: t.o.z });
+      else if (t.o.k === 'chen') this.ui.openPanel({ title: '阿辰', bond: 'chen', x: t.o.x, z: t.o.z });
       else if (isShop(t.o.k)) this.ui.openPanel({ title: SHOPS[t.o.k].name, shop: t.o.k, x: t.o.x, z: t.o.z });
       else if (t.o.k === 'captive') this.rescue(t.o);
       else if (t.o.k === 'survivor') this.saveSurvivor(t.o);
@@ -1570,7 +1586,7 @@ export class Game {
     const p = this.p, min = dt * R.MINUTES_PER_SEC;
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
-    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); this.checkRaid(); this.checkEvent(); this.checkCodex(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
+    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); this.checkRaid(); this.checkEvent(); this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
 
     let mx = 0, mz = 0;
     const k = this.keys;

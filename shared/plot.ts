@@ -1,3 +1,4 @@
+import { setAfter } from './after.ts';
 import type { ItemId } from './items.ts';
 import { item } from './items.ts';
 import type { Cost } from './recipes.ts';
@@ -157,6 +158,7 @@ export function advancePlot(s: SaveData, choice?: string): PlotStep | string {
   const d = PLOTS[p.id], step: PlotStep = { outro: c.outro, token: 10 + p.ch * 5, xp: 40 + p.ch * 40, items: p.ch % 2 ? [['parts', 2]] : [['medkit', 1]] };
   if (++p.ch < d.chapters.length) { p.prog = d.chapters[p.ch].goals.map(() => 0); return step; }
   p.ch = d.chapters.length - 1; p.end = d.end(p.picks);
+  setAfter(s, p.id, p.end);
   const key = `${p.id}:${p.end}`, ends = (s.ends ??= []);
   step.end = d.endings.find((e) => e.id === p.end); step.first = !ends.includes(key);
   if (step.first) { ends.push(key); step.token = 100; step.xp = 500; step.items = [['skill_book', 2], ['blueprint', 8]]; }

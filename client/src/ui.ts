@@ -51,6 +51,8 @@ import { ENEMIES, isAnimal, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared
 import type { ZoneId } from '../../shared/zones.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
 import { PART_NAME, STAMINA } from '../../shared/fight.ts';
+import { errandReady, heartsOf } from '../../shared/bond.ts';
+import { bondAct, bondPanel, hearts } from './bond.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
 import type { BuildTool, Game, Hooks, Panel } from './game.ts';
@@ -86,6 +88,9 @@ export class UI implements Hooks {
   plotOpen = false;
   private cxTab: CodexTab = 'ach';
   private sel: Ref | null = null;
+  /** 正在看交情分頁；said 為 NPC 剛才的回應 */
+  private bondOn = false;
+  private said = '';
   /** 等待再次確認請離的倖存者 */
   private ask = 0;
   private lastTap: { r: Ref; t: number } | null = null;
@@ -159,7 +164,7 @@ export class UI implements Hooks {
   onTd: (d: Diff) => void = () => {};
   dirty() { this.stale = true; }
   save() { this.onSave(); }
-  openPanel(p: Panel) { this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
+  openPanel(p: Panel) { this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
   closePanel() {
     this.lastTap = null;
     this.endSpin();
@@ -453,7 +458,9 @@ export class UI implements Hooks {
   private act(act: string, v: string) {
     this.lastTap = null;
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
-    const out = villageAct(this.g.s, act, v);
+    if (act === 'bondtab') { this.bondOn = v === '1'; this.said = ''; this.stale = true; return; }
+    const bd = bondAct(this.g.s, act, v), out = bd ?? villageAct(this.g.s, act, v);
+    if (bd?.said) this.said = bd.said;
     if (out) {
       if (act === 'vinvest' && !out.err) this.g.redrawHouse(v as ShopId);
       if (out.err) { sfx.error(); this.toast(out.err, 'bad'); }
@@ -461,7 +468,7 @@ export class UI implements Hooks {
       this.stale = true; return;
     }
     const g = this.g, sel = this.sel, a = sel && this.arr(sel.c), st = sel && a?.[sel.i];
-    if (act === 'tab') this.tab = v as typeof this.tab;
+    if (act === 'tab') this.tab = v as (typeof TABS)[number];
     else if (act === 'bagtab') { this.bagTab = this.bagTab === v ? '' : v; }
     else if (act === 'sortbag') { sortBag(g.s.inv, bagMul(g.s)); this.sel = null; sfx.pick(); this.save(); }
     else if (act === 'lock') { if (sel) this.lock(sel); return; }
@@ -637,7 +644,11 @@ export class UI implements Hooks {
   private right() {
     const g = this.g, p = g.panel, b = p?.build;
     if (p?.html) return `<h2>${p.title}</h2>${p.html}`;
-    if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return villagePanel(g.s, p.shop, (c) => this.cost(c)); }
+    if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
+    const who = p?.shop ?? (p?.quest ? 'giver' : null);
+    const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn ? '' : 'on'}">${p!.shop ? '店鋪' : '每日任務'}</button><button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
+    if (who && this.bondOn) return `<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`;
+    if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return tabs + villagePanel(g.s, p.shop, (c) => this.cost(c)); }
     if (p?.slot !== undefined) {
       const m = MACHINES[p.slot], have = count(g.s.inv, 'token'), last = this.lastSpin;
       const pc = (n: number) => `${Math.round(n * 100)}%`, pool = (l: Prize[]) => l.map(([id, n]) => `<span>${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('');
@@ -661,7 +672,7 @@ export class UI implements Hooks {
         const icon = d.k === 'collect' ? item(d.id).icon : { kill: '🎯', mail: '✉️', search: '📦' }[d.k];
         return `<div class="recipe ${q.done ? 'locked' : ''}"><div class="ic">${icon}</div><div>${questName(d)}${q.on && !q.done ? ` ${n}/${d.n}` : d.k === 'mail' ? '' : ` ×${d.n}`}<span class="stars" title="難度 ${d.diff}/5">${'★'.repeat(d.diff)}</span><small>${questHint(d)}</small><small>獎勵：🪙×${w.token}・${item(w.id).icon} ${item(w.id).name}×${w.n}・經驗 ${w.xp}</small></div>${btn}</div>`;
       }).join('');
-      return `<h2>${p.title}</h2><p class="note">每天 6:00 換新任務。已達成的任務會保留到領獎為止；收集類請當天交付。</p><div class="scroll">${rows}</div>`;
+      return `<h2>${p.title}</h2>${tabs}<p class="note">每天 6:00 換新任務。已達成的任務會保留到領獎為止；收集類請當天交付。</p><div class="scroll">${rows}</div>`;
     }
     if (p?.trader) {
       const gambler = g.visitor?.k === 'gambler';

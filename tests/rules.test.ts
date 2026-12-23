@@ -29,7 +29,7 @@ describe('內容完整性', () => {
     expect(recipeById.size).toBe(RECIPES.length);
   });
   it('所有物品都能從零取得，不會卡關', () => {
-    const got = new Set<string>(['empty_bottle', 'dirty_water']);
+    const got = new Set<string>(['empty_bottle', 'dirty_water', 'serum']); // 血清在「黎明」結局後由診所販售
     CATCH.forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
     const has = (c: object) => Object.keys(c).every((k) => got.has(k));
     for (let pass = 0; pass < 20; pass++) {

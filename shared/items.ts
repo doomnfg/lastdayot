@@ -97,6 +97,7 @@ export const ITEMS = {
   painkiller: { name: '止痛藥', icon: '💊', stack: 20, cat: '醫療', use: { hp: 40 } },
   adrenaline: { name: '強心針', icon: '💉', stack: 20, cat: '醫療', desc: '危急時的救命藥。', use: { hp: 130, food: 5, water: 5 } },
   // 貨幣與書籍
+  serum: { name: '七號血清', icon: '🧪', stack: 20, cat: '醫療', desc: '用解藥配方製成。達成「黎明」結局後，河谷村診所才有賣。', use: { hp: 200 } },
   token: { name: '代幣', icon: '🪙', stack: 999, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
   blueprint: { name: '圖紙碎片', icon: '📜', stack: 20, cat: '材料', desc: '傳說武器的設計圖殘頁。首領必定掉落，巨屍與迷宮深層的傳送門也會取得；集滿後在工作台製作。' },
   keycard: { name: '門禁卡', icon: '💳', stack: 20, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止。' },

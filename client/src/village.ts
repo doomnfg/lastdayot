@@ -1,6 +1,7 @@
 import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
 import { SIDES } from '../../shared/events.ts';
 import { armorVal, blockVal, canUpgrade, FORGE_MAX, gearName } from '../../shared/forge.ts';
+import { hasEnd } from '../../shared/after.ts';
 import { count } from '../../shared/inventory.ts';
 import type { Slot } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
@@ -48,8 +49,8 @@ function siege(s: SaveData, cost: CostText) {
 }
 function goods(s: SaveData, shop: 'store' | 'clinic', open: boolean) {
   const have = count(s.inv, 'token'), k = V.repRank(s);
-  return V.offersOf(shop, V.villageDay(s), V.shopLv(s, shop)).map((o, i) => {
-    const left = o.stock - V.usedToday(s, `buy:${shop}:${i}`), price = V.priceOf(s, o.price), lock = k < o.rank;
+  return V.shopGoods(s, shop).map((o, i) => {
+    const left = o.stock - V.usedToday(s, `buy:${shop}:${i}`), price = V.priceOf(s, o.price, shop), lock = k < o.rank;
     return row(item(o.id).icon, `${item(o.id).name}${times(o.n)}`, [lock ? `聲望「${V.RANKS[o.rank].name}」開放` : `<span class="${have < price ? 'no' : ''}">🪙 ${price}</span>${price < o.price ? `（原價 ${o.price}）` : ''}・剩 ${left} 份`],
       btn('vbuy', `${shop}:${i}`, lock ? '未開放' : left ? '購買' : '賣完', open && !lock && left > 0 && have >= price), lock || !left);
   }).join('');
@@ -74,8 +75,8 @@ function smith(s: SaveData, cost: CostText, open: boolean) {
   return `<p class="note">強化必定成功，每件最多 +${FORGE_MAX}。武器每級傷害 +12%，防具每級防護 +20%。</p><div class="scroll">${list || '<p>你身上沒有可以修理或強化的裝備。</p>'}</div>`;
 }
 function clinic(s: SaveData, open: boolean) {
-  const n = V.healPrice(s), have = count(s.inv, 'token');
-  return `<div class="job upbox"><div>生命 ${Math.ceil(s.player.hp)} / ${maxHp(s)}<small>${n ? '立即補滿生命' : '你很健康，不需要治療'}</small></div>${btn('vheal', '', n ? `治療 🪙${n}` : '治療', !!n && have >= n, true)}</div><div class="scroll"><h3>販售</h3>${goods(s, 'clinic', open)}</div>`;
+  const free = hasEnd(s, 'cure:blood'), n = V.healPrice(s), have = count(s.inv, 'token');
+  return `<div class="job upbox"><div>生命 ${Math.ceil(s.player.hp)} / ${maxHp(s)}<small>${n ? '立即補滿生命' : '你很健康，不需要治療'}</small></div>${btn('vheal', '', n && !free ? `治療 🪙${n}` : n ? '免費治療' : '治療', !!n && (free || have >= n), true)}</div><div class="scroll"><h3>販售</h3>${goods(s, 'clinic', open)}</div>`;
 }
 function tavern(s: SaveData, open: boolean) {
   const have = count(s.inv, 'token'), { tip } = s.village, info = V.intelNow(s), h = V.hireling(s), p = (n: number) => V.tavernPrice(s, n), locked = V.repRank(s) < V.HIRE_RANK;

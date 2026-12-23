@@ -308,6 +308,7 @@ export const LOOKS: Record<Exclude<EnemyType, 'deer' | 'boar' | 'rat'>, Look> = 
 };
 export const GAMBLER_LOOK: Look = { skin: '#d9a97e', shirt: '#6a3a78', pants: '#2b2838', hair: '#2a2320' };
 export const GIVER_LOOK: Look = { skin: '#d9a97e', shirt: '#2f6f6a', pants: '#3a3f4a', hair: '#7a4a24' };
+const CHEN_LOOK: Look = { skin: '#d6a274', shirt: '#5a6f5a', pants: '#2c2c32', hair: '#17171b' };
 export const TENANT_LOOK: Look = { skin: '#c99870', shirt: '#a3562e', pants: '#4a4a3c', hair: '#3a3430' };
 const SHOP_LOOKS: Record<ShopId, Look> = {
   chief: { skin: '#d6a274', shirt: '#7a3f34', pants: '#3a3630', hair: '#c9c5ba' }, store: { skin: '#d9a97e', shirt: '#4f7a45', pants: '#4a4032', hair: '#3a2a1c' },
@@ -398,9 +399,9 @@ export class Actor {
   private zombie: boolean;
   private low: boolean;
 
-  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'trader' | 'gambler' | 'giver' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | ShopId) {
+  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'trader' | 'gambler' | 'giver' | 'chen' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | ShopId) {
     const dog = kind === 'dog' || kind === 'stray';
-    const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
+    const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
     this.deer = kind === 'deer' || kind === 'boar' || kind === 'rat' || dog;
     this.low = kind === 'crawler';
     this.zombie = !this.deer && kind !== 'player' && !merchant && kind !== 'raider' && kind !== 'gunner' && kind !== 'raidlord' && kind !== 'raven';
@@ -436,7 +437,7 @@ export class Actor {
       for (const [n, x, z] of [['legL', -0.15, 0.4], ['legR', 0.15, 0.4], ['armL', 0.15, -0.4], ['armR', -0.15, -0.4]] as const) add(n, () => [box(0.11, 0.75, 0.12, [0, -0.37, 0], d)], [x, 0.75, z]);
       return;
     }
-    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
+    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
     add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
     add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
     for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);

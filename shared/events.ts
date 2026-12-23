@@ -1,3 +1,4 @@
+import { hasEnd } from './after.ts';
 import { addItem, giveItem, count, payCost } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { item } from './items.ts';
@@ -84,6 +85,8 @@ export function hordeDue(s: SaveData): boolean {
 /** 今晚屍潮將至（用來阻止睡過頭） */
 export const hordeTonight = (s: SaveData) => s.horde.wave > 0 || hordeDue(s) || (hourOf(s.time) >= 17 && dayOf(s.time) >= s.horde.next);
 export const hordeSize = (n: number, wave: number) => Math.min(16, 2 + n * 2 + wave * 2);
+/** 這份存檔的實際數量；「灰燼」結局後減少四分之一 */
+export const hordeOf = (s: SaveData, wave: number) => Math.round(hordeSize(s.horde.n, wave) * (hasEnd(s, 'cure:ash') ? 0.75 : 1));
 export function hordeType(n: number, wave: number, r: number): EnemyType {
   if (n >= 2 && r < 0.12 + n * 0.01) return 'bloater';
   // 尖叫者、破牆者、潛伏者依序在後面幾次屍潮加入
@@ -93,7 +96,7 @@ export function hordeType(n: number, wave: number, r: number): EnemyType {
   if (r > 0.8 - Math.min(0.35, n * 0.06 + wave * 0.04)) return 'runner';
   return 'walker';
 }
-export function startHorde(s: SaveData, side: number) { Object.assign(s.horde, { wave: 1, left: hordeSize(s.horde.n, 1), side }); }
+export function startHorde(s: SaveData, side: number) { Object.assign(s.horde, { wave: 1, left: hordeOf(s, 1), side }); }
 /** 結束屍潮；守住時回傳獎勵 */
 export function endHorde(s: SaveData, won: boolean, seed = Math.random() * 1e9): Slot[] | null {
   const h = s.horde, n = h.n;

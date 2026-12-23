@@ -1,6 +1,7 @@
 import { item } from '../../shared/items.ts';
 import { chapterOf, goalText, plotReady, PLOT_IDS, PLOTS, startPlot } from '../../shared/plot.ts';
 import type { PlotId, PlotStep } from '../../shared/plot.ts';
+import { AFTER } from '../../shared/after.ts';
 import { sfx } from './audio.ts';
 import { $, modal } from './ui.ts';
 import type { UI } from './ui.ts';
@@ -11,6 +12,8 @@ export function pickPlot(m: HTMLElement, set: (id: PlotId) => void) {
   m.querySelectorAll<HTMLElement>('[data-plot]').forEach((b) => { b.onclick = () => { m.querySelectorAll('[data-plot]').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.plot as PlotId); }; });
 }
 const endings = (id: PlotId, got: string[]) => `<div class="ends">${PLOTS[id].endings.map((e) => (got.includes(`${id}:${e.id}`) ? `<div><b>${e.icon} ${e.name}</b><small>已達成</small></div>` : `<div class="off"><b>❔ 未達成</b><small>${e.hint}</small></div>`)).join('')}</div>`;
+/** 結局對世界的影響 */
+const after = (p: PlotId, e: string) => `<p class="after">🌍 世界的改變：${AFTER[`${p}:${e}`].text}</p>`;
 const prize = (r: PlotStep) => `<p>獲得代幣 ×${r.token}、${r.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}、經驗 ${r.xp}</p>`;
 
 export function plotPanel(ui: UI, found?: string) {
@@ -31,14 +34,14 @@ export function plotPanel(ui: UI, found?: string) {
       $('plok').onclick = () => chapter();
       return;
     }
-    modal(`<div class="card wide ending"><div class="big">${e.icon}</div><h2>結局：${e.name}</h2><p class="story">${r.outro}\n\n${e.text}</p>${r.first ? '<p>首次達成這個結局！</p>' : ''}${prize(r)}<div class="row"><button class="main" id="plok">繼續生存</button></div></div>`);
+    modal(`<div class="card wide ending"><div class="big">${e.icon}</div><h2>結局：${e.name}</h2><p class="story">${r.outro}\n\n${e.text}</p>${after(s.plot!.id, e.id)}${r.first ? '<p>首次達成這個結局！</p>' : ''}${prize(r)}<div class="row"><button class="main" id="plok">繼續生存</button></div></div>`);
     $('plok').onclick = close;
   };
   const chapter = (err = '') => {
     const p = s.plot!, d = PLOTS[p.id], c = chapterOf(s);
     if (!c) {
       const e = d.endings.find((x) => x.id === p.end)!;
-      modal(`<div class="card wide"><h2>${d.icon} ${d.name}</h2><h3>${e.icon} 結局：${e.name}</h3><p class="story">${e.text}</p>${endings(p.id, s.ends ?? [])}<div class="row"><button class="main" id="plnew">選擇新的主線</button><button id="plx">關閉</button></div></div>`);
+      modal(`<div class="card wide"><h2>${d.icon} ${d.name}</h2><h3>${e.icon} 結局：${e.name}</h3><p class="story">${e.text}</p>${after(p.id, e.id)}${endings(p.id, s.ends ?? [])}<div class="row"><button class="main" id="plnew">選擇新的主線</button><button id="plx">關閉</button></div></div>`);
       $('plnew').onclick = choose; $('plx').onclick = close;
       return;
     }

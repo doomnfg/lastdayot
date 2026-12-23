@@ -1,6 +1,8 @@
 import { CREW_MAX, CREW_NAMES } from './crew.ts';
 import type { Job } from './crew.ts';
-import { hordeSize, HORDE_WAVES } from './events.ts';
+import { hasEnd } from './after.ts';
+import { HEART_OFF, heartsOf } from './bond.ts';
+import { hordeOf, HORDE_WAVES } from './events.ts';
 import { giveItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { canAffix, rollAffix } from './affix.ts';
@@ -56,7 +58,8 @@ export const RANKS: { name: string; need: number; perk: string }[] = [
 ];
 export const repRank = (s: SaveData) => RANKS.findLastIndex((r) => s.village.rep >= r.need);
 const DISCOUNT = 0.05;
-export const priceOf = (s: SaveData, base: number) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) - 1e-9));
+export const priceOf = (s: SaveData, base: number, shop?: ShopId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
+const heartOff = (s: SaveData, shop?: ShopId) => 1 - (shop ? heartsOf(s, shop) * HEART_OFF : 0);
 /** 增加聲望；升級時回傳新的稱號 */
 export function gainRep(s: SaveData, n: number): string | undefined {
   const was = repRank(s);
@@ -122,8 +125,8 @@ function picks<T>(R: () => number, list: T[], n: number): T[] {
   return out;
 }
 /** 同一天的貨單固定，聲望改變也不會換位置 */
-export function offersOf(shop: 'store' | 'clinic', day: number, lv = 0): Offer[] {
-  if (shop === 'clinic') return [...CLINIC, ...MEDIC.slice(0, lv * 2)];
+export function offersOf(shop: 'store' | 'clinic', day: number, lv = 0, dawn = false): Offer[] {
+  if (shop === 'clinic') return [...CLINIC, ...MEDIC.slice(0, lv * 2), ...(dawn ? [{ id: 'serum' as const, n: 1, price: 20, stock: 2, rank: 0 }] : [])];
   const R = rng(day * 4177 + 53);
   const more = picks(rng(day * 7759 + 29), EXTRA, lv * 2).map(([id, n, price]) => ({ id, n, price, stock: 1, rank: 1 }));
   return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock, rank }))), ...more];
@@ -139,16 +142,18 @@ export function useToday(s: SaveData, key: string) {
   if (s.village.day !== day) { s.village.day = day; s.village.used = {}; }
   s.village.used[key] = (s.village.used[key] ?? 0) + 1;
 }
+/** 這份存檔今天的貨單 */
+export const shopGoods = (s: SaveData, shop: 'store' | 'clinic') => offersOf(shop, villageDay(s), shopLv(s, shop), hasEnd(s, 'cure:dawn'));
 const CLOSED = '已經打烊了', POOR = '代幣不足';
 
 export function buy(s: SaveData, shop: 'store' | 'clinic', i: number): string | null {
-  const o = offersOf(shop, villageDay(s), shopLv(s, shop))[i], key = `buy:${shop}:${i}`;
+  const o = shopGoods(s, shop)[i], key = `buy:${shop}:${i}`;
   if (!shopOpen(shop, s.time)) return CLOSED;
   if (!o) return '沒有這項商品';
   if (repRank(s) < o.rank) return `聲望達到「${RANKS[o.rank].name}」才賣`;
   if (usedToday(s, key) >= o.stock) return '今天賣完了';
   const undo = snapshot(s);
-  if (!pay(s, { token: priceOf(s, o.price) })) return POOR;
+  if (!pay(s, { token: priceOf(s, o.price, shop) })) return POOR;
   if (giveItem(s, o.id, o.n)) { undo(); return '背包已滿'; }
   useToday(s, key);
   return null;
@@ -178,12 +183,12 @@ export function donate(s: SaveData, i: number): { err?: string; up?: string; rep
 const CHEAP_AFTER = 5, FORGE_AFTER = 1;
 export function healPrice(s: SaveData): number {
   const miss = maxHp(s) - s.player.hp;
-  return miss < 1 ? 0 : Math.max(1, Math.ceil(miss / 10 * (s.village.story >= CHEAP_AFTER ? 0.5 : 1) * (1 - shopLv(s, 'clinic') * 0.3)));
+  return miss < 1 ? 0 : Math.max(1, Math.ceil(miss / 10 * heartOff(s, 'clinic') * (s.village.story >= CHEAP_AFTER ? 0.5 : 1) * (1 - shopLv(s, 'clinic') * 0.3)));
 }
 export function heal(s: SaveData): string | null {
   const n = healPrice(s);
   if (!n) return '你很健康';
-  if (!pay(s, { token: n })) return POOR;
+  if (!hasEnd(s, 'cure:blood') && !pay(s, { token: n })) return POOR;
   s.player.hp = maxHp(s);
   return null;
 }
@@ -204,7 +209,7 @@ export function smithRepair(s: SaveData, st: Slot): string | null {
 }
 /** 各級強化的費用；必定成功，只會越來越貴 */
 export const FORGE_COST: Cost[] = [{ token: 15, iron_bar: 3 }, { token: 35, iron_bar: 6, parts: 2 }, { token: 70, iron_bar: 10, parts: 5 }];
-export const forgeCost = (s: SaveData, u: number): Cost => { const c = FORGE_COST[u]; return shopLv(s, 'smith') ? { ...c, token: Math.ceil(c.token! * 0.8) } : c; };
+export const forgeCost = (s: SaveData, u: number): Cost => { const c = FORGE_COST[u]; return { ...c, token: Math.ceil(c.token! * (shopLv(s, 'smith') ? 0.8 : 1) * heartOff(s, 'smith') - 1e-9) }; };
 const FORGE_RANK = [0, 2, 3];
 /** 目前不能強化的原因；材料不足不算在內 */
 export function forgeLock(s: SaveData, st: Slot): string | null {
@@ -280,7 +285,7 @@ export function claimStory(s: SaveData): { q: Story; up?: string } | string {
 // ---------- 酒館 ----------
 export const TIP_PRICE = 12, INTEL_PRICE = 4, HIRE_PRICE = 40, HIRE_RANK = 1;
 const TIP_ZONES: ZoneId[] = ['forest', 'quarry', 'gas'];
-export const tavernPrice = (s: SaveData, price: number) => priceOf(s, price * (shopLv(s, 'tavern') >= 2 ? 0.7 : 1));
+export const tavernPrice = (s: SaveData, price: number) => priceOf(s, price * (shopLv(s, 'tavern') >= 2 ? 0.7 : 1), 'tavern');
 export const tipLimit = (s: SaveData) => (shopLv(s, 'tavern') ? 2 : 1);
 const tavern = (s: SaveData, price: number) => (!shopOpen('tavern', s.time) ? CLOSED : pay(s, { token: tavernPrice(s, price) }) ? null : POOR);
 /** 打聽藏匿箱：在野外多出一個箱子，並標在小地圖上 */
@@ -317,7 +322,7 @@ export function buyIntel(s: SaveData, roll = Math.random()): string | null {
   s.village.intel = { next: s.horde.next, side: Math.floor(roll * 4) };
   return null;
 }
-export const hordeWaves = (s: SaveData) => Array.from({ length: HORDE_WAVES }, (_, i) => hordeSize(s.horde.n, i + 1));
+export const hordeWaves = (s: SaveData) => Array.from({ length: HORDE_WAVES }, (_, i) => hordeOf(s, i + 1));
 /** 今天在酒館等工作的幫手；已雇用或名額衝突時沒有 */
 export function hireling(s: SaveData): { who: number; sp: Exclude<Job, 'rest'> } | null {
   if (usedToday(s, 'hire')) return null;
