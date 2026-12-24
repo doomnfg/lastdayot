@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONE, inside, usable, WIDTH } from '../../shared/moves.ts';
+import { RAID_MOVES, RAID_STAGES } from '../../shared/raid.ts';
 import type { Area, Move } from '../../shared/moves.ts';
 import { ENEMIES } from '../../shared/zones.ts';
 import { BROKEN } from '../../shared/fight.ts';
@@ -36,10 +37,10 @@ export class Moves {
   /** 首領決定是否出招；出招時回傳 true */
   start(e: Enemy, dist: number): boolean {
     if (e.moveCd > 0) return false;
-    const can = usable(e.t, dist, e.hp / e.max, e.hurt.noArm, e.hurt.noLeg, e.form);
+    const can = this.g.raidBoss === e ? usable(e.t, dist, this.g.raidStage ? 0.4 : 1, e.hurt.noArm, e.hurt.noLeg, e.form, RAID_MOVES) : usable(e.t, dist, e.hp / e.max, e.hurt.noArm, e.hurt.noLeg, e.form);
     if (!can.length) return false;
     const m = can[Math.floor(Math.random() * can.length)];
-    e.mode = 'windup'; e.skill = 'move'; e.timer = m.wind; e.moveCd = m.wind + m.cd * (e.hp < e.max / 2 ? 0.7 : 1);
+    e.mode = 'windup'; e.skill = 'move'; e.timer = m.wind; e.moveCd = m.wind + m.cd * (this.g.raidBoss === e ? RAID_STAGES[this.g.raidStage].cd : e.hp < e.max / 2 ? 0.7 : 1);
     this.g.ui.float(`${m.name}！`, e.x, e.z, 'crit'); this.cast(e, m);
     return true;
   }

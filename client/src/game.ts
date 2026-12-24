@@ -56,7 +56,7 @@ import { Fireworks } from './festival.ts';
 import { digGeo, festGeo, mercyRing, riftGeo, riteGeo, stairGeo } from './models.ts';
 import { LOOP } from '../../shared/loop.ts';
 import { ruleOf, trialWorld } from '../../shared/weekly.ts';
-import { arenaWorld, RAID_SEC } from '../../shared/raid.ts';
+import { arenaWorld, bossOf, RAID_HP, RAID_KIN, RAID_SEC, RAID_STAGES, raidHitOf, raidStage } from '../../shared/raid.ts';
 import { outfitOf } from '../../shared/look.ts';
 import type { Scene as Sound } from './music.ts';
 import type { BossSpot, Clue } from '../../shared/plot.ts';
@@ -323,7 +323,18 @@ export class Game {
   raidHit = { from: 0, dmg: 0 };
   startRaid(hp: number, left: number) {
     const e = this.enemies.find((x) => x.id === 'arena')!;
-    e.max = hp; e.hp = left > 0 ? left : hp; e.mode = 'chase'; this.raidBoss = e; this.raidHit = { from: e.hp, dmg: 0 };
+    // 已擊敗後的加場只累積名次，換上完整的新生命，才不會一下就結束
+    e.max = left > 0 ? hp : Math.max(hp, RAID_HP); e.hp = left > 0 ? left : e.max; e.mode = 'chase'; this.raidBoss = e; this.raidHit = { from: e.hp, dmg: 0 }; this.raidStage = -1; this.raidRage(e, 0);
+  }
+  /** 世界首領目前的狂暴階段 */
+  raidStage = 0;
+  private raidRage(e: Enemy, n: number) {
+    if (n === this.raidStage) return;
+    this.raidStage = n; const q = RAID_STAGES[n];
+    e.pow = raidHitOf(this.p.level) / ENEMIES[e.t].dmg * q.dmg * foePower(this.s, true).dmg; e.fast = q.fast;
+    if (!n) return;
+    e.moveCd = Math.min(e.moveCd, 1); this.powers.wave('#ff3a2a', 3, e.x, e.z);
+    const [kin, count] = RAID_KIN[e.t]; this.callKin(e, kin, count, `${bossOf(this.s.week!).name}狂暴了！攻擊更快更痛，${foeName(kin)}從暗處湧出`);
   }
   /** 首領連戰：目前第幾隻、已打倒的數量與下一隻登場前的秒數 */
   rush: { i: number; wait: number } | null = null;
@@ -1354,7 +1365,7 @@ export class Game {
     this.ui.float(stab ? `背刺 ${real}` : head ? `爆頭 ${real}` : crit ? `致命 ${real}` : shell ? `甲殼 ${real}` : `${real}`, e.x, e.z, stab || crit || head ? 'crit' : 'dmg');
     if (e.hp > 0) {
       this.alert(e); this.change(e);
-      if (KIN[e.t] && e.id !== 'pit') this.summon(e, was, ...KIN[e.t]!);
+      if (KIN[e.t] && e.id !== 'pit' && e.id !== 'arena') this.summon(e, was, ...KIN[e.t]!);
       if (me?.includes('knock') && !isBoss(e.t)) {
         const d = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1, k = FX.knock * (isBig(e.t) ? 0.5 : 1), q = resolve(this.cs, e.x + (e.x - this.p.x) / d * k, e.z + (e.z - this.p.z) / d * k, 0.4);
         e.x = q.x; e.z = q.z;
@@ -1495,7 +1506,10 @@ export class Game {
   private summon(e: Enemy, was: number, kin: EnemyType, n: number) {
     const max = e.max;
     if (![2 / 3, 1 / 3].some((k) => was > max * k && e.hp <= max * k)) return;
-    sfx.roar(); this.view.shake = 1; this.ui.toast(`${foeName(e.t)}咆哮，${foeName(kin)}從暗處湧出！`, 'bad');
+    this.callKin(e, kin, n, `${foeName(e.t)}咆哮，${foeName(kin)}從暗處湧出！`);
+  }
+  private callKin(e: Enemy, kin: EnemyType, n: number, say: string) {
+    sfx.roar(); this.view.shake = 1; this.ui.toast(say, 'bad');
     for (let i = 0; i < n; i++) {
       const a = i * 6.28 / n + Math.random(), q = resolve(this.cs, e.x + Math.sin(a) * 3.5, e.z + Math.cos(a) * 3.5, 0.4);
       this.spawn(kin, q.x, q.z, `night${this.spawnSeq++}`);
@@ -1571,7 +1585,7 @@ export class Game {
         if (e.hp <= 0) return this.defeat(e, false, []);
       }
     }
-    e.slow -= dt; e.stun -= dt; e.skillCd -= dt; e.moveCd -= dt;
+    e.slow -= dt; e.stun -= e === this.raidBoss ? dt * 2 : dt; e.skillCd -= dt; e.moveCd -= dt;
     // 已在戰鬥中的敵人會轉而攻擊更靠近的寵物
     const onPet = !!pet && e.mode !== 'idle' && e.mode !== 'flee' && !(pet.fly && base.range < 3) && Math.hypot(pet.x - e.x, pet.z - e.z) < Math.hypot(this.p.x - e.x, this.p.z - e.z) * (this.s.pet?.kind === 'bear' ? 1.8 : 0.7);
     const goal = this.siege?.goal(e, onPet ? pet : this.p) ?? null, range = goal ? Math.min(def.range, 1.5) : def.range;
@@ -2193,7 +2207,7 @@ export class Game {
     if (this.s.week !== undefined) this.trial.sec += dt;
     if (this.rush) this.rushTick(dt);
     if (this.raidBoss) {
-      const e = this.raidBoss; this.raidHit.dmg = Math.max(0, Math.round(this.raidHit.from - e.hp)); e.lost = 0; if (e.mode === 'idle' && this.powers.hidden <= 0) e.mode = 'chase';
+      const e = this.raidBoss; this.raidHit.dmg = Math.max(0, Math.round(this.raidHit.from - e.hp)); e.lost = 0; if (e.mode === 'idle' && this.powers.hidden <= 0) e.mode = 'chase'; this.raidRage(e, raidStage(this.trial.sec));
       if (this.trial.sec >= RAID_SEC) { this.paused = true; this.ui.closePanel(); this.trial.end(); return; }
     }
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;

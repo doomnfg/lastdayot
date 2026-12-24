@@ -24,7 +24,7 @@ export const raidBar = (hp: number, total: number) => { const left = Math.max(0,
 export function raidPanel(s: SaveData, st: RaidStatus, lock: string | null, act: { start: () => void; claim: () => void; close: () => void }, note = '') {
   const b = bossOf(st.week), got = raidTier(s, st.week), can = claimRaid(s, st, false), over = st.me.left < 1 ? '今天的次數已用完，明天 00:00 恢復' : lock;
   const m = modal(`<div class="card wide weekly raid"><h2>${b.icon} 世界首領・${b.name}</h2>${raidBar(st.hp, st.total)}
-    <p>生命由所有玩家共同扣除，${new Date(weekEnd(st.week)).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 換下一隻。每場 ${RAID_SEC / 60} 分鐘，每天 ${RAID_TRIES} 場，今天還有 ${st.me.left} 場。用你現在的等級、技能與裝備出戰，不會消耗物資，倒下也不會掉落物品。</p>
+    <p>生命由所有玩家共同扣除，${new Date(weekEnd(st.week)).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 換下一隻。每場 ${RAID_SEC / 60} 分鐘，每天 ${RAID_TRIES} 場，今天還有 ${st.me.left} 場。用你現在的等級、技能與裝備出戰，不會消耗物資，倒下也不會掉落物品。首領的傷害隨你的等級提高，每過一分鐘會狂暴並呼喚同伴。</p>
     <p class="tip">💡 ${b.tip}</p>
     ${can.why.length ? `<div class="rule"><b>可以領獎</b>${can.why.join('、')}<br>${list(can.items)}<button class="main" id="rdget">領取</button></div>` : ''}<p class="ok">${note}</p>
     <div class="cols"><div><h3>本週傷害</h3><div class="board"></div></div><div><h3>累積傷害獎勵（你：${num(st.me.dmg)}）</h3>${RAID_TIERS.map((t, i) => `<p class="tier ${i < got ? 'got' : ''}"><b>${i < got ? '✓' : ''} ${num(t.dmg)}</b>${list(t.items)}</p>`).join('')}

@@ -121,6 +121,7 @@ npm run typecheck
 - **技能樹與獨特技能**：技能、前置條件（`need`）與每級效果在 `shared/skills.ts`；獨特技能與試煉在 `shared/unique.ts`，進度由既有的累計紀錄減去接下時的數值算出。
 - **畫面風格**：材質 shader、地面暗影與剪影在 `client/src/art.ts`，預設為新畫面，由「畫面設定」切換；鏡頭角度是 `View.yaw`，方向鍵依 `Keys.yaw` 轉換。塔防與噩夢試煉會隱藏地圖，維持正面視角。
 - **防衛戰地圖**：路線、障礙、特殊地形與血量倍率在 `shared/td.ts` 的 `MAPS`，場景配色與擺設在 `client/src/td.ts` 的 `LOOKS`。
+- **世界首領強度**：生命、狂暴階段、追加招式與同伴在 `shared/raid.ts`；調整生命時用 `RAID_SINCE` 指定生效週次，避免改變已結算的週。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。

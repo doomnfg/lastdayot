@@ -1213,7 +1213,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const todo = g.s.quests.list.filter((q) => q.on && !q.done);
     const rule = ruleOf(g.s); if (rule) $('goal').innerHTML = `<small>${g.rush ? `首領連戰・已打倒 ${g.rush.i} 隻・${Math.floor(g.trial.sec / 60)}:${String(Math.floor(g.trial.sec % 60)).padStart(2, '0')}` : `每週挑戰・最深第 ${g.s.maze.best} 層`}</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`;
     if (inRealm(g.s)) $('goal').innerHTML = realmHud(g.s, g.roomLeft);
-    if (g.raidBoss) { const left = Math.max(0, RAID_SEC - g.trial.sec); $('goal').innerHTML = `<small>世界首領</small>剩餘 ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}<div class="quests">本場傷害 ${g.raidHit.dmg.toLocaleString()}</div>`; }
+    if (g.raidBoss) { const left = Math.max(0, RAID_SEC - g.trial.sec); $('goal').innerHTML = `<small>世界首領</small>剩餘 ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}<div class="quests">本場傷害 ${g.raidHit.dmg.toLocaleString()}${g.raidStage ? `<br><b class="no">狂暴 ${g.raidStage} 級</b>` : ''}</div>`; }
     if (todo.length) $('goal').innerHTML += `<div class="quests"><small>每日任務</small>${todo.map((q) => { const d = questOf(q), n = questProg(g.s, q); return `<div class="${n >= d.n ? 'ok' : ''}">${questName(d)} ${n >= d.n ? '✓' : `${n}/${d.n}`}</div>`; }).join('')}</div>`;
     const story = !g.raidBoss && g.s.village.on && storyOf(g.s);
     if (story) $('goal').innerHTML += `<div class="quests"><small>村長的任務</small><div class="${storyReady(g.s) ? 'ok' : ''}">${story.name}<br>${storyReady(g.s) ? '回河谷村回報 ✓' : storyText(g.s, story)}</div></div>`;

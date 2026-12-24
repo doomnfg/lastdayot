@@ -79,8 +79,8 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   ],
 };
 /** 目前能用的招式 */
-export const usable = (t: EnemyType, dist: number, hp: number, noArm: boolean, noLeg: boolean, mask = -1) =>
-  (MOVES[t] ?? []).filter((m) => dist >= (m.min ?? 0) && dist <= m.max && (!m.rage || hp <= 0.5) && (m.mask === undefined || m.mask === mask) && !(m.lose === 'arm' && noArm) && !(m.lose === 'leg' && noLeg));
+export const usable = (t: EnemyType, dist: number, hp: number, noArm: boolean, noLeg: boolean, mask = -1, more: Move[] = []) =>
+  [...(MOVES[t] ?? []), ...more].filter((m) => dist >= (m.min ?? 0) && dist <= m.max && (!m.rage || hp <= 0.5) && (m.mask === undefined || m.mask === mask) && !(m.lose === 'arm' && noArm) && !(m.lose === 'leg' && noLeg));
 
 export interface Area { k: 'circle' | 'cone' | 'line'; x: number; z: number; a: number; r: number }
 /** 扇形半角與直線半寬 */

@@ -1,5 +1,6 @@
 import type { ItemId } from './items.ts';
 import { maxHp } from './rules.ts';
+import type { Move } from './moves.ts';
 import type { SaveData } from './save.ts';
 import { hash, rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
@@ -12,15 +13,32 @@ export const WORLD_BOSSES: WorldBoss[] = [
   { t: 'warden', name: '鐵獄審判官', icon: '⛓️', tip: '警棍砸地會擴散震波，看準時機翻滾穿過。' },
   { t: 'butcher', name: '血肉屠王', icon: '🔪', tip: '橫掃範圍很大，繞到側面攻擊。' },
   { t: 'jack', name: '焚村南瓜王', icon: '🎃', tip: '會放出蝙蝠群與南瓜炸彈，保持移動。' },
-  { t: 'boss', name: '地淵吞噬者', icon: '🪨', tip: '生命降到三分之二與三分之一時會呼喚同伴。' },
+  { t: 'boss', name: '地淵吞噬者', icon: '🪨', tip: '每次狂暴都會呼喚同伴，先清掉再回頭打首領。' },
   { t: 'krampus', name: '霜夜巨魔', icon: '❄️', tip: '衝撞前會停頓，往旁邊翻滾。' },
 ];
 export const bossOf = (week: number) => WORLD_BOSSES[(week * 5 + 1) % WORLD_BOSSES.length];
 /** 每場秒數、每天場數 */
 export const RAID_SEC = 180, RAID_TRIES = 3;
 /** 首領生命至少這麼多；上週全員傷害較高時，跟著提高 */
-export const RAID_HP = 60_000;
-export const hpFor = (before: number) => Math.max(RAID_HP, Math.round(before * 0.8 / 1000) * 1000);
+export const RAID_HP = 600_000;
+/** 從這一週起使用新的生命；更早的週次維持舊數值，已擊敗的結果與獎勵才不會改變 */
+export const RAID_SINCE = 2973, RAID_HP_OLD = 60_000;
+/** before 為前一週的全員傷害 */
+export const hpFor = (before: number, week = RAID_SINCE) => Math.max(week < RAID_SINCE ? RAID_HP_OLD : RAID_HP, Math.round(before * 0.8 / 1000) * 1000);
+/** 每過一分鐘狂暴一次：傷害、移動速度與出招間隔的倍率 */
+export const RAID_STAGES = [{ dmg: 1, fast: 1.15, cd: 0.85 }, { dmg: 1.25, fast: 1.3, cd: 0.7 }, { dmg: 1.55, fast: 1.5, cd: 0.55 }];
+export const raidStage = (sec: number) => Math.min(RAID_STAGES.length - 1, Math.max(0, Math.floor(sec / 60)));
+/** 首領的基本攻擊傷害：六隻首領相同，隨挑戰者等級提高 */
+export const raidHitOf = (level: number) => 24 * (1.3 + Math.min(level, 40) * 0.055);
+/** 所有世界首領共用的追加招式；rage 為第一次狂暴後才會使用 */
+export const RAID_MOVES: Move[] = [
+  { k: 'blink', name: '裂地突襲', min: 6, max: 22, wind: 0.85, cd: 4, dmg: 1.2, r: 3.2 },
+  { k: 'rain', name: '天降碎岩', min: 2, max: 22, wind: 0.95, cd: 5, dmg: 0.9, r: 2.1, n: 7 },
+  { k: 'ring', name: '狂怒震波', max: 14, wind: 0.9, cd: 6, dmg: 1, r: 15, n: 2, rage: true },
+  { k: 'fan', name: '碎骨飛刺', min: 2, max: 16, wind: 0.75, cd: 5, dmg: 0.7, r: 15, n: 9, rage: true },
+];
+/** 狂暴時呼喚的同伴 */
+export const RAID_KIN: Record<string, [EnemyType, number]> = { titan: ['soldier', 2], warden: ['inmate', 3], butcher: ['rat', 5], jack: ['runner', 3], boss: ['crawler', 4], krampus: ['runner', 3] };
 /** 單場傷害上限，只用來擋掉明顯錯誤的數字 */
 export const RAID_MAX = 5_000_000;
 /** 台灣時間的日期編號；每天 00:00 恢復場數 */
@@ -39,9 +57,9 @@ export function raidStatus(rows: RaidRow[], me: number, week: number, day: numbe
   const of = (w: number) => rows.filter((r) => r.week === w).sort((a, b) => b.dmg - a.dmg || a.id - b.id), sum = (l: RaidRow[]) => l.reduce((a, r) => a + r.dmg, 0);
   const now = of(week), old = of(week - 1), i = now.findIndex((r) => r.id === me), j = old.findIndex((r) => r.id === me), was = sum(old);
   return {
-    week, hp: hpFor(was), total: sum(now), rows: now.slice(0, 10).map(({ name, dmg }) => ({ name, dmg })),
+    week, hp: hpFor(was, week), total: sum(now), rows: now.slice(0, 10).map(({ name, dmg }) => ({ name, dmg })),
     me: { dmg: now[i]?.dmg ?? 0, rank: i + 1, left: RAID_TRIES - (now[i]?.day === day ? now[i].tries : 0) },
-    last: { week: week - 1, won: was > 0 && was >= hpFor(sum(of(week - 2))), rank: j + 1, dmg: old[j]?.dmg ?? 0, players: old.length },
+    last: { week: week - 1, won: was > 0 && was >= hpFor(sum(of(week - 2)), week - 1), rank: j + 1, dmg: old[j]?.dmg ?? 0, players: old.length },
   };
 }
 /** 本機與線上資料庫共用；內容與 cloud/migrations/0003_codes_raid.sql 相同 */
@@ -64,6 +82,7 @@ export const RAID_TIERS: { dmg: number; items: Loot }[] = [
   { dmg: 1_000, items: [['token', 20], ['medkit', 1]] }, { dmg: 5_000, items: [['token', 40], ['ruby1', 1], ['topaz1', 1]] },
   { dmg: 15_000, items: [['token', 60], ['skill_book', 1], ['emerald1', 1], ['sapphire1', 1]] }, { dmg: 40_000, items: [['token', 100], ['blueprint', 4], ['amethyst2', 1]] },
   { dmg: 100_000, items: [['token', 160], ['skill_book', 2], ['ruby2', 1], ['sapphire2', 1]] },
+  { dmg: 250_000, items: [['token', 220], ['skill_book', 2], ['emerald3', 1]] }, { dmg: 500_000, items: [['token', 300], ['skill_book', 3], ['amethyst3', 1], ['sapphire3', 1]] },
 ];
 /** 擊敗首領時，所有參與者都能領 */
 export const RAID_WIN: Loot = [['token', 80], ['skill_book', 1], ['emerald2', 1]];
