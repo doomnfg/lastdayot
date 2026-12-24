@@ -14,6 +14,7 @@ import * as V from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { AFFIXES, canAffix } from '../../shared/affix.ts';
 import { archers, houseHp, PREP, prepare, prepared, SIEGE, siegeBest, siegeLock } from '../../shared/siege.ts';
+import { enchanterHere, enchanterIn } from '../../shared/enchanter.ts';
 import { ZONES } from '../../shared/zones.ts';
 
 type CostText = (c: Cost) => string;
@@ -61,6 +62,8 @@ function store(s: SaveData, cost: CostText, open: boolean) {
 }
 /** 裝備中的排前面；沒有可處理的裝備時顯示提示 */
 export const gearAt = (s: SaveData, v: string): Slot => { const [c, i] = v.split(':'); return (c === 'equip' ? s.equip : s.inv)[Number(i)] ?? null; };
+/** 鐵匠透露附魔師的行程 */
+const friend = (s: SaveData) => { const n = enchanterIn(s); return enchanterHere(s) ? '「我的老朋友薇拉今天來了，就在鋪子前面。她會附魔，也能幫忙強化跟打洞。」' : `「我有個會附魔的老朋友，${n ? n === 1 ? '明天' : `大概 ${n} 天後` : '今天早上 8 點'}會來村裡。」`; };
 function smith(s: SaveData, cost: CostText, open: boolean) {
   const have = count(s.inv, 'token');
   const list = ([['equip', s.equip], ['inv', s.inv]] as const).flatMap(([c, a]) => a.map((st, i) => {
@@ -72,7 +75,7 @@ function smith(s: SaveData, cost: CostText, open: boolean) {
     const v = `${c}:${i}`, recast = canAffix(st.id) && V.shopLv(s, 'smith') >= V.RECAST_LV;
     return `<div class="recipe gear"><div class="ic">${item(st.id).icon}</div><div>${gearName(st)}${c === 'equip' ? '<span class="bench">裝備中</span>' : ''}<small>耐久 ${st.d}/${item(st.id).dur}</small>${up ? `<small>${lock ?? `強化到 +${lv + 1}：${gain}<br>${cost(V.forgeCost(s, lv))}`}</small>` : ''}${recast ? `<small>重鑄詞綴${st.a ? `（現有：${st.a.map((a) => AFFIXES[a as keyof typeof AFFIXES].name).join('、')}）` : ''}<br>${cost(V.RECAST_COST)}</small>` : ''}</div><div class="stack">${btn('vfix', v, fix ? `修理 🪙${fix}` : '耐久已滿', open && !!fix && have >= fix)}${up ? btn('vforge', v, lv >= FORGE_MAX ? '已滿級' : '強化', open && !lock && lv < FORGE_MAX && canPay(s, V.forgeCost(s, lv)), true) : ''}${recast ? btn('vrecast', v, '重鑄', open && canPay(s, V.RECAST_COST)) : ''}</div></div>`;
   })).join('');
-  return `<p class="note">強化必定成功，每件最多 +${FORGE_MAX}。武器每級傷害 +12%，防具每級防護 +20%。</p><div class="scroll">${list || '<p>你身上沒有可以修理或強化的裝備。</p>'}</div>`;
+  return `<p class="note">強化必定成功，每件最多 +${FORGE_MAX}。武器每級傷害 +12%，防具每級防護 +20%。</p><p class="note">💬 ${friend(s)}</p><div class="scroll">${list || '<p>你身上沒有可以修理或強化的裝備。</p>'}</div>`;
 }
 function clinic(s: SaveData, open: boolean) {
   const free = hasEnd(s, 'cure:blood'), n = V.healPrice(s), have = count(s.inv, 'token');

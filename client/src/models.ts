@@ -507,6 +507,17 @@ function heldParts(id: string): Part[] {
     default: return [];
   }
 }
+/** 附魔光暈：沿模型表面往外推一層，同色共用材質 */
+const glows = new Map<string, THREE.Material>();
+const glowMat = (color: string) => {
+  let m = glows.get(color);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.045;'); };
+    glows.set(color, m);
+  }
+  return m;
+};
 export const heldGeo = (id: string) => { const p = heldParts(id); return p.length ? geo(`h:${id}`, () => p) : null; };
 
 /** 科技與魔法世界的敵人：沿用體型，換上義體或咒文 */
@@ -590,6 +601,7 @@ const DEALER_LOOK: Look = { skin: '#d9a97e', shirt: '#2b2b33', pants: '#1f1f25',
 const INN_LOOK: Look = { skin: '#e3b78f', shirt: '#3f6a8a', pants: '#4a3a2e', hair: '#8a5a30' };
 const HOST_LOOK: Look = { skin: '#d9a97e', shirt: '#b3373c', pants: '#3a2f3a', hair: '#5a4632' };
 const FISHER_LOOK: Look = { skin: '#c99870', shirt: '#e0b03a', pants: '#2f4f66', hair: '#c9c5ba' };
+const ENCHANTER_LOOK: Look = { skin: '#e3b78f', shirt: '#4a2f78', pants: '#2a2046', hair: '#d8d0ea' };
 const DEPOT_LOOK: Look = { skin: '#d6a274', shirt: '#6a6f4a', pants: '#3a3630', hair: '#2a2320' };
 const PIT_LOOK: Look = { skin: '#c99870', shirt: '#7a1f2a', pants: '#1f1c22', hair: '#e8e2d4' };
 const CHEN_LOOK: Look = { skin: '#d6a274', shirt: '#5a6f5a', pants: '#2c2c32', hair: '#17171b' };
@@ -827,9 +839,9 @@ export class Actor {
   private zombie: boolean;
   private low: boolean;
 
-  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId) {
+  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId) {
     const dog = kind === 'dog' || kind === 'stray', beast = kind === 'cat' || kind === 'hawk' || kind === 'bear';
-    const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'host' || kind === 'dealer' || kind === 'inn' || kind === 'fisher' || kind === 'depot' || kind === 'pit' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
+    const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'host' || kind === 'dealer' || kind === 'inn' || kind === 'fisher' || kind === 'enchanter' || kind === 'depot' || kind === 'pit' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
     this.deer = kind === 'deer' || kind === 'boar' || kind === 'rat' || kind === 'crab' || kind === 'jelly' || kind === 'cavalry' || kind === 'pyro' || kind === 'cryo' || dog || beast || Object.hasOwn(HERD, kind);
     this.low = kind === 'crawler';
     this.zombie = !this.deer && kind !== 'player' && !merchant && kind !== 'raider' && kind !== 'gunner' && kind !== 'raidlord' && kind !== 'raven';
@@ -930,9 +942,9 @@ export class Actor {
       for (const [n, x, z] of [['legL', -0.15, 0.4], ['legR', 0.15, 0.4], ['armL', 0.15, -0.4], ['armR', -0.15, -0.4]] as const) add(n, () => [box(0.11, 0.75, 0.12, [0, -0.37, 0], d)], [x, 0.75, z]);
       return;
     }
-    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
-    add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
-    add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
+    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
+    add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'enchanter' ? [box(0.72, 0.5, 0.5, [0, -0.52, 0], '#4a2f78'), box(0.12, 1.1, 0.03, [0, -0.2, 0.26], '#e0b84a'), box(0.66, 0.12, 0.42, [0, 0.29, 0], '#e0b84a'), ico(0.09, [0, 0.2, 0.22], '#c98aff')] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
+    add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'enchanter' ? [cyl(0.46, 0.46, 0.05, [0, 0.44, 0], '#3a2560', 12), cyl(0.03, 0.27, 0.62, [0, 0.76, -0.03], '#4a2f78', 10, [-0.12, 0, 0]), cyl(0.28, 0.28, 0.08, [0, 0.5, 0], '#e0b84a', 10)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
     for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);
     for (const [n, x] of [['legL', 0.15], ['legR', -0.15]] as const) add(n, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], k.pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], '#2a2320')], [x * f, 0.77, 0]);
   }
@@ -957,13 +969,14 @@ export class Actor {
     for (const n of ['legL', 'legR']) put(n, `${pants}:${w.feet}:${w.feet && tint('feet')}`, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], w.feet ? tint('feet') : '#2a2320'),
       ...(w.feet ? [box(0.25, 0.04, 0.37, [0, -0.755, 0.04], w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814'), ...(low ? [] : [box(0.25, 0.24, 0.27, [0, -0.55, 0], tint('feet'))]), ...(w.feet === 'steel_boots' || w.feet === 'titan_boots' || w.feet === 'meteor_boots' ? [box(0.24, 0.1, 0.1, [0, -0.7, 0.18], w.feet === 'meteor_boots' ? '#ff8a4a' : '#c3c9ce')] : [])] : [])]);
   }
-  hold(id: string) {
-    if (id === this.heldId || !this.parts.armR) return;
-    this.heldId = id;
+  /** glow：附魔武器外圍的光暈顏色 */
+  hold(id: string, glow = '') {
+    if (id + glow === this.heldId || !this.parts.armR) return;
+    this.heldId = id + glow;
     if (this.held) this.parts.armR.remove(this.held);
     const g = heldGeo(id);
     this.held = g ? mesh(g) : null;
-    if (this.held) { this.held.position.set(0, -0.6, 0.05); this.held.rotation.x = 0.9; this.parts.armR.add(this.held); }
+    if (this.held) { this.held.position.set(0, -0.6, 0.05); this.held.rotation.x = 0.9; this.parts.armR.add(this.held); if (glow) this.held.add(new THREE.Mesh(g!, glowMat(glow))); }
   }
   /** 左手：盾牌護在身前，火把舉起 */
   holdLeft(id: string) {

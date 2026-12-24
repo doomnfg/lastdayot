@@ -12,7 +12,7 @@ import type { BuildType, Recipe } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
 import { setBonus } from './sets.ts';
-import { gemSum } from './gem.ts';
+import { enchantSum, gemSum } from './gem.ts';
 import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
@@ -39,11 +39,11 @@ export const clock = (t: number) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
-export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality') + gemSum(s.equip, 'hp');
+export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality') + gemSum(s.equip, 'hp') + enchantSum(s.equip, 'vigor');
 export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
 /** 裝備、套裝、天賦與祝福合計的減傷比例；最多 80%，避免後期幾乎不受傷 */
 export const GUARD_CAP = 0.8;
-export const guardAll = (s: SaveData) => Math.min(GUARD_CAP, 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - extra(s, 'guard')) * (1 - Math.min(0.5, gemSum(s.equip, 'guard'))));
+export const guardAll = (s: SaveData) => Math.min(GUARD_CAP, 1 - (1 - guardOf(s.equip)) * (1 - setBonus(s.equip).guard) * (1 - extra(s, 'guard')) * (1 - Math.min(0.5, gemSum(s.equip, 'guard'))) * (1 - enchantSum(s.equip, 'ward')));
 /** 增加經驗，回傳升了幾級 */
 export function gainXp(s: SaveData, n: number): number {
   const p = s.player;

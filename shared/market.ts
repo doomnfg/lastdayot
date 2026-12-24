@@ -82,7 +82,7 @@ export function parseDeal(x: unknown): Deal | string {
 export const validDeals = (x: unknown) => Array.isArray(x) && x.length <= 20 && x.every((d) => (d as Deal)?.op === 'post' ? validRun(d.run) && isItem(d.item) && int(d.n) && int(d.price) : typeof parseDeal(d) !== 'string');
 
 /** 全新、沒有強化、改裝或鎖定的物品才能掛單 */
-const plain = (st: Stack) => !st.k && !st.m?.length && !st.u && !st.a?.length && !st.h && !st.g?.length && st.d === newStack(st.id).d;
+const plain = (st: Stack) => !st.k && !st.m?.length && !st.u && !st.a?.length && !st.h && !st.g?.length && !st.e && st.d === newStack(st.id).d;
 export const sellable = (s: SaveData, id: string) => sources(s).reduce((a, l) => a + l.reduce((b, x) => b + (x?.id === id && plain(x) ? x.n : 0), 0), 0);
 /** 從背包（在家時加上箱櫃）取出要掛單的物品 */
 export function takePlain(s: SaveData, id: string, n: number): boolean {

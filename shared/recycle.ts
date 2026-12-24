@@ -41,8 +41,8 @@ export function preview(box: Slot[]): [string, number][] {
   for (const st of box) for (const [id, n] of (st && yields(st)) ?? []) sum.set(id, (sum.get(id) ?? 0) + n);
   return [...sum];
 }
-/** 強化過、有詞綴或傳說武器，分解前要再確認一次 */
-export const precious = (st: Slot) => !!st && !!(st.u || st.h || st.a?.length || item(st.id).weapon?.legend);
+/** 強化過、附魔過、有詞綴或傳說武器，分解前要再確認一次 */
+export const precious = (st: Slot) => !!st && !!(st.u || st.h || st.e || st.a?.length || item(st.id).weapon?.legend);
 /** 分解機器內所有能分解的物品；材料放進背包，放不下的放儲物箱，仍放不下就完全不動 */
 export function recycle(s: SaveData, box: Slot[]): [string, number][] | string {
   const out = preview(box);

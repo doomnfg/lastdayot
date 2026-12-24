@@ -116,6 +116,19 @@ export class BossFx {
   shard(x: number, y: number, z: number, vx: number, vy: number, vz: number, sec: number, s: number, c: string) {
     if (this.bits.length < BITS) this.bits.push({ x, y, z, vx, vy, vz, t: 0, all: sec, s, r: Math.random() * TAU, c: new THREE.Color(c) });
   }
+  /** 附魔命中：火星般的小光點往四周噴散 */
+  spark(x: number, z: number, c: string, n: number) {
+    for (let i = this.many(n); i > 0; i--) { const a = Math.random() * TAU, v = rnd(1, 3); this.dot(x, rnd(0.8, 1.3), z, Math.sin(a) * v, rnd(1, 3), Math.cos(a) * v, rnd(0.3, 0.55), rnd(0.3, 0.55), i % 3 ? c : '#ffffff', { g: 5 }); }
+  }
+  /** 兩點間的光弧；drift 為飄向終點的靈魂，否則是停在原地閃爍的電弧 */
+  arc(x1: number, z1: number, x2: number, z2: number, c: string, drift = false) {
+    const n = Math.max(5, this.many(drift ? 12 : 18)), dx = x2 - x1, dz = z2 - z1;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, j = () => (Math.random() - 0.5) * (drift ? 0.5 : 0.28), sec = drift ? 0.35 + k * 0.35 : 0.3;
+      if (drift) this.dot(x1 + j(), 1 + j(), z1 + j(), dx / sec, 0.4, dz / sec, sec, 0.5, i % 3 ? c : '#ffffff');
+      else this.dot(x1 + dx * k + j(), 1.1 + j(), z1 + dz * k + j(), 0, 0, 0, sec, i % 2 ? 0.55 : 0.3, i % 2 ? c : '#ffffff', { a: 1 });
+    }
+  }
   basic(color: string, opacity: number, shaded = true) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, vertexColors: shaded, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }); }
   piece(g: THREE.BufferGeometry, mat: THREE.Material, life: number, step: (o: THREE.Mesh, f: number) => void): Piece {
     if (this.pieces.length > 140) this.kill(this.pieces[0]); // 同時太多時先收掉最舊的

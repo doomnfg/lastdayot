@@ -3,11 +3,12 @@ import type { ItemDef } from './items.ts';
 import { validForge } from './forge.ts';
 import { validMods } from './mods.ts';
 import { affix, validAffix } from './affix.ts';
+import { enchantName, validEnchant } from './enchant.ts';
 import { validGems } from './gem.ts';
 import type { Cost } from './recipes.ts';
 
 /** d：剩餘耐久；m：已加裝的武器配件；u：強化等級；a：稀有武器的詞綴；k：已鎖定，不能丟棄或放進箱子；h：寶石孔數；g：已鑲嵌的寶石 */
-export interface Stack { id: string; n: number; d?: number; m?: string[]; u?: number; a?: string[]; k?: 1; h?: number; g?: string[] }
+export interface Stack { id: string; n: number; d?: number; m?: string[]; u?: number; a?: string[]; k?: 1; h?: number; g?: string[]; /** 附魔 */ e?: string }
 export type Slot = Stack | null;
 export const BASE_SLOTS = 15;
 export const HOTBAR = 6;
@@ -188,7 +189,7 @@ export const BAG_TABS: Record<string, ItemDef['cat'][]> = { 武器: ['武器', '
 export function matches(s: Stack, text: string, tab = ''): boolean {
   const d = item(s.id), q = text.trim().toLowerCase();
   if (tab && !BAG_TABS[tab]?.includes(d.cat)) return false;
-  return !q || [d.name, d.cat, ...(s.a ?? []).map((a) => affix(a).name)].some((x) => x.toLowerCase().includes(q));
+  return !q || [d.name, d.cat, ...(s.a ?? []).map((a) => affix(a).name), ...(s.e ? [enchantName(s.e), '附魔'] : [])].some((x) => x.toLowerCase().includes(q));
 }
 
 /** 消耗耐久；損壞時移除並回傳 true */
@@ -206,6 +207,6 @@ export function validSlot(s: unknown, mul = 1): s is Slot {
   const x = s as Stack;
   if (typeof x !== 'object' || !isItem(x.id) || !Number.isInteger(x.n) || x.n < 1) return false;
   const def = item(x.id);
-  if ((x.k !== undefined && x.k !== 1) || x.n > maxStack(x.id, mul) || !validMods(x.id, x.m) || !validForge(x.id, x.u) || !validAffix(x.id, x.a) || !validGems(x.id, x.h, x.g)) return false;
+  if ((x.k !== undefined && x.k !== 1) || x.n > maxStack(x.id, mul) || !validMods(x.id, x.m) || !validForge(x.id, x.u) || !validAffix(x.id, x.a) || !validGems(x.id, x.h, x.g) || !validEnchant(x.id, x.e)) return false;
   return def.dur ? typeof x.d === 'number' && x.d > 0 && x.d <= def.dur : x.d === undefined;
 }

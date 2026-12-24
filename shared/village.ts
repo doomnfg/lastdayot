@@ -27,7 +27,7 @@ export type ShopId = 'chief' | 'store' | 'smith' | 'clinic' | 'tavern';
 export const SHOPS: Record<ShopId, { name: string; who: string; color: string; open?: [number, number] }> = {
   chief: { name: '村公所', who: '村長', color: '#ffe07a' },
   store: { name: '雜貨店', who: '雜貨商', color: '#8fe08a', open: [6, 20] },
-  smith: { name: '鐵匠鋪', who: '鐵匠', color: '#ffab6b', open: [6, 20] },
+  smith: { name: '鐵匠鋪', who: '鐵匠馬卡斯', color: '#ffab6b', open: [6, 20] },
   clinic: { name: '診所', who: '醫生', color: '#ff9d9d' },
   tavern: { name: '酒館', who: '酒館老闆', color: '#d5a8ff', open: [10, 2] },
 };
@@ -224,8 +224,9 @@ export function forgeLock(s: SaveData, st: Slot): string | null {
   if (s.village.story < FORGE_AFTER) return '先幫村長修好打鐵爐';
   return repRank(s) < FORGE_RANK[lv] ? `需要聲望「${RANKS[FORGE_RANK[lv]].name}」` : null;
 }
-export function forge(s: SaveData, st: Slot): string | null {
-  const err = shopOpen('smith', s.time) ? forgeLock(s, st) : CLOSED;
+/** anywhere：由附魔師代勞，不受鐵匠鋪營業時間限制 */
+export function forge(s: SaveData, st: Slot, anywhere = false): string | null {
+  const err = anywhere || shopOpen('smith', s.time) ? forgeLock(s, st) : CLOSED;
   if (err || !st) return err;
   if (!pay(s, forgeCost(s, st.u ?? 0))) return '材料不足';
   st.u = (st.u ?? 0) + 1;
@@ -248,7 +249,7 @@ export function recast(s: SaveData, st: Slot, r: () => number = Math.random): st
 // ---------- 村長的連續任務 ----------
 export interface Story { name: string; text: string; bring?: Cost; kill?: [EnemyType, number]; rep: number; token: number; item?: [ItemId, number]; perk?: string }
 export const STORY: Story[] = [
-  { name: '修好打鐵爐', text: '鐵匠的爐子裂了，少了它誰的武器都修不好。', bring: { stone: 20, wood: 20 }, rep: 20, token: 8, perk: '鐵匠開始提供裝備強化' },
+  { name: '修好打鐵爐', text: '鐵匠馬卡斯的爐子裂了，少了它誰的武器都修不好。', bring: { stone: 20, wood: 20 }, rep: 20, token: 8, perk: '鐵匠開始提供裝備強化' },
   { name: '清出道路', text: '往村莊的路上到處是遊蕩者，商隊不敢過來。', kill: ['walker', 8], rep: 25, token: 10, item: ['medkit', 1] },
   { name: '村民的晚餐', text: '倉庫快空了，孩子們好幾天沒吃到肉。', bring: { cooked_meat: 8 }, rep: 30, token: 12, item: ['seeds', 10] },
   { name: '失聯的採石隊', text: '採石隊被奔跑者衝散了，替他們討回公道。', kill: ['runner', 6], rep: 35, token: 15, item: ['repair_kit', 2] },

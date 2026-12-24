@@ -1,3 +1,5 @@
+import { enchantOn } from './enchant.ts';
+import type { EnchantId } from './enchant.ts';
 import { canUpgrade } from './forge.ts';
 import { giveItem, offhand } from './inventory.ts';
 import type { Carry, Slot, Stack } from './inventory.ts';
@@ -60,6 +62,8 @@ export function unsocket(s: Carry, st: Slot | undefined, i: number): string | nu
 /** 一件裝備上某種效果的合計 */
 export const gemOn = (st: Pick<Stack, 'id' | 'g'>, stat: Stat) => (st.g ?? []).reduce((a, id) => { const { d, lv } = split(id), [k, v] = d[side(st.id)]; return a + (k === stat ? v[lv] : 0); }, 0);
 /** 身上裝備的合計；拿雙手武器時左手不算 */
+/** 身上防具某種附魔的合計；拿雙手武器時左手不算 */
+export const enchantSum = (equip: Slot[], k: EnchantId) => equip.reduce((a, st, i) => a + (!st?.e || (i === LEFT && st !== offhand(equip)) ? 0 : enchantOn(st.e, k)), 0);
 export const gemSum = (equip: Slot[], stat: Stat) => equip.reduce((a, st, i) => a + (!st?.g || (i === LEFT && st !== offhand(equip)) ? 0 : gemOn(st, stat)), 0);
 
 /** 依迷宮深度決定寶石等級：第 10 層起可能出現精緻，第 20 層起可能出現完美 */

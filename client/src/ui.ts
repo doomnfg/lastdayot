@@ -19,6 +19,7 @@ import type { Reach } from '../../shared/paint.ts';
 import { depotBoxes, depotLeft, depotLock, depotPrice, DEPOT, rentDepot } from '../../shared/depot.ts';
 import { dreamOf, sleepDream } from '../../shared/dream.ts';
 import { saveSet, SETS, wearSet } from '../../shared/loadout.ts';
+import { enchanterAct, enchanterPanel } from './enchanter.ts';
 import { fisherAct, fisherPanel } from './fisher.ts';
 import { boatAct, boatPanel, span, tripAct, tripNews, tripRow, tripState, voyageHtml, woundChips } from './sea.ts';
 import { away, injured } from '../../shared/trips.ts';
@@ -56,6 +57,7 @@ import { eventNow, EVENTS } from '../../shared/happen.ts';
 import { LEGENDS } from '../../shared/legend.ts';
 import { chapterOf, goalText, plotReady, PLOTS } from '../../shared/plot.ts';
 import { plotPanel } from './plot.ts';
+import { enchantColor, enchantName, enchantText } from '../../shared/enchant.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
 import { claimAch, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
@@ -168,6 +170,8 @@ export class UI implements Hooks {
   private find = '';
   private bagTab = '';
   private typing = false;
+  /** 視窗內最後一次捲動的時間 */
+  private scrolled = -1e9;
   /** 店鋪面板繪製時是否營業，開關門時重畫 */
   private shopOpen = true;
   private innWhy: string | null = null;
@@ -182,6 +186,7 @@ export class UI implements Hooks {
 
   constructor() {
     const w = $('window'), bar = $('hotbar');
+    w.addEventListener('scroll', () => { this.scrolled = performance.now(); }, { capture: true, passive: true });
     const ref = (e: Event): Ref | null => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.slot[data-c]');
       return el ? { c: el.dataset.c as Ref['c'], i: Number(el.dataset.i) } : null;
@@ -799,6 +804,12 @@ export class UI implements Hooks {
     if (act === 'sail') return this.g.sail(v as 'out' | 'back');
     if (act === 'tripopen') { this.tripFor = this.tripFor === Number(v) ? 0 : Number(v); this.stale = true; return; }
     if (act === 'trip') this.tripFor = 0;
+    const magic = enchanterAct(this.g.s, act, v);
+    if (magic) {
+      if (magic.err) { sfx.error(); this.toast(magic.err, 'bad'); }
+      else if (magic.msg) { sfx.level(); this.g.powers.wave(act === 'enchant' ? enchantColor(`${v}1`) : '#ffd27a', 2.4); this.toast(magic.msg, 'good'); this.sel = null; this.g.syncVisitors(); this.save(); } else sfx.pick();
+      this.stale = true; return;
+    }
     const fish = fisherAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
     if (fish) { if (fish.err) { sfx.error(); this.toast(fish.err, 'bad'); } else { sfx.craft(); this.toast(fish.msg, 'good'); this.save(); } this.stale = true; return; }
     if (act === 'pittab') { pitPick.tab = v as 'bet' | 'duel'; this.stale = true; return; }
@@ -995,7 +1006,7 @@ export class UI implements Hooks {
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const lg = d.weapon?.legend;
-    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
+    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.e ? [`<span class="fx" style="color:${enchantColor(st.e)}">✦ 附魔 ${enchantName(st.e)}：${enchantText(st.e)}</span>`] : []), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
     return `<b class="${lg ? 'rnl' : st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
@@ -1100,6 +1111,7 @@ export class UI implements Hooks {
     if (who && this.bondOn) return `<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`;
     if (p?.shop === 'tavern' && p.poker) return `<h2>${p.title}</h2>${tabs}${this.casino.pokerHtml()}`;
     if (p?.pit) return pitPanel(g.s);
+    if (p?.enchanter) return enchanterPanel(g.s, (c) => this.cost(c));
     if (p?.fisher) return fisherPanel(g.s);
     if (p?.boat) return boatPanel(g.s, g.p.zone === 'island');
     if (p?.casino) return this.casino.html(() => this.slotHtml(this.casino.machine));
@@ -1192,17 +1204,22 @@ export class UI implements Hooks {
     const g = this.g, w = $('window');
     const main = g.handItem, ammo = main && item(main.id).weapon?.ammo;
     $('hotbar').innerHTML = `<div class="held">${this.equipSlot(LEFT)}<small>左手</small></div><div class="held gap">${this.equipSlot(RIGHT)}<small>${ammo ? `${count(g.s.inv, ammo)} 發` : '右手'}</small></div>${g.s.inv.slice(0, HOTBAR).map((s, i) => this.slot(s, 'inv', i)).join('')}`;
+    const again = !w.hidden; // 視窗原本就開著，不是剛打開
     w.classList.toggle('gaming', !!(g.panel?.casino || g.panel?.poker)); w.hidden = !this.open; document.body.classList.toggle('winopen', this.open);
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, side = w.querySelector('.right')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
+      // 重畫會換掉所有元素，先記下各區的捲動位置
+      const kept = ['.left', '.left > .info'].map((q) => [q, w.querySelector(q)?.scrollTop ?? 0] as const), page = w.scrollTop;
       const used = g.s.inv.filter(Boolean).length;
       w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<i>・</i><br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<i>・</i><br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}<br><button data-act="outfit" class="mini">外觀染色</button></span></div>${this.setsRow()}${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info ${this.sel ? '' : 'idle'}">${hint(this.info())}</div></div><div class="right">${hint(this.right())}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉（Esc）</button></div></div>`;
       const sc = w.querySelector('.right .scroll');
       if (sc) sc.scrollTop = top;
       const rt = w.querySelector('.right'); if (rt) rt.scrollTop = side;
       const box = $<HTMLInputElement>('bagfind'); box.value = this.find;
-      if (was) { box.focus(); box.setSelectionRange(caret, caret); }
+      if (was) { box.focus({ preventScroll: true }); box.setSelectionRange(caret, caret); }
       this.dim();
+      for (const [q, y] of kept) { const el = w.querySelector(q); if (el && y && again) el.scrollTop = y; }
+      w.scrollTop = again ? page : 0;
     }
     this.renderBuildbar();
   }
@@ -1226,7 +1243,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   }
   frame(dt: number) {
     const g = this.g, p = g.p;
-    if (this.stale && !this.drag && !this.hold && !this.typing) { this.stale = false; this.render(); }
+    // 正在捲動時先不重畫，否則手指捲到一半會被打斷
+    if (this.stale && !this.drag && !this.hold && !this.typing && performance.now() - this.scrolled > 200) { this.stale = false; this.render(); }
     this.casino.frame();
     if (this.roll) {
       const now = performance.now(), k = Math.floor(now / 90);
