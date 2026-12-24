@@ -237,6 +237,8 @@ export interface SaveData {
   realm?: RealmLog;
   /** 基因優化液的永久加成 */
   gene?: GeneState;
+  /** 前幾次輪迴喝過的初、中、高級瓶數，不計入這次的上限 */
+  genePast?: [number, number, number];
   /** 無盡地下迷宮的進度 */
   maze: Maze;
   /** 河谷村的聲望、任務與今日交易 */
@@ -432,7 +434,7 @@ export function validateSave(d: unknown): string | null {
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
-  if (!validGene(d.gene)) return 'gene 錯誤';
+  if (!validGene(d.gene, d.genePast, Number(d.loop ?? 0))) return 'gene 錯誤';
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
     if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)

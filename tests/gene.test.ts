@@ -30,6 +30,22 @@ test('直接使用不會白白消耗；高級才會天賦突變，只會變好',
   s.talent.has = { id: 'warlord', g: 'A' }; expect(useGene(s, 2, 'power', () => 0)).toEqual({}); expect(useGene(s, 3, 'power', () => 0.9)).toEqual({}); expect(useGene(s, 3, 'power', () => 0)).toEqual({ up: { id: 'warlord', g: 'S' } });
   s.talent.has = { id: 'warlord', g: 'SSS' }; expect(useGene(s, 3, 'power', () => 0)).toEqual({}); delete s.talent.has; expect(useGene(s, 3, 'power', () => 0)).toEqual({}); expect(geneValue(s, 'power')).toBeCloseTo(0.18);
 });
+test('輪迴後加成保留、瓶數重新計算，可以一直累加', () => {
+  let s = make();
+  for (let n = 1; n <= 3; n++) {
+    addItem(s.inv, 'gene1', 9); for (let i = 0; i < 8; i++) expect(typeof useGene(s, 1, 'vitality')).toBe('object');
+    expect(useGene(s, 1, 'vitality')).toMatch('每次輪迴最多 8 瓶'); expect(geneUsed(s, 1)).toBe(8); expect(geneValue(s, 'vitality')).toBe(32 * n); expect(validateSave(s)).toBeNull();
+    s = nextLoop(s); expect(geneUsed(s, 1)).toBe(0); expect(geneValue(s, 'vitality')).toBe(32 * n); expect(s.player.hp).toBe(maxHp(s)); expect(validateSave(s)).toBeNull(); s.inv.fill(null);
+  }
+  const bad = (f: (d: typeof s) => void) => { const d = structuredClone(s); f(d); return validateSave(d); };
+  expect(bad((d) => { d.genePast = [25, 0, 0]; })).toBe('gene 錯誤'); expect(bad((d) => { d.genePast = [0, 0, 0]; })).toBe('gene 錯誤'); expect(bad((d) => { delete d.genePast; })).toBe('gene 錯誤'); expect(bad((d) => { delete d.gene; })).toBe('gene 錯誤');
+  expect(nextLoop(make()).genePast).toBeUndefined();
+});
+test('跑速最多加到 100%，到頂後不能選也不消耗；其他能力不限', () => {
+  const s = make(); s.loop = 9; s.gene = { swift: [72, 50, 6] }; s.genePast = [72, 50, 6]; expect(validateSave(s)).toBeNull(); addItem(s.inv, 'gene3', 2); expect(geneValue(s, 'swift')).toBeCloseTo(0.98);
+  expect(typeof useGene(s, 3, 'swift', () => 1)).toBe('object'); expect(bonus(s, 'swift')).toBeCloseTo(1); expect(useGene(s, 3, 'swift')).toMatch('上限'); expect(count(s.inv, 'gene3')).toBe(1); expect(typeof useGene(s, 3, 'power', () => 1)).toBe('object');
+  s.gene = { swift: [72, 54, 36] }; expect(geneValue(s, 'swift')).toBe(1);
+});
 test('竄改的資料會被擋下', () => {
   for (const g of [{ power: [9, 0, 0] }, { power: [4, 0, 0], swift: [5, 0, 0] }, { power: [1, 0] }, { luck: [1, 0, 0] }, { power: [0.5, 0, 0] }, { power: [-1, 0, 0] }, [], 3]) { const s = make(); s.gene = g as never; expect(validateSave(s), JSON.stringify(g)).toBe('gene 錯誤'); }
 });

@@ -58,7 +58,7 @@ import { shopOpen, storyReady } from '../../shared/village.ts';
 import { villageAct, villagePanel } from './village.ts';
 import { raidNow } from '../../shared/siege.ts';
 import { achReady, count1, titleOf } from '../../shared/codex.ts';
-import { GENE_STATS, GENE_TIERS, geneLock, GENES, geneUsed, geneValue, MUTATE_UP, useGene } from '../../shared/gene.ts';
+import { GENE_STATS, GENE_TIERS, geneFull, geneLock, GENES, geneUsed, geneValue, MUTATE_UP, useGene } from '../../shared/gene.ts';
 import type { GeneStat, GeneTier } from '../../shared/gene.ts';
 import { BANK_MAX, bankOf, dropTalent, FUSE, fuseLock, fuseTalent, swapTalent, useTalent, GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
 import type { Talent } from '../../shared/talent.ts';
@@ -593,8 +593,8 @@ export class UI implements Hooks {
     const g = this.g, s = g.s, d = GENE_TIERS[t], lock = geneLock(s, t);
     if (lock) { sfx.error(); return this.toast(lock, 'bad'); }
     this.talentOpen = true; g.paused = true;
-    const m = modal(`<div class="card wide boons genes"><h2>${item(d.id).icon} ${d.name}基因優化液</h2><p>選一項能力永久提升，喝下後不能反悔。已使用 ${geneUsed(s, t)}/${d.max} 瓶，背包還有 ${count(s.inv, d.id)} 瓶。${t === 3 ? `另有 ${MUTATE_UP * 100}% 機率讓目前的天賦提升一級。` : ''}</p>
-      <div class="pair">${GENE_STATS.map((k) => { const x = GENES[k], v = geneValue(s, k); return `<button class="talent" data-gene="${k}"><b class="grade">${x.icon}</b><strong>${x.name}</strong><span>${x.text(x.gain[t - 1])}</span><small>${v ? `目前：${x.text(v)}` : '尚未強化'}</small></button>`; }).join('')}</div><div class="row"><button id="stay">先不要</button></div></div>`);
+    const m = modal(`<div class="card wide boons genes"><h2>${item(d.id).icon} ${d.name}基因優化液</h2><p>選一項能力永久提升，喝下後不能反悔。這次輪迴已使用 ${geneUsed(s, t)}/${d.max} 瓶，背包還有 ${count(s.inv, d.id)} 瓶。${t === 3 ? `另有 ${MUTATE_UP * 100}% 機率讓目前的天賦提升一級。` : ''}</p>
+      <div class="pair">${GENE_STATS.map((k) => { const x = GENES[k], v = geneValue(s, k), full = geneFull(s, k); return `<button class="talent" data-gene="${k}" ${full ? 'disabled' : ''}><b class="grade">${x.icon}</b><strong>${x.name}</strong><span>${x.text(x.gain[t - 1])}</span><small>${v ? `目前：${x.text(v)}${full ? '（已達上限）' : ''}` : '尚未強化'}</small></button>`; }).join('')}</div><div class="row"><button id="stay">先不要</button></div></div>`);
     $('stay').onclick = () => this.closeTalent();
     m.querySelectorAll<HTMLElement>('[data-gene]').forEach((b) => { b.onclick = () => {
       const k = b.dataset.gene as GeneStat, out = useGene(s, t, k);
