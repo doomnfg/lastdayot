@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SaveData } from '../shared/save.ts';
 import * as M from '../shared/market.ts';
+import * as H from '../shared/homes.ts';
 import type { Deal, LotRow, Market, MineRow, TakenRow } from '../shared/market.ts';
 import type { ItemId } from '../shared/items.ts';
 import { boardOf, contestAll, contestSet, contestTable } from '../shared/weekly.ts';
@@ -42,6 +43,10 @@ export interface Store {
   raid(player: number, week: number, day: number): RaidStatus;
   /** 玩家市集；day 為台灣日期編號。交易成功時 ok 為 true，gain 為收回掛單的所得 */
   market(player: number, day: number): Market;
+  homes(player: number, day: number): H.Homes;
+  home(player: number, host: number, day: number): H.HomeView | null;
+  like(player: number, host: number, day: number): number;
+  post(player: number, day: number, p: H.Post): { ok: boolean; gain?: [string, number] };
   deal(player: number, day: number, d: Deal): { ok: boolean; gain?: [ItemId, number] };
   /** 管理頁自訂的密語 */
   codes(): CodeRow[];
@@ -69,7 +74,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
-    ${contestTable('rush')}; ${M.MARKET_TABLE}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
+    ${contestTable('rush')}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
     ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {
@@ -93,6 +98,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
   const raid = (p: number, week: number, day: number) => raidStatus(x.raid.all(week - 2, week) as unknown as RaidRow[], p, week, day);
   const mk = Object.fromEntries((['M_ADD', 'M_ADDED', 'M_BUY', 'M_BOUGHT', 'M_TAKE', 'M_TAKEN', 'M_LIST', 'M_MINE', 'M_COUNT', 'M_SWEEP'] as const).map((k) => [k, db.prepare(M[k])])) as Record<'M_ADD' | 'M_ADDED' | 'M_BUY' | 'M_BOUGHT' | 'M_TAKE' | 'M_TAKEN' | 'M_LIST' | 'M_MINE' | 'M_COUNT' | 'M_SWEEP', ReturnType<typeof db.prepare>>;
   type Code = Parameters<typeof codeRow>[0];
+  const hm = Object.fromEntries((['H_LIST', 'H_VIEW', 'H_LIKE', 'H_LIKES', 'H_GIFT', 'H_GIFTED', 'H_BOX', 'H_TAKE', 'H_TAKEN', 'H_SWEEP'] as const).map((k) => [k, db.prepare(H[k])])) as Record<'H_LIST' | 'H_VIEW' | 'H_LIKE' | 'H_LIKES' | 'H_GIFT' | 'H_GIFTED' | 'H_BOX' | 'H_TAKE' | 'H_TAKEN' | 'H_SWEEP', ReturnType<typeof db.prepare>>;
   const contest = (t: Contest) => ({ set: db.prepare(contestSet(t)), all: db.prepare(contestAll(t)) }), w = { weekly: contest('weekly'), rush: contest('rush') };
   const best = (t: Contest, week: number) => w[t].all.all(week) as unknown as (Rank & { id: number })[], tops = (t: Contest, week: number) => best(t, week).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds }));
   type Raw = { slot: number; rev: number; writer: string; updated_at: number; data: string };
@@ -155,6 +161,15 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       mk.M_TAKE.run(d.run, d.id, p);
       const r = mk.M_TAKEN.get(d.id, p, d.run) as TakenRow | undefined;
       return r ? { ok: true, gain: M.gainOf(r) } : { ok: false };
+    }),
+    homes: (p, day) => ({ homes: (hm.H_LIST.all(p, day) as unknown as Parameters<typeof H.homeRow>[0][]).map(H.homeRow), box: hm.H_BOX.all(p) as unknown as H.Parcel[], likes: (hm.H_LIKES.get(p) as { n: number }).n }),
+    home: (p, host, day) => { const r = hm.H_VIEW.get(p, day, host) as Parameters<typeof H.homeView>[0] | undefined; return r ? H.homeView(r) : null; },
+    like: (p, host, day) => { hm.H_LIKE.run(host, p, day); return (hm.H_LIKES.get(host) as { n: number }).n; },
+    post: (p, day, d) => tx(() => {
+      if (d.op === 'gift') { hm.H_SWEEP.run(H.sweepAt(now())); if (!hm.H_GIFTED.get(d.run, p)) hm.H_GIFT.run(d.run, d.host, p, d.item, d.n, d.note, now(), day); return { ok: !!hm.H_GIFTED.get(d.run, p) }; }
+      hm.H_TAKE.run(d.run, d.id, p);
+      const r = hm.H_TAKEN.get(d.id, p, d.run) as { item: string; n: number } | undefined;
+      return r ? { ok: true, gain: [r.item, r.n] } : { ok: false };
     }),
     codes: () => (x.codes.all() as Code[]).map(codeRow),
     code: (key) => { const r = x.code.get(key, now()) as Code | undefined; return r ? codeRow(r) : null; },

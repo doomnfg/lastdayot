@@ -1,4 +1,14 @@
 import { POKER_MAX } from './poker.ts';
+import { validPen } from './ranch.ts';
+import type { Beast } from './ranch.ts';
+import { validRail } from './shaft.ts';
+import type { Rail } from './shaft.ts';
+import { validSummon } from './summon.ts';
+import type { SummonLog } from './summon.ts';
+import { validPlans } from './plans.ts';
+import type { Plan } from './plans.ts';
+import { validPosts } from './homes.ts';
+import type { Post } from './homes.ts';
 import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { isNook, stores } from './stock.ts';
@@ -90,7 +100,9 @@ export interface Building {
   job?: { r: string; left: number; start: number; out: number };
   /** 集雨器裡已裝滿的水瓶；等待裝水的空瓶記在 job.left，桶裡的水記在 job.out */
   full?: number;
-  /** 農作機器人上次執行的遊戲時間 */
+  /** 畜欄：動物、飼料與上次繁殖的時間 */
+  herd?: Beast[]; feed?: number; bred?: number;
+  /** 農作機器人與畜欄上次執行的遊戲時間 */
   last?: number;
   /** 農作機器人要種的作物；沒有就是胡蘿蔔 */
   crop?: string;
@@ -151,6 +163,18 @@ export interface SaveData {
   codes?: number[];
   /** 世界首領的分身挑戰；只存在於臨時角色 */
   arena?: true;
+  /** 礦車軌道 */
+  rail?: Rail;
+  /** 召喚祭壇的紀錄 */
+  summon?: SummonLog;
+  /** 建築藍圖 */
+  plans?: Plan[];
+  /** 送出或領取中的禮物 */
+  posts?: Post[];
+  /** 不開放別人參觀避難所 */
+  hide?: true;
+  /** 參觀中的避難所；只存在於臨時角色 */
+  visit?: { id: number; name: string };
   /** 首領連戰；只存在於臨時角色 */
   rush?: true;
   /** 獨特技能與進行中的試煉 */
@@ -287,6 +311,7 @@ export function validateSave(d: unknown): string | null {
     if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, up?.mul)) return '儲物箱內容錯誤';
     if (b.full !== undefined && !(b.t === 'rain' && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
     if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
+    if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (b.job !== undefined) {
       const j = b.job;
@@ -358,7 +383,13 @@ export function validateSave(d: unknown): string | null {
   if (d.loop !== undefined && (!num(d.loop, 0, 10) || !Number.isInteger(d.loop))) return '輪迴錯誤';
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
   if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 500 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
-  if (d.arena !== undefined || d.rush !== undefined) return '挑戰角色不能存檔';
+  if (d.rail !== undefined && !validRail(d.rail)) return '礦車軌道錯誤';
+  if (d.summon !== undefined && !validSummon(d.summon)) return '召喚紀錄錯誤';
+  if (d.plans !== undefined && !validPlans(d.plans)) return '藍圖錯誤';
+  if (d.posts !== undefined && !validPosts(d.posts)) return '禮物紀錄錯誤';
+  if (d.hide !== undefined && d.hide !== true) return '參觀設定錯誤';
+  if (p.zone === 'abyss' && (d.summon as SummonLog | undefined)?.now === undefined) return '祭場錯誤';
+  if (d.arena !== undefined || d.rush !== undefined || d.visit !== undefined) return '挑戰角色不能存檔';
   if (d.uniq !== undefined && !validUnique(d.uniq)) return '獨特技能資料錯誤';
   if (d.rogue !== undefined && !validRogue(d.rogue)) return '噩夢試煉紀錄錯誤';
   if (d.deals !== undefined && !validDeals(d.deals)) return '市集交易錯誤';

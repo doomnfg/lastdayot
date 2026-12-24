@@ -3,6 +3,7 @@ import type { Board } from '../../shared/weekly.ts';
 import type { Ranks } from '../../shared/rank.ts';
 import type { CodeRow, Gift } from '../../shared/code.ts';
 import type { Deal, Market } from '../../shared/market.ts';
+import type { Homes, HomeView, Post } from '../../shared/homes.ts';
 import type { ItemId } from '../../shared/items.ts';
 import type { RaidStatus } from '../../shared/raid.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -62,6 +63,12 @@ export const newRun = newWriter;
 export const market = {
   read: (p: number) => call<Market>('GET', `/api/players/${p}/market`),
   deal: (p: number, d: Deal) => call<{ gain: [ItemId, number] | null }>('POST', `/api/players/${p}/market`, d),
+};
+export const homes = {
+  list: (p: number) => call<Homes>('GET', `/api/players/${p}/homes`),
+  view: (p: number, host: number) => call<HomeView>('GET', `/api/players/${p}/homes?host=${host}`),
+  like: (p: number, host: number) => call<{ likes: number }>('POST', `/api/players/${p}/homes`, { op: 'like', host }),
+  post: (p: number, d: Post) => call<{ gain: [ItemId, number] | null }>('POST', `/api/players/${p}/homes`, d),
 };
 export const raids = {
   status: (p: number) => call<RaidStatus>('GET', `/api/players/${p}/raid`),

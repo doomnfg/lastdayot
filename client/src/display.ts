@@ -14,7 +14,8 @@ export function displayMenu(view: View, back: () => void, cls = '') {
     <h3>3D 解析度</h3><div class="opts">${RESOLUTIONS.map((r) => `<button data-res="${r}">${RES_NAME[r]}</button>`).join('')}</div>
     <p>數字愈大愈清晰，愈小愈順暢。你的視窗原生約 ${nat}p，選更高會讓邊緣更平滑；文字與介面永遠保持清晰。</p>
     <h3>畫質（陰影與燈光）</h3><div class="opts">${QUALITY.map(([k, n, t]) => `<button data-q="${k}">${n}<small>${t}</small></button>`).join('')}</div>
-    <h3>畫面風格</h3><div class="opts"><button data-look="old">原本<small>正面視角、明亮色塊</small></button><button data-look="new">新畫面<small>45 度視角、材質與暗色光影</small></button></div><p>換到下一張地圖或重新載入存檔後生效。</p>
+    <h3>視角</h3><div class="opts"><button data-tilt="1">45 度<small>斜角俯視</small></button><button data-tilt="0">原來的視角<small>正面俯視</small></button></div><p>立刻生效；移動方向與小地圖會跟著調整。塔防與噩夢試煉使用固定視角。</p>
+    <h3>畫面風格</h3><div class="opts"><button data-look="old">原本<small>明亮色塊</small></button><button data-look="new">新畫面<small>材質與暗色光影</small></button></div><p>換到下一張地圖或重新載入存檔後生效。</p>
     <p id="dpnow"></p><div class="row"><button class="main" id="dpok">返回</button><button id="dpfull"></button></div></div>`, cls);
   const draw = () => {
     m.querySelectorAll<HTMLElement>('[data-res]').forEach((b) => b.classList.toggle('on', b.dataset.res === String(view.res)));
@@ -27,6 +28,8 @@ export function displayMenu(view: View, back: () => void, cls = '') {
   m.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => { b.onclick = () => { view.setMode(b.dataset.q as QualityMode); draw(); }; });
   const look = () => m.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', (b.dataset.look === 'new') === wantArt()));
   m.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => { b.onclick = () => { setArt(b.dataset.look === 'new'); look(); }; }); look();
+  const tilt = () => m.querySelectorAll<HTMLElement>('[data-tilt]').forEach((b) => { const on = (b.dataset.tilt === '1') === view.tilt; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  m.querySelectorAll<HTMLElement>('[data-tilt]').forEach((b) => { b.onclick = () => { view.setTilt(b.dataset.tilt === '1'); tilt(); }; }); tilt();
   $('dpfull').hidden = !document.fullscreenEnabled;
   $('dpfull').onclick = async () => {
     try {

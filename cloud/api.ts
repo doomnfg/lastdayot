@@ -6,6 +6,7 @@ import { RANK_FILL, RANK_READ, rankings, TOP } from '../shared/rank.ts';
 import type { RankRow, Ranks } from '../shared/rank.ts';
 import { CODE_ADD, CODE_FIND, CODE_LIST, codeKey, codeRow, parseCode, WRONG } from '../shared/code.ts';
 import * as M from '../shared/market.ts';
+import * as H from '../shared/homes.ts';
 import type { LotRow, MineRow, TakenRow } from '../shared/market.ts';
 import { RAID_ADD, RAID_MAX, RAID_READ, RAID_RUN, raidDay, raidStatus, validRaidRun } from '../shared/raid.ts';
 import type { RaidRow } from '../shared/raid.ts';
@@ -44,10 +45,10 @@ async function route(c: Ctx): Promise<Response> {
   if (path === '/api/me') return account(c, me);
   const adm = /^\/api\/admin\/codes(?:\/(\d+))?$/.exec(path);
   if (adm) return codes(c, me, adm[1]);
-  const own = /^\/api\/players\/(\d+)\/(raid|code|market)$/.exec(path);
+  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes)$/.exec(path);
   if (own) {
     if (Number(own[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
-    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : code(c);
+    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : own[2] === 'homes' ? homes(c, me) : code(c);
   }
 
   const hit = /^\/api\/players\/(\d+)\/(saves|weekly|rush)(?:\/(\d+)(?:\/(backups|restore))?)?$/.exec(path);
@@ -85,7 +86,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
     return json({ id: me.id, name });
   }
   if (c.req.method === 'DELETE') {
-    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'market WHERE seller', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
+    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'market WHERE seller', 'likes WHERE host', 'likes WHERE guest', 'gifts WHERE host', 'gifts WHERE guest', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
   throw new Fail(405, '不支援的操作');
@@ -206,6 +207,40 @@ async function market(c: Ctx, me: Me): Promise<Response> {
   }
   if (!ok) throw new Fail(409, M.M_WHY[d.op]);
   return json({ gain });
+}
+/** 參觀避難所：清單、格局、按讚與禮物 */
+async function homes(c: Ctx, me: Me): Promise<Response> {
+  const db = c.env.DB, day = raidDay(c.now), likes = async (id: number) => (await db.prepare(H.H_LIKES).bind(id).first<{ n: number }>())!.n;
+  if (c.req.method === 'GET') {
+    const q = new URL(c.req.url).searchParams.get('host');
+    if (q !== null) {
+      if (!/^[1-9]\d{0,14}$/.test(q)) throw new Fail(400, '格式錯誤');
+      const r = await db.prepare(H.H_VIEW).bind(me.id, day, Number(q)).first<Parameters<typeof H.homeView>[0]>();
+      if (!r) throw new Fail(404, '這位玩家沒有開放參觀');
+      return json(H.homeView(r));
+    }
+    const [list, box, n] = await Promise.all([db.prepare(H.H_LIST).bind(me.id, day).all<Parameters<typeof H.homeRow>[0]>(), db.prepare(H.H_BOX).bind(me.id).all<H.Parcel>(), likes(me.id)]);
+    return json({ homes: list.results.map(H.homeRow), box: box.results, likes: n } satisfies H.Homes);
+  }
+  if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
+  const b = await body(c.req);
+  if (b.op === 'like') {
+    const host = b.host as number;
+    if (!Number.isInteger(host) || host === me.id || !await db.prepare('SELECT 1 FROM players WHERE id = ?').bind(host).first()) throw new Fail(400, '不能對這位玩家按讚');
+    await db.prepare(H.H_LIKE).bind(host, me.id, day).run();
+    return json({ likes: await likes(host) });
+  }
+  const d = H.parsePost(b);
+  if (typeof d === 'string') throw new Fail(400, d);
+  if (d.op === 'gift') {
+    await db.batch([db.prepare(H.H_SWEEP).bind(H.sweepAt(c.now)), db.prepare(H.H_GIFT).bind(d.run, d.host, me.id, d.item, d.n, d.note, c.now, day)]);
+    if (!await db.prepare(H.H_GIFTED).bind(d.run, me.id).first()) throw new Fail(409, H.POST_WHY.gift);
+    return json({ gain: null });
+  }
+  await db.prepare(H.H_TAKE).bind(d.run, d.id, me.id).run();
+  const r = await db.prepare(H.H_TAKEN).bind(d.id, me.id, d.run).first<{ item: string; n: number }>();
+  if (!r) throw new Fail(409, H.POST_WHY.take);
+  return json({ gain: [r.item, r.n] });
 }
 type Code = Parameters<typeof codeRow>[0];
 /** 查詢站方自訂的密語 */

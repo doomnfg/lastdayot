@@ -99,6 +99,27 @@ describe('世界首領與密語', () => {
   });
 });
 
+describe('參觀避難所', () => {
+  it('清單、格局、按讚與禮物；不公開箱子內容，重送不會重複', async () => {
+    const [a, b] = await Promise.all(['小明', '小華'].map(async (name) => (await req('POST', '/api/login', { name })).body.id as number)), url = (p: number) => `/api/players/${p}/homes`, run = (c: string) => c.repeat(24);
+    const s = newSave(); s.builds.push({ id: 900, t: 'chest', x: 0, z: 0, dir: 0, tier: 0, hp: 100, lv: 1, box: Array(30).fill(null).map((_, i) => (i ? null : { id: 'wood' as const, n: 7 })) }, { id: 901, t: 'pen', x: 2, z: 0, dir: 0, tier: 0, hp: 180, box: Array(8).fill(null), herd: [{ k: 'hen', age: 60, prog: 1 }] }); s.nextId = 950;
+    expect((await req('POST', `/api/players/${a}/saves/1`, { writer: 'writer-aaaa', data: s })).code).toBe(201);
+    const list = (await req('GET', url(b))).body; expect(list.homes).toMatchObject([{ id: a, name: '小明', liked: false }]); expect((await req('GET', url(a))).body.homes).toEqual([]);
+    const v = await req('GET', `${url(b)}?host=${a}`); expect(v.code).toBe(200); expect(JSON.stringify(v.body)).not.toContain('wood'); expect(v.body.herd).toHaveLength(1); expect(v.body.lv).toHaveLength(1);
+    for (let i = 0; i < 2; i++) expect((await req('POST', url(b), { op: 'like', host: a })).body).toEqual({ likes: 1 });
+    expect((await req('POST', url(a), { op: 'like', host: a })).code).toBe(400);
+    const gift = { op: 'gift', run: run('a'), host: a, item: 'wood', n: 5, note: 1 };
+    for (let i = 0; i < 2; i++) expect((await req('POST', url(b), gift)).code).toBe(200);
+    expect((await req('POST', url(b), { ...gift, run: run('b') })).code).toBe(409); expect((await req('POST', url(b), { ...gift, run: run('c'), item: 'token' })).code).toBe(400); expect((await req('POST', url(b), { ...gift, run: run('c'), n: 999 })).code).toBe(400);
+    expect((await req('POST', url(a), { ...gift, run: run('d') })).code).toBe(409);
+    const box = (await req('GET', url(a))).body; expect(box).toMatchObject({ likes: 1, box: [{ from: '小華', item: 'wood', n: 5, note: 1 }] });
+    const take = { op: 'take', run: run('e'), id: box.box[0].id }; expect((await req('POST', url(b), take)).code).toBe(409);
+    for (let i = 0; i < 2; i++) expect((await req('POST', url(a), take)).body).toEqual({ gain: ['wood', 5] });
+    expect((await req('POST', url(a), { ...take, run: run('f') })).code).toBe(409); expect((await req('GET', url(a))).body.box).toEqual([]);
+    s.hide = true; await req('PUT', `/api/players/${a}/saves/1`, { rev: 1, writer: 'writer-aaaa', data: s });
+    expect((await req('GET', url(b))).body.homes).toEqual([]); expect((await req('GET', `${url(b)}?host=${a}`)).code).toBe(404);
+  });
+});
 describe('玩家市集', () => {
   it('掛單、購買、收款都能重送而不重複；不能買自己的，也不能重複賣出', async () => {
     const [a, b] = await Promise.all(['小明', '小華'].map(async (name) => (await req('POST', '/api/login', { name })).body.id as number)), deal = (p: number, d: object) => req('POST', `/api/players/${p}/market`, d), read = (p: number) => req('GET', `/api/players/${p}/market`);

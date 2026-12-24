@@ -45,18 +45,21 @@ const ore = (c: string, hi: string) => gun(`<path d="M3 19l3-10 7-6 9 2 7 8-2 8-
 const bar = (c: string, hi: string) => gun(`<path d="M2 18l6-9h17l5 9-4 4H6z" fill="${c}"/><path d="M8 9h17l3 5H5z" fill="${hi}"/><path d="M11 11h10" stroke="${c}" stroke-width="1.400"/>`);
 const sword = (c: string, hi: string, w = 3) => gun(`<path d="M9 18L27 1l3 1-1 3L12 20z" fill="${c}" stroke="${c}" stroke-width="${w - 2}"/><path d="M11 18L28 3" stroke="${hi}" stroke-width="1"/><path d="M6 13l8 8M8 19l-5 4" stroke="#4a3424" stroke-width="2.600"/>`);
 const pick = (c: string, hi: string) => gun(`<path d="M5 23L20 7" stroke="#4a3a2c" stroke-width="2.600"/><path d="M10 3c9-3 18 4 18 14-3-7-9-12-18-14z" fill="${c}" stroke="${c}" stroke-width="1.600"/><path d="M12 3c7 0 13 5 15 11" fill="none" stroke="${hi}" stroke-width="1"/>`);
-const axe = (c: string, hi: string) => gun(`<path d="M6 23L20 5" stroke="#4a3a2c" stroke-width="2.600"/><path d="M15 5l5-4c6 1 10 6 9 12-4-3-7-3-10-2z" fill="${c}"/><path d="M21 2c5 2 8 6 8 11" fill="none" stroke="${hi}" stroke-width="1.200"/>`);
-const shieldOf = (c: string, hi: string) => gun(`<path d="M6 3l10-2 10 2v9c0 6-5 9-10 11C11 21 6 18 6 12z" fill="${c}"/><path d="M9 5l7-1.500V20c-4-2-7-4-7-8z" fill="${hi}" opacity=".7"/>`);
+const axe = (c: string, hi: string) => gun(`<path d="M6 23L20 5" stroke="#4a3a2c" stroke-width="2.600"/><path d="M15 5l5-4c6 1 10 6 9 12-4-3-7-3-10-2z" fill="${c}"/><path d="M21 2c5 2 8 6 8 11" fill="none" stroke="${hi}" stroke-width="1.2"/>`);
+const shieldOf = (c: string, hi: string) => gun(`<path d="M6 3l10-2 10 2v9c0 6-5 9-10 11C11 21 6 18 6 12z" fill="${c}"/><path d="M9 5l7-1.5V20c-4-2-7-4-7-8z" fill="${hi}" opacity=".7"/>`);
 const helm = (c: string, hi: string) => gun(`<path d="M5 18V12C5 0 27 0 27 12v6h-6v-5H11v5z" fill="${c}"/><path d="M8 10c1-6 7-7 10-7" fill="none" stroke="${hi}" stroke-width="1.600"/><path d="M15 3h2v10h-2z" fill="${hi}"/>`);
-const plate = (c: string, hi: string) => gun(`<path d="M6 3l6-2c2 3 6 3 8 0l6 2 2 7-4 1v11H8V11l-4-1z" fill="${c}"/><path d="M10 10h12M10 15h12M16 6v15" stroke="${hi}" stroke-width="1.300"/>`);
+const plate = (c: string, hi: string) => gun(`<path d="M6 3l6-2c2 3 6 3 8 0l6 2 2 7-4 1v11H8V11l-4-1z" fill="${c}"/><path d="M10 10h12M10 15h12M16 6v15" stroke="${hi}" stroke-width="1.3"/>`);
 const glove = (c: string, hi: string) => gun(`<path d="M9 23V12L6 8l3-2 3 3V2h3v6h1V1h3v7h1V3h3v11l-2 9z" fill="${c}"/><path d="M9 18h12" stroke="${hi}" stroke-width="2"/>`);
 const boot = (c: string, hi: string) => gun(`<path d="M10 1h9v13l8 4v4H9z" fill="${c}"/><path d="M10 5h9M9 21h18" stroke="${hi}" stroke-width="1.800"/>`);
+/** 首領印記：圓牌加上圖案 */
+const mark = (c: string, d: string) => gun(`<circle cx="16" cy="12.5" r="11" fill="${c}"/><circle cx="16" cy="12.5" r="9" fill="none" stroke="#f0d890" stroke-width="1.2"/><path d="${d}" fill="#f6e6b8" stroke="#f6e6b8" stroke-width="1"/>`);
 const ICON = {
   pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
   torch: gun(`<path d="M14 12h4l-1 11h-2z" fill="${W}"/><path d="M16 0c5 5 5 8 3 12h-6c-3-4 1-6 3-12z" fill="#ff9a2e"/><path d="M16 5c2 3 2 5 1 7h-2c-2-2 0-4 1-7z" fill="#ffe07a"/>`),
   rod: gun(`<path d="M3 22L25 3" stroke="${W}" stroke-width="2"/><path d="M25 3v13" stroke="#dfe6ea" stroke-width=".7"/><circle cx="25" cy="17" r="2" fill="#d8493c"/><rect x="6" y="15" width="4" height="4" rx="2" fill="${D}"/>`),
-  headlamp: gun(`<path d="M4 13c0-6 24-6 24 0v3H4z" fill="#4a5157"/><circle cx="16" cy="12" r="5" fill="#ffe07a"/><circle cx="16" cy="12" r="2.500" fill="#fffbe6"/><path d="M13 4l-1-3M19 4l1-3M16 4V0" stroke="#ffe07a" stroke-width="1.200"/>`),
+  headlamp: gun(`<path d="M4 13c0-6 24-6 24 0v3H4z" fill="#4a5157"/><circle cx="16" cy="12" r="5" fill="#ffe07a"/><circle cx="16" cy="12" r="2.500" fill="#fffbe6"/><path d="M13 4l-1-3M19 4l1-3M16 4V0" stroke="#ffe07a" stroke-width="1.2"/>`),
   harpoon: gun(`<path d="M2 23L21 7" stroke="${W}" stroke-width="2.2"/><path d="M30 1l-4 10-2-3-3 3 0-5-4-1z" fill="${S}"/><path d="M5 20c-4-6 4-8 1-13" fill="none" stroke="#dfe6ea"/>`),
+  dynamite: gun(`<g transform="rotate(-18 16 14)"><rect x="7" y="9" width="5.5" height="13" rx="1.5" fill="#b8322a"/><rect x="13" y="8" width="5.5" height="14" rx="1.5" fill="#d8463a"/><rect x="19" y="9" width="5.5" height="13" rx="1.5" fill="#b8322a"/><rect x="6" y="13" width="20" height="3" fill="#3a3026"/></g><path d="M14 8c0-5 6-3 6-7" fill="none" stroke="#d9cfae" stroke-width="1.3"/><circle cx="20" cy="2" r="2" fill="#ffd04a"/>`),
   grenade: gun(`<path d="M9 11c0-4 14-4 14 0v6c0 6-14 6-14 0z" fill="#5a7040"/><path d="M9 14h14M13 8v13M19 8v13" stroke="#3c4c2a" stroke-width="1"/><rect x="13" y="3" width="6" height="5" fill="${D}"/><path d="M19 4l6 2v7" fill="none" stroke="${S}" stroke-width="1.6"/><circle cx="10" cy="4" r="2.6" fill="none" stroke="#ffe07a" stroke-width="1.2"/>`),
   molotov: gun(`<path d="M13 9h6v3l3 3v7H10v-7l3-3z" fill="#7fae6a"/><path d="M10 16h12v6H10z" fill="#e0983a"/><path d="M14 9V6h4v3z" fill="#e8e2d4"/><path d="M16 0c4 3 3 5 1 7h-2c-3-2 0-4 1-7z" fill="#ff7a2a"/>`),
   splint: gun(`<rect x="7" y="2" width="5" height="20" rx="1.5" fill="#c9965a"/><rect x="20" y="2" width="5" height="20" rx="1.5" fill="#c9965a"/><path d="M5 7h22M5 12h22M5 17h22" stroke="#f0ece2" stroke-width="2.600"/>`),
@@ -93,6 +96,17 @@ export const ITEMS = {
   brick: { name: '石磚', icon: '🧱', stack: 50, cat: '材料' },
   iron_ore: { name: '鐵礦石', icon: '🟠', stack: 50, cat: '材料' },
   iron_bar: { name: '鐵錠', icon: '⬜', stack: 50, cat: '材料' },
+  egg: { name: '雞蛋', icon: '🥚', stack: 50, cat: '食物', desc: '畜欄裡的雞生的，煮熟更有營養。', use: { food: 8 } },
+  milk: { name: '羊奶', icon: '🥛', stack: 50, cat: '食物', desc: '畜欄裡的山羊提供，可以直接喝。', use: { food: 10, water: 18 } },
+  wool: { name: '羊毛', icon: '🧶', stack: 50, cat: '材料', desc: '畜欄裡的綿羊提供，可以織成布料或保暖的大衣。' },
+  fried_egg: { name: '荷包蛋', icon: '🍳', stack: 50, cat: '食物', use: { food: 24, hp: 4 } },
+  pudding: { name: '布丁', icon: '🍮', stack: 50, cat: '食物', desc: '吃下後移動速度提升一段時間。', use: { food: 30, water: 10, hp: 6 } },
+  cream_stew: { name: '奶油燉肉', icon: '🍲', stack: 50, cat: '食物', desc: '吃下後近戰傷害提升，也很暖身。', use: { food: 62, water: 20, hp: 22 } },
+  mark_might: { name: '巨力印記', icon: mark('#a8482e', 'M16 6l3 5h-6zM10 13h12l-2 6h-8z'), stack: 50, cat: '材料', desc: '岩洞、地鐵與軍事基地的首領掉落。在召喚祭壇使用。' },
+  mark_mask: { name: '瘋面印記', icon: mark('#8a3a9a', 'M10 8c2-3 10-3 12 0-1 9-3 11-6 12-3-1-5-3-6-12z'), stack: 50, cat: '材料', desc: '購物中心與遊樂園的首領掉落。在召喚祭壇使用。' },
+  mark_iron: { name: '鋼鐵印記', icon: mark('#5f7284', 'M16 5l7 4v7l-7 4-7-4V9z'), stack: 50, cat: '材料', desc: '監獄與礦坑的首領掉落。在召喚祭壇使用。' },
+  mark_tide: { name: '深潮印記', icon: mark('#2a7a94', 'M8 14c3-4 5 0 8-3s5 1 8-2c0 7-3 11-8 11s-8-2-8-6z'), stack: 50, cat: '材料', desc: '漁港與孤島的首領掉落。在召喚祭壇使用。' },
+  mark_gene: { name: '變異印記', icon: mark('#4c8a3a', 'M11 5c8 5 2 9 10 15M21 5c-8 5-2 9-10 15'), stack: 50, cat: '材料', desc: '研究所與節慶會場的首領掉落。在召喚祭壇使用。' },
   copper_ore: { name: '銅礦石', icon: ore('#d0743a', '#ffb47a'), stack: 50, cat: '材料', desc: '在廢棄礦坑開採，用熔爐煉成銅錠。' },
   copper_bar: { name: '銅錠', icon: bar('#b8622e', '#e89a60'), stack: 50, cat: '材料', desc: '做銅製武器，也能做子彈，比用鐵錠做得更多。' },
   silver_ore: { name: '銀礦石', icon: ore('#c8d2da', '#ffffff'), stack: 50, cat: '材料', desc: '廢棄礦坑 B2 以下才有，要用鐵鎬以上的鎬子開採。' },
@@ -255,6 +269,7 @@ export const ITEMS = {
   arrow: { name: '箭矢', icon: '➶', stack: 99, cat: '彈藥' },
   ammo_9mm: { name: '9mm 子彈', icon: '🔸', stack: 99, cat: '彈藥' },
   grenade: { name: '手榴彈', icon: ICON.grenade, stack: 99, cat: '彈藥', desc: '投擲武器。落地後爆炸，傷害隨等級提高；太靠近也會炸傷自己。' },
+  dynamite: { name: '炸藥', icon: ICON.dynamite, stack: 99, cat: '彈藥', desc: '投擲武器。炸開附近所有礦脈，不需要對應的鎬子，也能炸開封死的岩壁；巨響會引來怪物。' },
   molotov: { name: '燃燒瓶', icon: ICON.molotov, stack: 99, cat: '彈藥', desc: '投擲武器。燒出一片持續 7 秒的火海，自己走進去也會被燒。' },
   decoy: { name: '誘餌鬧鐘', icon: '⏰', stack: 99, cat: '彈藥', desc: '投擲武器。響 9 秒，把附近的喪屍引過去，正好從背後下手。' },
   cutlass: { name: '船長彎刀', icon: ICON.cutlass, stack: 1, cat: '武器', dur: 280, desc: '幽靈船長的佩刀，出手極快。只在外海孤島找得到。', weapon: { dmg: 37, range: 2.3, cd: 0.5 } },
@@ -317,6 +332,7 @@ export const ITEMS = {
   pet_plate: { name: '寵物鋼甲', icon: '🛡️', stack: 50, cat: '材料', desc: '在寵物面板（F）穿上，受到的傷害 −45%。' },
   gas_mask: { name: '防毒面具', icon: '😷', stack: 1, cat: '防具', dur: 160, equip: 'head', armor: 6, desc: '戴著就不怕酸雨與沙塵暴，但會慢慢損耗。' },
   fur_cap: { name: '毛皮帽', icon: '🎩', stack: 1, cat: '防具', dur: 120, equip: 'head', armor: 5, desc: '冬天保暖用。' },
+  wool_coat: { name: '羊毛大衣', icon: '🧥', stack: 1, cat: '防具', dur: 170, equip: 'body', armor: 16, desc: '非常保暖，防護也比毛皮大衣好。' },
   fur_coat: { name: '毛皮大衣', icon: '🧥', stack: 1, cat: '防具', dur: 140, equip: 'body', armor: 11, desc: '冬天保暖用，搭配帽子、手套與靴子就不怕冷。' },
   medic_cap: { name: '醫護帽', icon: '👒', stack: 1, cat: '防具', dur: 90, equip: 'head', armor: 5, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   medic_coat: { name: '醫護袍', icon: '🥼', stack: 1, cat: '防具', dur: 130, equip: 'body', armor: 12, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },

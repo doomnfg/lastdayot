@@ -34,7 +34,7 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number }
-export interface World { /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
+export interface World { /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
 /** 醫院內部的範圍（2F） */
 const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
@@ -56,7 +56,7 @@ export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -228,10 +228,15 @@ function cave(w: World, R: () => number, zone: ZoneId): World {
   const dig = (c0: number, c1: number, r0: number, r1: number) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) open[r][c] = true; };
   dig(mid - 2, mid + 2, 1, 3); dig(2, 4, 6, 8); dig(10, 12, 6, 8);
   open[N - 1][mid] = true; // 出口
+  // 礦坑：挑一根至少兩面通往坑道的岩柱當作封死的密室；不動用亂數，其餘配置維持不變
+  const pillars = MINE.includes(zone) ? open.flatMap((row, r) => row.flatMap((o, c): [number, number][] => (!o && r > 4 && r < N - 3 && c > 0 && c < N - 1 && dirs.filter(([dc, dr]) => open[r + dr][c + dc]).length >= 2 ? [[c, r]] : []))) : [];
+  const seal = pillars.length ? pillars[pillars.reduce((a, [c, r]) => a * 31 + c + r * 17, 7) % 9973 % pillars.length] : null;
+  if (seal) w.seal = { ...at(seal[0], seal[1]), w: CAVE_CELL, d: CAVE_CELL };
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
-      if (open[r][c]) continue;
-      let e = c; while (e + 1 < N && !open[r][e + 1]) e++;
+      const shut = (k: number) => open[r][k] || (seal?.[0] === k && seal[1] === r);
+      if (shut(c)) continue;
+      let e = c; while (e + 1 < N && !shut(e + 1)) e++;
       w.walls.push({ x: (at(c, r).x + at(e, r).x) / 2, z: at(c, r).z, w: (e - c + 1) * CAVE_CELL, d: CAVE_CELL });
       c = e;
     }
@@ -394,7 +399,7 @@ export function openSpot(z: ZoneId, w: World, seed: number, clear: number): { x:
   for (let k = 0; k < 600; k++) {
     const x = (R() * 2 - 1) * h, y = (R() * 2 - 1) * h, far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - y) > d;
     if (far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && seaGap(w, x, y) > 1.5 && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.stairs || far(STAIRS, 5)) && (!w.lair || far(w.lair, 9))
-      && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + clear || Math.abs(q.z - y) > q.d / 2 + clear)) return { x, z: y };
+      && [...w.walls, ...(w.seal ? [w.seal] : [])].every((q) => Math.abs(q.x - x) > q.w / 2 + clear || Math.abs(q.z - y) > q.d / 2 + clear)) return { x, z: y };
   }
   return null;
 }

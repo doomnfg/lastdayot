@@ -303,6 +303,7 @@ export function canBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0
   const edge = def.kind === 'edge' ? 1 : 0;
   if (x < -BUILD_LIMIT || z < -BUILD_LIMIT || x >= BUILD_LIMIT + edge || z >= BUILD_LIMIT + edge) return '超出可建造範圍';
   if (!self && s.player.level < def.lv) return `需要等級 ${def.lv}`;
+  if (def.one && !self && s.builds.some((b) => b.t === t)) return `避難所只能有一座${def.name}`;
   const there = buildAt(s, t, x, z, dir);
   if (there && there !== self) return '這裡已有建築';
   if (edge) {
@@ -360,16 +361,17 @@ export const nextStorage = (b: Building) => BUILDS[b.t].storage?.[b.lv ?? 0];
 /** 升級儲物箱；箱內物品原地保留 */
 export function upgradeStorage(s: SaveData, b: Building): string | null {
   const next = nextStorage(b);
-  if (!b.box || !next) return BUILDS[b.t].storage ? '已是最高等級' : '無法升級';
+  if (!next) return BUILDS[b.t].storage ? '已是最高等級' : '無法升級';
   if (s.player.level < next.lv) return `需要等級 ${next.lv}`;
   if (!pay(s, next.cost)) return '材料不足';
   b.lv = (b.lv ?? 0) + 1;
-  while (b.box.length < next.slots) b.box.push(null);
+  while (b.box && b.box.length < next.slots) b.box.push(null);
   return null;
 }
 /** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
 export function demolish(s: SaveData, b: Building): string | null {
-  if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : `請先清空${b.t === 'recycler' ? '物品分解機' : '儲物箱'}`;
+  if (b.herd?.length) return '畜欄裡還有動物';
+  if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : `請先清空${b.t === 'recycler' || b.t === 'pen' ? BUILDS[b.t].name : '儲物箱'}`;
   if (b.t !== 'rain' && b.job) return '請先取出成品';
   if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';
   if (b.t === 'floor') {
@@ -390,7 +392,8 @@ export function demolish(s: SaveData, b: Building): string | null {
 export function die(s: SaveData) {
   const d = difficultyOf(s), items = [...(d.keep ? [] : s.equip), ...s.inv].filter((x) => x !== null);
   const p = s.player;
-  if (items.length) s.bags.push({ id: s.nextId++, zone: p.zone, x: p.x, z: p.z, items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : p.zone === 'realm' ? { d: s.realm!.now!.d } : {}) });
+  const fell = p.zone === 'abyss'; if (fell) { delete s.summon?.now; delete s.zones.abyss; } // 祭場隨召喚結束而消失，遺物掉在避難所
+  if (items.length) s.bags.push({ id: s.nextId++, ...(fell ? { zone: 'home' as const, x: 2, z: 24 } : { zone: p.zone, x: p.x, z: p.z }), items, corpse: true, ...(p.zone === 'maze' ? { d: s.maze.d } : p.zone === 'realm' ? { d: s.realm!.now!.d } : {}) });
   if (!d.keep) s.equip = EQUIP_ORDER.map(() => null);
   s.inv = Array(capacity(s)).fill(null);
   p.xp = Math.round(p.xp * (1 - d.lose));

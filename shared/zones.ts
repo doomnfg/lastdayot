@@ -1,16 +1,16 @@
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | SiteId;
-export type EnemyType = 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | 'abyss' | SiteId;
+export type EnemyType = 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
   | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
-export type NodeType = 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe';
+export type NodeType = 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
+export type BoxType = 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -169,6 +169,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 90, food: 7, water: 9 }, ground: ['#3a3634', '#45403c'],
     nodes: {}, boxes: {}, enemies: {}, layout: 'maze',
   },
+  // 召喚祭壇通往的祭場，見 shared/summon.ts
+  abyss: {
+    name: '終焉祭場', danger: 5, desc: '用首領印記打開的祭場，終焉之主在中央等著。', half: 30, map: [50, 62], up: 'home',
+    travel: { minutes: 0, food: 0, water: 0 }, ground: ['#33282e', '#3d3036'],
+    nodes: {}, boxes: {}, enemies: {}, layout: 'maze',
+  },
   // 傳送門另一側；內容依等級與世界產生，見 shared/realmmap.ts。up 讓它不列在世界地圖
   realm: {
     name: '異世界', danger: 5, desc: '傳送門另一側的世界。打倒首領後，出口才會出現。', half: 30, map: [50, 62], up: 'home',
@@ -193,6 +199,7 @@ export const NODES: Record<NodeType, NodeDef> = {
   silver: { name: '銀礦脈', hp: 6, tool: 'pick', need: 2, r: 0.95, solid: true, xp: 5, drops: [['silver_ore', 1, 1]] },
   titan: { name: '鈦礦脈', hp: 9, tool: 'pick', need: 3, r: 0.95, solid: true, xp: 7, drops: [['titan_ore', 1, 1]] },
   meteor: { name: '隕鐵礦脈', hp: 12, tool: 'pick', need: 4, r: 0.95, solid: true, xp: 12, drops: [['meteor_ore', 1, 1]] },
+  rubble: { name: '落石堆', hp: 8, tool: 'pick', r: 1, solid: true, xp: 2, drops: [['stone', 1, 2]] },
   bush: { name: '莓果叢', hp: 1, r: 0.6, solid: false, xp: 2, drops: [['berries', 2, 4], ['seeds', 1, 1, 0.45]] },
   grass: { name: '長草', hp: 1, r: 0.4, solid: false, xp: 1, drops: [['fiber', 2, 4], ['seeds', 1, 1, 0.1]] },
   branch: { name: '樹枝', hp: 1, r: 0.4, solid: false, xp: 1, drops: [['wood', 1, 2]] },
@@ -211,20 +218,21 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   brute: { name: '巨屍', hp: 320, dmg: 28, speed: 2.3, sight: 11, range: 2, cd: 1.8, scale: 1.65, xp: 90, drops: [['blueprint', 1, 1, 0.35], ['token', 8, 12, 1], ['parts', 3, 5, 1], ['medkit', 1, 1, 0.6], ['ammo_9mm', 8, 16, 0.8], ['leather', 1, 3, 0.6]], rare: 0.35, tier: 'big' },
   nurse: { name: '感染護理師', hp: 55, dmg: 11, speed: 3.3, sight: 10, range: 1.3, cd: 1, scale: 1, xp: 16, drops: [['token', 1, 2, 0.35], ['bandage', 1, 2, 0.4], ['painkiller', 1, 1, 0.25], ['alcohol', 1, 1, 0.25], ['medic_cap', 1, 1, 0.03], ['medic_coat', 1, 1, 0.03], ['medic_gloves', 1, 1, 0.03], ['medic_shoes', 1, 1, 0.03]] },
   crawler: { name: '洞穴爬行者', hp: 30, dmg: 9, speed: 3.8, sight: 9, range: 1.2, cd: 0.8, scale: 0.85, xp: 12, drops: [['token', 1, 2, 0.25], ['hide', 1, 1, 0.3], ['gunpowder', 1, 1, 0.2], ['iron_ore', 1, 2, 0.25]] },
-  boss: { name: '洞穴巨怪', hp: 800, dmg: 34, speed: 2.6, sight: 13, range: 2.4, cd: 1.9, scale: 2.1, xp: 260, drops: [['blueprint', 2, 3, 1], ['token', 20, 30, 1], ['parts', 5, 8, 1], ['iron_bar', 6, 10, 1], ['ammo_rifle', 8, 14, 1], ['adrenaline', 1, 2, 1], ['leather', 3, 5, 1]], rare: 1, tier: 'boss' },
+  boss: { name: '洞穴巨怪', hp: 800, dmg: 34, speed: 2.6, sight: 13, range: 2.4, cd: 1.9, scale: 2.1, xp: 260, drops: [['mark_might', 1, 1, 1], ['blueprint', 2, 3, 1], ['token', 20, 30, 1], ['parts', 5, 8, 1], ['iron_bar', 6, 10, 1], ['ammo_rifle', 8, 14, 1], ['adrenaline', 1, 2, 1], ['leather', 3, 5, 1]], rare: 1, tier: 'boss' },
   screamer: { name: '尖叫者', hp: 50, dmg: 7, speed: 2.4, sight: 12, range: 1.3, cd: 1.2, scale: 1, xp: 22, drops: [['token', 1, 3, 0.6], ['cloth', 1, 2, 0.5], ['painkiller', 1, 1, 0.3], ['tape', 1, 2, 0.4]], rare: 0.05 },
   stalker: { name: '潛伏者', hp: 60, dmg: 13, speed: 3.1, sight: 11, range: 1.3, cd: 1.1, scale: 1, xp: 26, drops: [['token', 2, 4, 0.6], ['leather', 1, 2, 0.4], ['bandage', 1, 2, 0.3], ['parts', 1, 1, 0.25]], rare: 0.1 },
   breaker: { name: '破牆者', hp: 170, dmg: 16, speed: 1.9, sight: 11, range: 1.6, cd: 1.7, scale: 1.35, xp: 45, drops: [['token', 3, 6, 1], ['scrap', 3, 6, 0.8], ['iron_bar', 1, 3, 0.5], ['parts', 1, 2, 0.5]], smash: 3, rare: 0.15, tier: 'big' },
   soldier: { name: '感染士兵', hp: 85, dmg: 13, speed: 2.7, sight: 11, range: 1.4, cd: 1.1, scale: 1.05, xp: 24, drops: [['token', 1, 3, 0.45], ['ammo_9mm', 3, 8, 0.35], ['ammo_rifle', 2, 4, 0.15], ['gunpowder', 1, 2, 0.2], ['bandage', 1, 1, 0.2], ['helmet', 1, 1, 0.03]], rare: 0.03 },
-  titan: { name: '零號實驗體', hp: 1700, dmg: 30, speed: 2.5, sight: 13, range: 2.4, cd: 1.8, scale: 2.1, xp: 360, drops: [['blueprint', 3, 4, 1], ['token', 25, 40, 1], ['parts', 6, 10, 1], ['ammo_rifle', 12, 20, 1], ['adrenaline', 1, 3, 1], ['skill_book', 1, 1, 1], ['dimension_bag', 1, 1, 0.05]], smash: 3, rare: 1, tier: 'boss' },
+  titan: { name: '零號實驗體', hp: 1700, dmg: 30, speed: 2.5, sight: 13, range: 2.4, cd: 1.8, scale: 2.1, xp: 360, drops: [['mark_might', 1, 1, 1], ['blueprint', 3, 4, 1], ['token', 25, 40, 1], ['parts', 6, 10, 1], ['ammo_rifle', 12, 20, 1], ['adrenaline', 1, 3, 1], ['skill_book', 1, 1, 1], ['dimension_bag', 1, 1, 0.05]], smash: 3, rare: 1, tier: 'boss' },
   rat: { name: '變種鼠', hp: 24, dmg: 7, speed: 4.6, sight: 10, range: 1.1, cd: 0.7, scale: 0.9, xp: 9, drops: [['token', 1, 1, 0.2], ['hide', 1, 1, 0.35], ['raw_meat', 1, 1, 0.25]] },
-  butcher: { name: '隧道屠夫', hp: 1150, dmg: 32, speed: 2.8, sight: 13, range: 2.3, cd: 1.6, scale: 1.8, xp: 290, drops: [['blueprint', 2, 3, 1], ['token', 22, 34, 1], ['parts', 5, 8, 1], ['shell', 10, 16, 1], ['medkit', 1, 2, 1], ['headlamp', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
+  butcher: { name: '隧道屠夫', hp: 1150, dmg: 32, speed: 2.8, sight: 13, range: 2.3, cd: 1.6, scale: 1.8, xp: 290, drops: [['mark_might', 1, 1, 1], ['blueprint', 2, 3, 1], ['token', 22, 34, 1], ['parts', 5, 8, 1], ['shell', 10, 16, 1], ['medkit', 1, 2, 1], ['headlamp', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   mannequin: { name: '假人', hp: 65, dmg: 14, speed: 3.6, sight: 3.6, range: 1.4, cd: 1, scale: 1, xp: 26, drops: [['token', 1, 4, 0.5], ['cloth', 1, 3, 0.6], ['tape', 1, 2, 0.3]], rare: 0.04 },
-  clown: { name: '小丑', hp: 1050, dmg: 26, speed: 3.1, sight: 14, range: 1.9, cd: 1.3, scale: 1.55, xp: 300, drops: [['blueprint', 2, 3, 1], ['token', 35, 55, 1], ['gunpowder', 6, 10, 1], ['parts', 5, 8, 1], ['adrenaline', 1, 2, 1], ['sneakers', 1, 1, 0.5]], rare: 1, tier: 'boss' },
+  clown: { name: '小丑', hp: 1050, dmg: 26, speed: 3.1, sight: 14, range: 1.9, cd: 1.3, scale: 1.55, xp: 300, drops: [['mark_mask', 1, 1, 1], ['blueprint', 2, 3, 1], ['token', 35, 55, 1], ['gunpowder', 6, 10, 1], ['parts', 5, 8, 1], ['adrenaline', 1, 2, 1], ['sneakers', 1, 1, 0.5]], rare: 1, tier: 'boss' },
   miner: { name: '感染礦工', hp: 82, dmg: 14, speed: 2.5, sight: 9, range: 1.5, cd: 1.15, scale: 1.05, xp: 23, drops: [['token', 1, 3, 0.45], ['copper_ore', 1, 3, 0.35], ['charcoal', 1, 2, 0.3], ['gunpowder', 1, 2, 0.2]], rare: 0.03 },
-  foreman: { name: '鑽頭督工', hp: 1550, dmg: 34, speed: 2.7, sight: 13, range: 2.5, cd: 1.6, scale: 1.85, xp: 380, drops: [['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['meteor_ore', 5, 8, 1], ['titan_bar', 3, 5, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
+  overlord: { name: '終焉之主', hp: 2900, dmg: 40, speed: 2.9, sight: 40, range: 2.7, cd: 1.5, scale: 2.05, xp: 520, drops: [['token', 20, 30, 1], ['blueprint', 3, 4, 1], ['medkit', 1, 2, 1]], smash: 3, rare: 1, tier: 'boss' },
+  foreman: { name: '鑽頭督工', hp: 1550, dmg: 34, speed: 2.7, sight: 13, range: 2.5, cd: 1.6, scale: 1.85, xp: 380, drops: [['mark_iron', 1, 1, 1], ['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['meteor_ore', 5, 8, 1], ['titan_bar', 3, 5, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
   inmate: { name: '囚犯喪屍', hp: 78, dmg: 13, speed: 2.8, sight: 10, range: 1.3, cd: 1, scale: 1.05, xp: 22, drops: [['token', 1, 3, 0.45], ['cloth', 1, 2, 0.4], ['scrap', 1, 3, 0.35], ['tape', 1, 1, 0.2]], rare: 0.03 },
-  warden: { name: '典獄長', hp: 1450, dmg: 33, speed: 2.6, sight: 13, range: 2.3, cd: 1.7, scale: 1.8, xp: 340, drops: [['blueprint', 3, 4, 1], ['token', 25, 38, 1], ['parts', 6, 9, 1], ['ammo_rifle', 12, 18, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['swat_vest', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
+  warden: { name: '典獄長', hp: 1450, dmg: 33, speed: 2.6, sight: 13, range: 2.3, cd: 1.7, scale: 1.8, xp: 340, drops: [['mark_iron', 1, 1, 1], ['blueprint', 3, 4, 1], ['token', 25, 38, 1], ['parts', 6, 9, 1], ['ammo_rifle', 12, 18, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['swat_vest', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
   raider: { name: '掠奪者', hp: 80, dmg: 13, speed: 3.4, sight: 12, range: 1.7, cd: 0.95, scale: 1, xp: 26, drops: [['token', 2, 6, 0.8], ['canned', 1, 1, 0.3], ['bandage', 1, 2, 0.35], ['cloth', 1, 2, 0.3]], rare: 0.05 },
   gunner: { name: '掠奪者槍手', hp: 65, dmg: 14, speed: 2.8, sight: 14, range: 10, cd: 1.9, scale: 1, xp: 32, drops: [['token', 2, 6, 0.8], ['ammo_9mm', 6, 14, 0.8], ['gunpowder', 1, 2, 0.3], ['water', 1, 1, 0.3]], rare: 0.08 },
   raidlord: { name: '掠奪者頭目', hp: 380, dmg: 24, speed: 3, sight: 14, range: 2, cd: 1.3, scale: 1.3, xp: 120, drops: [['token', 12, 20, 1], ['blueprint', 1, 1, 0.6], ['parts', 3, 5, 1], ['ammo_rifle', 4, 8, 0.6], ['medkit', 1, 1, 0.7]], rare: 0.5, tier: 'big' },
@@ -234,7 +242,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   eden: { name: '主腦・伊甸', hp: 2100, dmg: 30, speed: 2.6, sight: 16, range: 2.5, cd: 1.7, scale: 2.1, xp: 520, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 8, 12, 1], ['energy_cell', 30, 50, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1, tier: 'boss' },
   mora: { name: '巫王・摩拉', hp: 1500, dmg: 26, speed: 3, sight: 16, range: 2, cd: 1.5, scale: 1.7, xp: 480, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['medkit', 2, 3, 1], ['mana_crystal', 30, 50, 1], ['skill_book', 1, 1, 1]], rare: 1, tier: 'boss' },
   krampus: { name: '暴走聖誕老人', hp: 950, dmg: 20, speed: 2.7, sight: 13, range: 2.2, cd: 1.6, scale: 1.8, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
-  wendigo: { name: '溫迪哥', hp: 1300, dmg: 26, speed: 3.2, sight: 14, range: 2.4, cd: 1.4, scale: 1.75, xp: 340, drops: [['token', 26, 40, 1], ['parts', 5, 8, 1], ['hide', 4, 8, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.8, tier: 'boss' },
+  wendigo: { name: '溫迪哥', hp: 1300, dmg: 26, speed: 3.2, sight: 14, range: 2.4, cd: 1.4, scale: 1.75, xp: 340, drops: [['mark_gene', 1, 1, 1], ['token', 26, 40, 1], ['parts', 5, 8, 1], ['hide', 4, 8, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.8, tier: 'boss' },
   chrono: { name: '倒數魔', hp: 800, dmg: 18, speed: 3, sight: 13, range: 1.8, cd: 1.4, scale: 1.5, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   nian: { name: '年獸', hp: 1050, dmg: 22, speed: 3, sight: 13, range: 2.4, cd: 1.7, scale: 1.9, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   drowned: { name: '江底水鬼', hp: 850, dmg: 19, speed: 2.8, sight: 13, range: 2, cd: 1.5, scale: 1.6, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
@@ -261,13 +269,13 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   crab: { name: '鐵甲蟹', hp: 210, dmg: 19, speed: 1.9, sight: 9, range: 1.7, cd: 1.5, scale: 1.3, xp: 48, drops: [['token', 3, 6, 1], ['iron_bar', 1, 3, 0.6], ['scrap', 2, 4, 0.6], ['parts', 1, 2, 0.5]], smash: 2, rare: 0.12, tier: 'big' },
   jelly: { name: '毒水母', hp: 46, dmg: 12, speed: 1.8, sight: 13, range: 8.5, cd: 2.3, scale: 1, xp: 24, drops: [['token', 1, 3, 0.5], ['bait', 1, 3, 0.4], ['painkiller', 1, 1, 0.2], ['gunpowder', 1, 2, 0.2]] },
   pirate: { name: '溺斃的海盜', hp: 88, dmg: 15, speed: 3, sight: 11, range: 1.7, cd: 1, scale: 1.03, xp: 28, drops: [['token', 1, 4, 0.5], ['cloth', 1, 3, 0.35], ['rope', 1, 2, 0.3], ['gunpowder', 1, 2, 0.2]], rare: 0.03 },
-  captain: { name: '幽靈船長', hp: 1450, dmg: 32, speed: 3.1, sight: 13, range: 2.2, cd: 1.3, scale: 1.55, xp: 350, drops: [['treasure_map', 1, 1, 1], ['token', 30, 45, 1], ['blueprint', 2, 3, 1], ['parts', 5, 8, 1], ['cutlass', 1, 1, 0.2]], tier: 'boss' },
-  kraken: { name: '深海巨妖', hp: 1350, dmg: 31, speed: 2.7, sight: 13, range: 2.4, cd: 1.6, scale: 1.9, xp: 330, drops: [['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['tuna', 1, 2, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['harpoon', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
+  captain: { name: '幽靈船長', hp: 1450, dmg: 32, speed: 3.1, sight: 13, range: 2.2, cd: 1.3, scale: 1.55, xp: 350, drops: [['mark_tide', 1, 1, 1], ['treasure_map', 1, 1, 1], ['token', 30, 45, 1], ['blueprint', 2, 3, 1], ['parts', 5, 8, 1], ['cutlass', 1, 1, 0.2]], tier: 'boss' },
+  kraken: { name: '深海巨妖', hp: 1350, dmg: 31, speed: 2.7, sight: 13, range: 2.4, cd: 1.6, scale: 1.9, xp: 330, drops: [['mark_tide', 1, 1, 1], ['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['tuna', 1, 2, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['harpoon', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   jester: { name: '跳跳丑', hp: 66, dmg: 14, speed: 4, sight: 12, range: 1.4, cd: 0.9, scale: 0.96, xp: 27, drops: [['token', 1, 4, 0.5], ['cloth', 1, 3, 0.4], ['soda', 1, 1, 0.15], ['gunpowder', 1, 2, 0.2]], rare: 0.03 },
   mirror: { name: '鏡中人', hp: 92, dmg: 17, speed: 3.2, sight: 8, range: 1.6, cd: 1, scale: 1, xp: 34, drops: [['token', 2, 5, 0.7], ['parts', 1, 2, 0.3], ['medkit', 1, 1, 0.08]], rare: 0.05 },
-  ringmaster: { name: '面具團長', hp: 1500, dmg: 33, speed: 3, sight: 13, range: 2.3, cd: 1.4, scale: 1.6, xp: 370, drops: [['blueprint', 3, 4, 1], ['token', 32, 46, 1], ['parts', 6, 9, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['mallet', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
+  ringmaster: { name: '面具團長', hp: 1500, dmg: 33, speed: 3, sight: 13, range: 2.3, cd: 1.4, scale: 1.6, xp: 370, drops: [['mark_mask', 1, 1, 1], ['blueprint', 3, 4, 1], ['token', 32, 46, 1], ['parts', 6, 9, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['mallet', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   mutant: { name: '變異喪屍', hp: 105, dmg: 16, speed: 2.5, sight: 11, range: 1.6, cd: 1.1, scale: 1.05, xp: 36, drops: [['token', 2, 5, 0.6], ['scrap', 1, 3, 0.4], ['painkiller', 1, 1, 0.2], ['parts', 1, 1, 0.25]], rare: 0.05 },
-  chimera: { name: '原型體・奇美拉', hp: 1750, dmg: 36, speed: 2.9, sight: 14, range: 2.6, cd: 1.5, scale: 1.9, xp: 420, drops: [['blueprint', 3, 5, 1], ['token', 36, 52, 1], ['parts', 7, 10, 1], ['medkit', 2, 3, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.6], ['hazmat', 1, 1, 0.5]], smash: 2.5, rare: 1, tier: 'boss' },
+  chimera: { name: '原型體・奇美拉', hp: 1750, dmg: 36, speed: 2.9, sight: 14, range: 2.6, cd: 1.5, scale: 1.9, xp: 420, drops: [['mark_gene', 1, 1, 1], ['blueprint', 3, 5, 1], ['token', 36, 52, 1], ['parts', 7, 10, 1], ['medkit', 2, 3, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.6], ['hazmat', 1, 1, 0.5]], smash: 2.5, rare: 1, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
@@ -278,6 +286,7 @@ export const isBig = (t: EnemyType) => !!ENEMIES[t].tier;
 export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId }
 /** table: [物品, 權重, 最少, 最多] */
 export const LOOT: Record<BoxType, LootTable> = {
+  vault: { name: '礦工寶庫', rolls: [4, 5], always: 'token', table: [['token', 10, 12, 26], ['silver_bar', 8, 2, 5], ['titan_bar', 6, 1, 3], ['meteor_ore', 4, 1, 4], ['dynamite', 8, 2, 4], ['skill_book', 3, 1, 1], ['blueprint', 4, 1, 2], ['topaz2', 2, 1, 1], ['ruby2', 2, 1, 1], ['sapphire2', 2, 1, 1]] },
   minecart: { name: '礦車', rolls: [3, 4], table: [['iron_ore', 9, 3, 7], ['copper_ore', 10, 3, 7], ['silver_ore', 5, 1, 3], ['charcoal', 7, 2, 5], ['gunpowder', 6, 2, 4], ['token', 6, 3, 8], ['parts', 5, 1, 3], ['grenade', 3, 1, 2], ['iron_bar', 4, 1, 3], ['topaz1', 1, 1, 1], ['ruby1', 1, 1, 1]] },
   crate: { name: '木箱', rolls: [2, 4], table: [['molotov', 2, 1, 1], ['token', 6, 1, 4], ['cloth', 10, 1, 3], ['rope', 8, 1, 3], ['canned', 8, 1, 2], ['water', 8, 1, 2], ['scrap', 9, 1, 3], ['tape', 5, 1, 2], ['bandage', 6, 1, 2], ['seeds', 5, 1, 2], ['empty_bottle', 5, 1, 2], ['nails', 5, 3, 8]] },
   cabinet: { name: '置物櫃', rolls: [2, 4], table: [['token', 6, 2, 5], ['canned', 9, 1, 2], ['soda', 9, 1, 2], ['cloth', 7, 2, 4], ['tape', 7, 1, 2], ['scrap', 8, 2, 4], ['bandage', 7, 1, 2], ['parts', 4, 1, 2], ['gunpowder', 4, 1, 3], ['medkit', 2, 1, 1]] },
@@ -309,6 +318,7 @@ export const LOOT: Record<BoxType, LootTable> = {
 
 /** 拆解空箱得到的材料：[物品, 最少, 最多] */
 export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
+  vault: [['iron_bar', 2, 4], ['plank', 2, 4]],
   minecart: [['scrap', 4, 7], ['iron_bar', 1, 2]],
   crate: [['wood', 2, 4], ['nails', 2, 5]],
   cabinet: [['scrap', 2, 4], ['nails', 2, 4]],

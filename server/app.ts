@@ -7,6 +7,7 @@ import type { SaveData } from '../shared/save.ts';
 import { weekOf } from '../shared/weekly.ts';
 import { codeKey, parseCode, WRONG } from '../shared/code.ts';
 import { M_WHY, parseDeal } from '../shared/market.ts';
+import { parsePost, POST_WHY } from '../shared/homes.ts';
 import { RAID_MAX, raidDay } from '../shared/raid.ts';
 import type { Store } from './db.ts';
 
@@ -113,6 +114,22 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
       if (typeof d === 'string') return rep.code(400).send({ error: d });
       const out = store.deal(req.params.id, raidDay(now()), d);
       return out.ok ? { gain: out.gain ?? null } : rep.code(409).send({ error: M_WHY[d.op] });
+    });
+    r.get<{ Params: P; Querystring: { host?: number } }>('/homes', { schema: { params, querystring: { type: 'object', properties: { host: { type: 'integer', minimum: 1 } } } } }, (req, rep) => {
+      const day = raidDay(now()), h = req.query.host;
+      if (h === undefined) return store.homes(req.params.id, day);
+      return store.home(req.params.id, h, day) ?? rep.code(404).send({ error: '這位玩家沒有開放參觀' });
+    });
+    r.post<{ Params: P; Body: Record<string, unknown> }>('/homes', { schema: { params, body: { type: 'object' } } }, (req, rep) => {
+      const day = raidDay(now()), b = req.body;
+      if (b.op === 'like') {
+        if (!Number.isInteger(b.host) || b.host === req.params.id || !store.hasPlayer(b.host as number)) return rep.code(400).send({ error: '不能對這位玩家按讚' });
+        return { likes: store.like(req.params.id, b.host as number, day) };
+      }
+      const d = parsePost(b);
+      if (typeof d === 'string') return rep.code(400).send({ error: d });
+      const out = store.post(req.params.id, day, d);
+      return out.ok ? { gain: out.gain ?? null } : rep.code(409).send({ error: POST_WHY[d.op] });
     });
     r.post<{ Params: P; Body: { text: string } }>('/code', { schema: { params, body: { type: 'object', required: ['text'], properties: { text: { type: 'string', maxLength: 80 } } } } }, (req, rep) => {
       const c = store.code(codeKey(req.body.text));

@@ -1,3 +1,4 @@
+import { HERD, HERD_IDS } from '../shared/ranch.ts';
 import { REALM_IDS, REALMS } from '../shared/realm.ts';
 import { GEM_IDS } from '../shared/gem.ts';
 import { FEST_IDS, FESTS } from '../shared/festival.ts';
@@ -35,6 +36,7 @@ describe('內容完整性', () => {
     const got = new Set<string>(['empty_bottle', 'dirty_water', 'serum', ...REALM_IDS.map((w) => REALMS[w].gear), ...GEM_IDS, ...FEST_IDS.flatMap((id) => [FESTS[id].coin, FESTS[id].food, FESTS[id].hat])]); // 血清在「黎明」結局後由診所販售
     [...CATCH, ...SEA_CATCH].forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
     const has = (c: object) => Object.keys(c).every((k) => got.has(k));
+    for (const k of HERD_IDS) if (HERD[k].out) got.add(HERD[k].out!); // 野外引誘回來的動物
     for (let pass = 0; pass < 20; pass++) {
       for (const z of ZONE_IDS) {
         for (const t of Object.keys(ZONES[z].nodes) as (keyof typeof NODES)[]) {
@@ -172,11 +174,11 @@ describe('家具', () => {
     expect(count(s.inv, 'empty_bottle')).toBe(1);
   });
   it('每種建築都能放置、旋轉並通過存檔驗證', () => {
-    const s = rich(); s.builds = [];
+    const s = rich(12); s.builds = [];
     Object.entries(BUILDS).forEach(([t, d], i) => {
       if (d.kind === 'edge') return;
       for (const [id, n] of Object.entries(d.cost)) addItem(s.inv, id, n);
-      const b = placeBuild(s, t as Building['t'], i - 9, 0, 0, 3) as Building;
+      const b = placeBuild(s, t as Building['t'], (i % 19) - 9, i < 19 ? 0 : 3, 0, 3) as Building;
       expect(b.t).toBe(t);
       expect(b.box?.length).toBe(d.slots);
       s.inv.fill(null);

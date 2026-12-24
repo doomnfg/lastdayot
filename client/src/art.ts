@@ -6,6 +6,10 @@ const KEY = 'lastdawn:look';
 /** 新畫面預設開啟，玩家可在畫面設定換回原本 */
 export const wantArt = () => localStorage.getItem(KEY) !== 'old';
 export const setArt = (on: boolean) => localStorage.setItem(KEY, on ? 'new' : 'old');
+const ANGLE = 'lastdawn:angle';
+/** 視角與畫面風格分開選；沒選過時沿用該風格原本的視角 */
+export const wantTilt = () => { const v = localStorage.getItem(ANGLE); return v ? v === '45' : wantArt(); };
+export const setTilt = (on: boolean) => localStorage.setItem(ANGLE, on ? '45' : '0');
 
 const NOISE = `
 uniform float uArt; varying vec3 vP; varying vec3 vN0; varying vec3 vW;

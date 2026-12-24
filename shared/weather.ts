@@ -101,13 +101,13 @@ export function workDone(start: number, now: number, pace: Pace): number {
 // ---------- 體溫 ----------
 /** 防具的保暖值，合計達 WARM_FULL 就不怕冷 */
 export const WARM: Record<string, number> = {
-  cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, gas_mask: 14, bamboo_hat: 12, rabbit_ears: 14, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45,
+  cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, gas_mask: 14, bamboo_hat: 12, rabbit_ears: 14, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45, wool_coat: 55,
   cloth_gloves: 8, leather_gloves: 12, combat_gloves: 12, medic_gloves: 8, sandals: 2, boots: 14, steel_boots: 12, medic_shoes: 10,
   titan_helmet: 12, titan_vest: 20, titan_gloves: 12, titan_boots: 14, meteor_helmet: 16, meteor_vest: 32, meteor_gloves: 16, meteor_boots: 18,
 };
 export const WARM_FULL = 80;
 /** 吃熱食回復的體溫 */
-export const HOT_FOOD: Record<string, number> = { cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60, bread: 8, pumpkin_soup: 40, hotpot: 70, braised_crucian: 20, sweet_carp: 20, eel_rice: 25, shrimp_rice: 15, smoked_trout: 10, catfish_pot: 55, grilled_saury: 12, takoyaki: 20, lobster_feast: 25, puffer_pot: 45 };
+export const HOT_FOOD: Record<string, number> = { fried_egg: 8, cream_stew: 40, cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60, bread: 8, pumpkin_soup: 40, hotpot: 70, braised_crucian: 20, sweet_carp: 20, eel_rice: 25, shrimp_rice: 15, smoked_trout: 10, catfish_pot: 55, grilled_saury: 12, takoyaki: 20, lobster_feast: 25, puffer_pot: 45 };
 export const warmth = (equip: Slot[]) => equip.reduce((a, e) => a + (e ? WARM[e.id] ?? 0 : 0), 0);
 export const warmOf = (s: SaveData) => s.player.warm ?? 100;
 /** 低於此值移動變慢；歸零後持續失血 */

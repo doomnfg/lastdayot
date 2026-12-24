@@ -18,6 +18,8 @@ export const MEALS: Record<string, Meal> = {
   kimchi: { stat: 'stomach', v: 0.2, min: LONG, text: '食物與水分消耗 −20%' },
   pumpkin_soup: { stat: 'regen', v: 1.2, min: LONG, text: '自然恢復速度 +120%' },
   strawberry_jam: { stat: 'xp', v: 0.1, min: LONG, text: '獲得的經驗 +10%' },
+  pudding: { stat: 'swift', v: 0.14, min: LONG, text: '移動速度 +14%' },
+  cream_stew: { stat: 'melee', v: 0.2, min: LONG, text: '近戰傷害 +20%' },
   hotpot: { stat: 'melee', v: 0.18, min: FEAST, text: '近戰傷害 +18%' },
   braised_crucian: { stat: 'runner', v: 0.15, min: LONG, text: '奔跑與翻滾消耗的體力 −15%' },
   sweet_carp: { stat: 'harvest', v: 0.22, min: LONG, text: '採集時多 22% 機率獲得雙倍資源' },

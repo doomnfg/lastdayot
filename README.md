@@ -119,7 +119,7 @@ npm run typecheck
 - **首領連戰**：首領順序、強度與獎勵在 `shared/rush.ts`，成績存在 `rush` 資料表；挑戰用獨立存檔，不會寫回。打完九隻後的無限挑戰由 `ENDLESS`、`rushPower()`、`rushSupply()` 決定。
 - **噩夢試煉（肉鴿）**：攻擊技、被動、敵人、首領、獎勵與每一步的推進都在 `shared/rogue.ts`（不含畫面，可直接模擬），畫面與操作在 `client/src/rogue.ts`。最佳分數與領獎日存在存檔的 `rogue`。
 - **技能樹與獨特技能**：技能、前置條件（`need`）與每級效果在 `shared/skills.ts`；獨特技能與試煉在 `shared/unique.ts`，進度由既有的累計紀錄減去接下時的數值算出。
-- **畫面風格**：材質 shader、地面暗影與剪影在 `client/src/art.ts`，預設為新畫面，由「畫面設定」切換；鏡頭角度是 `View.yaw`，方向鍵依 `Keys.yaw` 轉換。塔防與噩夢試煉會隱藏地圖，維持正面視角。
+- **畫面風格**：材質 shader、地面暗影與剪影在 `client/src/art.ts`，預設為新畫面，由「畫面設定」切換；視角另外選（`View.setTilt`，45 度或正面，立刻生效），鏡頭角度是 `View.yaw`，方向鍵依 `Keys.yaw` 轉換。塔防與噩夢試煉會隱藏地圖，維持正面視角。
 - **防衛戰地圖**：路線、障礙、特殊地形與血量倍率在 `shared/td.ts` 的 `MAPS`，場景配色與擺設在 `client/src/td.ts` 的 `LOOKS`。
 - **世界首領強度**：生命、狂暴階段、追加招式與同伴在 `shared/raid.ts`；調整生命時用 `RAID_SINCE` 指定生效週次，避免改變已結算的週。
 - **五星地圖強化**：倍率在 `shared/tier.ts` 的 `FIVE`，由 `toughen()` 套用；「簡單」難度、迷宮、異世界、劇情與節慶首領除外。
@@ -127,6 +127,9 @@ npm run typecheck
 - **任務追蹤**：`client/src/tracker.ts` 的 `tracks()` 彙整所有任務；釘選與收合記在瀏覽器的 localStorage。
 - **限時救援**：失血速度與謝禮倍率在 `shared/happen.ts` 的 `siegeDrain()`、`thanks()`。
 - **廢棄礦坑**：三層地圖與礦脈在 `shared/zones.ts`（`MINE`、`NODES` 的 `need` 為需要的採集力），通道與豎井在 `shared/worldgen.ts` 的 `cave()`、`mineTo()`；金屬裝備在 `shared/items.ts`、`shared/recipes.ts`，防具的 `tough` 放寬減傷上限。
+- **礦坑事件與礦車**：規則在 `shared/shaft.ts`，畫面在 `client/src/shaft.ts`；炸藥在 `shared/toss.ts`、`client/src/toss.ts`。
+- **牧場、信標、祭壇、藍圖**：規則在 `shared/ranch.ts`、`shared/beacon.ts`、`shared/summon.ts`、`shared/plans.ts`，面板在 `client/src/estate.ts`、`client/src/plans.ts`，動物在 `client/src/ranch.ts`。
+- **參觀避難所**：規則與共用 SQL 在 `shared/homes.ts`，畫面在 `client/src/homes.ts`，端點為 `/api/players/:id/homes`；線上版部署前要先套用 `cloud/migrations/0005_homes.sql`。
 - **招式特效**：招式名稱對應的風格在 `shared/movelook.ts`（新增招式時要一起補，有測試把關），畫面在 `client/src/bossfx.ts`；肉鴿關卡共用同一套粒子，武器與道具外形在 `client/src/rogue.ts` 的 `ART`。粒子數量會隨畫質降低。
 - **魚種習性**：夜晚與季節倍率在 `shared/fishing.ts` 的 `HABIT`。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。

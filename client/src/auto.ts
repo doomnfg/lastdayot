@@ -1,3 +1,4 @@
+import { GAS } from '../../shared/shaft.ts';
 import { bagMul, count, maxStack, moveSlot } from '../../shared/inventory.ts';
 import type { Stack } from '../../shared/inventory.ts';
 import { item, RIGHT } from '../../shared/items.ts';
@@ -145,6 +146,7 @@ export class Auto {
     all.update(g.p.x, g.p.z);
     for (const n of g.world.nodes) {
       const def = NODES[n.t];
+      if (n.t === 'rubble' || g.shaft.clouds.some((c) => Math.hypot(c.x - n.x, c.z - n.z) < GAS.r + 1)) continue; // 救人與瓦斯區要自己決定
       if (this.skip.has(n.id) || Math.max(Math.abs(n.x), Math.abs(n.z)) > this.limit + def.r * n.s + 0.3) continue;
       if (def.tool && !g.toolFor(def.tool, def.need)) { tool = true; continue; }
       if (!this.fits(n)) { full = true; continue; }

@@ -10,6 +10,11 @@ export interface Move {
 export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   boss: [{ k: 'slam', name: '地裂拳', max: 5, wind: 1, cd: 6, dmg: 1.3, r: 4, lose: 'arm' }],
   butcher: [{ k: 'cone', name: '橫掃', max: 5, wind: 0.85, cd: 5.5, dmg: 1.2, r: 5, lose: 'arm' }],
+  overlord: [
+    { k: 'slam', name: '末日重擊', max: 5.5, wind: 0.9, cd: 4.5, dmg: 1.4, r: 4.8, lose: 'arm' }, { k: 'line', name: '裂空斬', min: 2, max: 13, wind: 0.8, cd: 4.5, dmg: 1.3, r: 13, lose: 'leg' },
+    { k: 'rain', name: '黑焰', min: 2, max: 15, wind: 0.95, cd: 5, dmg: 0.9, r: 2.2, n: 7 }, { k: 'fan', name: '審判之刃', min: 1.5, max: 14, wind: 0.75, cd: 5, dmg: 0.7, r: 14, n: 9, lose: 'arm' },
+    { k: 'blink', name: '虛空步', min: 3, max: 15, wind: 0.85, cd: 6, dmg: 1.2, r: 3.2, rage: true }, { k: 'ring', name: '深淵脈衝', max: 13, wind: 0.9, cd: 6, dmg: 1, r: 14, n: 3, rage: true },
+  ],
   foreman: [
     { k: 'line', name: '鑽地突進', min: 2, max: 11, wind: 0.85, cd: 5, dmg: 1.3, r: 11, lose: 'leg' }, { k: 'rain', name: '坑頂落石', min: 2, max: 14, wind: 1, cd: 6, dmg: 0.9, r: 2.1, n: 6 },
     { k: 'cone', name: '鑽頭橫掃', max: 5.5, wind: 0.85, cd: 5, dmg: 1.2, r: 5.5, lose: 'arm' }, { k: 'ring', name: '引爆坑道', max: 12, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },

@@ -1,3 +1,7 @@
+import { homesPage, visitBar } from './homes.ts';
+import { addPlan } from './plans.ts';
+import { visitSave } from '../../shared/homes.ts';
+import type { HomeView } from '../../shared/homes.ts';
 import { claimRush, rushSave } from '../../shared/rush.ts';
 import { rushChoice, rushPanel, rushResult } from './rush.ts';
 import { marketPage } from './market.ts';
@@ -235,6 +239,12 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
     g.keys.clear(); g.paused = true;
     void marketPage(g, player, () => ui.save(), () => { closeModal(); g.paused = false; });
   };
+  ui.onHomes = () => {
+    const g = game!;
+    if (g.s.week !== undefined || real) return;
+    g.keys.clear(); g.paused = true;
+    void homesPage(g, player, () => ui.save(), () => trialLock(g), (v) => visitHome(g, player, v), () => { closeModal(); g.paused = false; });
+  };
   sy.onStatus = (s, m) => {
     ui.sync(s);
     if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
@@ -261,6 +271,16 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
   if (note) ui.toast(note);
   sy.save(game!.s);
+}
+// ---------- 參觀避難所 ----------
+function visitHome(g: Game, player: number, v: HomeView) {
+  sync?.save(g.s); real = g; closeModal(); ui.closePanel();
+  const t = new Game(visitSave(newSave(), v), view, ui), save = () => sync?.save(g.s);
+  const leave = () => { if (game !== t) return; bar.remove(); menuOpen = false; ui.closePanel(); t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false; ui.save(); };
+  const bar = visitBar(v, player, g, () => { save(); }, () => { const e = addPlan(g, v.name, v.list); if (!e) save(); return e; }, leave);
+  Object.assign(window, { __visit: t });
+  t.trial.end = leave; ui.onLeaveVisit = leave; use(t); $('hud').append(bar);
+  ui.toast(`歡迎來到${v.name}的避難所`, 'good');
 }
 // ---------- 每週挑戰 ----------
 /** 挑戰期間暫停的本人角色；存檔一律以它為準 */
@@ -433,7 +453,7 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button id="mk">🏪 玩家市集</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
   $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
@@ -443,7 +463,8 @@ function menu() {
   $('quality').onclick = () => displayMenu(view, menu);
   $('diff').textContent = `難度：${difficultyOf(game.s).name}${game.s.loop ? `・輪迴 ${game.s.loop}` : ''}`;
   $('diff').hidden = !!real; $('quit').hidden = !!real;
-  $('wk').textContent = real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
+  $('hm').hidden = !!real; $('hm').onclick = () => { closeMenu(); ui.onHomes(); };
+  $('wk').textContent = game.s.visit ? '結束參觀' : real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
   $('wk').onclick = () => { if (real) game!.trial.end(); else { closeMenu(); ui.onWeekly(); } };
   $('mk').hidden = !!real; $('mk').onclick = () => { closeMenu(); ui.onMarket(); };
   $('rg').hidden = !!real; $('rg').onclick = () => { closeMenu(); ui.onRogue(); };

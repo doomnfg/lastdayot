@@ -139,6 +139,19 @@ describe('正式站玩家市集', () => {
     now += 4 * 864e5; const late = (await read(a)).body; expect(late.lots).toEqual([]); expect(late.mine[0].state).toBe('late');
     expect((await deal(b, { op: 'buy', run: 'c'.repeat(24), id: late.mine[0].id, item: 'wood', n: 50, price: 5 })).code).toBe(409); expect((await deal(a, { op: 'take', run: 'd'.repeat(24), id: late.mine[0].id })).body).toEqual({ gain: ['wood', 50] });
   });
+  it('參觀避難所：清單、按讚、送禮與領取；刪除帳號後一併移除', async () => {
+    const a = await player(), b = await player('g2', '小華'), url = (p: { id: number }) => `/api/players/${p.id}/homes`, run = (c: string) => c.repeat(24), s = newSave();
+    s.builds.push({ id: 901, t: 'pen', x: 2, z: 0, dir: 0, tier: 0, hp: 180, box: Array(8).fill(null), herd: [{ k: 'goat', age: 60, prog: 1 }] }); s.nextId = 950;
+    await req('POST', a.url, a.sid, { writer: A, data: s });
+    expect((await req('GET', url(b), b.sid)).body.homes).toMatchObject([{ id: a.id, name: '小明' }]); expect((await req('GET', url(a), b.sid)).code).toBe(403);
+    expect((await req('GET', `${url(b)}?host=${a.id}`, b.sid)).body.herd[0][1]).toEqual(['goat']); expect((await req('GET', `${url(b)}?host=999`, b.sid)).code).toBe(404); expect((await req('GET', `${url(b)}?host=x`, b.sid)).code).toBe(400);
+    for (let i = 0; i < 2; i++) expect((await req('POST', url(b), b.sid, { op: 'like', host: a.id })).body).toEqual({ likes: 1 });
+    const gift = { op: 'gift', run: run('a'), host: a.id, item: 'wood', n: 5, note: 0 }; for (let i = 0; i < 2; i++) expect((await req('POST', url(b), b.sid, gift)).code).toBe(200);
+    expect((await req('POST', url(b), b.sid, { ...gift, run: run('b') })).code).toBe(409);
+    const box = (await req('GET', url(a), a.sid)).body.box; for (let i = 0; i < 2; i++) expect((await req('POST', url(a), a.sid, { op: 'take', run: run('c'), id: box[0].id })).body).toEqual({ gain: ['wood', 5] });
+    expect((await req('DELETE', '/api/me', b.sid)).code).toBe(204);
+    for (const t of ['likes', 'gifts']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(0);
+  });
   it('刪除帳號會一併移除掛單與連戰紀錄', async () => {
     const a = await player(); await req('POST', `/api/players/${a.id}/market`, a.sid, { op: 'post', run: 'a'.repeat(24), item: 'wood', n: 50, price: 5 }); expect((await req('POST', `/api/players/${a.id}/rush`, a.sid, { week: weekOf(now), depth: 3, seconds: 60 })).code).toBe(200);
     expect((await req('DELETE', '/api/me', a.sid)).code).toBe(204);

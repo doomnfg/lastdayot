@@ -39,6 +39,7 @@ export const RECIPES: Recipe[] = [
   r('hand', 2, 'arrow', 6, 1.5, { wood: 2, stone: 1, fiber: 2 }),
   r('hand', 1, 'fishing_rod', 1, 2, { wood: 4, rope: 2 }),
   r('hand', 1, 'bait', 3, 1, { raw_meat: 1 }),
+  { id: 'hand:cloth_wool', at: 'hand', lv: 2, out: 'cloth', n: 3, time: 1, cost: { wool: 1 } },
   r('workbench', 1, 'plank', 1, 0.8, { wood: 2 }),
   r('workbench', 2, 'brick', 1, 0.8, { stone: 2 }),
   r('workbench', 2, 'leather', 1, 1.5, { hide: 1, charcoal: 1 }),
@@ -92,6 +93,8 @@ export const RECIPES: Recipe[] = [
   r('workbench', 10, 'amethyst3', 1, 2, { amethyst2: 3, token: 40 }),
   r('workbench', 5, 'gunpowder', 2, 1.5, { charcoal: 2, stone: 2 }),
   r('workbench', 4, 'decoy', 2, 1.5, { scrap: 2, parts: 1, tape: 1 }),
+  r('workbench', 6, 'dynamite', 1, 2, { gunpowder: 3, rope: 1, scrap: 1 }),
+  r('workbench', 6, 'wool_coat', 1, 4, { wool: 10, leather: 3 }),
   r('workbench', 6, 'grenade', 2, 2, { iron_bar: 1, gunpowder: 3, scrap: 1 }),
   r('workbench', 6, 'helmet', 1, 3, { iron_bar: 5, leather: 2 }),
   r('workbench', 6, 'ammo_9mm', 8, 2, { iron_bar: 1, gunpowder: 1 }),
@@ -161,6 +164,9 @@ export const RECIPES: Recipe[] = [
   r('kitchen', 2, 'steamed_grouper', 1, 30, { grouper: 1, water: 1, wood: 1 }),
   r('kitchen', 3, 'sashimi', 1, 20, { tuna: 1, carrot: 1 }),
   { id: 'kitchen:crucian', at: 'kitchen', lv: 1, out: 'cooked_fish', n: 2, time: 20, cost: { crucian: 2, wood: 1 } },
+  r('kitchen', 1, 'fried_egg', 2, 15, { egg: 2, wood: 1 }),
+  r('kitchen', 3, 'pudding', 1, 25, { egg: 2, milk: 1, wood: 1 }),
+  r('kitchen', 4, 'cream_stew', 1, 35, { raw_meat: 1, milk: 1, potato: 2, wood: 1 }),
   r('kitchen', 1, 'bread', 2, 25, { wheat: 3, wood: 1 }),
   r('kitchen', 1, 'grilled_saury', 2, 20, { saury: 2, wood: 1 }),
   r('kitchen', 2, 'onigiri', 2, 20, { rice: 2, wood: 1 }),
@@ -200,7 +206,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar';
 export interface BuildDef {
   name: string; icon: string; kind: 'floor' | 'edge' | 'furniture';
   group: '結構' | '設施' | '家具';
@@ -208,6 +214,8 @@ export interface BuildDef {
   slots?: number;
   /** 儲物升級：每級的格數、單格堆疊倍率、材料與等級需求 */
   storage?: { slots: number; mul: number; cost: Cost; lv: number }[];
+  /** 避難所只能有一座 */
+  one?: true;
   /** 純擺設，不能互動 */
   decor?: boolean;
   /** 拆除時退回全部材料（以成品放置的設施） */
@@ -230,6 +238,12 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   robot: { name: '農作機器人', icon: '🤖', kind: 'furniture', group: '設施', slots: 5, fullRefund: true, cost: { farm_robot: 1 }, lv: 5, hp: 160, solid: true, desc: '自動替 3 格內的菜圃播種與收成，作物放進儲物箱。先在工作台製作。' },
   recycler: { name: '物品分解機', icon: '♻️', kind: 'furniture', group: '設施', slots: 6, cost: { iron_bar: 6, scrap: 8, plank: 4 }, lv: 4, hp: 200, solid: true, desc: '把不要的武器、裝備與製作品拆回材料，最多退回一半。' },
   turret: { name: '自動砲塔', icon: '🔫', kind: 'furniture', group: '設施', slots: 6, cost: { iron_bar: 8, parts: 4, scrap: 8 }, lv: 6, hp: 260, solid: true, desc: '自動射擊附近的喪屍，要放入 9mm 子彈。' },
+  pen: { name: '畜欄', icon: '🐮', kind: 'furniture', group: '設施', slots: 8, cost: { plank: 12, rope: 3, nails: 10 }, lv: 4, hp: 180, solid: true, desc: '最多養 6 隻動物。放入飼料後定期產出雞蛋、羊奶與羊毛，也能繁殖。' },
+  beacon: { name: '信標', icon: '🗼', kind: 'furniture', group: '設施', one: true, storage: [
+    { slots: 0, mul: 1, cost: { titan_bar: 8, silver_bar: 4 }, lv: 11 },
+    { slots: 0, mul: 1, cost: { meteor_bar: 8, titan_bar: 6 }, lv: 14 },
+  ], cost: { iron_bar: 12, silver_bar: 6, stone: 20 }, lv: 8, hp: 400, solid: true, desc: '在避難所時永久獲得加成，用鈦錠與隕鐵錠升級，愈高愈強。' },
+  altar: { name: '召喚祭壇', icon: '🕯️', kind: 'furniture', group: '設施', one: true, cost: { stone: 40, silver_bar: 6, titan_bar: 2 }, lv: 10, hp: 400, solid: true, desc: '獻上各地首領的印記，挑戰終焉之主。' },
   bed: { name: '床', icon: '🛏️', kind: 'furniture', group: '家具', cost: { plank: 6, cloth: 5 }, lv: 2, hp: 100, solid: true, desc: '睡過夜晚並恢復體力；每位倖存者也需要一張。' },
   rain: { name: '集雨器', icon: '🛢️', kind: 'furniture', group: '設施', cost: { plank: 8, cloth: 4 }, lv: 3, hp: 100, solid: true, desc: '自動收集乾淨的水，可先放入一排空瓶，裝滿後直接取出。' },
   kitchen: { name: '廚房', icon: '🍳', kind: 'furniture', group: '設施', cost: { stone: 12, wood: 10 }, lv: 1, hp: 180, solid: true, desc: '一次烤兩份肉、煮兩瓶水，還能做燉肉、湯和肉乾。' },

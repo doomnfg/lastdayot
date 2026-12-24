@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { count1 } from '../../shared/codex.ts';
 import { item } from '../../shared/items.ts';
 import { count, removeItem } from '../../shared/inventory.ts';
-import { fireDmg, grenadeDmg, isToss, SELF, TOSS, TOSS_CD, TOSS_IDS } from '../../shared/toss.ts';
+import { dynamiteDmg, fireDmg, grenadeDmg, isToss, SELF, TOSS, TOSS_CD, TOSS_IDS } from '../../shared/toss.ts';
 import type { TossId } from '../../shared/toss.ts';
 import { ruleOf } from '../../shared/weekly.ts';
 import { isAnimal, isBoss, isHuman } from '../../shared/zones.ts';
@@ -54,6 +54,7 @@ export class Toss {
 
   private refuse(): string | null {
     const g = this.g;
+    if (g.s.visit) return '參觀時不能使用';
     if (g.p.zone === 'village' && !g.siege) return '村莊裡不能動武';
     if (g.p.zone === 'pit') return '競技場不准使用投擲武器';
     if (ruleOf(g.s)?.ban === 'ranged') return '本週規則：只能用近戰武器';
@@ -71,7 +72,11 @@ export class Toss {
     return true;
   }
   /** 觸控拖曳：k 為 0–1 的力道 */
-  drag(x: number, z: number, k: number) { if (this.aim) this.aim.pad = k > 0 ? { x, z, k } : null; }
+  drag(x: number, z: number, k: number) {
+    if (!this.aim) return;
+    const a = this.g.view.yaw, s = Math.sin(a), c = Math.cos(a); // 螢幕方向換成地圖方向
+    this.aim.pad = k > 0 ? { x: x * c + z * s, z: z * c - x * s, k } : null;
+  }
   /** 放開按鍵；短按時自動瞄準最近的敵人 */
   release(code: string) {
     const a = this.aim;
@@ -136,10 +141,11 @@ export class Toss {
       }
       t.t -= dt; t.tick -= dt;
       if (t.id === 'molotov') this.burn(t);
+      else if (t.id === 'dynamite' && t.tick <= 0) { t.tick = 0.4; g.ui.float(`${Math.max(1, Math.ceil(t.t))}`, t.x, t.z, 'crit'); g.powers.wave('#ff4a2a', 0.9, t.x, t.z); }
       else if (t.id === 'decoy' && t.tick <= 0) { t.tick = 0.55; sfx.alarm(); g.powers.wave(TOSS.decoy.color, 3, t.x, t.z); t.o.position.y = 0.14; } else if (t.id === 'decoy') t.o.rotation.z = Math.sin(t.t * 60) * 0.16;
       if (t.t > 0) continue;
       this.gone(t); this.things.splice(this.things.indexOf(t), 1);
-      if (t.id === 'grenade') this.boom(t);
+      if (t.id === 'grenade' || t.id === 'dynamite') this.boom(t);
       if (g.paused) return;
     }
   }
@@ -152,14 +158,18 @@ export class Toss {
     base.scale.setScalar(D.r); edge.scale.setScalar(D.r); base.position.y = 0.07; edge.position.y = 0.08; o.add(base, edge);
     for (let i = 0; i < 15; i++) { const a = i * 2.4, r = D.r * Math.sqrt((i + 0.5) / 15) * 0.92, f = glow(flameGeo, i % 3 ? '#ff8a2a' : '#ffd04a', 0.8); f.position.set(Math.sin(a) * r, 0.05, Math.cos(a) * r); o.add(f); }
     o.position.set(t.x, 0, t.z); g.view.world.add(o); t.o = o;
-    sfx.break(); g.powers.wave('#ff8a2a', D.r, t.x, t.z); this.rouse(t, 7);
+    sfx.break(); g.powers.wave('#ff8a2a', D.r, t.x, t.z); this.rouse(t, 7); g.shaft.spark(t.x, t.z, D.r);
   }
   /** 驚動落點附近的敵人 */
   private rouse(t: Spot, r: number) { for (const e of this.g.enemies) if (Math.hypot(e.x - t.x, e.z - t.z) < r) this.g.wake(e); }
   private boom(t: Thing) {
-    const g = this.g, r = TOSS.grenade.r;
+    const g = this.g, big = t.id === 'dynamite', r = TOSS[t.id].r;
     sfx.shot(); sfx.break(); g.view.shake = Math.max(g.view.shake, 0.9); g.powers.wave('#ffb04a', r, t.x, t.z); g.powers.wave('#fff0c0', r * 0.6, t.x, t.z);
-    g.blast(t.x, t.z, r, grenadeDmg(g.p.level), ['knock']); this.rouse(t, 18); g.blastMe(t.x, t.z, r * 0.8, SELF.grenade);
+    g.blast(t.x, t.z, r, (big ? dynamiteDmg : grenadeDmg)(g.p.level), ['knock']); this.rouse(t, big ? 30 : 18); g.blastMe(t.x, t.z, r * 0.8, big ? SELF.dynamite : SELF.grenade);
+    if (g.paused) return;
+    if (!big) { g.shaft.spark(t.x, t.z, r); return; }
+    const n = g.shatter(t.x, t.z, r); if (n) g.ui.toast(`炸開 ${n} 處礦脈`, 'good');
+    g.shaft.dynamite(t.x, t.z, r); g.ui.save();
   }
   private burn(t: Thing) {
     const g = this.g, r = TOSS.molotov.r;

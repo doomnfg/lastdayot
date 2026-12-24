@@ -94,6 +94,12 @@ import { EXECUTE_AT } from '../../shared/skills.ts';
 import { has as knows, ready as uniqueReady, rise, U, UNIQUES } from '../../shared/unique.ts';
 import { Actor, bagGeo, MAT, boxGeo, buildGeo, cropGeo, mesh, lockGeo, nodeGeo, noteGeo, partGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
 import { Drones } from './drone.ts';
+import { Shaft } from './shaft.ts';
+import { Ranch } from './ranch.ts';
+import type { Wild } from './ranch.ts';
+import { HERD, runRanch } from '../../shared/ranch.ts';
+import { railUp, STATION } from '../../shared/shaft.ts';
+import { abyssWorld, beginSummon, leaveSummon, SUMMON, winSummon } from '../../shared/summon.ts';
 import { Nav } from './nav.ts';
 import { Auto } from './auto.ts';
 import { blocked, resolve } from './physics.ts';
@@ -120,15 +126,16 @@ export interface Enemy {
   form: number; maskT: number; fast: number;
 }
 /** 會低頭衝撞的敵人 */
-const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'foreman', 'crab', 'cavalry', 'golem'];
+const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'foreman', 'crab', 'cavalry', 'golem', 'overlord'];
 /** 遠距離攻擊的異世界敵人：投射物外型、速度與飛行秒數 */
 const CASTERS: Partial<Record<EnemyType, [string, number, number]>> = { talisman: ['paper', 11, 1], archer: ['arrow', 17, 0.8], wraith: ['wisp', 9, 1.1], jelly: ['spit', 8.5, 1.2] };
 /** 異世界敵人手上的武器 */
 const ARMS: Partial<Record<EnemyType, string>> = { miner: 'iron_pickaxe', foreman: 'drill', swordling: 'iron_sword', fallen: 'azure_sword', terracotta: 'iron_spear', archer: 'bow', wargod: 'army_halberd', skeleton: 'iron_sword', lich: 'soul_scythe', frostling: 'battle_axe' };
 /** 首領在血量剩 2/3 與 1/3 時召喚的同伴 */
-const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], foreman: ['miner', 3], butcher: ['rat', 5], warden: ['inmate', 3], kraken: ['finner', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2], eden: ['soldier', 2], ringmaster: ['jester', 3], chimera: ['mutant', 2], mora: ['crawler', 4], fallen: ['swordling', 2], wargod: ['terracotta', 3], lich: ['skeleton', 4] };
+const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { overlord: ['cinder', 4], boss: ['crawler', 3], foreman: ['miner', 3], butcher: ['rat', 5], warden: ['inmate', 3], kraken: ['finner', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2], eden: ['soldier', 2], ringmaster: ['jester', 3], chimera: ['mutant', 2], mora: ['crawler', 4], fallen: ['swordling', 2], wargod: ['terracotta', 3], lich: ['skeleton', 4] };
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 瞄準的部位 */ part?: Limb; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; /** 命中玩家時可能造成的傷勢 */ wound?: readonly [WoundId, number]; mesh: THREE.Mesh }
 export type Target =
+  | { k: 'station' } | { k: 'wild'; o: Wild }
   | { k: 'gate' } | { k: 'sgate' } | { k: 'rite'; o: Rite } | { k: 'lock'; o: LB.Lock } | { k: 'note'; o: LB.Note }
   | { k: 'node'; o: GNode } | { k: 'box'; o: GBox } | { k: 'bag'; o: Bag } | { k: 'build'; o: Building } | { k: 'pond'; /** 海面：最近的水邊位置 */ sea?: { x: number; z: number } } | { k: 'lift' } | { k: 'stair'; o: Stair } | { k: 'stray' } | { k: 'trader' } | { k: 'slot'; i: number } | { k: 'npc'; o: Npc } | { k: 'crew'; o: CrewUnit } | { k: 'clue'; o: Clue } | { k: 'bench'; o: Decor } | { k: 'boat' } | { k: 'dig' };
 /** 任務聯絡員、等著收信的人，或受困待救的倖存者 */
@@ -152,7 +159,7 @@ export interface Hooks {
   openPanel(p: Panel): void;
   closePanel(): void;
   openMap(leaving: boolean): void;
-  openLift(): void; openLock(id: LB.LockId): void;
+  openStation(): void; openLift(): void; openLock(id: LB.LockId): void;
   openStair(k: 'up' | 'down' | 'portal'): void;
   openBoon(): void;
   openVoyage(): void;
@@ -171,6 +178,10 @@ const FIRES: BuildType[] = ['campfire', 'furnace', 'kitchen'];
 const pleaFg = new THREE.MeshBasicMaterial({ color: '#5fc878', depthTest: false, transparent: true });
 const barGeo = new THREE.PlaneGeometry(1, 0.12), barBg = new THREE.MeshBasicMaterial({ color: '#1a1a1a', depthTest: false, transparent: true }), barFg = new THREE.MeshBasicMaterial({ color: '#d2463c', depthTest: false, transparent: true });
 const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: true, opacity: 0.55 }), ghostBad: THREE.Material = new THREE.MeshBasicMaterial({ color: '#e0584a', transparent: true, opacity: 0.5 });
+
+/** 信標的光柱；等級愈高愈亮 */
+const beamGeo = new THREE.CylinderGeometry(0.34, 0.34, 26, 10, 1, true).translate(0, 15, 0), beamMat = ['#8fd8ff', '#8ea2ff', '#ffb070'].map((color, i) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2 + i * 0.06, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+const beamOf = (lv: number) => new THREE.Mesh(beamGeo, beamMat[lv] ?? beamMat[0]);
 
 export class Game {
   s: SaveData;
@@ -230,6 +241,16 @@ export class Game {
   powers = new Powers(this);
   toss = new Toss(this);
   moves = new Moves(this);
+  shaft = new Shaft(this);
+  ranch = new Ranch(this);
+  /** 剛才是在召喚祭場倒下 */
+  fell = false;
+  /** 這一格有沒有在移動；走動才會嚇到野生動物 */
+  moving2 = false;
+  nextSeq() { return this.spawnSeq++; }
+  gain(n: number) { this.xp(n); }
+  /** 附近沒有被障礙擋住的位置 */
+  clearAt(x: number, z: number): { x: number; z: number } | null { const lim = this.def.half - 3, a = Math.max(-lim, Math.min(lim, x)), b = Math.max(-lim, Math.min(lim, z)); let q = resolve(this.cs, a, b, 0.5); for (let i = 0; i < 3 && q.hit; i++) q = resolve(this.cs, q.x, q.z, 0.5); return q.hit ? null : q; }
   /** 進行中的村莊防衛戰 */
   siege: Siege | null = null;
   /** 釣魚中：t 為距離咬鉤的秒數，負值代表正在咬鉤 */
@@ -265,13 +286,13 @@ export class Game {
     return w !== was;
   }
   load() {
-    this.syncWorld();
+    this.syncWorld(); this.shaft.leave(); this.ranch.clear();
     this.auto.stop(); this.toss.clear(); this.powers.clear(); this.moves.clear(); this.fireworks.clear(); this.rollMove = null; this.festBoss = null;
     const z = this.p.zone;
     if (z !== 'maze') endRun(this.s);
     this.zone = z === 'maze' ? mazeFloor(this.s) : z === 'realm' ? realmRoom(this.s) : enterZone(this.s, z);
-    if (z === 'home') runRobots(this.s); // 補算離家期間的收成
-    this.world = this.s.rush ? rushWorld(this.s.week!) : this.s.arena ? arenaWorld(this.s.week!) : z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : z === 'realm' ? realmWorld(this.s.realm!.now!) : generate(z, this.zone.seed, this.s.fest?.id);
+    if (z === 'home' && !this.s.visit) { runRobots(this.s); runRanch(this.s); } // 補算離家期間的收成
+    this.world = this.s.rush ? rushWorld(this.s.week!) : this.s.arena ? arenaWorld(this.s.week!) : z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : z === 'realm' ? realmWorld(this.s.realm!.now!) : z === 'abyss' ? abyssWorld(this.zone.seed) : generate(z, this.zone.seed, this.s.fest?.id);
     const rule = ruleOf(this.s); if (rule) trialWorld(this.world, rule);
     for (const e of this.enemies) e.actor.dispose();
     this.pet?.actor.dispose(); this.pet = null;
@@ -316,6 +337,7 @@ export class Game {
     const q = resolve(this.cs, this.p.x, this.p.z, 0.4);
     this.p.x = q.x; this.p.z = q.z;
     this.edgeLock = true;
+    this.ranch.load(); this.shaft.ready();
     this.syncVisitors(true); this.chest = null; this.syncChest(); this.stormWas = stormOn(this.s);
     this.view.follow(this.p.x, this.p.z, 0, true);
     this.ui.dirty();
@@ -505,6 +527,25 @@ export class Game {
     this.load(); this.goals(); this.ui.save();
     this.ui.toast(`抵達${ZONES[z].name}`);
   }
+  /** 礦車：往返已修好車站的樓層 */
+  railTo(z: ZoneId) {
+    if (!railUp(this.s, z)) return;
+    Object.assign(this.p, { zone: z, x: 0.4, z: STATION.z - 1.6 }); this.s.time += 1;
+    this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
+    this.load(); this.goals(); this.ui.save(); this.ui.toast(`抵達${ZONES[z].name}`);
+  }
+  // ---------- 召喚祭場 ----------
+  /** 獻上印記，進入祭場；回傳原因表示不能開始 */
+  enterAbyss(lv: number): string | null {
+    const err = beginSummon(this.s, lv);
+    if (err) return err;
+    this.ui.closePanel(); Object.assign(this.p, { zone: 'abyss', x: 0, z: 11 }); this.load();
+    const e = this.enemies.find((x) => x.t === 'overlord'); if (e) e.mode = 'chase';
+    sfx.horn(); sfx.roar(); this.view.shake = 1; this.ui.toast(`${foeName('overlord')}・${SUMMON[lv].name}降臨`, 'bad'); this.ui.save();
+    return null;
+  }
+  /** 離開祭場回避難所；首領還在時印記不會退回 */
+  exitAbyss() { leaveSummon(this.s); Object.assign(this.p, { zone: 'home' }, arrival('home')); this.load(); this.goals(); this.ui.save(); this.ui.toast('回到避難所'); }
   /** 醫院的樓梯：1F 與 2F 互通 */
   takeStairs() {
     const from = this.p.zone, z: ZoneId = from === 'hospital' ? 'hospital_2f' : from === 'village' ? 'pit' : from === 'pit' ? 'village' : 'hospital', at = z === 'pit' ? PIT_STAIR : z === 'village' ? PIT_DOOR : STAIRS;
@@ -579,6 +620,7 @@ export class Game {
   scene: Scene | null = null;
   /** 佈置事件的箱子、敵人與煙霧 */
   private stage() {
+    this.shaft.stage();
     const sc = this.scene = eventScene(this.s, this.p.zone, this.world), e = eventNow(this.s);
     if (sc?.box) this.world.boxes.push(sc.box);
     if (sc && e?.k === 'camp') { this.put('evtent0', mesh(tentGeo()), sc.x - 3, sc.z - 2.2, 0.5); this.put('evtent1', mesh(tentGeo()), sc.x + 3, sc.z - 2.2, -0.5); }
@@ -830,6 +872,7 @@ export class Game {
   }
   /** 依存檔與時間，讓寵物、流浪狗、商人出現或離開 */
   syncVisitors(quiet = false) {
+    if (this.s.visit) return;
     this.syncNpc();
     const s = this.s, pet = s.pet, home = this.p.zone === 'home';
     const show = !!pet && s.time >= pet.downUntil && (home || pet.mode === 'follow') && !this.duel;
@@ -877,15 +920,15 @@ export class Game {
     else if (this.s.pet && this.s.time < this.s.pet.downUntil) this.ui.toast(`${name}還要休養約 ${Math.ceil((this.s.pet.downUntil - this.s.time) / 60)} 小時`, 'bad');
     else this.ui.toast(this.s.pet ? `${name}留守在避難所` : '你還沒有寵物。松樹林的水塘邊有隻流浪狗');
   }
-  private put(key: string, o: THREE.Object3D, x: number, z: number, rot = 0, s = 1) {
+  put(key: string, o: THREE.Object3D, x: number, z: number, rot = 0, s = 1) {
     this.objs.get(key)?.removeFromParent();
     o.position.set(x, 0, z); o.rotation.y = rot; o.scale.setScalar(s);
     this.objs.set(key, o);
     this.view.world.add(o);
   }
-  private drop(key: string) { this.objs.get(key)?.removeFromParent(); this.objs.delete(key); }
+  drop(key: string) { this.objs.get(key)?.removeFromParent(); this.objs.delete(key); }
   /** 開過的容器記錄在區域存檔中，重新載入後仍維持開啟外觀 */
-  private drawBox(b: GBox) { this.put(`x${b.id}`, mesh(boxGeo(b.t, this.boxState(b) !== 'closed')), b.x, b.z, b.rot); }
+  drawBox(b: GBox) { this.put(`x${b.id}`, mesh(boxGeo(b.t, this.boxState(b) !== 'closed')), b.x, b.z, b.rot); }
   boxState(b: GBox): 'closed' | 'opened' | 'empty' {
     const loot = this.zone.loot[b.id];
     return !loot ? 'closed' : loot.some(Boolean) ? 'opened' : 'empty';
@@ -893,8 +936,9 @@ export class Game {
   private drawBag(b: Bag) {
     if (b.zone === 'maze') b.d ??= this.s.maze.d; if (b.zone === 'realm') b.d ??= this.s.realm!.now!.d;
     this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
-  private drawBuild(b: Building) {
+  drawBuild(b: Building) {
     const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c)), kind = BUILDS[b.t].kind;
+    if (b.t === 'beacon') o.add(beamOf(b.lv ?? 0));
     if (this.view.art && b.t !== 'floor' && b.t !== 'rug') o.add(kind === 'edge' ? contact(3, 1.5, 1) : contact(2.5, 2.2));
     if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
     else {
@@ -935,13 +979,13 @@ export class Game {
     const def = BUILDS[b.t];
     if (!def.solid || b.open) return null;
     if (def.kind === 'edge') return { x: b.x * 2 + (b.dir ? 0 : 1), z: b.z * 2 + (b.dir ? 1 : 0), w: b.dir ? 0.3 : 2, d: b.dir ? 2 : 0.3, tall: true, build: b };
-    const size: Partial<Record<BuildType, [number, number]>> = { workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], recycler: [1.4, 1], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
+    const size: Partial<Record<BuildType, [number, number]>> = { pen: [1.96, 1.96], beacon: [1.5, 1.5], altar: [1.6, 1.6], workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], recycler: [1.4, 1], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
     let [w, d] = size[b.t] ?? [1.5, 1.5];
     if ((b.rot ?? 0) % 2) [w, d] = [d, w];
     return { x: b.x * 2 + 1, z: b.z * 2 + 1, w, d, tall: false, build: b };
   }
   /** 地形或建築改變後重建碰撞與燈光 */
-  private rebuild() {
+  rebuild() {
     this.cs = [];
     const w = this.world;
     for (const n of w.nodes) if (NODES[n.t].solid) this.cs.push({ x: n.x, z: n.z, r: NODES[n.t].r * n.s, tall: true });
@@ -955,6 +999,7 @@ export class Game {
       if (p.t === 'well') this.cs.push({ x: p.x, z: p.z, r: 1.3, tall: false });
       else if (q) this.cs.push({ x: p.x, z: p.z, w: q[0], d: q[1], tall: ['tank', 'train', 'tower', 'cargo', 'cargoz', 'bridge', 'crane', 'carousel', 'coaster', 'booth'].includes(p.t) });
     }
+    this.cs.push(...this.shaft.colliders);
     if (w.lift) this.cs.push({ ...w.lift, tall: true });
     for (const l of w.locks ?? []) if (!LB.opened(this.zone, l.id)) this.cs.push({ x: l.x, z: l.z, w: l.w, d: l.d, tall: true });
     for (const h of [...w.houses ?? [], ...w.casino ? [w.casino] : [], ...w.inn ? [w.inn] : []]) this.cs.push({ x: h.x, z: h.z, w: h.w, d: h.d, tall: true });
@@ -983,7 +1028,7 @@ export class Game {
       this.view.lamps.forEach((l, i) => { const d = near[i]; l.intensity = d && (this.view.dark || R.isNight(this.s.time)) ? 18 : 0; if (d) l.position.set(d.x, 1.9, d.z); });
       return;
     }
-    const power: Partial<Record<BuildType, number>> = { campfire: 22, furnace: 9, kitchen: 7, lamp: 16 };
+    const power: Partial<Record<BuildType, number>> = { beacon: 20, altar: 10, campfire: 22, furnace: 9, kitchen: 7, lamp: 16 };
     const far = (b: Building) => Math.hypot(b.x * 2 + 1 - this.p.x, b.z * 2 + 1 - this.p.z);
     const lit = this.s.builds.filter((b) => power[b.t]).sort((a, b) => far(a) - far(b));
     this.view.lamps.forEach((l, i) => {
@@ -1229,6 +1274,7 @@ export class Game {
     const maze = this.p.zone === 'maze', now = inRealm(this.s) ? this.s.realm!.now! : null, gd = now && REALM_GRADES[now.g], d = foePower(this.s, (maze && !this.s.arena) || !!now || id.startsWith('siege')), m = maze ? mazePower(this.s.maze.d) : gd ? { hp: id.startsWith('lord') ? gd.boss : gd.hp * (id === 'mercy' ? 3 : 1), dmg: gd.dmg * (id === 'mercy' ? 0.4 : 1) } : { hp: 1, dmg: 1 };
     const r = ruleOf(this.s);
     if (id === 'pit' && this.duel) { const f = FIGHTERS[this.duel.i], b = ENEMIES[f.body]; return { hp: f.hp / b.hp, dmg: f.dmg / b.dmg }; }
+    if (this.p.zone === 'abyss') { const q = id === 'overlord0' ? SUMMON[this.s.summon?.now ?? 0] : { hp: 1, dmg: 1 }, h = foePower(this.s, true); return { hp: q.hp * h.hp, dmg: q.dmg * h.dmg }; }
     if (this.s.rush) { const q = id.startsWith('rush') ? rushPower(Number(id.slice(4))) : { hp: 1, dmg: 1 }; return { hp: q.hp * (r?.hp ?? 1), dmg: q.dmg * (r?.dmg ?? 1) }; }
     return { hp: T.hp * d.hp * m.hp * (r?.hp ?? 1) * WORLDS[worldOf(this.s)].foe.hp, dmg: T.dmg * d.dmg * m.dmg * (r?.dmg ?? 1) * WORLDS[worldOf(this.s)].foe.dmg };
   }
@@ -1358,6 +1404,7 @@ export class Game {
     if (e.t === 'boar') sfx.snort(); else if (isBoss(e.t)) sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker' && !isHuman(e.t)) sfx.groan();
   }
   shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak, me?: string[]): Shot {
+    if (mine && kind !== 'arrow') this.shaft.spark(x, z); // 槍火會點燃瓦斯
     const m = mesh(projGeo(kind)); m.position.set(x, 1.1, z); m.rotation.y = a;
     this.view.world.add(m);
     const b: Shot = { x, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, life, dmg, mine, sneak, me, mesh: m };
@@ -1541,6 +1588,7 @@ export class Game {
     this.xp(Math.round(def.xp * T.xp * Math.max(1, e.max / (def.hp * T.hp)))); this.goals();
     this.echo(e);
     if (inRealm(this.s)) this.realmKill(e);
+    if (e.id === 'overlord0') this.overlordDown(e);
     const fest = festOf(this.s);
     if (e.id === 'festboss' && fest) { this.s.fest!.boss = dayKey(Date.now()); this.festBoss = null; this.moves.clear(); this.give(fest.coin, FEST_DROP.boss, e.x, e.z); this.ui.toast('今天的節慶首領已擊敗，明天會再出現', 'good'); this.ui.save(); }
     else if (fest && !isAnimal(e.t) && !isHuman(e.t) && Math.random() < FEST_DROP.p) this.give(fest.coin, irand(Math.random, 1, 2), e.x, e.z);
@@ -1551,6 +1599,14 @@ export class Game {
       const got = this.boss.spot.got; beatBoss(this.s, this.boss.spot); this.boss = null;
       this.moves.clear(); this.keys.clear(); this.ui.save(); this.ui.openPlot(got);
     }
+  }
+  private overlordDown(e: Enemy) {
+    const r = winSummon(this.s);
+    if (!r) return;
+    for (const o of [...this.enemies]) this.removeEnemy(o);
+    this.moves.clear(); this.powers.wave('#ffd23a', 8, e.x, e.z);
+    for (const [id, n] of r.items) this.give(id, n);
+    this.giveRare(r.affix); this.ui.toast(`通過「${r.name}」！從祭場南側的傳送門回家`, 'good'); this.checkCodex(); this.goals(); this.ui.save();
   }
   private realmKill(e: Enemy) {
     const now = this.s.realm!.now!;
@@ -1628,10 +1684,10 @@ export class Game {
       for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = 3;
       this.ui.save(); return;
     }
-    this.paused = true;
+    this.paused = true; this.shaft.abort();
     this.ui.closePanel();
     if (this.s.week !== undefined) { this.trial.end(); return; }
-    R.die(this.s);
+    this.fell = this.p.zone === 'abyss'; R.die(this.s);
     this.ui.save(); // 立即存檔，重新整理也不能逃避死亡
     this.ui.died();
   }
@@ -1853,6 +1909,9 @@ export class Game {
     let best: Target | null = null, bd = REACH;
     const { x, z } = this.p;
     const test = (d: number, t: Target, first = 0) => { if (d < REACH && d - first < bd) { bd = d - first; best = t; } };
+    if (this.s.visit) { for (const b of this.s.builds) if (b.t === 'door') test(Math.hypot(b.x * 2 + (b.dir ? 0 : 1) - x, b.z * 2 + (b.dir ? 1 : 0) - z) - 0.5, { k: 'build', o: b }); return best; }
+    for (const w of this.ranch.wild) test(Math.hypot(w.x - x, w.z - z) - 0.9, { k: 'wild', o: w }, 1);
+    if (this.shaft.marks.length) test(Math.hypot(STATION.x - x, STATION.z - z) - 0.7, { k: 'station' }, 1);
     for (const n of this.world.nodes) {
       const d = NODES[n.t];
       // 缺工具的目標排在後面，避免搶走旁邊可撿的東西
@@ -1897,6 +1956,9 @@ export class Game {
   prompt(): string {
     const t = this.target;
     if (!t) return '';
+    if (t.k === 'station') return railUp(this.s, this.p.zone) ? 'E 搭乘礦車' : 'E 查看損壞的車站';
+    if (t.k === 'wild') return `E 餵食野生${HERD[t.o.k].name}（作物或種子，${t.o.fed}/${HERD[t.o.k].need}）`;
+    if (t.k === 'node' && t.o.id === 'trapped') return this.toolFor('pick') ? '按住 E 挖開落石救人' : '落石堆：需要鎬子';
     if (t.k === 'node') {
       const d = NODES[t.o.t];
       if (d.tool && !this.toolFor(d.tool, d.need)) return `${d.name}：需要${toolText(d)}`;
@@ -1926,6 +1988,7 @@ export class Game {
     if (t.k === 'gate') return `E 查看 ${this.s.realm!.now!.g} 級傳送門`;
     if (t.k === 'rite') return t.o.k === 'altar' ? 'E 向祭壇祈求' : t.o.k === 'stele' ? 'E 閱讀石碑' : `E 拾起${REALMS[this.s.realm!.now!.w].relic}`;
     if (t.k === 'stair' && this.p.zone === 'realm') return t.o.k === 'portal' ? 'E 離開異世界' : t.o.k === 'up' ? 'E 回上一個房間' : this.roomLeft ? `通道被封住：還有 ${this.roomLeft} 個敵人` : 'E 前往下一個房間';
+    if (t.k === 'stair' && this.p.zone === 'abyss') return 'E 離開祭場';
     if (t.k === 'stair' && this.p.zone === 'village') return 'E 進入地下競技場';
     if (t.k === 'stair' && this.p.zone === 'pit') return 'E 回到河谷村';
     const shaft = t.k === 'stair' ? mineTo(this.p.zone, t.o.k) : null;
@@ -1961,6 +2024,8 @@ export class Game {
     if (this.eLatch) return; // 非採集動作每次按鍵只觸發一次
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return this.pryBox(t.o);
     this.eLatch = true;
+    if (t.k === 'station') { this.keys.clear(); return this.ui.openStation(); }
+    if (t.k === 'wild') return this.ranch.feed(t.o);
     if (t.k === 'box') {
       const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o, inRealm(this.s) ? REALM_GRADES[this.s.realm!.now!.g].tier : tierOf(this.s, this.p.zone));
       if (fresh && Math.random() < bonus(this.s, 'scavenge')) {
@@ -2084,11 +2149,24 @@ export class Game {
     if (o) o.rotation.z = (Math.random() - 0.5) * 0.12;
     if (left <= 0) {
       if (def.tool && knows(this.s, 'salvager') && Math.random() < U.salvage) this.give('parts', 1, n.x, n.z);
-      this.zone.gone.push(n.id);
-      this.world.nodes.splice(this.world.nodes.indexOf(n), 1);
-      this.drop(`n${n.id}`); this.rebuild();
+      this.dugOut(n);
     }
     this.ui.dirty();
+  }
+  private dugOut(n: GNode) {
+    this.zone.gone.push(n.id);
+    this.world.nodes.splice(this.world.nodes.indexOf(n), 1);
+    this.drop(`n${n.id}`); this.rebuild(); this.shaft.mined(n);
+  }
+  /** 炸藥：一次炸開範圍內的礦脈，不需要對應的鎬子 */
+  shatter(x: number, z: number, r: number): number {
+    const list = this.world.nodes.filter((n) => NODES[n.t].tool === 'pick' && Math.hypot(n.x - x, n.z - z) < r + NODES[n.t].r);
+    for (const n of list) {
+      const def = NODES[n.t], hits = Math.ceil((this.nodeHp.get(n.id) ?? def.hp) / 2);
+      for (const [id, lo, hi, p] of def.drops) { let k = 0; for (let i = 0; i < hits; i++) if (p === undefined || Math.random() < p) k += irand(Math.random, lo, hi) + 1; if (k) this.give(id, k, n.x, n.z); }
+      this.xp(def.xp * hits); this.dugOut(n);
+    }
+    this.ui.dirty(); return list.length;
   }
   /** 目前位置的天氣；室內與地下為晴 */
   get weather(): W.Weather { return this.p.zone === 'island' && stormOn(this.s) ? 'rain' : W.weatherIn(this.p.zone, this.s.time); }
@@ -2155,12 +2233,16 @@ export class Game {
     return this.s.builds.filter((b) => this.nearBuild(b, m.x, m.z, BUILDS[b.t].kind === 'edge' ? 0.2 : 0))
       .sort((a, b) => rank[BUILDS[a.t].kind] - rank[BUILDS[b.t].kind])[0] ?? null;
   }
-  private placeError(t: BuildType, x: number, z: number, dir: 0 | 1, self?: Building): string | null {
-    const err = R.canBuild(this.s, t, x, z, dir, self);
-    if (err) return err;
+  /** 這個位置被樹石、箱子或人擋住 */
+  siteBlocked(t: BuildType, x: number, z: number, dir: 0 | 1): string | null {
     const b: Building = { id: -1, t, x, z, dir, tier: 0, hp: 1 };
     if (this.world.nodes.some((n) => this.nearBuild(b, n.x, n.z, NODES[n.t].r * 0.7)) || this.world.boxes.some((n) => this.nearBuild(b, n.x, n.z, 0.5))) return '請先清除障礙物';
     if (BUILDS[t].solid && [this.p, ...this.enemies].some((o) => this.nearBuild(b, o.x, o.z, BUILDS[t].kind === 'edge' ? 0.3 : 0.05))) return '有人站在這裡';
+    return null;
+  }
+  private placeError(t: BuildType, x: number, z: number, dir: 0 | 1, self?: Building): string | null {
+    const err = R.canBuild(this.s, t, x, z, dir, self) ?? this.siteBlocked(t, x, z, dir);
+    if (err) return err;
     const cx = x * 2 + 1, cz = z * 2 + 1;
     if (Math.hypot(cx - this.p.x, cz - this.p.z) > 12) return '太遠了';
     return null;
@@ -2283,7 +2365,7 @@ export class Game {
     }
     this.s.time += min; this.cd -= dt; this.gatherCd -= dt; this.aimT -= dt;
     this.needT += min;
-    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); this.syncChest(); if (this.s.week === undefined) { this.checkRaid(); this.checkEvent(); this.checkRealm(this.needT); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
+    if (this.needT > 1) { R.tickNeeds(this.s, this.needT); EV.tickPet(this.s, this.needT); this.climate(this.needT); this.syncVisitors(); this.syncChest(); if (this.s.week === undefined && !this.s.visit) { this.checkRaid(); this.checkEvent(); this.checkRealm(this.needT); } this.checkCodex(); this.aftermath(); this.needT = 0; if (p.hp <= 0) { this.kill(); return; } }
 
     const k = this.keys;
     let [mx, mz] = k.move();
@@ -2296,6 +2378,7 @@ export class Game {
     this.updateRoll(dt);
     this.updateRun(dt, !!(mx || mz));
     if (this.powers.dashing || this.rollMove) mx = mz = 0;
+    this.moving2 = !!(mx || mz); this.keys.yaw = this.view.yaw; // 遊戲中可切換視角
     if (mx || mz) {
       speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + (this.gale > 0 ? U.gale : 0) + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
       const l = Math.hypot(mx, mz);
@@ -2305,7 +2388,8 @@ export class Game {
       if (this.aimT <= 0 && this.cd < 0.3) this.face = Math.atan2(mx, mz);
     }
     if (this.belts?.update(dt, p, this.enemies, (o, dx) => { const q = resolve(this.cs, o.x + dx, o.z, 0.36); o.x = q.x; o.z = q.z; }) && p.hp > 0) { this.view.shake = 0.6; sfx.break(); this.ui.float('壓床！', p.x, p.z, 'crit'); this.hurt(R.maxHp(this.s) * PRESS.hurt); if (this.paused) return; }
-    this.pleaTick(dt);
+    this.pleaTick(dt); this.shaft.update(dt); if (this.paused) return;
+    this.ranch.update(dt);
     const edge = Math.max(Math.abs(p.x), Math.abs(p.z)) > this.def.half - 1.6;
     if (edge && !this.edgeLock && this.s.horde.wave) { this.edgeLock = true; this.ui.toast('屍潮包圍了避難所，無法離開', 'bad'); }
     else if (edge && !this.edgeLock && this.siege) { this.edgeLock = true; this.ui.toast('防衛戰進行中，不能離開村莊', 'bad'); }
@@ -2331,12 +2415,13 @@ export class Game {
 
     this.updateCraft(dt);
     if (this.panel && !this.panel.pet && Math.hypot(this.panel.x - p.x, this.panel.z - p.z) > 4) this.ui.closePanel();
-    if (p.zone === 'home') {
+    if (p.zone === 'home' && !this.s.visit) {
       this.nightLife(dt);
       for (const b of this.s.builds) if (b.job) { const was = b.job.out + (b.full ?? 0) * 100; R.advanceJob(b, this.s.time); const moved = R.stowJob(this.s, b); if (moved) this.goals(); if (moved || b.job.out + (b.full ?? 0) * 100 !== was) { if (b.t === 'garden') this.drawBuild(b); if (this.panel?.build === b) this.ui.dirty(); } }
     }
-    if (p.zone === 'home') {
-      if ((this.robotT -= dt) <= 0) { this.robotT = 0.5; for (const g of runRobots(this.s)) { this.drawBuild(g); this.ui.dirty(); } }
+    if (p.zone === 'home' && this.s.visit) { if ((this.lampT -= dt) <= 0) { this.lampT = 0.8; this.updateLamps(); } }
+    else if (p.zone === 'home') {
+      if ((this.robotT -= dt) <= 0) { this.robotT = 0.5; for (const b of runRanch(this.s)) if (this.panel?.build === b) this.ui.dirty(); for (const g of runRobots(this.s)) { this.drawBuild(g); this.ui.dirty(); } }
       this.drones.update(this.s, dt);
       this.defense.update(this, dt);
     } else if ((this.lampT -= dt) <= 0) { this.lampT = 0.5; this.updateLamps(); }

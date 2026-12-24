@@ -39,9 +39,10 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
+export const STUDY: Record<EnemyType, number> = { overlord: 2, miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
   jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2 };
 export const TIPS: Record<EnemyType, string> = {
+  overlord: '裂空斬與審判之刃都朝正面，保持側移；生命低於一半後會瞬移到你身後，並連放三圈脈衝，用翻滾穿過去。',
   miner: '十字鎬揮得比一般喪屍遠，等他揮空再上前。', foreman: '鑽地突進會直線衝過來，往旁邊翻滾；腳下出現紅圈是落石。打斷手臂後就不能再用鑽頭橫掃。',
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
@@ -85,6 +86,9 @@ export const ACHS: Ach[] = [
   { id: 'titan', group: '戰鬥', icon: '☣️', name: '零號終結者', desc: '擊倒軍事基地 B2 的零號實驗體', n: 1, val: (s) => killsOf(s, 'titan'), token: 40, item: ['skill_book', 1], title: '零號終結者' },
   { id: 'butcher', group: '戰鬥', icon: '🔪', name: '末班車', desc: '擊倒地鐵站的隧道屠夫', n: 1, val: (s) => killsOf(s, 'butcher'), token: 30, item: ['skill_book', 1], title: '夜行列車長' },
   { id: 'clown', group: '戰鬥', icon: '🤡', name: '散場', desc: '擊倒購物中心的小丑', n: 1, val: (s) => killsOf(s, 'clown'), token: 30, item: ['skill_book', 1], title: '最後的觀眾' },
+  { id: 'summon', group: '戰鬥', icon: '🕯️', name: '終焉挑戰者', desc: '在召喚祭壇打倒終焉之主', n: 1, val: (s) => s.summon?.n ?? 0, token: 50, item: ['skill_book', 1], title: '弒神者' },
+  { id: 'summon3', group: '戰鬥', icon: '🌋', name: '終焉的終焉', desc: '打倒「終焉」階段的終焉之主', n: 3, val: (s) => s.summon?.best ?? 0, token: 120, item: ['skill_book', 3], title: '破曉之人' },
+  { id: 'ranch', group: '生存', icon: '🐮', name: '牧場主人', desc: '把雞、山羊、綿羊與豬都帶回畜欄', n: 4, val: (s) => ['hen', 'goat', 'sheep', 'pig'].filter((k) => s.stats.built[`herd_${k}`]).length, token: 40, title: '牧場主人' },
   { id: 'foreman', group: '戰鬥', icon: '⛏️', name: '停工通知', desc: '擊倒廢棄礦坑 B3 的鑽頭督工', n: 1, val: (s) => killsOf(s, 'foreman'), token: 40, item: ['skill_book', 1], title: '新任礦主' },
   { id: 'meteor', group: '生存', icon: '☄️', name: '天外之火', desc: '用熔爐煉出 15 個隕鐵錠', n: 15, val: (s) => s.stats.crafted.meteor_bar ?? 0, token: 40, item: ['blueprint', 3], title: '鍛星者' },
   { id: 'warden', group: '戰鬥', icon: '🔒', name: '越獄', desc: '擊倒監獄的典獄長', n: 1, val: (s) => killsOf(s, 'warden'), token: 35, item: ['skill_book', 1], title: '越獄者' },

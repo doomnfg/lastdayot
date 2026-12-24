@@ -6,7 +6,7 @@ import { hallLook, SITE_LOOK } from '../../shared/sites.ts';
 import { HALLS } from '../../shared/hall.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
-import { ART, contacts, floorMat, paint, wantArt } from './art.ts';
+import { ART, contacts, floorMat, paint, setTilt, wantArt, wantTilt } from './art.ts';
 import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
@@ -50,7 +50,11 @@ export class View {
   /** 使用新畫面 */
   art = false;
   /** 鏡頭的水平旋轉角；特殊關卡隱藏地圖時恢復正面 */
-  get yaw() { return this.art && this.world.visible ? Math.PI / 4 : 0; }
+  /** 斜 45 度或正面視角 */
+  tilt = wantTilt();
+  get yaw() { return this.tilt && this.world.visible ? Math.PI / 4 : 0; }
+  /** 切換視角，立刻生效 */
+  setTilt(on: boolean) { setTilt(on); this.tilt = on; if (this.world.visible) this.follow(this.focus.x, this.focus.z, 0, true); }
   shake = 0;
   lamps: THREE.PointLight[] = [];
   torch = new THREE.PointLight('#ffc27a', 0, 13, 1.4);
@@ -177,7 +181,7 @@ export class View {
     this.world.clear();
     this.art = wantArt(); this.artLook();
     this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
-    const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
+    const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' || zone === 'abyss' ? MAZE_LOOKS[w.theme ?? 0] : null);
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? (w.fest ? HALLS[w.fest].lamp : undefined) ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;

@@ -1,3 +1,7 @@
+import { MINE } from '../../shared/zones.ts';
+import { estateAct, estatePanel, estateReset, isEstate } from './estate.ts';
+import { plansPage } from './plans.ts';
+import { fixRail, floorOf, haul, RAIL_COST, railStock, railUp } from '../../shared/shaft.ts';
 import { RUSH_BOSSES } from '../../shared/rush.ts';
 import { labCode, LOCKS, MASKS, noted, opened, powerStart, press } from '../../shared/lab.ts';
 import type { LockId } from '../../shared/lab.ts';
@@ -216,6 +220,7 @@ export class UI implements Hooks {
       const c = (e.target as HTMLElement).closest<HTMLElement>('[data-color]');
       const q = (e.target as HTMLElement).closest<HTMLElement>('[data-reach]');
       if (q) { this.g.reach = q.dataset.reach as Reach; this.renderBuildbar(); }
+      if ((e.target as HTMLElement).closest('[data-plans]')) return this.openPlans();
       if ((e.target as HTMLElement).closest('[data-fixall]')) { this.g.repairAll(); this.renderBuildbar(); }
       if (c) { this.g.buildColor = c.dataset.color ? Number(c.dataset.color) : null; this.renderBuildbar(); }
     });
@@ -292,11 +297,13 @@ export class UI implements Hooks {
   onRaid: () => void = () => {};
   onRush: () => void = () => {};
   onMarket: () => void = () => {};
+  onHomes: () => void = () => {};
+  onLeaveVisit: () => void = () => {};
   onRogue: () => void = () => {};
   dirty() { this.stale = true; }
   save() { this.onSave(); }
   openPanel(p: Panel) {
-    this.ask = 0; this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
+    estateReset(); this.ask = 0; this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
   closePanel() {
     this.lastTap = null;
     this.endSpin(); this.casino.leave();
@@ -308,18 +315,36 @@ export class UI implements Hooks {
     if (this.open) return this.closePanel();
     this.open = true; this.g.buildTool = null; this.stale = true;
   }
+  /** 建築藍圖 */
+  openPlans() { const g = this.g; g.keys.clear(); this.mapOpen = true; g.paused = true; plansPage(g, () => { this.closeMap(); this.renderBuildbar(); }); }
+  /** 礦車車站：修理、搭乘與運礦 */
+  openStation() {
+    const g = this.g, s = g.s, z = g.p.zone, k = floorOf(z), up = railUp(s, z), turn = (s.rail?.n ?? 0) < k;
+    this.mapOpen = true; g.paused = true;
+    const cost = Object.entries(RAIL_COST[k]).map(([id, n]) => { const h = railStock(s, id); return `<span class="${h < n ? 'no' : ''}">${item(id).name} ${h}/${n}</span>`; }).join('・');
+    const m = modal(`<div class="card lift"><h2>礦車車站</h2>${up ? `<div class="stack">${MINE.map((f, i) => { const ok = railUp(s, f); return `<button data-rail="${f}" ${f === z || !ok ? 'disabled' : ''}><b>B${i + 1}</b><span>${f === z ? '目前樓層' : ok ? ZONES[f].name : '車站還沒修好'}</span></button>`; }).join('')}</div><div class="row"><button id="rlhaul">把礦石送回家</button><button id="rlauto" aria-pressed="${!!s.rail?.auto}">自動送礦：${s.rail?.auto ? '開' : '關'}</button></div><p class="note">礦石會放進避難所的儲物箱。開啟自動後，在有車站的樓層挖到的礦石會直接送回家。</p>` : `<p>鐵軌斷了，礦車也翻在一旁。修好後可以快速往返已修好的樓層，還能把礦石送回家。</p><p>${turn ? `先修好 B${(s.rail?.n ?? 0) + 1} 的車站。` : `需要：${cost}`}</p><p class="note">背包材料不夠時，會使用避難所儲物箱裡的。</p>`}<p class="err" role="alert"></p><div class="row">${up ? '' : `<button class="main" id="rlfix" ${turn ? 'disabled' : ''}>修理車站</button>`}<button id="stay">離開</button></div></div>`);
+    const err = m.querySelector<HTMLElement>('.err')!, on = (id: string, go: () => void) => { const b = m.querySelector<HTMLElement>(`#${id}`); if (b) b.onclick = go; };
+    on('stay', () => this.closeMap());
+    on('rlfix', () => { const e = fixRail(s, z); if (e) { sfx.error(); err.textContent = e; return; } sfx.build(); g.shaft.drawStation(); g.gain(60); this.stale = true; this.save(); this.toast('車站修好了！', 'good'); this.openStation(); });
+    on('rlhaul', () => { const n = haul(s); this.stale = true; if (n) { sfx.lift(); this.save(); } else sfx.error(); err.classList.toggle('good', !!n); err.textContent = n ? `送出 ${n} 個礦石` : '沒有礦石可送，或儲物箱已滿'; });
+    on('rlauto', () => { s.rail!.auto = !s.rail!.auto; this.save(); this.openStation(); });
+    m.querySelectorAll<HTMLElement>('[data-rail]').forEach((b) => { b.onclick = () => { const f = b.dataset.rail as ZoneId; closeModal(); sfx.lift(); this.mapOpen = false; this.fade(ZONES[f].name, 800, () => g.railTo(f)); }; });
+  }
   toggleBuild() {
+    if (this.g.s.visit) return this.toast('參觀時不能建造');
     if (this.g.buildTool) this.g.buildTool = null;
     else if (this.g.p.zone !== 'home') return this.toast('只能在避難所建造', 'bad');
     else { if (this.open) this.closePanel(); this.g.buildTool = 'floor'; }
     this.stale = true;
   }
   died() {
-    const m = modal(`<div class="card"><h2>你倒下了</h2><p>${difficultyOf(this.g.s).keep ? '背包物品留在原地，身上的裝備已保留' : '身上的物品留在原地'}，${this.g.s.bags.some((b) => b.zone === 'realm' && b.corpse) && this.g.s.realm?.now ? `遺物留在異世界，必須在傳送門關閉前（剩 ${leftText(this.g.s.realm.now.until - this.g.s.time)}，位置在${ZONES[this.g.s.realm.now.z].name.replace(/ (1F|B1)$/, '')}）回去取回。` : '回到該處就能取回。'}${difficultyOf(this.g.s).lose ? `失去了當級 ${difficultyOf(this.g.s).lose * 100}% 的經驗。` : ''}你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
+    const m = modal(`<div class="card"><h2>你倒下了</h2><p>${difficultyOf(this.g.s).keep ? this.g.fell ? '背包物品已送回避難所，身上的裝備已保留' : '背包物品留在原地，身上的裝備已保留' : this.g.fell ? '身上的物品已送回避難所' : '身上的物品留在原地'}，${this.g.s.bags.some((b) => b.zone === 'realm' && b.corpse) && this.g.s.realm?.now ? `遺物留在異世界，必須在傳送門關閉前（剩 ${leftText(this.g.s.realm.now.until - this.g.s.time)}，位置在${ZONES[this.g.s.realm.now.z].name.replace(/ (1F|B1)$/, '')}）回去取回。` : (this.g.fell ? '到南側就能撿回' : '回到該處就能取回') + '。'}${difficultyOf(this.g.s).lose ? `失去了當級 ${difficultyOf(this.g.s).lose * 100}% 的經驗。` : ''}你會在避難所醒來。</p><button class="main">在避難所醒來</button></div>`);
     m.querySelector('button')!.onclick = () => { closeModal(); this.g.respawn(); };
     m.querySelector('button')!.focus();
   }
   openMap(leaving: boolean) {
+    if (this.g.s.visit) return this.onLeaveVisit();
+    if (this.g.p.zone === 'abyss') return this.toast('從祭場南側的傳送門離開');
     const g = this.g, gate = g.s.realm?.now, here = inRealm(g.s) ? gate!.z : g.def.up ?? g.p.zone, zoneOf = (b: { zone: ZoneId }) => (b.zone === 'realm' ? gate?.z : ZONES[b.zone].up ?? b.zone);
     this.mapOpen = true; g.paused = true;
     const lines = MAP_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
@@ -328,10 +353,11 @@ export class UI implements Hooks {
       const d = ZONES[z], body = g.s.bags.some((b) => zoneOf(b) === z && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
       return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${z === 'festhall' ? `${festOf(g.s)?.icon ?? ''} ` : ''}${zoneName(g.s, z).replace(/ (1F|B1)$/, '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${gate?.z === z ? `<small style="color:${REALM_GRADES[gate.g].color}">🌀 ${gate.g} 級傳送門</small>` : ''}${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
-    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉</button><button id="mk">🏪 市集</button><button id="rd">🐲 世界首領</button><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉</button><button id="mk">🏪 市集</button><button id="hm">🏘️ 參觀朋友</button><button id="rd">🐲 世界首領</button><button id="stay">留在這裡</button></div></div>`);
     $('wk').hidden = g.s.week !== undefined; $('wk').onclick = () => { this.closeMap(); this.onWeekly(); };
     $('rd').hidden = g.s.week !== undefined; $('rd').onclick = () => { this.closeMap(); this.onRaid(); };
     $('rg').hidden = g.s.week !== undefined; $('rg').onclick = () => { this.closeMap(); this.onRogue(); };
+    $('hm').hidden = g.s.week !== undefined; $('hm').onclick = () => { this.closeMap(); this.onHomes(); };
     $('mk').hidden = g.s.week !== undefined; $('mk').onclick = () => { this.closeMap(); this.onMarket(); };
     $('bs').hidden = g.s.week !== undefined; $('bs').onclick = () => { this.closeMap(); this.onRush(); };
     let pick: ZoneId | null = null, diff: Diff | null = null, arena: TD.MapId = TD.featuredMap(R.dayOf(g.s.time)), floor = 1, tier = NORMAL;
@@ -578,6 +604,14 @@ export class UI implements Hooks {
       this.fade(ZONES[z].name.split(' ')[1], 1100, () => { const err = g.ride(z); if (err) this.toast(err, 'bad'); });
     }; });
   }
+  /** 祭場的傳送門；首領還在時先確認 */
+  private leaveAbyss() {
+    const g = this.g, go = () => { closeModal(); this.mapOpen = false; this.fade('避難所', 800, () => g.exitAbyss()); };
+    if (!g.enemies.some((e) => e.id === 'overlord0')) return go();
+    this.mapOpen = true; g.paused = true;
+    modal('<div class="card"><h2>放棄挑戰？</h2><p>現在離開，獻上的印記不會退回。</p><div class="row"><button class="danger" id="abyes">離開祭場</button><button class="main" id="abno">繼續戰鬥</button></div></div>');
+    $('abno').onclick = () => this.closeMap(); $('abyes').onclick = go;
+  }
   /** 任務追蹤：fold 收合、pick 選擇 */
   openTrack(act: string) {
     if (act === 'fold') return trackFold();
@@ -614,6 +648,7 @@ export class UI implements Hooks {
   }
   /** 迷宮的樓梯與傳送門 */
   openStair(k: 'up' | 'down' | 'portal') {
+    if (this.g.p.zone === 'abyss') return this.leaveAbyss();
     const g = this.g, d = g.s.maze.d;
     if (inRealm(g.s)) return this.realmDoor(k);
     const floor = mineTo(g.p.zone, k);
@@ -758,6 +793,7 @@ export class UI implements Hooks {
   }
   private act(act: string, v: string) {
     this.lastTap = null;
+    if (estateAct(this.g, act, v)) return;
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
     if (act === 'outfit') return this.openOutfit();
     if (act === 'sail') return this.g.sail(v as 'out' | 'back');
@@ -1056,6 +1092,7 @@ export class UI implements Hooks {
   private right() {
     const g = this.g, p = g.panel, b = p?.build;
     if (p?.html) return `<h2>${p.title}</h2>${p.html}`;
+    if (b && isEstate(b.t)) return estatePanel(g, b, (c) => this.cost(c), (b.box ?? []).map((s, i) => this.slot(s, 'box', i)).join(''));
     if (p?.fest) return `<h2>${p.title}</h2>${festPanel(g.s)}`;
     if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
     const who = p?.shop ?? (p?.quest ? 'giver' : null);
@@ -1184,7 +1221,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const reach = t === 'paint' ? `<div class="reach"><span>範圍</span>${(Object.keys(REACHES) as Reach[]).map((r) => `<button data-reach="${r}" class="${r === g.reach ? 'on' : ''}" aria-pressed="${r === g.reach}">${REACHES[r]}</button>`).join('')}</div>` : '';
     const hurt = t === 'upgrade' ? R.damaged(g.s) : [], need = hurt.reduce<Record<string, number>>((a, b) => { for (const [id, n] of Object.entries(R.fixCost(b))) a[id] = (a[id] ?? 0) + n; return a; }, {});
     const fix = t === 'upgrade' ? `<div class="reach"><button data-fixall="1" ${hurt.length ? '' : 'disabled'}>🔧 全部修補${hurt.length ? `（${hurt.length} 處）` : ''}</button>${hurt.length ? `<span>${this.cost(need)}</span>` : '<span>目前沒有受損的建築</span>'}</div>` : '';
-    el.innerHTML = `<div class="groups"><div class="group"><h3>工具</h3><div class="list">${btn('move', '✋', '移動')}${btn('demolish', '❌', '拆除')}${btn('upgrade', '🔨', '升級修補')}${btn('paint', '🎨', '配色')}</div></div>${groups}</div><div class="note"><p>${note}</p>${fix}${reach}${paints}<p class="tip">${touch.on ? t === 'paint' ? '點要換色的東西，再點「執行」' : t === 'move' ? g.moving ? '點新位置，再點「執行」；換工具可取消' : '點要移動的東西，再點「執行」' : '點地面選位置，再點「執行」' : t === 'paint' ? '左鍵換色・B 或右鍵結束' : t === 'move' ? g.moving ? '左鍵放下・R 旋轉家具・B 或右鍵取消' : '左鍵拿起・B 或右鍵結束' : '左鍵放置・R 旋轉家具・B 或右鍵結束'}</p></div>`;
+    el.innerHTML = `<div class="groups"><div class="group"><h3>工具</h3><div class="list">${btn('move', '✋', '移動')}${btn('demolish', '❌', '拆除')}${btn('upgrade', '🔨', '升級修補')}${btn('paint', '🎨', '配色')}<button data-plans="1"><b>📐</b>藍圖</button></div></div>${groups}</div><div class="note"><p>${note}</p>${fix}${reach}${paints}<p class="tip">${touch.on ? t === 'paint' ? '點要換色的東西，再點「執行」' : t === 'move' ? g.moving ? '點新位置，再點「執行」；換工具可取消' : '點要移動的東西，再點「執行」' : '點地面選位置，再點「執行」' : t === 'paint' ? '左鍵換色・B 或右鍵結束' : t === 'move' ? g.moving ? '左鍵放下・R 旋轉家具・B 或右鍵取消' : '左鍵拿起・B 或右鍵結束' : '左鍵放置・R 旋轉家具・B 或右鍵結束'}</p></div>`;
     el.querySelector('.groups')!.scrollLeft = at; const pr = el.querySelector('.paints'); if (pr) pr.scrollLeft = cat;
   }
   frame(dt: number) {
@@ -1348,7 +1385,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
     const dot = (x: number, z: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(75 + x * k, 75 + z * k, r, 0, 7); c.fill(); };
     if (g.view.art && g.p.zone === 'home') return this.artMap(c, dot, k);
-    if (g.view.art && !turned) return this.turnMap(c);
+    if (g.view.yaw && !turned) return this.turnMap(c);
     c.fillStyle = g.def.ground[0]; c.fillRect(0, 0, 150, 150);
     const tint = worldOf(g.s); if (tint !== 'doom') { c.fillStyle = tint === 'tech' ? '#2f7f9a77' : '#6a45b077'; c.fillRect(0, 0, 150, 150); }
     if (g.world.sea) { c.fillStyle = '#2f6277'; for (const r of g.world.sea) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
@@ -1360,9 +1397,11 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.world.lift) { const r = g.world.lift; c.fillStyle = '#6fd0ff'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.strokeText('電梯', 75 + 3 * k, 75 + r.z * k); c.fillText('電梯', 75 + 3 * k, 75 + r.z * k); }
     if (g.gate) { const now = g.s.realm!.now!, left = g.gate.x > 0, x = 75 + g.gate.x * k + (left ? -8 : 8), y = 75 + g.gate.z * k, col = REALM_GRADES[now.g].color; dot(g.gate.x, g.gate.z, 5, '#fff'); dot(g.gate.x, g.gate.z, 3.6, col); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = col; c.textAlign = left ? 'right' : 'left'; c.strokeText('傳送門', x, y); c.fillText('傳送門', x, y); }
     for (const o of g.world.rites ?? []) if (o.k !== 'relic' || Math.hypot(o.x - g.p.x, o.z - g.p.z) < 12) dot(o.x, o.z, 3.4, o.k === 'altar' ? '#ffd23a' : o.k === 'stele' ? '#cfc8dc' : '#8ff0e0');
-    if (g.p.zone !== 'maze' && g.p.zone !== 'realm' && g.world.stairs) { c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = '#fff'; const label0 = g.p.zone === 'village' ? '競技場' : g.p.zone === 'pit' ? '出口' : '樓梯', far = g.p.zone === 'village'; if (far) c.textAlign = 'right'; for (const p of g.world.stairs) { const name = mineTo(g.p.zone, p.k) ? (p.k === 'up' ? '上一層' : '下一層') : label0; const x = 75 + p.x * k + (far ? -6 : 6); c.strokeText(name, x, 75 + p.z * k); c.fillText(name, x, 75 + p.z * k); } }
+    if (g.p.zone !== 'maze' && g.p.zone !== 'realm' && g.world.stairs) { c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = '#fff'; const label0 = g.p.zone === 'village' ? '競技場' : g.p.zone === 'pit' || g.p.zone === 'abyss' ? '出口' : '樓梯', far = g.p.zone === 'village'; if (far) c.textAlign = 'right'; for (const p of g.world.stairs) { const name = mineTo(g.p.zone, p.k) ? (p.k === 'up' ? '上一層' : '下一層') : label0; const x = 75 + p.x * k + (far ? -6 : 6); c.strokeText(name, x, 75 + p.z * k); c.fillText(name, x, 75 + p.z * k); } }
     if (g.world.inn) { const r = g.world.inn; c.fillStyle = '#5a86a8'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }
     const label = (x: number, z: number, name: string, col: string) => { const px = 75 + x * k, py = 75 + z * k, left = px > 105; dot(x, z, 3.6, col); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = left ? 'right' : 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = '#fff'; const tx = px + (left ? -7 : 7); c.strokeText(name, tx, py); c.fillText(name, tx, py); };
+    for (const q of g.shaft.marks) label(q.x, q.z, q.name, q.color);
+    for (const w of g.ranch.wild) if (Math.hypot(w.x - g.p.x, w.z - g.p.z) < 26) dot(w.x, w.z, 2.6, '#8fe0a0');
     const ship = g.world.decor.find((d) => d.t === 'skiff'); if (ship) label(ship.x, ship.z, '漁船', '#7fd0ff');
     for (const l of g.world.locks ?? []) if (!opened(g.zone, l.id)) label(l.x, l.z + (l.id === 'power' ? 5 : 0), LOCKS[l.id].name, LOCKS[l.id].color);
     for (const n of g.world.notes ?? []) if (!noted(g.zone, n.i)) dot(n.x, n.z, 3.2, '#ffd23a');
