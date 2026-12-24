@@ -280,7 +280,7 @@ export function upgradeSave(d: SaveData): SaveData {
 }
 
 /** v0.46.0 小、中、大背包各加 5 格；舊存檔的背包少 5 格，讀取時補上 */
-const bagFits = (d: SaveData) => { const cap = capacity(d), bag = d.equip[3]?.id; return d.inv.length === cap || (d.inv.length === cap - 5 && !!bag && ['small_bag', 'large_bag', 'huge_bag'].includes(bag)); };
+const bagFits = (d: SaveData) => { const cap = capacity(d), worn = d.equip[3], bag = worn?.id; return d.inv.length === cap || (bag === 'dimension_bag' && !worn!.u && d.inv.length === 45) || (!worn?.u && d.inv.length === cap - 5 && !!bag && ['small_bag', 'large_bag', 'huge_bag'].includes(bag)); };
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown, lo = -Infinity, hi = Infinity) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 const slots = (x: unknown, max: number, mul = 1) => Array.isArray(x) && x.length <= max && x.every((s) => validSlot(s, mul));
@@ -298,7 +298,7 @@ export function validateSave(d: unknown): string | null {
     || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
-  if (!slots(d.inv, 60, bagMul(d as unknown as SaveData)) || !bagFits(d as unknown as SaveData)) return 'inv 錯誤';
+  if (!slots(d.inv, 200, bagMul(d as unknown as SaveData)) || !bagFits(d as unknown as SaveData)) return 'inv 錯誤';
   if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
   for (const b of d.builds) {
     if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
@@ -308,7 +308,7 @@ export function validateSave(d: unknown): string | null {
     const def = BUILDS[b.t as BuildType];
     if (b.lv !== undefined && !(Number.isInteger(b.lv) && num(b.lv, 0, def.storage?.length ?? 0))) return '儲物箱等級錯誤';
     const up = b.lv ? def.storage![(b.lv as number) - 1] : undefined;
-    if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, up?.mul)) return '儲物箱內容錯誤';
+    if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, def.endless ? Infinity : up?.mul)) return '儲物箱內容錯誤';
     if (b.full !== undefined && !(b.t === 'rain' && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
     if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
     if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';

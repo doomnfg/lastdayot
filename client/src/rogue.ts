@@ -1,3 +1,4 @@
+import type { Outfit } from '../../shared/look.ts';
 import * as THREE from 'three';
 import * as R from '../../shared/rogue.ts';
 import type { Fx, RFoe, RogueDiff, RogueState, SkillId } from '../../shared/rogue.ts';
@@ -60,7 +61,8 @@ export class RogueGame {
   private rings: Record<'ring' | 'disc', THREE.BufferGeometry>;
   private m4 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(1, 1, 1); private col = new THREE.Color(); private up = new THREE.Vector3(0, 1, 0);
 
-  constructor(view: View, diff: RogueDiff, done: (s: RogueState | null) => void, seed = Math.floor(Math.random() * 2 ** 31)) {
+  constructor(view: View, diff: RogueDiff, done: (s: RogueState | null) => void, look?: Outfit, seed = Math.floor(Math.random() * 2 ** 31)) {
+    if (look) this.hero.dress({ wear: {}, color: look.color, face: look.face }); // 試煉不帶裝備，但保留自己的長相
     this.view = view; this.done = done; this.s = R.newRogue(diff, seed);
     const fog = view.scene.fog as THREE.Fog;
     this.keep = { dark: view.dark, lantern: view.lantern, near: fog.near, far: fog.far, lamps: view.lamps.map((l) => l.intensity) };

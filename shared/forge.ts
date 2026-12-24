@@ -5,9 +5,12 @@ import { item } from './items.ts';
 /** 裝備強化：等級記在物品的 u 欄位 */
 export const FORGE_MAX = 3;
 export const FORGE_DMG = 0.12, FORGE_ARMOR = 0.2, FORGE_BLOCK = 0.03;
-/** 武器、護甲與盾牌可強化；工具與背包不行 */
+/** 背包強化的上限與每級增加的格數；做法見 bagup.ts */
+export const BAG_MAX = 5, BAG_STEP = 5;
+export const isBag = (id: string) => item(id).equip === 'bag';
+/** 武器、護甲與盾牌可在鐵匠鋪強化；工具與背包不行 */
 export const canUpgrade = (id: string) => { const d = item(id); return d.cat === '武器' || !!d.armor || !!d.block; };
-export const validForge = (id: string, u: unknown) => u === undefined || (Number.isInteger(u) && (u as number) >= 1 && (u as number) <= FORGE_MAX && canUpgrade(id));
+export const validForge = (id: string, u: unknown) => u === undefined || (Number.isInteger(u) && (u as number) >= 1 && (u as number) <= (isBag(id) ? BAG_MAX : FORGE_MAX) && (isBag(id) || canUpgrade(id)));
 
 type Gear = { id: string; u?: number; a?: string[]; e?: string };
 export const armorVal = (st: Gear) => Math.round((item(st.id).armor ?? 0) * (1 + (st.u ?? 0) * FORGE_ARMOR) * 10) / 10;

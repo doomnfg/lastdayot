@@ -18,7 +18,8 @@ import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { fallRealm } from './realm.ts';
 import { bonus, extra } from './skills.ts';
-import { benches, canPay, isNook, pay, snapshot, stock } from './stock.ts';
+import { benches, canPay, isNook, pay, snapshot, sources, stock } from './stock.ts';
+import { carryBag } from './bagup.ts';
 import { MODS } from './mods.ts';
 import type { ModId } from './mods.ts';
 import type { Pace } from './weather.ts';
@@ -143,11 +144,13 @@ export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string
 export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | null {
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
   if (!canPay(s, r.cost)) return '材料不足';
-  const undo = snapshot(s);
+  const undo = snapshot(s), carry = carryBag(s, r.cost);
   if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
+  const u = carry();
   let left = giveItem(s, r.out, r.n);
   if (left && s.player.zone === 'home') for (const box of benches(s)) left = left && addItem(box, r.out, left);
   if (left) { undo(); return '背包已滿'; }
+  if (u) { const st = sources(s).flat().find((x) => x?.id === r.out && !x.u); if (st) st.u = u; } // 舊背包的強化等級帶到新背包
   s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + r.n;
   return null;
 }

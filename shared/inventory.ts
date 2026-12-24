@@ -1,6 +1,6 @@
 import { item, EQUIP_ORDER, isItem, ITEMS, LEFT, RIGHT } from './items.ts';
 import type { ItemDef } from './items.ts';
-import { validForge } from './forge.ts';
+import { BAG_STEP, validForge } from './forge.ts';
 import { validMods } from './mods.ts';
 import { affix, validAffix } from './affix.ts';
 import { enchantName, validEnchant } from './enchant.ts';
@@ -86,7 +86,7 @@ export const bagMul = (c: Pick<Carry, 'equip'>) => (c.equip[3] && item(c.equip[3
 /** 放進玩家的背包，回傳放不下的數量 */
 export const giveItem = (c: Carry, id: string, n = 1) => addItem(c.inv, id, n, bagMul(c));
 export interface Ref { c: 'inv' | 'equip' | 'box'; i: number }
-export const capacity = (c: Carry) => BASE_SLOTS + (c.equip[3] ? item(c.equip[3].id).slots ?? 0 : 0);
+export const capacity = (c: Carry) => BASE_SLOTS + (c.equip[3] ? (item(c.equip[3].id).slots ?? 0) + (c.equip[3].u ?? 0) * BAG_STEP : 0);
 
 /** 背包改變後調整格數，並把超過單格上限的疊拆開；放不下時回傳 false 且不變動 */
 function resize(c: Carry): boolean {

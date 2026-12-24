@@ -40,7 +40,7 @@ test('彈藥一格 99 發，代幣一格 999 枚', () => {
   const s = newSave(); s.inv.fill(null); addItem(s.inv, 'token', 1000); addItem(s.inv, 'ammo_9mm', 100); expect(s.inv.filter(Boolean).map((x) => x!.n)).toEqual([999, 1, 99, 1]); expect(validateSave(s)).toBeNull();
 });
 test('異次元背包：無限疊加、存檔、脫下拆疊與倒下取回', () => {
-  const s = newSave(); s.inv.fill(null); s.equip[BAG] = newStack('dimension_bag'); s.inv = Array(45).fill(null);
+  const s = newSave(); s.inv.fill(null); s.equip[BAG] = newStack('dimension_bag'); s.inv = Array(60).fill(null);
   expect(giveItem(s, 'wood', 123456)).toBe(0); expect(s.inv.filter(Boolean)).toHaveLength(1); expect(validateSave(s)).toBeNull();
   expect(giveItem(s, 'hatchet', 2)).toBe(0); expect(s.inv.filter(Boolean)).toHaveLength(3); // 不能堆疊的仍一格一件
   const off = () => moveSlot(s, null, { c: 'equip', i: BAG }, { c: 'inv', i: 5 });

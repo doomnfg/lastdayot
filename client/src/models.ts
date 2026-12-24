@@ -10,6 +10,8 @@ import { HERD } from '../../shared/ranch.ts';
 import type { HerdId } from '../../shared/ranch.ts';
 import { ART, paint } from './art.ts';
 import { furnish } from './furnish.ts';
+import { headParts, skinOf } from './face.ts';
+import type { Face } from '../../shared/face.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildType } from '../../shared/recipes.ts';
 import type { BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
@@ -19,7 +21,7 @@ import type { Decor, Stair } from '../../shared/worldgen.ts';
 
 export type V3 = [number, number, number];
 /** t 與 m 的意義見 furnish.ts */
-export type Part = { g: THREE.BufferGeometry; at: V3; c: string; rot?: V3; t?: number; m?: number };
+export type Part = { g: THREE.BufferGeometry; at: V3; c: string; rot?: V3; t?: number; m?: number; /** 保留平滑法線 */ s?: true };
 export const box = (w: number, h: number, d: number, at: V3, c: string, rot?: V3): Part => ({ g: new THREE.BoxGeometry(w, h, d), at, c, rot });
 export const cyl = (r1: number, r2: number, h: number, at: V3, c: string, seg = 7, rot?: V3): Part => ({ g: new THREE.CylinderGeometry(r1, r2, h, seg), at, c, rot });
 export const ico = (r: number, at: V3, c: string, squash = 1, rot?: V3): Part => ({ g: new THREE.IcosahedronGeometry(r, 0).scale(1, squash, 1), at, c, rot });
@@ -52,16 +54,15 @@ function merge(parts: Part[], craft = false): THREE.BufferGeometry {
     g.applyMatrix4(m);
     const c = new THREE.Color(p.c), n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const v = 0.94 + ((Math.floor(i / 3) * 7919) % 13) / 100; // 每個面略有明暗
+      const v = p.s ? 1 : 0.94 + ((Math.floor(i / 3) * 7919) % 13) / 100; // 每個面略有明暗
       col.set([c.r * v, c.g * v, c.b * v], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.deleteAttribute('uv');
+    if (!p.s) g.computeVertexNormals();
     return g;
   });
-  const out = mergeGeometries(list);
-  out.computeVertexNormals();
-  return out;
+  return mergeGeometries(list);
 }
 const cache = new Map<string, THREE.BufferGeometry>();
 export const geo = (key: string, make: () => Part[], craft = false) => {
@@ -215,6 +216,7 @@ function buildParts(t: BuildType, tier: number): Part[] {
     case 'garden': return [box(1.8, 0.24, 1.8, [0, 0.12, 0], '#7d5a33'), box(1.6, 0.06, 1.6, [0, 0.25, 0], '#4a3424')];
     case 'bed': return [box(1.05, 0.3, 1.8, [0, 0.2, 0], '#7d5a33'), box(0.98, 0.18, 1.7, [0, 0.42, 0], '#cfc6b0'), box(1.02, 0.2, 1.05, [0, 0.45, 0.32], '#567087'), box(0.7, 0.14, 0.35, [0, 0.57, -0.62], '#e8e2d2')];
     case 'kitchen': return [box(1.85, 0.8, 0.85, [0, 0.4, 0], '#8f8a80'), box(1.92, 0.09, 0.92, [0, 0.84, 0], '#c9b58c'), box(0.6, 0.42, 0.04, [-0.55, 0.42, 0.44], '#ff8a34'), box(0.7, 0.05, 0.6, [-0.55, 0.9, 0], '#33322f'), cyl(0.24, 0.2, 0.24, [-0.55, 1.04, 0], '#5b6064', 9), cyl(0.2, 0.2, 0.03, [-0.55, 1.17, 0], '#c9803c', 9), box(0.5, 0.05, 0.4, [0.25, 0.91, 0.05], '#93693c'), box(0.3, 0.04, 0.05, [0.25, 0.95, 0.05], '#c8ccd0', [0, 0.5, 0]), box(0.04, 0.5, 0.05, [0.35, 0.4, 0.44], '#6f6a60'), box(1.85, 0.75, 0.08, [0, 1.25, -0.4], '#a27847'), box(1.6, 0.06, 0.24, [0, 1.4, -0.28], '#7d5a33'), cyl(0.09, 0.09, 0.2, [0.3, 1.53, -0.28], '#b8443a', 7), cyl(0.09, 0.09, 0.2, [0.6, 1.53, -0.28], '#5f8f4e', 7)];
+    case 'rift': return [box(1.6, 1.8, 0.5, [0, 0.95, -0.06], '#2a2644'), box(0.2, 1.8, 0.62, [-0.72, 0.95, 0], '#3b3560'), box(0.2, 1.8, 0.62, [0.72, 0.95, 0], '#3b3560'), box(1.7, 0.16, 0.7, [0, 1.92, 0], '#3b3560'), box(1.7, 0.14, 0.7, [0, 0.07, 0], '#3b3560'), box(1.2, 1.5, 0.04, [0, 0.98, 0.2], '#7a5cff'), box(0.7, 1, 0.05, [0, 0.98, 0.21], '#6fe0ff')];
     case 'cabinet': return [box(1.6, 1.6, 0.6, [0, 0.8, 0], '#8a5f33'), box(0.74, 1.4, 0.05, [-0.39, 0.82, 0.31], '#a87b48'), box(0.74, 1.4, 0.05, [0.39, 0.82, 0.31], '#a87b48'), box(0.05, 0.2, 0.06, [-0.08, 0.85, 0.35], '#d8b84e'), box(0.05, 0.2, 0.06, [0.08, 0.85, 0.35], '#d8b84e'), box(1.7, 0.08, 0.68, [0, 1.62, 0], '#6d4b28')];
     case 'recycler': return [box(1.4, 0.75, 1, [0, 0.38, 0], '#56707a'), box(1.1, 0.35, 0.8, [0, 0.92, 0], '#3f5159'), box(0.9, 0.04, 0.6, [0, 1.1, 0], '#1f2628'), cyl(0.09, 0.09, 0.85, [0, 1.1, -0.13], '#c8ccd0', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.85, [0, 1.1, 0.13], '#c8ccd0', 8, [0, 0, Math.PI / 2]), box(0.7, 0.24, 0.06, [0, 0.3, 0.5], '#1f2628'), box(0.14, 0.14, 0.05, [0.55, 0.58, 0.5], '#6fe08a')];
     case 'turret': return [cyl(0.5, 0.62, 0.2, [0, 0.1, 0], '#4a5157', 8), cyl(0.16, 0.22, 0.75, [0, 0.55, 0], '#6d757c', 8), box(0.36, 0.3, 0.3, [0.42, 0.32, 0], '#6b7a4a')];
@@ -616,9 +618,17 @@ const SHOP_TORSO: Record<ShopId, Part[]> = {
   clinic: [box(0.24, 0.08, 0.03, [0.13, 0.1, 0.17], '#d23c36'), box(0.08, 0.24, 0.03, [0.13, 0.1, 0.175], '#d23c36')], tavern: [box(0.46, 0.4, 0.05, [0, -0.2, 0.17], '#f0ead8')],
 };
 const SHOP_HEAD: Record<ShopId, Part[]> = {
-  chief: [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#4a3626', 10), cyl(0.2, 0.23, 0.22, [0, 0.55, 0], '#4a3626', 9), box(0.24, 0.16, 0.06, [0, 0.06, 0.19], '#c9c5ba')], store: [box(0.42, 0.12, 0.42, [0, 0.46, 0], '#355f36'), box(0.32, 0.04, 0.2, [0, 0.42, 0.26], '#2a4c2c')],
-  smith: [box(0.4, 0.08, 0.4, [0, 0.33, 0], '#a33a2c')], clinic: [box(0.3, 0.14, 0.08, [0, 0.47, 0.15], '#f4f6f2'), box(0.1, 0.05, 0.02, [0, 0.47, 0.2], '#d23c36')], tavern: [box(0.26, 0.06, 0.05, [0, 0.12, 0.19], '#8a4a24')],
+  chief: [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#4a3626', 10), cyl(0.2, 0.23, 0.22, [0, 0.55, 0], '#4a3626', 9)], store: [box(0.42, 0.12, 0.42, [0, 0.46, 0], '#355f36'), box(0.32, 0.04, 0.2, [0, 0.42, 0.26], '#2a4c2c')],
+  smith: [box(0.4, 0.08, 0.4, [0, 0.33, 0], '#a33a2c')], clinic: [box(0.3, 0.14, 0.08, [0, 0.47, 0.15], '#f4f6f2'), box(0.1, 0.05, 0.02, [0, 0.47, 0.2], '#d23c36')], tavern: [],
 };
+/** 村民與夥伴的長相 */
+const NPC_FACE: Record<string, Face> = {
+  trader: { beard: 4, eyes: 4 }, gambler: { beard: 2, eyes: 3, brow: 3, mouth: 1 }, giver: { hair: 6, eyes: 1, shape: 2, mouth: 1 }, chen: { hair: 0, eyes: 2, mark: 1 }, host: { hair: 2, mouth: 4, shape: 4 }, dealer: { hair: 7, shape: 5, eyes: 1, brow: 2, mouth: 1 },
+  inn: { hair: 3, shape: 1, eyes: 1, mark: 5, mouth: 1 }, fisher: { hair: 1, beard: 5, brow: 1, eyes: 5 }, enchanter: { hair: 5, shape: 5, eyes: 3, iris: 7, brow: 2, mouth: 1 }, depot: { hair: 1, beard: 1, shape: 3, mouth: 2 }, pit: { hair: 9, shape: 3, mark: 3, brow: 3, mouth: 2 }, tenant: { hair: 8, mouth: 1 },
+  chief: { beard: 5, brow: 1, eyes: 4 }, store: { shape: 1, mouth: 1, beard: 2 }, smith: { hair: 11, beard: 4, brow: 1, shape: 3, nose: 3, mouth: 2 }, clinic: { hair: 7, shape: 2, eyes: 1, brow: 2, mark: 1 }, tavern: { hair: 2, beard: 2, shape: 1, nose: 4, mouth: 1 },
+  crew0: { hair: 0, beard: 1 }, crew1: { hair: 6, shape: 2, eyes: 1, brow: 2 }, crew2: { hair: 4, eyes: 3, brow: 3, mark: 9 }, crew3: { hair: 3, shape: 5, eyes: 1, mark: 4, mouth: 1 },
+};
+const HATTED = new Set<string>(['trader', 'gambler', 'giver', 'enchanter', 'chief', 'store']);
 /** 特殊喪屍的外型特徵 */
 const santaHat = [box(0.46, 0.11, 0.46, [0, 0.42, 0], '#f2f0ea'), cyl(0.05, 0.22, 0.42, [0.05, 0.66, -0.02], '#c4282c', 8, [0, 0, -0.25]), ico(0.08, [0.13, 0.88, -0.02], '#f2f0ea')];
 const pumpkin = (c: string): Part[] => [ico(0.34, [0, 0.24, 0], c), box(0.62, 0.34, 0.5, [0, 0.24, 0], c), cyl(0.04, 0.06, 0.16, [0, 0.62, 0], '#4f7a34', 5), ...[-0.13, 0.13].map((x) => box(0.12, 0.1, 0.03, [x, 0.32, 0.31], '#ffe07a')), box(0.32, 0.07, 0.03, [0, 0.13, 0.31], '#ffe07a')];
@@ -944,7 +954,8 @@ export class Actor {
     }
     const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
     add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'enchanter' ? [box(0.72, 0.5, 0.5, [0, -0.52, 0], '#4a2f78'), box(0.12, 1.1, 0.03, [0, -0.2, 0.26], '#e0b84a'), box(0.66, 0.12, 0.42, [0, 0.29, 0], '#e0b84a'), ico(0.09, [0, 0.2, 0.22], '#c98aff')] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), box(0.16, 0.2, 0.02, [0.1, 0.06, 0.165 * f], '#6b1f1a')])], [0, 1.08, 0]);
-    add('head', () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'enchanter' ? [cyl(0.46, 0.46, 0.05, [0, 0.44, 0], '#3a2560', 12), cyl(0.03, 0.27, 0.62, [0, 0.76, -0.03], '#4a2f78', 10, [-0.12, 0, 0]), cyl(0.28, 0.28, 0.08, [0, 0.5, 0], '#e0b84a', 10)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
+    const npc = kind === 'player' ? {} : merchant ? NPC_FACE[kind] ?? {} : null;
+    add('head', () => [...(npc ? headParts(npc, k.hair, HATTED.has(kind), k.skin, kind === 'player') : [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair)]), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'enchanter' ? [cyl(0.46, 0.46, 0.05, [0, 0.44, 0], '#3a2560', 12), cyl(0.03, 0.27, 0.62, [0, 0.76, -0.03], '#4a2f78', 10, [-0.12, 0, 0]), cyl(0.28, 0.28, 0.08, [0, 0.5, 0], '#e0b84a', 10)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? []), ...(npc || kind === 'mannequin' ? [] : [-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], this.zombie ? '#ffd23a' : '#222')))], [0, 1.4, 0]);
     for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);
     for (const [n, x] of [['legL', 0.15], ['legR', -0.15]] as const) add(n, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], k.pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], '#2a2320')], [x * f, 0.77, 0]);
   }
@@ -952,19 +963,22 @@ export class Actor {
   /** 團長換上面具 */
   mask(i: number) { if (!this.face) { this.face = mesh(maskGeo(i), this.mat); this.parts.head.add(this.face); } else this.face.geometry = maskGeo(i); }
   private worn = '';
+  private ownHead: THREE.BufferGeometry | null = null;
   /** 依實際裝備與染色更換外觀；只用於玩家 */
   dress(o: Outfit) {
     const key = JSON.stringify(o);
     if (key === this.worn) return;
     this.worn = key;
-    const { wear: w, color: c } = o, k = PLAYER_LOOK, tint = (g: Gear) => c[g] ?? GEAR_COLOR[w[g]!] ?? '#888';
+    const { wear: w, color: c } = o, k = { ...PLAYER_LOOK, skin: skinOf(o.face) }, tint = (g: Gear) => c[g] ?? GEAR_COLOR[w[g]!] ?? '#888';
     // 背心類露出便服袖子，其他上衣連袖子一起換色
     const vest = w.body === 'plate_vest' || w.body === 'swat_vest' || w.body === 'leather_vest';
     const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = c.pants ?? k.pants, hair = c.hair ?? k.hair;
     const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = geo(`w:${n}:${id}`, parts); };
     put('torso', `${w.body}:${w.body && tint('body')}:${shirt}:${w.bag}:${w.bag && tint('bag')}`, () => [box(0.56, 0.62, 0.32, [0, 0, 0], shirt), box(0.58, 0.1, 0.34, [0, -0.29, 0], '#2d2620'), ...(w.body ? bodyGear(w.body, tint('body')) : []), ...(w.bag ? bagGear(w.bag, tint('bag')) : [])]);
-    put('head', `${w.head}:${w.head && tint('head')}:${hair}`, () => [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], hair), ...[-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], '#222')), ...(w.head ? headGear(w.head, tint('head')) : [])]);
-    for (const n of ['armL', 'armR']) put(n, `${shirt}:${w.hands && tint('hands')}`, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin), ...(w.hands ? [box(0.18, 0.2, 0.19, [0, -0.54, 0], tint('hands'))] : [])]);
+    // 捏臉的組合太多，不放進共用快取；換新的就釋放舊的
+    this.ownHead?.dispose();
+    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && w.head !== 'rabbit_ears'), ...(w.head ? headGear(w.head, tint('head')) : [])]);
+    for (const n of ['armL', 'armR']) put(n, `${k.skin}:${shirt}:${w.hands && tint('hands')}`, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin), ...(w.hands ? [box(0.18, 0.2, 0.19, [0, -0.54, 0], tint('hands'))] : [])]);
     const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes';
     for (const n of ['legL', 'legR']) put(n, `${pants}:${w.feet}:${w.feet && tint('feet')}`, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], w.feet ? tint('feet') : '#2a2320'),
       ...(w.feet ? [box(0.25, 0.04, 0.37, [0, -0.755, 0.04], w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814'), ...(low ? [] : [box(0.25, 0.24, 0.27, [0, -0.55, 0], tint('feet'))]), ...(w.feet === 'steel_boots' || w.feet === 'titan_boots' || w.feet === 'meteor_boots' ? [box(0.24, 0.1, 0.1, [0, -0.7, 0.18], w.feet === 'meteor_boots' ? '#ff8a4a' : '#c3c9ce')] : [])] : [])]);
@@ -1044,5 +1058,5 @@ export class Actor {
     const [w, h, l] = { dog: [0.37, 0.24, 0.5], cat: [0.26, 0.16, 0.32], hawk: [0.3, 0.16, 0.34], bear: [0.94, 0.56, 0.9] }[kind], c = gear === 'pet_plate' ? '#9aa4ac' : '#8a5a34', d = gear === 'pet_plate' ? '#5c666e' : '#5f3c22';
     this.parts.torso.add(mesh(geo(`bard:${kind}:${gear}`, () => [box(w, h, l, [0, h * 0.28, 0], c), box(w + 0.02, h * 0.18, l * 0.12, [0, h * 0.3, l * 0.3], d), box(w + 0.02, h * 0.18, l * 0.12, [0, h * 0.3, -l * 0.3], d)]), this.mat));
   }
-  dispose() { this.mat.dispose(); this.root.removeFromParent(); }
+  dispose() { this.ownHead?.dispose(); this.mat.dispose(); this.root.removeFromParent(); }
 }

@@ -206,7 +206,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift';
 export interface BuildDef {
   name: string; icon: string; kind: 'floor' | 'edge' | 'furniture';
   group: '結構' | '設施' | '家具';
@@ -214,6 +214,8 @@ export interface BuildDef {
   slots?: number;
   /** 儲物升級：每級的格數、單格堆疊倍率、材料與等級需求 */
   storage?: { slots: number; mul: number; cost: Cost; lv: number }[];
+  /** 可堆疊的物品沒有單格上限 */
+  endless?: true;
   /** 避難所只能有一座 */
   one?: true;
   /** 純擺設，不能互動 */
@@ -251,6 +253,7 @@ export const BUILDS: Record<BuildType, BuildDef> = {
     { slots: 40, mul: 2, cost: { plank: 12, nails: 12 }, lv: 4 },
     { slots: 50, mul: 3, cost: { iron_bar: 9, parts: 3 }, lv: 7 },
   ], cost: { plank: 12, nails: 10 }, lv: 3, hp: 220, solid: true, desc: '30 格儲存空間，可升級。' },
+  rift: { name: '異次元儲物櫃', icon: '🌌', kind: 'furniture', group: '家具', slots: 100, storage: [], endless: true, cost: { token: 200, titan_bar: 6, iron_bar: 20, parts: 15, keycard: 2 }, lv: 15, hp: 400, solid: true, desc: '100 格儲存空間，可堆疊的物品沒有單格上限。' },
   table: { name: '餐桌', icon: '🍽️', kind: 'furniture', group: '家具', decor: true, cost: { wood: 8 }, lv: 1, hp: 80, solid: true, desc: '擺設。' },
   chair: { name: '椅子', icon: '🪑', kind: 'furniture', group: '家具', decor: true, cost: { wood: 4 }, lv: 1, hp: 50, solid: true, desc: '擺設。' },
   lamp: { name: '立燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { wood: 3, cloth: 1, charcoal: 1 }, lv: 1, hp: 40, solid: true, desc: '夜間照明。' },

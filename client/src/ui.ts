@@ -44,7 +44,8 @@ import type { ModId } from '../../shared/mods.ts';
 import { turretAmmo } from './crew.ts';
 import * as TD from '../../shared/td.ts';
 import type { Diff } from '../../shared/td.ts';
-import { armorVal, blockVal, gearName } from '../../shared/forge.ts';
+import { armorVal, BAG_STEP, blockVal, gearName, isBag } from '../../shared/forge.ts';
+import { BAG_UP, bagSlots, bagUpLock, upgradeBag } from '../../shared/bagup.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { shopOpen, storyReady } from '../../shared/village.ts';
 import { villageAct, villagePanel } from './village.ts';
@@ -138,6 +139,7 @@ const tdPlan = (map: TD.MapId, diff: Diff) => {
 const VEIN: Partial<Record<NodeType, [string, string]>> = {
   tree: ['#5d6b3a', '#24402a'], rock: ['#7d776a', '#a8a8a2'], iron: ['#a8562a', '#e08a42'], copper: ['#3f8a6c', '#5fd0a0'], silver: ['#8a96a4', '#f0f6fa'], titan: ['#5f6fc8', '#8f9fff'], meteor: ['#c8401c', '#ff5a2a'],
 };
+const BAG_AT = EQUIP_ORDER.indexOf('bag');
 export class UI implements Hooks {
   g!: Game;
   onSave: () => void = () => {};
@@ -910,6 +912,9 @@ export class UI implements Hooks {
     } else if (act === 'ammoin') {
       const box = g.panel?.slots;
       if (box) { let any = false; g.s.inv.forEach((s, i) => { if (s?.id === 'ammo_9mm' && quickMove(g.s.inv, i, box)) any = true; }); return this.after(any ? null : '背包裡沒有 9mm 子彈'); }
+    } else if (act === 'bagup') {
+      const bag = st && this.sel?.c !== 'box' && isBag(st.id) ? st : g.s.equip[BAG_AT], err = upgradeBag(g.s, bag);
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); this.toast(`強化成功：${gearName(bag!)}，增加 ${bagSlots(bag!)} 格`, 'good'); this.save(); }
     } else if (act.startsWith('gem') && st) {
       const err = act === 'gemhole' ? drill(g.s, st) : act === 'gemon' ? socket(g.s, st, v) : unsocket(g.s, st, Number(v));
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); sfx.build(); this.save(); }
@@ -991,6 +996,7 @@ export class UI implements Hooks {
     if (isGem(st.id)) t.push(`鑲在武器：${gemText(st.id, 'machete')}`, `鑲在防具：${gemText(st.id, 'helmet')}`);
     if (d.weapon?.ammo) t.push(`使用${item(d.weapon.ammo).name}`);
     if (d.twoHanded) t.push('雙手武器');
+    if (isBag(st.id)) t.push(`共增加 ${bagSlots(st)} 格`);
     if (d.endless) t.push('單格數量無上限');
     if (d.armor) t.push(`防護 ${armorVal(st)}${d.tough ? `，減傷上限 +${d.tough * 100}%` : ''}`);
     if (d.speed) t.push(`移動速度 +${Math.round(d.speed * 100)}%`);
@@ -1046,6 +1052,7 @@ export class UI implements Hooks {
   /** 儲物箱目前的容量與下一級升級 */
   private storeHead(b: Building) {
     const g = this.g, up = R.nextStorage(b), now = `${b.box!.length} 格・單格上限 ×${R.storageMul(b)}`;
+    if (BUILDS[b.t].endless) return `<div class="job">${b.box!.length} 格・單格數量無上限</div>`;
     if (!up) return `<div class="job">${now}（已是最高等級）</div>`;
     const locked = g.p.level < up.lv;
     return `<div class="job upbox"><div>${now}<small>下一級：${up.slots} 格・單格上限 ×${up.mul}<br>${this.cost(up.cost)}</small></div><button data-act="boxup" ${!locked && canPay(g.s, up.cost) ? '' : 'disabled'}>${locked ? `等級 ${up.lv}` : '升級'}</button></div>`;
@@ -1073,6 +1080,13 @@ export class UI implements Hooks {
     const st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, fit = st ? modsFor(st.id) : [];
     if (!st || !fit.length) return '<p class="note">武器改造：在左側點選武器，即可加裝或拆下配件。</p>';
     return `<div class="job mods"><b>改造${item(st.id).name}</b>${fit.map((m) => { const on = st.m?.includes(m), have = stock(this.g.s, m); return `<div><span>${item(m).icon} ${MODS[m].short}<small>${MODS[m].desc}</small></span><button data-act="${on ? 'modoff' : 'modon'}" data-v="${m}" ${on || have ? '' : 'disabled'}>${on ? '拆下' : have ? `加裝（${have}）` : '尚未擁有'}</button></div>`; }).join('')}</div>`;
+  }
+  /** 工作台上方的背包強化；沒有選取背包時顯示裝備中的背包 */
+  private bagHead() {
+    const s = this.g.s, sel = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, st = sel && isBag(sel.id) ? sel : s.equip[BAG_AT];
+    if (!st) return '<p class="note">背包強化：裝備或點選背包，即可增加格數。</p>';
+    const next = BAG_UP[st.u ?? 0], lock = bagUpLock(s, st), n = bagSlots(st);
+    return `<div class="job mods"><b>強化${gearName(st)}</b><div><span>${item(st.id).icon} ${next ? `增加 ${n} → ${n + BAG_STEP} 格` : `增加 ${n} 格・已達最高強化`}${next ? `<small>${lock ?? this.cost(next.cost)}</small>` : ''}</span>${next ? `<button data-act="bagup" ${lock || !canPay(s, next.cost) ? 'disabled' : ''}>強化到 +${(st.u ?? 0) + 1}</button>` : ''}</div></div>`;
   }
   /** 工作台上方的寶石鑲嵌；先在左側選取裝備 */
   private gemHead() {
@@ -1154,7 +1168,7 @@ export class UI implements Hooks {
     if (p?.depot && !p.slots) return `<h2>${p.title}</h2>${dp}`;
     const store = b && BUILDS[b.t].storage && !p?.depot ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
     if (p?.slots && b?.t === 'recycler') return this.recycler(p.title, p.slots);
-    if (p?.slots && !isNook(b?.t)) return `<h2>${p.title}${store ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${dp}<div class="grid scroll" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>`;
+    if (p?.slots && !isNook(b?.t)) return `<h2>${p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${dp}<div class="grid scroll" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>`;
     if (b && b.t !== 'workbench') {
       const j = b.job;
       let head = '';
@@ -1172,7 +1186,7 @@ export class UI implements Hooks {
       const c = item(r.out).cat;
       return this.tab === '全部' || (this.tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === this.tab);
     });
-    return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() + this.bagHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button><div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;

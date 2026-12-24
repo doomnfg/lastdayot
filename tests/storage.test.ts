@@ -1,4 +1,4 @@
-import { stock, stores } from '../shared/stock.ts';
+import { putStores, stock, stores } from '../shared/stock.ts';
 import { expect, it } from 'vitest';
 import { addItem, count, moveSlot, newStack, quickMove, sortSlots, splitStacks } from '../shared/inventory.ts';
 import { item } from '../shared/items.ts';
@@ -7,8 +7,8 @@ import { advanceJob, collectJob, craft, demolish, nextStorage, placeBuild, start
 import type { Building } from '../shared/save.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 
-const setup = (t: 'chest' | 'cabinet' = 'chest') => {
-  const s = newSave(); s.player.level = 9; s.inv.fill(null);
+const setup = (t: 'chest' | 'cabinet' | 'rift' = 'chest') => {
+  const s = newSave(); s.player.level = 15; s.inv.fill(null);
   for (const [id, n] of Object.entries(BUILDS[t].cost)) addItem(s.inv, id, n);
   const b = placeBuild(s, t, 0, 0, 0) as Building; s.inv.fill(null);
   return { s, b, box: b.box! };
@@ -97,4 +97,12 @@ it('熔爐有 1 格：成品自動移入並可當材料，格子被占用時留�
   b.box![0] = newStack('charcoal', 30); expect(stowJob(s, b)).toBe(20); expect(b.job!.out).toBe(5); b.box![0]!.n = 20; expect(validateSave(s)).toBeNull();
   expect(collectJob(s, b)).toEqual({ id: 'charcoal', n: 25 }); expect(b.box).toEqual([null]); expect(b.job).toBeUndefined(); expect(count(s.inv, 'charcoal')).toBe(25); expect(s.stats.crafted.charcoal).toBe(25);
   s.builds[0].box = undefined; expect(upgradeSave(s).builds[0].box).toEqual([null]);
+});
+it('異次元儲物櫃：100 格、單格無上限，可付材料；拿出來拆疊，被毀的內容仍是合法存檔', () => {
+  const { s, b, box } = setup('rift'); expect(box).toHaveLength(100); expect(storageMul(b)).toBe(Infinity); expect(nextStorage(b)).toBeUndefined(); expect(upgradeStorage(s, b)).toBe('已是最高等級');
+  expect(putStores(s, 'wood', 123456)).toBe(0); expect(box.filter(Boolean)).toHaveLength(1); expect(stock(s, 'wood')).toBe(123456); expect(validateSave(s)).toBeNull();
+  expect(putStores(s, 'machete', 2)).toBe(0); expect(box.filter(Boolean)).toHaveLength(3); sortSlots(box, Infinity); expect(count(box, 'wood')).toBe(123456);
+  const at = box.findIndex((x) => x?.id === 'wood'); expect(quickMove(box, at, s.inv)).toBe(true); expect(s.inv.every((x) => !x || x.n <= item('wood').stack)).toBe(true); expect(count(box, 'wood') + count(s.inv, 'wood')).toBe(123456); expect(validateSave(s)).toBeNull();
+  expect(demolish(s, b)).toMatch('請先清空'); box.push(null); expect(validateSave(s)).toBe('儲物箱內容錯誤'); box.pop();
+  box.fill({ id: 'stone', n: 9999 }); s.builds.length = 0; s.bags.push({ id: 99, zone: 'home', x: 0, z: 0, items: box, corpse: false }); expect(validateSave(s)).toBeNull();
 });

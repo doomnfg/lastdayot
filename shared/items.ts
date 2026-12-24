@@ -357,7 +357,7 @@ export const ITEMS = {
   large_bag: { name: '中背包', icon: '🎒', stack: 1, cat: '防具', equip: 'bag', slots: 15, desc: '增加 15 格。' },
   huge_bag: { name: '大背包', icon: '🧳', stack: 1, cat: '防具', equip: 'bag', slots: 25, desc: '增加 25 格。' },
   tactical_bag: { name: '戰術背包', icon: '🪖', stack: 1, cat: '防具', equip: 'bag', slots: 30, desc: '軍規背包，增加 30 格。' },
-  dimension_bag: { name: '異次元背包', icon: '🌌', stack: 1, cat: '防具', equip: 'bag', slots: 30, endless: true, desc: '增加 30 格，可堆疊的物品放進來沒有數量上限。' },
+  dimension_bag: { name: '異次元背包', icon: '🌌', stack: 1, cat: '防具', equip: 'bag', slots: 45, endless: true, desc: '增加 45 格，可堆疊的物品放進來沒有數量上限。' },
 } satisfies Record<string, ItemDef>;
 
 export type ItemId = keyof typeof ITEMS;

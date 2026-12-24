@@ -15,6 +15,7 @@ import type { ZoneId } from '../../shared/zones.ts';
 import { sfx, unlockAudio } from './audio.ts';
 import { Music } from './music.ts';
 import { soundMenu } from './sound.ts';
+import { manualPage } from './manual.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
@@ -30,6 +31,7 @@ import { weeklyPanel, weeklyResult } from './weekly.ts';
 import { claimTiers, trialSave, rushRule, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
+import { outfitOf } from '../../shared/look.ts';
 import { nextLoop } from '../../shared/loop.ts';
 import * as EV from '../../shared/events.ts';
 import type { Session, Summary } from './net.ts';
@@ -52,6 +54,8 @@ import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficult
 import { newPlot } from '../../shared/plot.ts';
 import type { PlotId } from '../../shared/plot.ts';
 import { pickPlot, plotCards } from './plot.ts';
+import { facePanel } from './faceui.ts';
+import type { LookState } from '../../shared/look.ts';
 import { PART_NAME, PART_TIP, PARTS } from '../../shared/fight.ts';
 import type { Difficulty } from '../../shared/difficulty.ts';
 
@@ -77,13 +81,13 @@ let google = false, who = 0;
 let admin = false;
 /** 正式站：以 Google 帳號登入 */
 function signIn(err = '') {
-  modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   document.querySelector('.err')!.textContent = err;
   besideRanks($('modal'));
   installButton(document.querySelector('.foot')!, () => signIn()); turnButton(document.querySelector('.foot')!, () => signIn());
   $('gsign').onclick = () => { location.href = '/api/auth/google'; };
   $('screen').onclick = () => settingsMenu(view, () => signIn());
-  $('notes').onclick = () => releaseNotes(() => signIn(), 'title');
+  $('notes').onclick = () => releaseNotes(() => signIn(), 'title'); $('manual').onclick = () => manualPage(() => signIn(), 'title');
 }
 /** 第一次登入時取暱稱，之後可以更改 */
 function nickname(old: string, back?: () => void) {
@@ -116,13 +120,14 @@ async function boot() {
 }
 function login(typed?: string) {
   if (google) return signIn();
-  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes">版本說明</button></div></div>`, 'title');
+  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes">版本說明</button></div></div>`, 'title');
   besideRanks(m);
   const input = $<HTMLInputElement>('name');
   installButton(m.querySelector('.foot')!, () => login(input.value)); turnButton(m.querySelector('.foot')!, () => login(input.value));
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
   $('screen').onclick = () => { const keep = input.value; settingsMenu(view, () => login(keep)); };
   $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
+  $('manual').onclick = () => { const keep = input.value; manualPage(() => login(keep), 'title'); };
   if (!touch.on) input.focus(); // 觸控時不主動叫出螢幕鍵盤
   m.querySelector('form')!.onsubmit = async (e) => {
     e.preventDefault();
@@ -136,9 +141,9 @@ function login(typed?: string) {
 }
 async function slots(p: { id: number; name: string }) {
   const list = await api.list(p.id);
-  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   const again = () => void slots(p).catch(() => login());
-  $('screen').onclick = () => settingsMenu(view, again); $('notes').onclick = () => releaseNotes(again, 'title');
+  $('screen').onclick = () => settingsMenu(view, again); $('notes').onclick = () => releaseNotes(again, 'title'); $('manual').onclick = () => manualPage(again, 'title');
   besideRanks(m);
   if (admin) $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login()));
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
@@ -172,7 +177,7 @@ function pickDiff(m: HTMLElement, set: (d: Difficulty) => void) {
   m.querySelectorAll<HTMLElement>('[data-diff]').forEach((b) => { b.onclick = () => { m.querySelectorAll('[data-diff]').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.diff as Difficulty); }; });
 }
 function newGame(p: { id: number; name: string }, slot: number) {
-  let diff: Difficulty = 'normal', plot: PlotId | null = null;
+  let diff: Difficulty = 'normal', plot: PlotId | null = null, look: LookState = { dye: {} };
   const back = () => void slots(p).catch(() => login());
   const first = () => {
     const m = modal(`<div class="card wide"><h2>選擇難度</h2>${diffCards(diff)}<p>之後可以在暫停選單隨時更改。</p><div class="row"><button class="main" id="next">下一步</button><button id="no">返回</button></div></div>`, 'title');
@@ -180,15 +185,14 @@ function newGame(p: { id: number; name: string }, slot: number) {
     $('no').onclick = back; $('next').onclick = second;
   };
   const second = () => {
-    const m = modal(`<div class="card wide"><h2>選擇主線與世界</h2>${plotCards(plot)}<p>主線決定你身處的世界，途中的抉擇決定結局。完成後可以在同一個存檔換另一條主線，世界也會跟著改變。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes" ${plot ? '' : 'disabled'}>開始遊戲</button><button id="no">返回</button></div></div>`, 'title');
+    const m = modal(`<div class="card wide"><h2>選擇主線與世界</h2>${plotCards(plot)}<p>主線決定你身處的世界，途中的抉擇決定結局。完成後可以在同一個存檔換另一條主線，世界也會跟著改變。</p><p class="err" role="alert"></p><div class="row"><button class="main" id="yes" ${plot ? '' : 'disabled'}>下一步</button><button id="no">返回</button></div></div>`, 'title');
     const yes = $('yes') as HTMLButtonElement;
     pickPlot(m, (id) => { plot = id; yes.disabled = false; });
     $('no').onclick = first;
-    yes.onclick = async () => {
-      yes.disabled = true;
-      try { await start(p.id, slot, true, diff, plot!); ui.openPlot(); } catch (e) { const el = m.querySelector('.err'); if (el) el.textContent = msg(e); yes.disabled = false; }
-    };
+    yes.onclick = third;
   };
+  const third = () => facePanel(look, { title: '設定長相', ok: '開始遊戲', cls: 'title', back: (l) => { look = l; second(); },
+    done: async (l) => { look = l; await start(p.id, slot, true, diff, plot!, l); ui.openPlot(); } });
   first();
 }
 function diffMenu() {
@@ -219,12 +223,13 @@ async function backups(p: { id: number; name: string }, slot: number) {
 // ---------- 遊戲 ----------
 /** 切換目前操作的遊戲 */
 function use(g: Game) { focusView(); game = g; ui.g = g; ui.dirty(); if (import.meta.env.DEV) Object.assign(window, { __game: g, __ui: ui }); }
-async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId) {
+async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId, look?: LookState) {
   who = player;
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
   if (diff) data.diff = diff;
   if (plot) data.plot = newPlot(plot);
+  if (look) data.look = look;
   if (fresh) data.guide = 0;
   if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
   sync = sy;
@@ -424,7 +429,7 @@ function openRogue() {
 function startRogue(diff: RG.RogueDiff) {
   game!.paused = true; $('hud').hidden = true; $('floats').innerHTML = ''; focusView();
   view.season = 0; view.setWeather('clear', 0, true);
-  td = new RogueGame(view, diff, (s) => (s ? rogueResult(s) : endTd()));
+  td = new RogueGame(view, diff, (s) => (s ? rogueResult(s) : endTd()), outfitOf(game!.s));
   if (import.meta.env.DEV) Object.assign(window, { __td: td });
 }
 function rogueResult(s: RG.RogueState) {
@@ -456,8 +461,8 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
-  $('notes').onclick = () => releaseNotes(menu);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  $('notes').onclick = () => releaseNotes(menu); $('manual').onclick = () => manualPage(menu);
   $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
   $('mute').textContent = '聲音設定';

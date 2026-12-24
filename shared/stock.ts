@@ -5,7 +5,7 @@ import type { Cost } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
 
 /** 儲物箱單格堆疊倍率 */
-export const storageMul = (b?: Building) => (b?.lv ? BUILDS[b.t].storage![b.lv - 1].mul : 1);
+export const storageMul = (b?: Building) => (b && BUILDS[b.t].endless ? Infinity : b?.lv ? BUILDS[b.t].storage![b.lv - 1].mul : 1);
 /** 避難所的儲物箱與大櫃子；不論玩家在哪裡都能取得 */
 export const stores = (s: SaveData): { slots: Slot[]; mul: number }[] =>
   s.builds.filter((b) => BUILDS[b.t].storage && b.box).map((b) => ({ slots: b.box!, mul: storageMul(b) }));

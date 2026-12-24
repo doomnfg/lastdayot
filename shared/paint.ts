@@ -12,6 +12,7 @@ export const PAINT: Partial<Record<BuildType, Record<string, number>>> = {
   kitchen: { '#8f8a80': 1, '#a27847': 0.85, '#7d5a33': 0.65 },
   chest: { '#8a5f33': 0.84, '#a3743f': 1 },
   cabinet: { '#8a5f33': 0.8, '#a87b48': 1, '#6d4b28': 0.65 },
+  rift: { '#3b3560': 1, '#2a2644': 0.7 },
   bed: { '#567087': 1, '#7d5a33': 0.65 },
   table: { '#a87b48': 1, '#6d4b28': 0.65 },
   chair: { '#a87b48': 1, '#93693c': 0.88, '#6d4b28': 0.65 },

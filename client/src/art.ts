@@ -66,7 +66,7 @@ if(uArt>.1){
 }`;
 /** 角色：衣服與皮膚加上淡淡的筆觸，腳邊較暗 */
 const BODY = `
-if(uArt>.1){ vec2 g=abs(vN0.y)>.7?vP.xz:(abs(vN0.x)>.5?vP.zy:vP.xy); diffuseColor.rgb*=(.72+fbm(g*9.)*.5)*mix(.62,1.,smoothstep(-.1,1.1,vW.y)); }`;
+if(uArt>.1){ vec3 w=pow(abs(normalize(vN0)),vec3(6.)); w/=w.x+w.y+w.z; float f=fbm(vP.zy*9.)*w.x+fbm(vP.xz*9.)*w.y+fbm(vP.xy*9.)*w.z; diffuseColor.rgb*=(.72+f*.5)*mix(.62,1.,smoothstep(-.1,1.1,vW.y)); }`;
 /** 避難所的牆與家具：每個零件帶有自己的木紋方向與材質（見 models.ts 的 grain） */
 const CRAFT = `
 if(uArt>.1){

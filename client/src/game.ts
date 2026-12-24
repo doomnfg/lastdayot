@@ -675,7 +675,7 @@ export class Game {
   private dressed = '';
   /** 裝備或染色改變時更新外觀 */
   dress() {
-    const s = this.s, key = `${s.equip.slice(0, 5).map((e) => e?.id)}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}`;
+    const s = this.s, key = `${s.equip.slice(0, 5).map((e) => e?.id)}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}|${JSON.stringify(s.look?.face)}`;
     if (key !== this.dressed) { this.dressed = key; this.actor.dress(outfitOf(s)); }
   }
   /** 目前的場景，供配樂與環境音使用 */
@@ -996,7 +996,7 @@ export class Game {
     const def = BUILDS[b.t];
     if (!def.solid || b.open) return null;
     if (def.kind === 'edge') return { x: b.x * 2 + (b.dir ? 0 : 1), z: b.z * 2 + (b.dir ? 1 : 0), w: b.dir ? 0.3 : 2, d: b.dir ? 2 : 0.3, tall: true, build: b };
-    const size: Partial<Record<BuildType, [number, number]>> = { pen: [1.96, 1.96], beacon: [1.5, 1.5], altar: [1.6, 1.6], workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], recycler: [1.4, 1], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
+    const size: Partial<Record<BuildType, [number, number]>> = { pen: [1.96, 1.96], beacon: [1.5, 1.5], altar: [1.6, 1.6], workbench: [1.7, 0.95], chest: [1.3, 0.85], bed: [1.05, 1.8], turret: [1.2, 1.2], recycler: [1.4, 1], robot: [1.2, 1.2], furnace: [1.35, 1.2], campfire: [1, 1], rain: [1.1, 1.1], kitchen: [1.85, 0.85], cabinet: [1.6, 0.65], rift: [1.7, 0.7], table: [1.6, 1.1], chair: [0.6, 0.6], lamp: [0.4, 0.4] };
     let [w, d] = size[b.t] ?? [1.5, 1.5];
     if ((b.rot ?? 0) % 2) [w, d] = [d, w];
     return { x: b.x * 2 + 1, z: b.z * 2 + 1, w, d, tall: false, build: b };
@@ -1883,7 +1883,7 @@ export class Game {
     if (this.panel?.build === b) this.ui.closePanel();
     const inside = b.t === 'rain' ? R.rainItems(b) : b.box ?? [];
     if (inside.some(Boolean)) { // 箱子與集雨器被毀時內容物掉在原地
-      const bag: Bag = { id: this.s.nextId++, zone: 'home', x: b.x * 2 + 1, z: b.z * 2 + 1, items: splitStacks(inside), corpse: false };
+      const bag: Bag = { id: this.s.nextId++, zone: 'home', x: b.x * 2 + 1, z: b.z * 2 + 1, items: BUILDS[b.t].endless ? inside.filter(Boolean) : splitStacks(inside), corpse: false };
       this.s.bags.push(bag); this.drawBag(bag);
     }
     sfx.break(); this.ui.toast(`${BUILDS[b.t].name}被摧毀了！`, 'bad');
