@@ -11,6 +11,7 @@ import { festBonus } from './festival.ts';
 import { loopBonus } from './loop.ts';
 import { realmBonus } from './realm.ts';
 import { titleBonus } from './title.ts';
+import { geneBonus } from './gene.ts';
 import { talentBonus } from './talent.ts';
 
 export interface SkillDef { name: string; icon: string; group: '戰鬥' | '採集' | '生存' | '製作'; max: number; desc: (rank: number) => string; /** 進階技能的前置技能與等級，全部滿足才能學 */ need?: Partial<Record<string, number>> }
@@ -58,7 +59,7 @@ export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 export const isSkill = (id: string): id is SkillId => Object.hasOwn(SKILLS, id);
 export const rank = (s: SaveData, id: SkillId) => s.skills[id] ?? 0;
 /** 天賦、祝福、職業進階與稱號的加成 */
-export const extra = (s: SaveData, stat: string) => talentBonus(s, stat) + boonBonus(s, stat) + branchBonus(s, stat) + bondBonus(s, stat) + afterBonus(s, stat) + loopBonus(s, stat) + festBonus(s, stat) + worldBonus(s, stat) + titleBonus(s, stat) + realmBonus(s, stat) + dreamBonus(s, stat) + mealBonus(s, stat) + beaconBonus(s, stat);
+export const extra = (s: SaveData, stat: string) => talentBonus(s, stat) + boonBonus(s, stat) + branchBonus(s, stat) + bondBonus(s, stat) + afterBonus(s, stat) + loopBonus(s, stat) + festBonus(s, stat) + worldBonus(s, stat) + titleBonus(s, stat) + realmBonus(s, stat) + dreamBonus(s, stat) + mealBonus(s, stat) + beaconBonus(s, stat) + geneBonus(s, stat);
 /** 技能、天賦與祝福的總加成；都沒有為 0 */
 export const bonus = (s: SaveData, id: SkillId) => effect(id, rank(s, id)) + extra(s, id);
 export const skillPoints = (s: SaveData) => s.player.level - 1 + s.books - Object.values(s.skills).reduce((a, b) => a + b, 0);

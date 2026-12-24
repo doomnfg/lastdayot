@@ -167,6 +167,7 @@ const onBuilt = (t: BuildTool): t is 'upgrade' | 'demolish' | 'paint' | 'move' =
 export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; casino?: boolean; inn?: boolean; /** 雪嶺營地 */ snow?: boolean; /** 迷宮商人 */ peddler?: boolean; /** 漁販 */ fisher?: boolean; /** 附魔師 */ enchanter?: boolean; /** 漁船 */ boat?: boolean; /** 村莊倉庫；slots 與 build 為目前選的箱櫃 */ depot?: boolean; /** 地下競技場 */ pit?: boolean; /** 村莊的公共工作台 */ bench?: boolean; /** 酒館的牌桌分頁 */ poker?: boolean; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
 export interface Hooks {
+  openGene(t: 1 | 2 | 3): void;
   openPlot(found?: string): void;
   toast(msg: string, kind?: 'info' | 'bad' | 'good'): void;
   float(text: string, x: number, z: number, cls: string): void;
@@ -1023,11 +1024,13 @@ export class Game {
   pitch() {
     const bad = (t: string) => { sfx.error(); this.ui.toast(t, 'bad'); };
     if (!this.campable) return bad('這裡不能生火');
-    if (this.indoors) return bad('室內不能生火，到外面的空地再架');
+    const roofed = (x: number, z: number) => !inRealm(this.s) && X.sheltered(this.p.zone, x, z);
+    if (roofed(this.p.x, this.p.z)) return bad('室內不能生火，到外面的空地再架');
     const w = this.world, { x: px, z: pz } = this.p, lim = this.def.half - 2;
     const free = (x: number, z: number) => {
       const q = resolve(this.cs, x, z, 0.75), far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - z) > d;
-      return Math.abs(x) < lim && Math.abs(z) < lim && Math.hypot(q.x - x, q.z - z) < 0.01 && !blocked(this.cs, px, pz, x, z, false) && w.nodes.every((o) => far(o, 1)) && w.boxes.every((o) => far(o, 1.5)) && this.enemies.every((o) => far(o, 1.2)) && this.npcs.every((o) => far(o, 1.3)) && !X.sheltered(this.p.zone, x, z);
+      return Math.abs(x) < lim && Math.abs(z) < lim && Math.hypot(q.x - x, q.z - z) < 0.01 && !blocked(this.cs, px, pz, x, z, false) && w.nodes.every((o) => far(o, 1)) && w.boxes.every((o) => far(o, 1.5)) && this.enemies.every((o) => far(o, 1.2)) && this.npcs.every((o) => far(o, 1.3)) && !roofed(x, z)
+        && [...(w.stairs ?? []), ...(w.rites ?? []), ...(w.exit ? [w.exit] : [])].every((o) => far(o, 2.2)) && (!w.pond || far(w.pond, w.pond.r + 0.9));
     };
     for (let i = 0; i < 24; i++) {
       const a = this.face + (i % 2 ? 1 : -1) * Math.ceil((i % 12) / 2) * 0.52, r = i < 12 ? 1.6 : 2.2, x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r;
@@ -1255,6 +1258,7 @@ export class Game {
   }
   consume(i: number) {
     if (item(this.s.inv[i]?.id ?? 'wood').use?.home) return this.readScroll();
+    const gene = item(this.s.inv[i]?.id ?? 'wood').use?.gene; if (gene) return this.ui.openGene(gene);
     const pts = item(this.s.inv[i]?.id ?? 'wood').use?.points, err = R.useItem(this.s, i);
     if (err) { sfx.error(); this.ui.toast(err, 'bad'); }
     else if (pts) { sfx.level(); this.ui.toast(`獲得 ${pts} 技能點，按 K 分配`, 'good'); this.goals(); this.ui.save(); }

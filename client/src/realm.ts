@@ -1,3 +1,5 @@
+import { GENE_TIERS } from '../../shared/gene.ts';
+import type { GeneTier } from '../../shared/gene.ts';
 import { JOBS4, POWERS } from '../../shared/job.ts';
 import { altarRoom } from '../../shared/realmmap.ts';
 import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
@@ -15,7 +17,7 @@ export function gateHtml(s: SaveData) {
   return `<div class="card wide realm"><h2>${w.icon} ${w.name}・${badge(s)}</h2><p>${w.desc}</p><div class="facts">
     <div><small>建議等級</small><b class="${low ? 'err' : ''}">${d.lv}（目前 ${s.player.level}）</b></div><div><small>入口剩餘時間</small><b>${Math.floor(left / 60)} 小時 ${left % 60} 分</b></div>
     <div><small>地形</small><b>${n.rooms === 1 ? '一張地圖直達首領' : `${n.rooms} 個房間，清空才能前進`}</b></div><div><small>首領</small><b>${n.won ? '已擊敗' : w.boss}</b></div></div>
-    <p>首領會掉落代幣、寶石${gradeRank(n.g) ? '與稀有武器' : '，偶爾有稀有武器'}${gradeRank(n.g) >= 3 ? `，${n.g === 'S' ? '必定' : '有機會'}取得專屬武器「${item(w.gear).name}」` : ''}。人在裡面時，入口不會倒數。</p>
+    <p>首領會掉落代幣、寶石${gradeRank(n.g) ? '與稀有武器' : '，偶爾有稀有武器'}${gradeRank(n.g) >= 2 ? `，必定掉落${GENE_TIERS[(gradeRank(n.g) - 1) as GeneTier].name}基因優化液` : ''}${gradeRank(n.g) >= 3 ? `，${n.g === 'S' ? '必定' : '有機會'}取得專屬武器「${item(w.gear).name}」` : ''}。人在裡面時，入口不會倒數。</p>
     <p class="err">${body ? '你的遺物還在裡面。' : ''}進去後，要打倒首領才會出現出口。倒下時物品會留在裡面，入口關閉後就再也拿不回來。</p>
     <div class="row"><button id="stay">先不要</button><button id="enter" class="main">進入</button></div></div>`;
 }

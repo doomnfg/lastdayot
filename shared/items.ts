@@ -30,7 +30,7 @@ export interface ItemDef {
   armor?: number;
   slots?: number; /** 背包：單格沒有數量上限 */ endless?: boolean;
   /** 合金防具：放寬護甲減傷上限的比例 */ tough?: number;
-  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number; /** 傳送回避難所 */ home?: true };
+  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number; /** 基因優化液的階級，見 gene.ts */ gene?: 1 | 2 | 3; /** 傳送回避難所 */ home?: true };
 }
 
 /** 槍械沒有合適的 emoji，以 SVG 繪製；內容為程式常數，可安全放入 innerHTML */
@@ -241,6 +241,9 @@ export const ITEMS = {
   keycard: { name: '門禁卡', icon: '💳', stack: 50, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止；B2 的特種軍械庫要再刷一張。' },
   rift_shard: { name: '異界結晶', icon: gun('<path d="M16 1l6 8-3 13h-6L10 9z" fill="#7a5cff"/><path d="M16 1l-2 9 2 12 2-12z" fill="#c9f4ff"/><path d="M10 9h12l-4 1h-4z" fill="#a98bff"/><path d="M5 12l3 4-2 6H4l-2-6zM27 11l3 4-2 7h-2l-2-6z" fill="#5fd8f0"/>'), stack: 50, cat: '材料', desc: '兩個世界的裂縫凝成的晶體。打倒異世界傳送門裡的首領必定獲得，等級愈高愈多，用來製作異次元背包與異次元儲物櫃。' },
   home_scroll: { name: '回家捲軸', icon: gun('<path d="M7 6h17v19H7z" fill="#ecdcb0"/><path d="M5 4h21v4H5zM5 23h21v4H5z" fill="#a8743a"/><path d="M10 17l6-6 6 6v5H10z" fill="#7a4fd0"/><path d="M14.500 22v-4h3v4z" fill="#ffe9a0"/>'), stack: 50, cat: '書籍', desc: '站著不動 3 秒，直接傳送回避難所。移動或被打中會中斷，捲軸不會消失。異世界、首領連戰與每週挑戰中不能用。河谷村雜貨店有賣，迷宮的寶箱偶爾會開出。', use: { home: true } },
+  gene1: { name: '初級基因優化液', icon: gun('<g transform="rotate(40 16 12) translate(16 12) scale(1.45 1.05) translate(-16 -12.500)"><path d="M13 5h6v15a3 3 0 0 1-6 0z" fill="#dcecf4" opacity=".55"/><path d="M13 11h6v9a3 3 0 0 1-6 0z" fill="#2f8fe0"/><path d="M13 11h6v1.500h-6z" fill="#9fdcff"/><path d="M12 2h8v4h-8z" fill="#8a929a"/><circle cx="15" cy="17" r=".9" fill="#fff" opacity=".8"/><circle cx="17" cy="14.500" r=".7" fill="#fff" opacity=".8"/></g>'), stack: 50, cat: '醫療', desc: '喝下後選一項能力永久提升：生命、體力、攻擊或跑速，一生最多 8 瓶。醫院的管制藥櫃、研究所的標本櫃與特種軍械庫找得到。', use: { gene: 1 } },
+  gene2: { name: '中級基因優化液', icon: gun('<g transform="rotate(40 16 12) translate(16 12) scale(1.45 1.05) translate(-16 -12.500)"><path d="M13 5h6v15a3 3 0 0 1-6 0z" fill="#dcecf4" opacity=".55"/><path d="M13 11h6v9a3 3 0 0 1-6 0z" fill="#8a4fe0"/><path d="M13 11h6v1.500h-6z" fill="#d8b8ff"/><path d="M12 2h8v4h-8z" fill="#7a7f88"/><circle cx="15" cy="17" r=".9" fill="#fff" opacity=".8"/><circle cx="17" cy="14.500" r=".7" fill="#fff" opacity=".8"/></g>'), stack: 50, cat: '醫療', desc: '效果是初級的 2 倍，一生最多 6 瓶。用異界結晶調製，或打倒 A 級異世界的首領取得。', use: { gene: 2 } },
+  gene3: { name: '高級基因優化液', icon: gun('<g transform="rotate(40 16 12) translate(16 12) scale(1.45 1.05) translate(-16 -12.500)"><path d="M13 5h6v15a3 3 0 0 1-6 0z" fill="#dcecf4" opacity=".55"/><path d="M13 11h6v9a3 3 0 0 1-6 0z" fill="#f0a020"/><path d="M13 11h6v1.500h-6z" fill="#ffe9a0"/><path d="M12 2h8v4h-8z" fill="#c8a040"/><circle cx="15" cy="17" r=".9" fill="#fff" opacity=".8"/><circle cx="17" cy="14.500" r=".7" fill="#fff" opacity=".8"/></g>'), stack: 50, cat: '醫療', desc: '效果是初級的 3 到 4 倍，一生最多 4 瓶，還有 25% 機率讓目前的天賦提升一級。用異界結晶調製，或打倒 S 級異世界的首領取得。', use: { gene: 3 } },
   skill_book: { name: '技能書', icon: '📘', stack: 50, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },

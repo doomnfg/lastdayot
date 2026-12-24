@@ -58,6 +58,8 @@ import { shopOpen, storyReady } from '../../shared/village.ts';
 import { villageAct, villagePanel } from './village.ts';
 import { raidNow } from '../../shared/siege.ts';
 import { achReady, count1, titleOf } from '../../shared/codex.ts';
+import { GENE_STATS, GENE_TIERS, geneLock, GENES, geneUsed, geneValue, MUTATE_UP, useGene } from '../../shared/gene.ts';
+import type { GeneStat, GeneTier } from '../../shared/gene.ts';
 import { BANK_MAX, bankOf, dropTalent, FUSE, fuseLock, fuseTalent, swapTalent, useTalent, GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
 import type { Talent } from '../../shared/talent.ts';
 import { activeSets, setCount, setOf } from '../../shared/sets.ts';
@@ -466,6 +468,7 @@ export class UI implements Hooks {
         <div class="skleft">
           <section class="skact"><h3>主動技能<button id="skjob">${s.job ? '職業（G）' : '選擇職業（G）'}</button></h3>${mine.map((id, i) => `<p><b>${POWERS[id].icon}</b><span>${POWERS[id].name}<small>${'ZXV'[i]} 鍵・冷卻 ${coolOf(s, id)} 秒・熟練度 ${rankOf(masteryOf(s, id))} 級</small></span></p>`).join('') || '<p class="none">選擇職業後會有主動技能</p>'}</section>
           <section class="skact"><h3>天賦<button id="sktalent">${t ? '查看（T）' : '免費抽取（T）'}</button></h3>${t ? `<p><b>${TALENTS[t.id].icon}</b><span><em class="g${t.g}">${t.g}</em> ${TALENTS[t.id].name}<small>${talentText(t)}</small></span></p>` : '<p class="none">尚未抽取</p>'}</section>
+          ${s.gene ? `<section class="skact"><h3>基因優化<small>${([1, 2, 3] as const).map((x) => `${GENE_TIERS[x].name} ${geneUsed(s, x)}/${GENE_TIERS[x].max}`).join('・')}</small></h3>${GENE_STATS.filter((k) => geneValue(s, k)).map((k) => `<p><b>${GENES[k].icon}</b><span>${GENES[k].name}<small>${GENES[k].text(geneValue(s, k))}</small></span></p>`).join('')}</section>` : ''}
           <section class="skown"><h3>已學會<small>${got.length} 種</small></h3><div>${got.map(cell).join('') || '<p class="none">從右邊選一個技能開始</p>'}</div><button id="skreset" class="${armed === 'reset' ? 'danger' : ''}" ${Object.keys(s.skills).length ? '' : 'disabled'}>${armed === 'reset' ? '確定全部重置？' : '重新分配技能點'}</button></section>
         </div>
         <div class="sklist">${BOOKS.filter(([k]) => !tab || tab === k).map(([k, , c]) => `<h3 class="${c}">${k}${k === '獨特' ? '<small>完成試煉才能領悟，不用技能點</small>' : ''}</h3>${body(k)}`).join('')}</div>
@@ -585,6 +588,22 @@ export class UI implements Hooks {
     return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${BRANCH_LV} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 代幣；轉職會清除分支` : '二選一，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small><div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level, powerMul(s, d.power))}</small><small class="cd">冷卻 ${coolOf(s, d.power)} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
   }
   closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
+  /** 基因優化液：選一項能力永久提升；結果先存檔再顯示 */
+  openGene(t: GeneTier) {
+    const g = this.g, s = g.s, d = GENE_TIERS[t], lock = geneLock(s, t);
+    if (lock) { sfx.error(); return this.toast(lock, 'bad'); }
+    this.talentOpen = true; g.paused = true;
+    const m = modal(`<div class="card wide boons genes"><h2>${item(d.id).icon} ${d.name}基因優化液</h2><p>選一項能力永久提升，喝下後不能反悔。已使用 ${geneUsed(s, t)}/${d.max} 瓶，背包還有 ${count(s.inv, d.id)} 瓶。${t === 3 ? `另有 ${MUTATE_UP * 100}% 機率讓目前的天賦提升一級。` : ''}</p>
+      <div class="pair">${GENE_STATS.map((k) => { const x = GENES[k], v = geneValue(s, k); return `<button class="talent" data-gene="${k}"><b class="grade">${x.icon}</b><strong>${x.name}</strong><span>${x.text(x.gain[t - 1])}</span><small>${v ? `目前：${x.text(v)}` : '尚未強化'}</small></button>`; }).join('')}</div><div class="row"><button id="stay">先不要</button></div></div>`);
+    $('stay').onclick = () => this.closeTalent();
+    m.querySelectorAll<HTMLElement>('[data-gene]').forEach((b) => { b.onclick = () => {
+      const k = b.dataset.gene as GeneStat, out = useGene(s, t, k);
+      if (typeof out === 'string') { sfx.error(); return this.toast(out, 'bad'); }
+      this.save(); sfx.level(); this.toast(`${GENES[k].name}基因優化完成：${GENES[k].text(GENES[k].gain[t - 1])}`, 'good');
+      if (out.up) this.toast(`天賦突變！「${TALENTS[out.up.id].name}」提升為 ${out.up.g} 級：${talentText(out.up)}`, 'good');
+      if (count(s.inv, d.id) && !geneLock(s, t)) this.openGene(t); else this.closeTalent();
+    }; });
+  }
   closeTalent() { this.talentOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   openCodex() {
     if (this.g.s.week !== undefined) return this.toast('挑戰中無法使用');
@@ -1218,7 +1237,7 @@ export class UI implements Hooks {
         head = `<div class="job">已裝滿 <b>${full}</b> 瓶・等待裝水 <b>${left}</b> 瓶・桶內存水 <b>${tank}/${R.RAIN_CAP}</b><div class="bar" style="--c:var(--water)"><i id="jobbar"></i><span id="jobtext"></span></div><div class="bottles">${row}</div><div class="row"><button class="${full || tank ? '' : 'main'}" data-act="rainin" ${own && room > 0 ? '' : 'disabled'}>放入空瓶（有 ${own}）</button><button class="${full ? 'main' : ''}" data-act="collect" ${full || (tank && count(g.s.inv, 'empty_bottle')) ? '' : 'disabled'}>取出水</button><button data-act="rainout" ${left ? '' : 'disabled'}>取回空瓶</button></div><p class="note">先放好空瓶，之後收集到的水會自動裝瓶，你離家時也會繼續。</p></div>`;
       }
       else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out || (b.t === 'furnace' && count(b.box ?? [], r.out)) ? '' : 'disabled'}>取出成品</button></div>`; }
-      const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">離開地圖後仍會繼續煮。這張地圖重生時，營火和還沒取出的食物會一起消失。</p>` : '';
+      const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">${inRealm(g.s) ? '離開房間後仍會繼續煮。傳送門關閉時' : '離開地圖後仍會繼續煮。這張地圖重生時'}，營火和還沒取出的食物會一起消失。</p>` : '';
       return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${this.poolNote()}<div class="scroll">${RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r)).join('')}</div>`;
     }
     // 兩處都列出全部配方；先排目前就能動手的，再依等級排列

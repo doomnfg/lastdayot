@@ -190,9 +190,9 @@ export function takeLuck(s: SaveData, kind: 'fate' | 'chance', r: Rand = Math.ra
 const PRIZE: Record<RealmGrade, { token: [number, number]; gems: number; depth: number; rare: number; affix: number; items: [ItemId, number][]; gear: number }> = {
   D: { token: [20, 30], gems: 1, depth: 4, rare: 0.35, affix: 1, items: [['rift_shard', 1], ['medkit', 1], ['parts', 3]], gear: 0 },
   C: { token: [35, 50], gems: 1, depth: 9, rare: 1, affix: 1, items: [['rift_shard', 2], ['medkit', 2], ['parts', 5], ['blueprint', 1]], gear: 0 },
-  B: { token: [60, 85], gems: 2, depth: 14, rare: 1, affix: 2, items: [['rift_shard', 3], ['medkit', 2], ['blueprint', 2], ['skill_book', 1]], gear: 0 },
-  A: { token: [100, 140], gems: 2, depth: 22, rare: 2, affix: 2, items: [['rift_shard', 4], ['adrenaline', 2], ['blueprint', 4], ['skill_book', 2]], gear: 0.4 },
-  S: { token: [160, 220], gems: 3, depth: 32, rare: 2, affix: 2, items: [['rift_shard', 6], ['adrenaline', 3], ['blueprint', 6], ['skill_book', 3]], gear: 1 },
+  B: { token: [60, 85], gems: 2, depth: 14, rare: 1, affix: 2, items: [['rift_shard', 3], ['medkit', 2], ['blueprint', 2], ['skill_book', 1], ['gene1', 1]], gear: 0 },
+  A: { token: [100, 140], gems: 2, depth: 22, rare: 2, affix: 2, items: [['rift_shard', 4], ['adrenaline', 2], ['blueprint', 4], ['skill_book', 2], ['gene2', 1]], gear: 0.4 },
+  S: { token: [160, 220], gems: 3, depth: 32, rare: 2, affix: 2, items: [['rift_shard', 6], ['adrenaline', 3], ['blueprint', 6], ['skill_book', 3], ['gene3', 1]], gear: 1 },
 };
 export interface RealmPrize { items: [ItemId, number][]; /** 稀有武器的把數與詞綴數 */ rare: number; affix: number; gear?: ItemId; /** 這次解鎖的神秘職業 */ job?: typeof REALMS[keyof typeof REALMS]['job']; /** 隱藏任務達成，但職業早已解鎖 */ again?: true }
 /** 首領全部倒下：結算一次，記錄通關、隱藏任務與獎勵 */

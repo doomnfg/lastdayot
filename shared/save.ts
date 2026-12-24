@@ -28,6 +28,8 @@ import type { Horde, Pet, PetKind } from './events.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
+import { validGene } from './gene.ts';
+import type { GeneState } from './gene.ts';
 import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
 import { isJob } from './job.ts';
@@ -233,6 +235,8 @@ export interface SaveData {
   talent: TalentState;
   /** 異世界傳送門與神秘職業 */
   realm?: RealmLog;
+  /** 基因優化液的永久加成 */
+  gene?: GeneState;
   /** 無盡地下迷宮的進度 */
   maze: Maze;
   /** 河谷村的聲望、任務與今日交易 */
@@ -422,12 +426,13 @@ export function validateSave(d: unknown): string | null {
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
-  if (d.realm !== undefined && !validRealm(d.realm, area)) return '異世界錯誤';
+  if (d.realm !== undefined && !validRealm(d.realm, (z) => area(z) && validCamp('realm', (z as { camp?: unknown }).camp))) return '異世界錯誤';
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
+  if (!validGene(d.gene)) return 'gene 錯誤';
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
     if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)

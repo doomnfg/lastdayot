@@ -24,7 +24,7 @@ test('武器架必有一把武器，零件箱只有改造用的東西', () => {
   let legend = 0;
   for (let i = 0; i < 600; i++) {
     const g = rollLoot('gunrack', i).filter(Boolean); expect(g).toHaveLength(1); expect(item(g[0]!.id).cat).toBe('武器'); if (['dragon_shotgun', 'frost_smg', 'judge_rifle'].includes(g[0]!.id)) legend++;
-    for (const x of rollLoot('modcase', i)) if (x) expect(['scope', 'silencer', 'ext_mag', 'whetstone', 'parts', 'blueprint', 'titan_bar']).toContain(x.id);
+    for (const x of rollLoot('modcase', i)) if (x) expect(['scope', 'silencer', 'ext_mag', 'whetstone', 'parts', 'blueprint', 'titan_bar', 'gene1']).toContain(x.id);
   }
   expect(legend / 600).toBeGreaterThan(0.03); expect(legend / 600).toBeLessThan(0.15);
 });

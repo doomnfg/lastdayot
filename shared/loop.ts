@@ -1,4 +1,5 @@
 import { addItem } from './inventory.ts';
+import { geneBonus } from './gene.ts';
 import { newSave } from './save.ts';
 import type { SaveData } from './save.ts';
 
@@ -14,7 +15,7 @@ export const loopBonus = (s: SaveData, stat: string) => (GIFT[stat] ?? 0) * loop
 export function loopLock(s: SaveData): string | null {
   return loopOf(s) >= LOOP_MAX ? `已達最高輪迴 ${LOOP_MAX}` : Object.keys(s.after ?? {}).length ? null : '達成任一主線結局後才能輪迴';
 }
-export const KEPT = '已領悟的獨特技能、目前與備用天賦、圖鑑與成就、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄';
+export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、圖鑑與成就、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄';
 export const LOST = '等級、技能、職業、背包、避難所、村莊聲望、NPC 好感、天賦庫與結局的影響';
 /** 產生下一輪的新存檔；不改動原本的 */
 export function nextLoop(s: SaveData): SaveData {
@@ -25,6 +26,7 @@ export function nextLoop(s: SaveData): SaveData {
   if (!alt) delete d.talent.alt;
   Object.assign(d, { codex: old.codex, ends: old.ends, after: {}, goal: old.goal, stats: old.stats });
   if (old.look) d.look = old.look;
+  if (old.gene) d.gene = old.gene;
   if (old.uniq?.got.length) d.uniq = { got: old.uniq.got };
   if (old.codes) d.codes = old.codes;
   if (old.diff) d.diff = old.diff;
@@ -35,6 +37,6 @@ export function nextLoop(s: SaveData): SaveData {
   d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; d.trade.total = old.trade.total;
   // 起步物資隨輪迴次數增加
   addItem(d.inv, 'token', 40 * n); addItem(d.inv, 'skill_book', Math.min(5, n)); addItem(d.inv, 'medkit', 2);
-  d.player.hp += loopBonus(d, 'vitality');
+  d.player.hp += loopBonus(d, 'vitality') + geneBonus(d, 'vitality');
   return d;
 }

@@ -77,7 +77,7 @@ export function useItem(s: SaveData, i: number): string | null {
   if (ruleOf(s)?.noHeal && item(s.inv[i]?.id ?? 'wood').cat === '醫療') return '本週規則：醫療品無效';
   const st = s.inv[i];
   const u = st && item(st.id).use;
-  if (!st || !u || u.home) return '這個物品不能使用';
+  if (!st || !u || u.home || u.gene) return '這個物品不能使用';
   const p = s.player, mhp = maxHp(s);
   const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90) || mealWorth(s, st.id);
   if (!useful) return '現在不需要';

@@ -18,7 +18,7 @@ const VALUE: Partial<Record<ItemId, number>> = {
   wood: 0.1, stone: 0.1, fiber: 0.1, berries: 0.15, cloth: 0.3, hide: 0.7, scrap: 0.4, iron_ore: 0.4, copper_ore: 0.4, silver_ore: 1.5, titan_ore: 3, meteor_ore: 6, frost_core: 3, charcoal: 0.25, tape: 0.7, nails: 0.1, parts: 5, gunpowder: 0.8, blueprint: 12, empty_bottle: 0.1, alcohol: 0.8, seeds: 0.3, herb: 0.5,
   water: 0.5, dirty_water: 0.1, canned: 0.7, soda: 0.7, raw_meat: 0.4, mushroom: 0.5, carrot: 0.3, corn: 0.4, tomato: 0.4, potato: 0.4, raw_fish: 0.4, mackerel: 0.7, squid: 1, grouper: 3, tuna: 9, lanternfish: 14, coelacanth: 45,
   wheat: 0.3, rice: 0.4, cabbage: 0.4, pumpkin: 0.8, strawberry: 0.5, chili: 0.4, crucian: 0.5, carp: 0.9, catfish: 1.5, trout: 1.6, eel: 7, river_shrimp: 0.4, saury: 0.8, octopus: 1.6, spirit_carp: 5, iron_fish: 5, bone_fish: 5, flame_fish: 5, star_koi: 45, lobster: 10, puffer: 6,
-  bandage: 0.8, painkiller: 1.5, medkit: 8, adrenaline: 14, antidote: 4, skill_book: 45, treasure_map: 25, keycard: 15, lab_card: 15, bait: 0.4,
+  bandage: 0.8, painkiller: 1.5, medkit: 8, adrenaline: 14, antidote: 4, skill_book: 45, gene1: 30, treasure_map: 25, keycard: 15, lab_card: 15, bait: 0.4,
   ammo_9mm: 0.55, ammo_rifle: 1.8, shell: 0.5, decoy: 3, grenade: 4,
   ruby1: 12, emerald1: 12, sapphire1: 12, topaz1: 12, amethyst1: 12, ruby2: 38, emerald2: 38, sapphire2: 38, topaz2: 38, amethyst2: 38, ruby3: 115, emerald3: 115, sapphire3: 115, topaz3: 115, amethyst3: 115,
   egg: 0.6, milk: 0.9, wool: 1, mark_might: 30, mark_mask: 30, mark_iron: 30, mark_tide: 30, mark_gene: 30,

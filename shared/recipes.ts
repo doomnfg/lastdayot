@@ -77,6 +77,8 @@ export const RECIPES: Recipe[] = [
   r('workbench', 8, 'war_plume', 1, 6, { rift_shard: 2, iron_bar: 8, leather: 3 }),
   r('workbench', 8, 'bone_crown', 1, 6, { rift_shard: 2, silver_bar: 3, hide: 8 }),
   r('workbench', 8, 'dragon_horns', 1, 6, { rift_shard: 2, copper_bar: 4, leather: 3 }),
+  r('workbench', 10, 'gene2', 1, 6, { gene1: 2, rift_shard: 2, alcohol: 3 }),
+  r('workbench', 15, 'gene3', 1, 8, { gene2: 2, rift_shard: 4, adrenaline: 1 }),
   r('workbench', 15, 'dimension_bag', 1, 8, { tactical_bag: 1, token: 200, rift_shard: 3, parts: 20, iron_bar: 20 }),
   r('workbench', 5, 'medkit', 1, 2.5, { bandage: 3, cloth: 2, tape: 1 }),
   { id: 'workbench:medkit2', at: 'workbench', lv: 3, out: 'medkit', n: 1, time: 2.5, cost: { alcohol: 1, bandage: 2 } },

@@ -631,3 +631,6 @@ body.orbit, body.orbit * { cursor: grabbing !important; }
 .clashes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .clash { padding: 12px 14px; background: var(--cell); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
 .clash h3 { margin: 0; } .clash ul { margin: 0; padding-left: 18px; color: var(--dim); flex: 1; }
+.genes .pair { grid-template-columns: repeat(4, 1fr); } .genes h2 svg { width: 34px; vertical-align: -6px; } .genes .row { margin-top: 14px; }
+@media (max-width: 700px) { .genes .pair { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 460px) { .boons.genes button.talent { min-height: 0; padding: 8px; gap: 3px; font-size: 13px; } .genes .talent .grade { font-size: 26px; } .genes .talent strong { font-size: 16px; } }
