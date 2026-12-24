@@ -22,12 +22,12 @@ describe('漁港', () => {
     }
     const w = generate('harbor', 1), q = seaAt(w, -5, 8); expect(seaGap(w, -5, 8)).toBeLessThan(1.4); expect(seaGap(w, q.x, q.z)).toBe(0); expect(seaGap(generate('forest', 1), 0, 0)).toBe(Infinity);
   });
-  it('海釣：魚餌與深海釣竿讓稀有魚加倍，燈籠魚夜裡較多；紀錄六種海魚', () => {
+  it('海釣：魚餌與深海釣竿讓稀有魚加倍，燈籠魚夜裡較多；紀錄每種海魚', () => {
     expect(rareMul('tuna', { bait: true, deep: true })).toBe(4); expect(rareMul('lanternfish', { night: true })).toBe(4); expect(rareMul('mackerel', { bait: true, deep: true })).toBe(1);
     expect(biteDelay(0.5, true)).toBeCloseTo(biteDelay(0.5) * 0.6); expect(haulOf({}).some((x) => x[0] === 'mackerel')).toBe(false);
-    for (let i = 0; i < 100; i++) expect(['mackerel', 'squid', 'grouper', 'tuna', 'lanternfish', 'coelacanth', 'rope', 'scrap', 'empty_bottle', 'token', 'parts']).toContain(catchFish(i / 100, 0.5, { sea: true }).id);
+    for (let i = 0; i < 100; i++) expect(['mackerel', 'squid', 'grouper', 'tuna', 'lanternfish', 'coelacanth', 'saury', 'octopus', 'puffer', 'lobster', 'rope', 'scrap', 'empty_bottle', 'token', 'parts']).toContain(catchFish(i / 100, 0.5, { sea: true }).id);
     const s = newSave(); expect(logFish(s, 'rope', 2)).toBe(false); for (const id of SEA_FISH) { expect(logFish(s, id, 1)).toBe(true); expect(logFish(s, id, 1)).toBe(false); }
-    expect(seaKinds(s)).toBe(6); expect(s.stats.crafted.raw_fish).toBe(12); expect(validateSave(s)).toBeNull();
+    expect(seaKinds(s)).toBe(SEA_FISH.length); expect(s.stats.crafted.raw_fish).toBe(SEA_FISH.length * 2); expect(validateSave(s)).toBeNull();
   });
 });
 test('漁販：每日限量收購，全部賣出，釣具依聲望販售', () => {

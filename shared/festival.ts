@@ -52,7 +52,7 @@ export const dateText = (day: number) => { const d = new Date(day * 864e5); retu
 
 // ---------- 進度 ----------
 /** gift、boss：上次領取與擊敗的日序；used：各商品已兌換次數 */
-export interface FestState { id: FestId; from: number; to: number; on: boolean; gift: number; boss: number; used: number[] }
+export interface FestState { id: FestId; from: number; to: number; on: boolean; gift: number; boss: number; used: number[]; /** 任務線：第幾步與這一步的計數，見 festquest.ts */ q?: { i: number; n: number } }
 /** 依日期更新活動；活動剛開始時回傳 true */
 export function syncFest(s: SaveData, ms: number): boolean {
   const f = festAt(ms), was = s.fest;
@@ -66,7 +66,7 @@ export const festBonus = (s: SaveData, stat: string) => { const b = festOf(s)?.b
 export const giftReady = (s: SaveData, ms: number) => !!s.fest?.on && s.fest.gift !== dayKey(ms);
 export const bossReady = (s: SaveData, ms: number) => !!s.fest?.on && s.fest.boss !== dayKey(ms);
 export const BOSS_ZONE = 'forest';
-export const DROP = { p: 0.4, boss: 25 };
+export const DROP = { p: 0.4, boss: 25, /** 節慶會場最深處的首領 */ hall: 20 };
 
 export function claimGift(s: SaveData, ms: number, r = Math.random()): Lot[] | string {
   const d = festOf(s);
@@ -94,4 +94,4 @@ export function festBuy(s: SaveData, i: number): string | null {
   s.fest!.used[i]++;
   return null;
 }
-export const validFest = (x: unknown) => { const f = x as FestState; return typeof f === 'object' && f !== null && Object.hasOwn(FESTS, f.id) && typeof f.on === 'boolean' && [f.from, f.to, f.gift, f.boss].every((n) => Number.isInteger(n) && n >= 0) && Array.isArray(f.used) && f.used.length <= 20 && f.used.every((n) => Number.isInteger(n) && n >= 0 && n <= 99); };
+export const validFest = (x: unknown) => { const f = x as FestState; return typeof f === 'object' && f !== null && Object.hasOwn(FESTS, f.id) && typeof f.on === 'boolean' && [f.from, f.to, f.gift, f.boss].every((n) => Number.isInteger(n) && n >= 0) && Array.isArray(f.used) && f.used.length <= 20 && f.used.every((n) => Number.isInteger(n) && n >= 0 && n <= 99) && (f.q === undefined || (typeof f.q === 'object' && f.q !== null && Number.isInteger(f.q.i) && f.q.i >= 0 && f.q.i <= 6 && Number.isInteger(f.q.n) && f.q.n >= 0 && f.q.n <= 999)); };

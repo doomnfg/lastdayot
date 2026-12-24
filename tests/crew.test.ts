@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addItem, count, newStack, quickMove } from '../shared/inventory.ts';
 import { CREW_NAMES, recruit, runCrew, stranded } from '../shared/crew.ts';
 import type { Job } from '../shared/crew.ts';
-import { CATCH, catchFish } from '../shared/fishing.ts';
+import { CATCH, catchFish, isFish } from '../shared/fishing.ts';
 import { isItem, item, ITEMS } from '../shared/items.ts';
 import { modsFor, weaponOf } from '../shared/mods.ts';
 import { recipeById } from '../shared/recipes.ts';
@@ -71,7 +71,7 @@ describe('武器改造', () => {
   });
 });
 it('漁獲都是有效物品，且以魚為主', () => {
-  let fish = 0; for (let i = 0; i < 1000; i++) { const c = catchFish(i / 1000, (i * 7 % 10) / 10); expect(isItem(c.id)).toBe(true); expect(c.n).toBeGreaterThan(0); if (c.id === 'raw_fish') fish++; }
+  let fish = 0; for (let i = 0; i < 1000; i++) { const c = catchFish(i / 1000, (i * 7 % 10) / 10); expect(isItem(c.id)).toBe(true); expect(c.n).toBeGreaterThan(0); if (isFish(c.id)) fish++; }
   expect(fish).toBeGreaterThan(700); expect(CATCH.length).toBeGreaterThan(4);
   const s = newSave(); s.inv.fill(null); addItem(s.inv, 'wood', 4); addItem(s.inv, 'rope', 2); expect(craft(s, recipeById.get('hand:fishing_rod')!)).toBeNull(); expect(Object.keys(ITEMS)).toContain('cooked_fish');
 });

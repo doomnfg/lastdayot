@@ -13,6 +13,10 @@ import type { Collider } from './physics.ts';
 /** 大門或房屋；喪屍會攻擊最近的一個 */
 export interface Part { id: ShopId | 'gate'; name: string; x: number; z: number; w: number; d: number; hp: number; max: number }
 export const GATE = { x: 0, z: 16, w: 6.5, d: 0.5 };
+/** 是否在村莊圍牆與大門以內 */
+export const inVillage = (x: number, z: number) => Math.abs(x) < 20 && z > -20 && z < GATE.z - 0.6;
+/** 大門兩側的落點 */
+export const gateSide = (inside: boolean) => ({ x: 0, z: GATE.z + (inside ? -1.5 : 1.5) });
 const POSTS = [[-2.2, 12.5], [2.2, 12.5], [-7, 4], [7, 4], [0, 8.5]];
 /** 同時在場的敵人上限，避免畫面卡頓 */
 const ALIVE = 14, BOW_RANGE = 12, BOW_DMG = 12, NOTICE = 6.5;

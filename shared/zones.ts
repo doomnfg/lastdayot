@@ -4,13 +4,13 @@ import type { SiteId } from './sites.ts';
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | SiteId;
 export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
-  | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
+  | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'specimen' | 'labsafe';
+export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -25,6 +25,7 @@ export interface ZoneDef {
   /** 有 up 但位於戶外：受天氣影響，只能搭船進出 */ isle?: boolean;
   /** 需要的玩家等級 */ lv?: number;
   /** 不見天日，也不受天氣影響 */ dark?: boolean;
+  /** 只在節慶活動期間出現在世界地圖 */ fest?: true;
 }
 export const ZONES: Record<ZoneId, ZoneDef> = {
   home: {
@@ -131,6 +132,13 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     nodes: {}, boxes: { labsafe: 1, specimen: 8, cabinet: 3, vending: 2, crate: 2, medcab: 3, pharma: 3, military: 4, armory: 2, skillchest: 2 },
     enemies: { mutant: 10, walker: 6, nurse: 5, soldier: 5, bloater: 3, stalker: 3, chimera: 1 }, layout: 'institute',
   },
+  // 名稱、敵人與首領依節慶更換，見 shared/hall.ts；這裡列的是聖誕節
+  festhall: {
+    name: '節慶會場', danger: 4, desc: '節慶期間才開放。輸送帶會把人往壓床推，找齊三個零件才能打開機關門。裡面有兩隻首領與一屋子的禮物箱。', half: 34, map: [69, 58], lv: 8, dark: true, fest: true,
+    travel: { minutes: 80, food: 6, water: 8 }, ground: ['#4a4a48', '#545450'],
+    nodes: {}, boxes: { giftbox: 10, crate: 4, cabinet: 1, medcab: 4, military: 3, vending: 3, skillchest: 1, pharma: 1 },
+    enemies: { walker: 8, runner: 4, frostling: 5, bloater: 2, krampus: 1, wendigo: 1 }, layout: 'festhall',
+  },
   island: {
     name: '外海孤島', danger: 5, desc: '沉船擱淺在岸邊，船員還守著牠們的寶藏。小心別待太久，海上的暴風雨說來就來。', half: 36, map: [18, 18], up: 'harbor', isle: true,
     travel: { minutes: 60, food: 5, water: 6 }, ground: ['#cdb98a', '#d8c799'],
@@ -152,7 +160,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
 };
 export const ZONE_IDS = Object.keys(ZONES) as ZoneId[];
 /** 世界地圖上的區域，不含地下樓層 */
-export const MAP_IDS = ZONE_IDS.filter((z) => !ZONES[z].up);
+export const MAP_IDS = ZONE_IDS.filter((z) => !ZONES[z].up && !ZONES[z].fest);
 
 export interface NodeDef { name: string; hp: number; tool?: 'axe' | 'pick'; r: number; solid: boolean; xp: number; drops: [ItemId, number, number, number?][] }
 /** drops: [物品, 最少, 最多, 機率]；有工具需求的每次敲擊都掉落 */
@@ -196,6 +204,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   eden: { name: '主腦・伊甸', hp: 2100, dmg: 30, speed: 2.6, sight: 16, range: 2.5, cd: 1.7, scale: 2.1, xp: 520, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['parts', 8, 12, 1], ['energy_cell', 30, 50, 1], ['skill_book', 1, 1, 1]], smash: 3, rare: 1, tier: 'boss' },
   mora: { name: '巫王・摩拉', hp: 1500, dmg: 26, speed: 3, sight: 16, range: 2, cd: 1.5, scale: 1.7, xp: 480, drops: [['blueprint', 4, 5, 1], ['token', 40, 60, 1], ['medkit', 2, 3, 1], ['mana_crystal', 30, 50, 1], ['skill_book', 1, 1, 1]], rare: 1, tier: 'boss' },
   krampus: { name: '暴走聖誕老人', hp: 950, dmg: 20, speed: 2.7, sight: 13, range: 2.2, cd: 1.6, scale: 1.8, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
+  wendigo: { name: '溫迪哥', hp: 1300, dmg: 26, speed: 3.2, sight: 14, range: 2.4, cd: 1.4, scale: 1.75, xp: 340, drops: [['token', 26, 40, 1], ['parts', 5, 8, 1], ['hide', 4, 8, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.8, tier: 'boss' },
   chrono: { name: '倒數魔', hp: 800, dmg: 18, speed: 3, sight: 13, range: 1.8, cd: 1.4, scale: 1.5, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   nian: { name: '年獸', hp: 1050, dmg: 22, speed: 3, sight: 13, range: 2.4, cd: 1.7, scale: 1.9, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
   drowned: { name: '江底水鬼', hp: 850, dmg: 19, speed: 2.8, sight: 13, range: 2, cd: 1.5, scale: 1.6, xp: 260, drops: [['token', 18, 28, 1], ['parts', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], rare: 0.5, tier: 'boss' },
@@ -260,6 +269,7 @@ export const LOOT: Record<BoxType, LootTable> = {
   icebox: { name: '漁獲冷藏箱', rolls: [2, 3], table: [['mackerel', 11, 1, 3], ['squid', 8, 1, 2], ['grouper', 5, 1, 2], ['tuna', 1, 1, 1], ['bait', 6, 2, 4], ['token', 5, 2, 6], ['water', 4, 1, 2], ['rope', 4, 1, 3]] },
   seachest: { name: '船長寶箱', rolls: [3, 4], always: 'token', table: [['treasure_map', 2, 1, 1], ['token', 10, 12, 24], ['parts', 7, 2, 5], ['iron_bar', 6, 3, 6], ['medkit', 5, 1, 2], ['ammo_rifle', 5, 5, 10], ['shell', 5, 5, 10], ['blueprint', 4, 1, 1], ['whetstone', 2, 1, 1], ['harpoon', 4, 1, 1], ['deep_rod', 3, 1, 1]] },
   prizebox: { name: '獎品箱', rolls: [3, 4], always: 'token', table: [['token', 10, 10, 22], ['mallet', 3, 1, 1], ['grenade', 4, 1, 3], ['decoy', 5, 1, 2], ['soda', 6, 1, 3], ['cloth', 5, 2, 5], ['parts', 6, 2, 4], ['shell', 5, 5, 10], ['blueprint', 3, 1, 1], ['medkit', 4, 1, 1], ['skill_book', 1, 1, 1]] },
+  giftbox: { name: '節慶禮物箱', rolls: [3, 4], always: 'token', table: [['token', 10, 6, 14], ['medkit', 5, 1, 1], ['parts', 6, 2, 4], ['soda', 6, 1, 3], ['bread', 5, 1, 2], ['ammo_9mm', 6, 8, 16], ['shell', 5, 4, 8], ['iron_bar', 5, 2, 5], ['decoy', 4, 1, 2], ['blueprint', 3, 1, 1], ['seeds', 5, 3, 6], ['skill_book', 1, 1, 1]] },
   specimen: { name: '標本櫃', rolls: [3, 4], table: [['painkiller', 8, 1, 3], ['medkit', 7, 1, 1], ['adrenaline', 4, 1, 1], ['alcohol', 7, 2, 4], ['token', 7, 5, 12], ['parts', 6, 2, 4], ['gas_mask', 2, 1, 1], ['hazmat', 2, 1, 1], ['blueprint', 3, 1, 1], ['ammo_rifle', 4, 4, 9]] },
   labsafe: { name: '主管保險櫃', rolls: [2, 3], always: 'lab_card', table: [['token', 9, 12, 22], ['parts', 7, 3, 5], ['medkit', 5, 1, 2], ['blueprint', 4, 1, 1], ['whetstone', 3, 1, 1]] },
   wreckbox: { name: '沉船寶箱', rolls: [3, 5], always: 'token', table: [['token', 10, 10, 22], ['treasure_map', 3, 1, 1], ['cutlass', 1, 1, 1], ['grenade', 5, 1, 3], ['blueprint', 3, 1, 1], ['iron_bar', 6, 3, 7], ['parts', 6, 2, 4], ['medkit', 5, 1, 2], ['alcohol', 6, 2, 4], ['shell', 5, 5, 10], ['whetstone', 2, 1, 1]] },
@@ -288,6 +298,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   relicbox: [['plank', 2, 4], ['iron_bar', 1, 3]],
   icebox: [['scrap', 2, 4], ['cloth', 1, 2]],
   prizebox: [['plank', 2, 4], ['cloth', 1, 3]],
+  giftbox: [['plank', 1, 3], ['cloth', 2, 4]],
   specimen: [['scrap', 3, 5], ['nails', 2, 4]],
   labsafe: [['iron_bar', 3, 5], ['parts', 1, 2]],
   wreckbox: [['plank', 3, 6], ['nails', 4, 8]],

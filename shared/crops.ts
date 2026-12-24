@@ -5,6 +5,12 @@ export const CROPS: Record<string, Crop> = {
   'garden:corn': { good: [1], color: '#f0c93a' },
   'garden:tomato': { good: [0, 1], color: '#d8402e' },
   'garden:potato': { good: [2, 3], color: '#b98a55' },
+  'garden:wheat': { good: [0, 2], color: '#e0bf5a' },
+  'garden:rice': { good: [1, 2], color: '#d8d08a' },
+  'garden:cabbage': { good: [2, 3], color: '#a8d890' },
+  'garden:pumpkin': { good: [2], color: '#e07a2a' },
+  'garden:strawberry': { good: [3, 0], color: '#e0344a' },
+  'garden:chili': { good: [1], color: '#d8281e' },
   'garden:herb': { good: [0, 2], color: '#7fd0a0' },
 };
 export const CROP_BOOST = 1.5;

@@ -4,11 +4,13 @@ import { rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
 
 /** 研究所的上鎖門：刷卡、密碼與配電盤三種；開過就一直開著，直到整個研究所重生 */
-export type LockId = 'card' | 'code' | 'power';
+export type LockId = 'card' | 'code' | 'power' | 'gears' | 'final';
 export interface Lock { id: LockId; x: number; z: number; w: number; d: number; /** 門後的範圍 [左, 上, 右, 下] */ room: [number, number, number, number] }
 export interface Note { i: number; x: number; z: number }
 export const LOCKS: Record<LockId, { name: string; color: string }> = {
   card: { name: '生物實驗室', color: '#4ad0ff' }, code: { name: '核心培養區', color: '#ff6a5a' }, power: { name: '管制品倉庫', color: '#ffd24a' },
+  // 節慶會場：找齊零件開第一道，打倒第一隻首領開第二道
+  gears: { name: '機關門', color: '#ffd24a' }, final: { name: '最深處', color: '#ff6a5a' },
 };
 export const opened = (st: ZoneState, id: LockId) => st.gone.includes(`lock:${id}`);
 export const noted = (st: ZoneState, i: number) => st.gone.includes(`note:${i}`);
@@ -36,6 +38,8 @@ export const trapped = (w: World, st: ZoneState, x: number, z: number) => (w.loc
 export function unlock(s: SaveData, st: ZoneState, id: LockId, answer?: number[] | boolean[]): string | null {
   if (opened(st, id)) return null;
   if (id === 'card') { if (!count(s.inv, 'lab_card')) return '需要研究所門禁卡，在東側辦公區的主管保險櫃裡'; removeItem(s.inv, 'lab_card', 1); }
+  else if (id === 'gears') { const n = [0, 1, 2].filter((i) => !noted(st, i)).length; if (n) return `還缺 ${n} 個零件，在大廳兩側的房間裡`; }
+  else if (id === 'final') return '門從另一側鎖住了，先打倒守在這裡的首領';
   else if (id === 'code') { const c = labCode(st.seed); if (answer?.length !== 3 || !c.every((n, i) => n === answer[i])) return '密碼錯誤'; }
   else if (answer?.length !== 9 || !answer.every((v) => v === true)) return '電力還沒接通';
   st.gone.push(`lock:${id}`);

@@ -1,5 +1,5 @@
 import { FIGHTERS } from './fighters.ts';
-import { SEA_FISH, seaKinds } from './fishing.ts';
+import { POND_FISH, pondKinds, seaKinds } from './fishing.ts';
 import type { PlotId } from './plot.ts';
 import { PLOT_WORLD } from './world.ts';
 import { FEST_BOSSES } from './festival.ts';
@@ -39,7 +39,7 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
+export const STUDY: Record<EnemyType, number> = { wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
   jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
@@ -54,6 +54,7 @@ export const TIPS: Record<EnemyType, string> = {
   mutant: '生命低於一半就會變異：回血、變大也變快。用高傷害武器一口氣打倒最安全。', chimera: '酸液噴吐打前方扇形，繞到側面；半血後放出兩圈脈衝，各翻一次。穿防護衣就不會中毒。',
   raider: '動作快又會成群包夾，退到轉角逐一解決。', gunner: '會在遠處開槍，躲到樹或牆後面再繞近；身上常有彈藥。', raidlord: '耐打的老大，先清掉周圍的手下。',
   eden: '科技世界的主線首領。雷射走直線，看到標示就橫移；半血後連放兩圈電磁脈衝，各翻一次。', mora: '魔法世界的主線首領。影步會落在你腳下，看到圓圈馬上離開；打斷手臂就不能再放星屑。',
+  wendigo: '聖誕工廠最深處的首領。撲擊前會壓低身體，貼著牆引誘牠再閃開；半血後會放出寒風，分兩圈翻滾通過。',
   krampus: '聖誕節限定，在松樹林出沒。雪橇衝撞走直線，往旁邊閃；打斷腿就衝不了。', chrono: '新年限定。倒數時會連放三圈光環，數著節奏逐一翻過去。', nian: '農曆新年限定。衝撞前會低頭，繞到側面打腿；半血後會震天吼。',
   drowned: '端午節限定。潛水後會從你腳下浮出，看到地上的圓圈就離開。', moonhare: '中秋節限定。跳躍前會標出落點；動作很快，用遠程武器較輕鬆。', jack: '萬聖節限定。南瓜炸彈一次落下好幾顆，往空隙走；打斷手臂就不會放蝙蝠。',
   zero: '地上出現紅色範圍就翻滾離開；打斷手臂後不會再砸地。半血後的光環要迎著翻過去。', siren: '尖嘯只打前方，繞到側面；回聲會連放兩圈，看準時機各翻一次。', raven: '掠襲前會標出直線，往旁邊閃；打斷腿就不能再衝，打斷手臂就不能擲飛羽。',
@@ -104,7 +105,8 @@ export const ACHS: Ach[] = [
   { id: 'dig', group: '收藏', icon: '💰', name: '藏寶圖的盡頭', desc: '在孤島挖出 3 次寶藏', n: 3, val: (s) => s.codex.tally.dig ?? 0, token: 40, item: ['skill_book', 1], title: '尋寶人' },
   { id: 'build', group: '生存', icon: '🔨', name: '建築師', desc: '建造 100 個建築或家具', n: 100, val: (s) => sum(s.stats.built), token: 20, item: ['iron_bar', 10], title: '建築師' },
   { id: 'fish', group: '生存', icon: '🎣', name: '釣魚達人', desc: '釣到 30 條魚', n: 30, val: (s) => s.stats.crafted.raw_fish ?? 0, token: 15, title: '釣魚達人' },
-  { id: 'sea', group: '生存', icon: '🌊', name: '討海人', desc: '在漁港釣到全部 6 種海魚', n: SEA_FISH.length, val: seaKinds, token: 50, item: ['skill_book', 1], title: '討海人' },
+  { id: 'sea', group: '生存', icon: '🌊', name: '討海人', desc: '在漁港釣到 6 種海魚', n: 6, val: seaKinds, token: 50, item: ['skill_book', 1], title: '討海人' },
+  { id: 'pond', group: '生存', icon: '🎣', name: '池塘之主', desc: '在水塘釣到全部 6 種淡水魚', n: POND_FISH.length, val: pondKinds, token: 30, item: ['bait', 10] },
   { id: 'travel', group: '生存', icon: '🗺️', name: '踏遍四方', desc: '造訪所有地區', n: MAP_IDS.length, val: (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, token: 20 },
   { id: 'maze1', group: '生存', icon: '🌀', name: '迷宮探索者', desc: '抵達無盡地下迷宮第 9 層', n: 9, val: (s) => s.maze.best, token: 25, item: ['skill_book', 1], title: '迷宮探索者' },
   { id: 'maze2', group: '生存', icon: '🕳️', name: '深淵行者', desc: '抵達無盡地下迷宮第 30 層', n: 30, val: (s) => s.maze.best, token: 80, item: ['skill_book', 2], title: '深淵行者' },

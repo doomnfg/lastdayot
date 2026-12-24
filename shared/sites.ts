@@ -1,9 +1,11 @@
 import type { Lock, Note } from './lab.ts';
+import { BELTS, HALL_BOSS, HALL_LOCKS, HALLS, partSpots } from './hall.ts';
+import type { HallDef } from './hall.ts';
 import { rng } from './worldgen.ts';
 import type { Decor, World } from './worldgen.ts';
 import type { BoxType } from './zones.ts';
 
-export type SiteId = 'subway' | 'mall' | 'prison' | 'harbor' | 'funpark' | 'institute';
+export type SiteId = 'subway' | 'mall' | 'prison' | 'harbor' | 'funpark' | 'institute' | 'festhall';
 const quarter = Math.PI / 2;
 interface Kit {
   wall: (x: number, z: number, w: number, d: number) => void;
@@ -155,12 +157,30 @@ function institute({ wall, deco, boxes, locks }: Kit) {
   locks([{ id: 'card', x: -5, z: 13, w: 0.36, d: 3, room: [-33, 4, -5, 20] }, { id: 'code', x: 0, z: -14, w: 4.6, d: 0.36, room: [-33, -33, 33, -14] }, { id: 'power', x: 20, z: -9.1, w: 0.36, d: 3.9, room: [20, -14, 33, -4] }],
     [{ i: 0, x: 24, z: 10.6 }, { i: 1, x: -20, z: -3.6 }, { i: 2, x: -20, z: 13.4 }]);
 }
-export const LAIR: Record<SiteId, { x: number; z: number }> = { subway: { x: 0, z: -24 }, mall: { x: 0, z: -24.5 }, prison: { x: 0, z: -24 }, harbor: { x: -16, z: -26 }, funpark: { x: 0, z: -25 }, institute: { x: 0, z: -24 } };
+/** 節慶會場：大廳 → 三條輸送帶與四間側室 → 機關門 → 首領廳 → 最深處 */
+function festhall({ wall, deco, boxes, locks, seed }: Kit) {
+  wall(0, -33.2, 66.8, 0.4); wall(0, 33.2, 66.8, 0.4); wall(-33.2, 0, 0.4, 66.8); wall(33.2, 0, 0.4, 66.8);
+  for (const s of [-1, 1]) {
+    wall(s * 17.75, 22, 30.5, 0.4); wall(s * 17.75, -6, 30.9, 0.4); wall(s * 17.75, -19, 30.9, 0.4);
+    wall(s * 16, 18.75, 0.4, 6.5); wall(s * 16, 10, 0.4, 5); wall(s * 16, -0.75, 0.4, 10.5); wall(s * 24.6, 10, 17, 0.4); // 側室，門開在輸送帶之間
+    wall(s * 20, -8.4, 0.4, 4.8); wall(s * 20, -16.6, 0.4, 4.8); // 首領廳兩側的倉庫
+    for (const [x, z] of [[4, 23.4], [8, 14], [8, 6], [4, -4.6], [17.4, 16.4], [17.4, 3.6], [31.8, 9], [31.8, 11.2], [4, -7.4], [18.8, -9], [21.4, -17.6], [4, -20.4], [20, -31.6], [31.6, 31.6]]) deco('light', s * x, z);
+    deco('fest', s * 9, 28); deco('fest', s * 18, -25.5); deco('gifts', s * 20, 28); deco('gifts', s * 24, 17); deco('gifts', s * 24, 3); deco('gifts', s * 13, -10); deco('gifts', s * 27, -13); deco('console', s * 21, -2);
+  }
+  boxes([['vending', -13, 32.3, 2], ['vending', 13, 32.3, 2], ['crate', -28, 32.3, 2], ['medcab', 28, 32.6, 2],
+    ['giftbox', -32.3, 18, 1], ['crate', -28, 21.2, 2], ['cabinet', -20, 10.7, 0], ['giftbox', 32.3, 18, 3], ['crate', 28, 21.2, 2], ['medcab', 20, 10.6, 0],
+    ['crate', -32.3, 5, 1], ['medcab', -20, 9.4, 2], ['giftbox', -32.3, -4, 1], ['military', 32.3, 3, 3], ['vending', 20, 9.2, 2], ['giftbox', 32.3, -4, 3],
+    ['military', -32.4, -10, 1], ['giftbox', -26, -18.2, 0], ['medcab', 32.6, -10, 3], ['giftbox', 26, -18.2, 0],
+    ['skillchest', 0, -32.3, 0], ['giftbox', -5, -32.3, 0], ['giftbox', 5, -32.3, 0], ['giftbox', -10, -32.3, 0], ['giftbox', 10, -32.3, 0], ['military', -28, -32.4, 0], ['pharma', 28, -32.5, 0]]);
+  locks(HALL_LOCKS, partSpots(seed));
+}
+export const LAIR: Record<SiteId, { x: number; z: number }> = { subway: { x: 0, z: -24 }, mall: { x: 0, z: -24.5 }, prison: { x: 0, z: -24 }, harbor: { x: -16, z: -26 }, funpark: { x: 0, z: -25 }, institute: { x: 0, z: -24 }, festhall: HALL_BOSS[0] };
 /** 建築範圍 [左, 上, 右, 下]；野外的資源與車輛不會長在裡面 */
-const AREA: Record<SiteId, [number, number, number, number]> = { subway: [-32, -32, 32, 32], mall: [-28, -32, 28, 8], prison: [-31, -33, 31, 24], harbor: [-38, -38, 38, 26], funpark: [-32, -35, 32, 25], institute: [-34, -34, 34, 34] };
+const AREA: Record<SiteId, [number, number, number, number]> = { subway: [-32, -32, 32, 32], mall: [-28, -32, 28, 8], prison: [-31, -33, 31, 24], harbor: [-38, -38, 38, 26], funpark: [-32, -35, 32, 25], institute: [-34, -34, 34, 34], festhall: [-34, -34, 34, 34] };
 export function buildSite(w: World, used: { x: number; z: number; r: number }[], id: SiteId, seed: number) {
   w.lair = { ...LAIR[id] };
-  ({ subway, mall, prison, harbor, funpark, institute })[id]({
+  if (id === 'festhall') w.belts = BELTS;
+  ({ subway, mall, prison, harbor, funpark, institute, festhall })[id]({
     seed, locks: (l, n) => { w.locks = l; w.notes = n; },
     sea: (list) => { w.sea = list.map(([x0, z0, x1, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 })); },
     wall: (x, z, ww, d) => w.walls.push({ x, z, w: ww, d }), deco: (t, x, z, rot = 0) => w.decor.push({ t, x, z, rot }),
@@ -169,8 +189,12 @@ export function buildSite(w: World, used: { x: number; z: number; r: number }[],
   const [x0, z0, x1, z1] = AREA[id];
   for (let x = x0 + 2; x <= x1; x += 5) for (let z = z0 + 2; z <= z1; z += 5) used.push({ x, z, r: 4 });
 }
+/** 節慶會場的配色依節慶更換 */
+export const hallLook = ({ wall, floor: [a, b, c, d] }: HallDef): SiteLook => ({ wall, slabs: [[0, 0, 66, 66, a, 0.02], [0, 8, 31.6, 27.6, b, 0.03], [0, -12.5, 39.6, 12.6, c, 0.03], [0, -13.5, 9, 9, d, 0.04], [0, -26, 66, 13.8, d, 0.03], [0, -27, 11, 9, c, 0.04]] });
+export interface SiteLook { wall: [string, string, string]; slabs: [number, number, number, number, string, number][]; alt?: { area: [number, number, number, number]; wall: [string, string, string] } }
 /** 場景配色：牆 [主體, 頂邊, 踢腳]，地板 [x, z, 寬, 深, 顏色, 高度]；alt 為範圍內改用另一種牆色 */
-export const SITE_LOOK: Record<SiteId, { wall: [string, string, string]; slabs: [number, number, number, number, string, number][]; alt?: { area: [number, number, number, number]; wall: [string, string, string] } }> = {
+export const SITE_LOOK: Record<SiteId, SiteLook> = {
+  festhall: hallLook(HALLS.xmas),
   subway: { wall: ['#c9c8ba', '#3f6f8a', '#3f6f8a'], slabs: [[0, 0, 62, 62, '#77756c', 0.02], [0, 21.5, 62, 19, '#8d8a7e', 0.03], [0, 0, 62, 8, '#3a3836', 0.03], [0, 4.2, 62, 0.4, '#e0b84a', 0.05], [0, -4.2, 62, 0.4, '#e0b84a', 0.05],
     ...[-1.9, -0.7, 0.7, 1.9].map((z) => [0, z, 62, 0.14, '#9a9c9e', 0.06] as [number, number, number, number, string, number]), [0, -21.6, 24, 19, '#5a4a44', 0.03]] },
   mall: { wall: ['#e6ded0', '#c8527a', '#b9ad98'], slabs: [[0, 23, 60, 26, '#4b4b4c', 0.02], [0, 12, 12, 8, '#8f887c', 0.03], [0, -12, 56, 40, '#cfc6b4', 0.03], [0, -12, 22, 40, '#e0d8c8', 0.035], [0, -4, 8, 8, '#b98a9c', 0.04], [0, -25.5, 14, 11, '#8a3f5c', 0.04],

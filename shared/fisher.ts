@@ -12,6 +12,8 @@ export interface FishBuy { id: ItemId; /** 一次賣出的數量 */ n: number; t
 export const FISH_BUYS: FishBuy[] = [
   { id: 'raw_fish', n: 5, token: 2, limit: 4 }, { id: 'mackerel', n: 3, token: 2, limit: 5 }, { id: 'squid', n: 2, token: 2, limit: 5 }, { id: 'grouper', n: 1, token: 3, limit: 5 },
   { id: 'tuna', n: 1, token: 9, limit: 3 }, { id: 'lanternfish', n: 1, token: 14, limit: 3 }, { id: 'coelacanth', n: 1, token: 45, limit: 1 },
+  { id: 'crucian', n: 3, token: 2, limit: 4 }, { id: 'carp', n: 2, token: 3, limit: 4 }, { id: 'river_shrimp', n: 6, token: 3, limit: 4 }, { id: 'catfish', n: 1, token: 2, limit: 4 }, { id: 'trout', n: 1, token: 2, limit: 4 }, { id: 'eel', n: 1, token: 9, limit: 3 },
+  { id: 'saury', n: 3, token: 3, limit: 4 }, { id: 'octopus', n: 1, token: 2, limit: 4 }, { id: 'puffer', n: 1, token: 7, limit: 3 }, { id: 'lobster', n: 1, token: 12, limit: 3 },
 ];
 export interface FishSale { id: ItemId; n: number; price: number; stock: number; rank: number }
 export const FISH_SALES: FishSale[] = [

@@ -9,10 +9,10 @@ import type { EnemyType, ZoneId } from './zones.ts';
 
 /** 隨機事件：每天最多一次，限時前往；進度存在存檔，重新載入不會重置 */
 export type EventKind = 'drop' | 'rescue' | 'camp';
-export interface Happening { day: number; id: number; k: EventKind; z: ZoneId; until: number; /** 已擊倒的事件敵人編號 */ killed: number[]; done: boolean }
+export interface Happening { day: number; id: number; k: EventKind; z: ZoneId; until: number; /** 已擊倒的事件敵人編號 */ killed: number[]; done: boolean; /** 救援：倖存者剩餘的生命（百分比），靠近後才開始計算 */ hp?: number }
 export const EVENTS: Record<EventKind, { name: string; icon: string; start: string; here: string; end: string }> = {
   drop: { name: '空投補給', icon: '📦', start: '運輸機投下了補給！', here: '紅煙標示空投位置，喪屍也被吸引過來了', end: '空投補給被其他人撿走了' },
-  rescue: { name: '受困的倖存者', icon: '🆘', start: '無線電傳來求救訊號！', here: '清掉包圍倖存者的喪屍，再上前救援', end: '求救訊號中斷了' },
+  rescue: { name: '受困的倖存者', icon: '🆘', start: '無線電傳來求救訊號！', here: '倖存者撐不了多久，盡快清掉包圍的喪屍', end: '求救訊號中斷了' },
   camp: { name: '掠奪者營地', icon: '🏴', start: '掠奪者正在附近紮營！', here: '掠奪者會用槍還擊，搶下他們的物資箱', end: '掠奪者拔營離開了' },
 };
 export const EVENT_LV = 3, EVENT_HOURS: [number, number] = [8, 17], EVENT_MIN = 12 * 60;
@@ -32,7 +32,7 @@ export function tickEvent(s: SaveData, roll = Math.random): 'start' | 'end' | nu
   const at = placesFor(s);
   if (!at.length) return null;
   const hit = roll() < CHANCE, r = roll();
-  s.event = { day, id: s.nextId++, k: r < 0.4 ? 'drop' : r < 0.7 ? 'camp' : 'rescue', z: at[Math.floor(roll() * at.length)], until: s.time + (hit ? EVENT_MIN : 0), killed: [], done: !hit };
+  s.event = { day, id: s.nextId++, k: r < 0.3 ? 'drop' : r < 0.55 ? 'camp' : 'rescue', z: at[Math.floor(roll() * at.length)], until: s.time + (hit ? EVENT_MIN : 0), killed: [], done: !hit };
   return hit ? 'start' : null;
 }
 export const eventNow = (s: SaveData) => (s.event && !s.event.done ? s.event : undefined);
@@ -67,14 +67,22 @@ export function endEvent(s: SaveData): boolean {
   s.event.done = true; s.codex.tally.event = (s.codex.tally.event ?? 0) + 1;
   return true;
 }
+/** 靠近到這個距離，或打倒任何一隻後，包圍的喪屍就會攻擊倖存者 */
+export const SIEGE_NEAR = 16;
+/** 倖存者每秒流失的生命；喪屍愈多愈快，全數在場時約撐 55 秒 */
+export const siegeDrain = (alive: number, total: number) => (alive ? 0.7 + 1.1 * Math.min(1, alive / Math.max(1, total)) : 0);
+/** 沒能救出倖存者：事件結束，不計入完成次數 */
+export function loseEvent(s: SaveData) { if (s.event) s.event.done = true; }
+/** 謝禮倍率依倖存者剩餘的生命 */
+export const thanks = (hp: number) => (hp >= 70 ? 1.5 : hp >= 35 ? 1 : 0.7);
 /** 救出倖存者的謝禮；有空床位時對方會加入 */
-export function rescueReward(s: SaveData, who: number): { items: [ItemId, number][]; joined: boolean } {
+export function rescueReward(s: SaveData, who: number, hp = 50): { items: [ItemId, number][]; joined: boolean } {
   const lv = s.player.level, joined = s.crew.length < CREW_MAX && s.builds.filter((b) => b.t === 'bed').length >= s.crew.length + 2;
   if (joined) s.crew.push({ id: s.nextId++, who, job: 'gather', food: 70, last: s.time });
-  return { joined, items: [['token', 12 + lv * 2], ['medkit', 1], [lv >= 10 ? 'skill_book' : 'parts', lv >= 10 ? 1 : 3]] };
+  return { joined, items: [['token', Math.round((12 + lv * 2) * thanks(hp))], ...(hp >= 70 ? [['bandage', 3] as [ItemId, number]] : []), ['medkit', 1], [lv >= 10 ? 'skill_book' : 'parts', lv >= 10 ? 1 : 3]] };
 }
 export function validEvent(e: unknown): boolean {
   const o = e as Happening, int = (x: unknown, hi: number) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= hi;
   return typeof e === 'object' && e !== null && int(o.day, 1e7) && int(o.id, 1e9) && Object.hasOwn(EVENTS, String(o.k)) && PLACES.includes(o.z) && Number.isFinite(o.until) && o.until >= 0 && o.until <= 1e7 * DAY
-    && typeof o.done === 'boolean' && Array.isArray(o.killed) && o.killed.length <= 30 && o.killed.every((n) => int(n, 30));
+    && typeof o.done === 'boolean' && Array.isArray(o.killed) && o.killed.length <= 30 && o.killed.every((n) => int(n, 30)) && (o.hp === undefined || (Number.isFinite(o.hp) && o.hp >= 0 && o.hp <= 100));
 }

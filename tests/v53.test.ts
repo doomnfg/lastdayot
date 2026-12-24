@@ -9,7 +9,7 @@ import * as L from '../shared/lab.ts';
 import { checkLot, goodsOf, payout, priceRange, sellable, takePlain, worth } from '../shared/market.ts';
 import { eatMeal, mealBonus, MEALS, mealWorth } from '../shared/meal.ts';
 import { recipeById } from '../shared/recipes.ts';
-import { claimRush, RUSH_BOSSES, rushPower, rushSave } from '../shared/rush.ts';
+import { claimRush, endlessOf, RUSH_BOSSES, rushBoss, rushPower, rushSave, rushSupply } from '../shared/rush.ts';
 import { bonus } from '../shared/skills.ts';
 import { rushRule } from '../shared/weekly.ts';
 import { newSave, validateSave } from '../shared/save.ts';
@@ -65,6 +65,20 @@ describe('首領連戰', () => {
     expect(rushPower(8).hp).toBeGreaterThan(rushPower(0).hp);
     const s = newSave(); expect(claimRush(s, 5, 0)).toEqual([]); expect(claimRush(s, 5, 3).length).toBeGreaterThan(0); expect(claimRush(s, 5, 3)).toEqual([]); expect(claimRush(s, 5, 9).length).toBeGreaterThan(0); expect(validateSave(s)).toBeNull();
     expect(validateSave(rushSave(5))).not.toBeNull();
+  });
+  it('無限挑戰：從第 10 隻起不論輪到誰都逐隻變強；額外獎勵只給一次', () => {
+    const real = (i: number) => { const b = ENEMIES[rushBoss(i)], q = rushPower(i); return { hp: b.hp * q.hp, dmg: b.dmg * q.dmg, fast: q.fast, cd: q.cd }; };
+    expect([endlessOf(8), endlessOf(9), rushBoss(9), rushBoss(17)]).toEqual([0, 1, RUSH_BOSSES[0], RUSH_BOSSES[8]]);
+    for (let i = 9; i < 60; i++) { const a = real(i - 1), b = real(i); expect(b.hp, `${i}`).toBeGreaterThan(a.hp); expect(b.dmg, `${i}`).toBeGreaterThan(a.dmg); expect(b.fast).toBeGreaterThanOrEqual(a.fast); expect(b.cd).toBeLessThanOrEqual(a.cd); }
+    const s = newSave(); expect(claimRush(s, 5, 9).length).toBeGreaterThan(0); expect(claimRush(s, 5, 11)).toEqual([]); expect(claimRush(s, 5, 18).length).toBeGreaterThan(0); expect(claimRush(s, 5, 40)).toEqual([]); expect(validateSave(s)).toBeNull();
+  });
+  it('無限挑戰的整備：修好裝備、補回壞掉的武器與用掉的彈藥，重複整備不會愈補愈多', () => {
+    for (let week = 0; week < 6; week++) {
+      const s = rushSave(week), tally = () => { const m: Record<string, number> = {}; for (const x of [...s.inv, ...s.equip]) if (x && (item(x.id).dur || ['ammo_9mm', 'shell', 'arrow'].includes(x.id))) m[x.id] = (m[x.id] ?? 0) + x.n; return m; }, before = tally();
+      s.equip[5] = null; for (const x of s.inv) if (x && item(x.id).dur) x.d = 1; for (const x of s.inv) if (x && ['ammo_9mm', 'shell', 'arrow'].includes(x.id)) x.n = 3; s.inv = s.inv.map((x) => (x?.id === 'medkit' ? null : x));
+      for (let k = 0; k < 3; k++) { rushSupply(s, week); expect(tally(), `${week}`).toEqual(before); expect(count(s.inv, 'medkit')).toBe(2); }
+      for (const x of s.inv) if (x && item(x.id).dur) expect(x.d).toBeGreaterThanOrEqual(item(x.id).dur!);
+    }
   });
   it('每種規則的武器與彈藥都足以打完九隻，並留一半以上的餘裕', () => {
     for (let week = 0; week < 6; week++) {

@@ -1,5 +1,5 @@
 import { claimRush, rushSave } from '../../shared/rush.ts';
-import { rushPanel, rushResult } from './rush.ts';
+import { rushChoice, rushPanel, rushResult } from './rush.ts';
 import { marketPage } from './market.ts';
 import { codeOf } from './keys.ts';
 import { initTouch, touch } from './touch.ts';
@@ -40,6 +40,7 @@ import { initTurn, turnButton, turnName, turnScreen } from './turn.ts';
 import { Guide } from './guide.ts';
 import { padMenu } from './padmenu.ts';
 import * as TD from '../../shared/td.ts';
+import { giveItem } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
 import type { ItemId } from '../../shared/items.ts';
 import { DIFFICULTY, DIFFICULTY_IDS, difficultyOf } from '../../shared/difficulty.ts';
@@ -252,6 +253,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('hud').hidden = false;
   $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
   $('autobtn').onclick = () => { if (!game!.paused) game!.auto.toggle(); };
+  $('track').onclick = (e) => { const act = (e.target as HTMLElement).closest<HTMLElement>('[data-trk]')?.dataset.trk; if (act && !game!.paused) ui.openTrack(act); };
   $('goal').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openPlot(); } };
   $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
   $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openJob(); } };
@@ -307,13 +309,26 @@ async function openRush(player: number) {
     sync?.save(g.s); real = g; closeModal();
     const t = new Game(rushSave(board.week), view, ui);
     t.trial.end = () => void endRush(player, board.week);
+    t.rushClear = () => rushChoice(t.rush!.i, Math.round(t.trial.at), () => { banked = bankRush(t, player, board.week); closeModal(); t.rushOn(); }, () => t.trial.end());
     use(t); t.startRush(); ui.toast(`本週規則：${rushRule(board.week).text}`);
   }, close);
+}
+/** 繼續無限挑戰前先保住目前的成績與獎勵，關掉網頁也不會失去；背包放不下時留到結算再給 */
+let banked: Promise<void> = Promise.resolve();
+async function bankRush(t: Game, player: number, week: number) {
+  const kills = t.rush!.i, sec = Math.round(t.trial.at), s = real!.s;
+  try { await rush.score(player, week, kills, sec); } catch (e) { ui.toast(`成績尚未送出，結算時會再送一次：${msg(e)}`, 'bad'); return; }
+  const c = structuredClone(s);
+  if (claimRush(c, week, kills).some(([id, n]) => giveItem(c, id, n))) return;
+  const got = claimRush(s, week, kills); if (!got.length) return;
+  for (const [id, n] of got) giveItem(s, id, n);
+  sync?.save(s); ui.toast(`獎勵已放進你的背包：${got.map(([id, n]) => `${item(id).name}×${n}`).join('、')}`, 'good');
 }
 async function endRush(player: number, week: number) {
   const t = game!, kills = t.rush!.i, sec = Math.round(t.trial.at);
   t.paused = true; menuOpen = false;
   modal('<div class="card"><p>送出成績…</p></div>');
+  await banked;
   let board: Board | null = null, err = '', prize: [ItemId, number][] = [];
   try { board = kills ? await rush.score(player, week, kills, sec) : await rush.board(player); prize = claimRush({ rushed: real!.s.rushed }, week, kills); } catch (e) { err = `成績送出失敗：${msg(e)}`; }
   rushResult(kills, sec, board, prize, err, () => void endRush(player, week), () => {

@@ -26,7 +26,7 @@ const colliders = (w: ReturnType<typeof generate>): Collider[] => [
 ];
 
 describe('有隔間的區域', () => {
-  it.each(['hospital', 'hospital_2f', 'cave', 'base', 'base_b1', 'base_b2', 'subway', 'mall', 'prison', 'harbor', 'funpark', 'institute', 'island'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
+  it.each(['hospital', 'hospital_2f', 'cave', 'base', 'base_b1', 'base_b2', 'subway', 'mall', 'prison', 'harbor', 'funpark', 'institute', 'festhall', 'island'] as const)('%s 的每個箱子與敵人都走得到，敵人能靠尋路走到入口', (zone) => {
     for (let seed = 1; seed <= 25; seed++) {
       const w = generate(zone, seed), cs = colliders(w), half = ZONES[zone].half, nav = new Nav(half, cs), start = arrival(zone);
       expect(w.boxes.filter((b) => b.t === 'skillchest')).toHaveLength(ZONES[zone].boxes.skillchest ?? 0);

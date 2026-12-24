@@ -16,6 +16,12 @@ type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb' | '
 interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number; /** 召喚物的角色與隊形位置 */ actor?: Actor; i?: number }
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const puffGeo = new THREE.IcosahedronGeometry(0.8, 1);
+/** 音波用的寬圈，中間亮、兩側淡出 */
+const cryGeo = (() => {
+  const g = new THREE.RingGeometry(0.8, 1, 56, 4).rotateX(-Math.PI / 2), p = g.getAttribute('position'), c = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) c[i * 4 + 3] = Math.sin(Math.PI * Math.min(1, Math.max(0, (Math.hypot(p.getX(i), p.getZ(i)) - 0.8) / 0.2)));
+  return g.setAttribute('color', new THREE.BufferAttribute(c, 4));
+})();
 const flat = (g: THREE.BufferGeometry, color: string, opacity: number) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 /** 體型大的敵人暈眩時間減半 */
 const stunOf = (e: Enemy, sec: number) => (isBig(e.t) ? sec / 2 : sec);
@@ -39,7 +45,7 @@ export class Powers {
   private g: Game;
   private rush: { x: number; z: number; left: number; hit: Set<Enemy> } | null = null;
   private put: Placed[] = [];
-  private waves: { o: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; t: number; r: number }[] = [];
+  private waves: { o: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; t: number; r: number; /** 音波擴散所需秒數；t 為負時還沒出現 */ cry?: number }[] = [];
   private bolts: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>; t: number }[] = [];
   private aura = flat(ringGeo, '#ff9a48', 0.7);
   private shield = flat(ringGeo, '#8fd8ff', 0.8);
@@ -202,6 +208,14 @@ export class Powers {
     const o = flat(ringGeo, color, 0.9); o.position.set(x, 0.15, z);
     this.g.view.world.add(o); this.waves.push({ o, t: 0, r });
   }
+  /** 尖叫的白色音波：一圈接一圈從嘴邊往外擴散，高低交錯 */
+  cry(x: number, z: number, y: number, r: number) {
+    for (let i = 0; i < 8; i++) {
+      const o = flat(cryGeo, '#ffffff', 0); o.material.vertexColors = true; o.material.side = THREE.DoubleSide; o.material.toneMapped = false; o.material.fog = false;
+      o.position.set(x, i % 2 ? 0.16 : y, z); o.scale.setScalar(0.01); o.renderOrder = 4;
+      this.g.view.world.add(o); this.waves.push({ o, t: -Math.floor(i / 2) * 0.2, r: i % 2 ? r : r * 0.6, cry: 0.95 });
+    }
+  }
   update(dt: number) {
     const g = this.g, p = g.p;
     this.cd = this.cd.map((c) => Math.max(0, c - dt)); this.roar = Math.max(0, this.roar - dt);
@@ -209,7 +223,7 @@ export class Powers {
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
     for (const s of [...this.put]) {
-      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.break(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); this.wave('#ff6a8a', 2, s.x, s.z); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.break(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); g.moves.fx.land(s.x, s.z, 1.9, 'firework'); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
       if (s.k === 'shell' || s.k === 'bomb' || s.k === 'fx' || s.k === 'bolt') continue;
       if (s.k === 'blade') { this.fly(s, dt); continue; }
       if (s.k === 'soul' || s.k === 'bone') { this.march(s, dt); continue; }
@@ -245,6 +259,12 @@ export class Powers {
     this.puffs?.children.forEach((c, i) => { const k = (this.haze + i / 9) % 1; c.position.set(Math.sin(i * 2 + k * 3) * k * 0.9, 0.2 + k * 6, Math.cos(i * 3) * k * 0.6); c.scale.setScalar(0.3 + k * 1.1); ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k); });
     for (const b of [...this.bolts]) { b.t -= dt; b.o.material.opacity = Math.max(0, b.t * 4); if (b.t <= 0) { this.unbolt(b); this.bolts.splice(this.bolts.indexOf(b), 1); } }
     for (const w of [...this.waves]) {
+      if (w.cry) {
+        w.t += dt; const f = Math.min(1, Math.max(0, w.t / w.cry));
+        w.o.scale.setScalar(Math.max(0.01, w.r * (1 - (1 - f) ** 1.6))); w.o.material.opacity = f > 0 ? 0.85 * (1 - f) : 0;
+        if (f >= 1) { w.o.removeFromParent(); w.o.material.dispose(); this.waves.splice(this.waves.indexOf(w), 1); }
+        continue;
+      }
       w.t += dt * 2.6; w.o.scale.setScalar(Math.max(0.01, w.r * Math.min(1, w.t))); w.o.material.opacity = Math.max(0, 0.9 * (1.3 - w.t));
       if (w.t >= 1.3) { w.o.removeFromParent(); w.o.material.dispose(); this.waves.splice(this.waves.indexOf(w), 1); }
     }

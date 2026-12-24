@@ -2,7 +2,8 @@ import type { WorldId } from '../../shared/world.ts';
 import { landmarkGeo } from './models.ts';
 import { parseRes, pixelRatio, tooSlow } from '../../shared/screen.ts';
 import type { Resolution } from '../../shared/screen.ts';
-import { SITE_LOOK } from '../../shared/sites.ts';
+import { hallLook, SITE_LOOK } from '../../shared/sites.ts';
+import { HALLS } from '../../shared/hall.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
 import { ART, contacts, floorMat, paint, wantArt } from './art.ts';
@@ -13,7 +14,7 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -178,7 +179,7 @@ export class View {
     this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
-    for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
+    for (const l of this.lamps) l.color.set(theme?.lamp ?? (w.fest ? HALLS[w.fest].lamp : undefined) ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
@@ -234,7 +235,7 @@ export class View {
       this.owned.push(pg, pm, sg, sm);
     }
     if (this.art && w.decor.length) { const o = contacts(w.decor); this.world.add(o); this.owned.push(o); }
-    for (const p of w.decor) { const o = mesh(decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
+    for (const p of w.decor) { const o = mesh(p.t === 'fest' ? festGeo(w.fest!) : p.t === 'gifts' ? giftsGeo(HALLS[w.fest!].goods) : decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
     for (const p of w.stairs ?? []) { const o = mesh(theme ? stairGeo(p.k) : flightGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
     if (def.layout === 'cave' || theme) {
       const at = w.walls.flatMap((r) => Array.from({ length: r.w / CAVE_CELL }, (_, i) => [r.x - r.w / 2 + (i + 0.5) * CAVE_CELL, r.z]));
@@ -299,7 +300,7 @@ export class View {
       for (const r of w.sea!) slab(r.x, r.z, r.w, r.d, '#2f7f92', 0.026);
       slab(0, 30, 3, 11, '#8a6a44', 0.05); for (let z = 25; z < 35.5; z += 1.4) slab(0, z, 3, 0.12, '#5f472c', 0.055);
     } else if (w.lair) {
-      const look = SITE_LOOK[def.layout as SiteId];
+      const look = w.fest ? hallLook(HALLS[w.fest]) : SITE_LOOK[def.layout as SiteId];
       for (const [x, z, ww, d, color, y] of look.slabs) {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);

@@ -116,12 +116,18 @@ npm run typecheck
 - **作物與料理**：季節加成在 `shared/crops.ts`，料理的限時加成在 `shared/meal.ts`。
 - **極端天氣**：發生時間在 `shared/weather.ts`（`extremeOf`），影響、室內範圍與地震在 `shared/extreme.ts`。
 - **遊樂園與研究所**：佈局在 `shared/sites.ts`；門鎖、紙條、配電盤、面具與變異在 `shared/lab.ts`。
-- **首領連戰**：首領順序、強度與獎勵在 `shared/rush.ts`，成績存在 `rush` 資料表；挑戰用獨立存檔，不會寫回。
+- **首領連戰**：首領順序、強度與獎勵在 `shared/rush.ts`，成績存在 `rush` 資料表；挑戰用獨立存檔，不會寫回。打完九隻後的無限挑戰由 `ENDLESS`、`rushPower()`、`rushSupply()` 決定。
 - **噩夢試煉（肉鴿）**：攻擊技、被動、敵人、首領、獎勵與每一步的推進都在 `shared/rogue.ts`（不含畫面，可直接模擬），畫面與操作在 `client/src/rogue.ts`。最佳分數與領獎日存在存檔的 `rogue`。
 - **技能樹與獨特技能**：技能、前置條件（`need`）與每級效果在 `shared/skills.ts`；獨特技能與試煉在 `shared/unique.ts`，進度由既有的累計紀錄減去接下時的數值算出。
 - **畫面風格**：材質 shader、地面暗影與剪影在 `client/src/art.ts`，預設為新畫面，由「畫面設定」切換；鏡頭角度是 `View.yaw`，方向鍵依 `Keys.yaw` 轉換。塔防與噩夢試煉會隱藏地圖，維持正面視角。
 - **防衛戰地圖**：路線、障礙、特殊地形與血量倍率在 `shared/td.ts` 的 `MAPS`，場景配色與擺設在 `client/src/td.ts` 的 `LOOKS`。
 - **世界首領強度**：生命、狂暴階段、追加招式與同伴在 `shared/raid.ts`；調整生命時用 `RAID_SINCE` 指定生效週次，避免改變已結算的週。
+- **五星地圖強化**：倍率在 `shared/tier.ts` 的 `FIVE`，由 `toughen()` 套用；「簡單」難度、迷宮、異世界、劇情與節慶首領除外。
+- **節慶會場與任務線**：各節慶的外觀、敵人、首領與對白在 `shared/hall.ts`，場地在 `shared/sites.ts` 的 `festhall()`，步驟與重置在 `shared/festquest.ts`；輸送帶與壓床在 `client/src/belts.ts`。
+- **任務追蹤**：`client/src/tracker.ts` 的 `tracks()` 彙整所有任務；釘選與收合記在瀏覽器的 localStorage。
+- **限時救援**：失血速度與謝禮倍率在 `shared/happen.ts` 的 `siegeDrain()`、`thanks()`。
+- **招式特效**：招式名稱對應的風格在 `shared/movelook.ts`（新增招式時要一起補，有測試把關），畫面在 `client/src/bossfx.ts`；肉鴿關卡共用同一套粒子，武器與道具外形在 `client/src/rogue.ts` 的 `ART`。粒子數量會隨畫質降低。
+- **魚種習性**：夜晚與季節倍率在 `shared/fishing.ts` 的 `HABIT`。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。

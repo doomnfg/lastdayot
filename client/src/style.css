@@ -359,7 +359,9 @@ body.touch { --l: max(10px, env(safe-area-inset-left)); --r: max(10px, env(safe-
 @media (orientation: landscape) and (max-height: 520px) {
   .touch #window { flex-direction: row; } .touch #window .left { width: 318px; overflow-y: auto; } .touch #window .left .equip { grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 6px; } .touch #window .left .equip > span { grid-column: 1 / -1; display: flex; gap: 4px; align-items: center; } .touch #window .left .equip span i { display: inline; font-style: normal; } .touch #window .left .equip br { display: none; }
   .touch #window .left .slot { width: auto; height: auto; aspect-ratio: 1; font-size: 24px; } .touch #window .left .grid { grid-template-columns: repeat(6, 1fr); gap: 5px; } .touch #window .left .bagtools > div button { min-height: 30px; } .touch #window .left h2 { margin-bottom: 5px; }
-  .touch #window .scroll { overflow-y: auto; }
+  /* 高度不夠時，上方的固定內容會把清單擠到看不見，所以整個右欄一起捲動 */
+  .touch #window:not(.gaming) .right { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } .touch #window:not(.gaming) .right > * { flex: none; } .touch #window:not(.gaming) .right .scroll { overflow: visible; }
+  .touch #window.gaming .scroll { overflow-y: auto; }
   .touch #goal { max-height: 58px; } .touch #hotbar { left: 47%; gap: 3px; } .touch #toasts { top: 0; justify-content: flex-end; padding-bottom: 104px; } .touch #toasts > div { max-width: 44vw; } .touch #clock { left: 46%; top: var(--t); transform: translateX(-50%); max-width: 36vw; text-align: center; } .touch #stick { bottom: calc(var(--b) + 16px); } .touch #aim { bottom: calc(var(--b) + 146px); }
   .touch .card h1 { font-size: 24px; } .touch .card h2 { margin-bottom: 6px; font-size: 18px; } .touch .map { height: 190px; } .touch .map button { padding: 3px 9px; min-height: 0; font-size: 13px; } .touch .map button small { font-size: 11px; } .touch .codex .body { max-height: none; }
   .touch .sheetgrid { grid-template-columns: repeat(6, 1fr); } .touch .sheetgrid button { padding: 4px; }
@@ -454,7 +456,7 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 /* 直向手機：依畫面寬度縮放快捷欄；地點與動態接在左上數值下方，不和右側目標欄重疊 */
 @media (orientation: portrait) and (max-width: 600px) {
   .touch #hotbar .slot { width: min(42px, calc((100vw - var(--l) - var(--r) - 38px) / 8)); height: 42px; }
-  .touch #clock { top: calc(var(--t) + max(128px, var(--vh, 0px) + 6px)); } .touch #clock:not(.more) { max-width: calc(100vw - var(--l) - var(--r) - 182px); padding-left: 0; } .touch #clock .alarm { padding: 1px 7px; }
+  .touch #clock { top: calc(var(--t) + max(128px, var(--vh, 0px) + var(--tk, 0px) + 10px)); } .touch #clock:not(.more) { max-width: calc(100vw - var(--l) - var(--r) - 182px); padding-left: 0; } .touch #clock .alarm { padding: 1px 7px; }
   .touch #goal { max-height: 152px; }
 }
 @media (orientation: landscape) and (max-height: 520px) { .touch #goal { max-height: 112px; } }
@@ -569,3 +571,21 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 .tdmaps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; } .tdmaps button { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 6px; text-align: left; } .tdmaps button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .tdmaps svg { width: 100%; border-radius: 4px; display: block; } .tdmaps small { color: var(--dim); line-height: 1.35; } .tdmaps em { position: absolute; right: 8px; top: 8px; padding: 1px 6px; border-radius: 4px; background: #b8741f; color: #fff; font: 700 11px/1.5 system-ui, sans-serif; }
 @media (max-width: 700px) { .tdmaps { grid-template-columns: repeat(2, 1fr); } .tdmaps small { font-size: 12px; } }
+
+/* 任務追蹤：在數值列下方，最多三項 */
+#track { position: absolute; left: 18px; top: calc(var(--vh, 150px) + 26px); width: 230px; pointer-events: auto; font-size: 13px; }
+.trk em { font-style: normal; } .trkhead { display: flex; gap: 5px; margin-bottom: 4px; } .trkhead button { padding: 3px 10px; font-size: 13px; background: #000a; } .trkhead button:first-child { flex: 1; text-align: left; }
+.trk { background: #000a; border-left: 3px solid var(--accent); border-radius: 4px; padding: 5px 9px; margin-bottom: 4px; line-height: 1.4; } .trk b { display: block; color: var(--accent); font-size: 13px; } .trk span { overflow-wrap: anywhere; }
+.trk.ok { border-color: var(--good); } .trk.ok span { color: var(--good); } .trk i { display: block; height: 4px; margin-top: 4px; background: #fff2; border-radius: 2px; } .trk u { display: block; height: 100%; background: var(--accent); border-radius: 2px; } .trk.ok u { background: var(--good); }
+.trkpick .stack { display: grid; gap: 6px; margin: 10px 0; } .trkpick .stack button { text-align: left; } .trkpick .stack small { display: block; color: var(--dim); } .trkpick .on { border-color: var(--accent); }
+.touch #track { left: var(--l); top: calc(var(--t) + var(--vh, 110px) + 5px); width: 176px; font-size: 12px; z-index: 2; } .touch .trkhead button { padding: 4px 9px; font-size: 12px; min-height: 30px; } .touch .trkhead button:first-child { flex: none; } .touch .trk { padding: 4px 8px; background: #000c; } .touch .trk b { font-size: 12px; }
+/* 橫向手機：每項縮成一行，不蓋住搖桿 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch #track { width: 200px; } .touch .trk { display: flex; gap: 4px; padding: 1px 6px; margin-bottom: 2px; font-size: 11px; white-space: nowrap; } .touch .trk b { font-size: 0; } .touch .trk em { font-size: 11px; } .touch .trk span { overflow: hidden; text-overflow: ellipsis; } .touch .trk i { display: none; } .touch .trkhead { margin-bottom: 2px; } .touch .trkhead button { min-height: 26px; padding: 2px 9px; }
+}
+.seabook div { flex-wrap: wrap; }
+/* 肉鴿選卡：圖示放在發光底座上，稀有與進化會閃動 */
+.rgopts .ic { width: 1.75em; height: 1.75em; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #ffffff2e, transparent 70%); filter: drop-shadow(0 0 7px #ffffff55); }
+.rgopts .skill .ic { background: radial-gradient(circle, #4fa4ff66, transparent 70%); } .rgopts .rare .ic { background: radial-gradient(circle, #b85aff80, transparent 70%); } .rgopts .evo .ic { background: radial-gradient(circle, #ffd23a90, transparent 70%); }
+.rgopts .rare { box-shadow: 0 0 14px #a05ad055; } .rgopts .evo { animation: rgevo 1.3s ease-in-out infinite alternate; } @keyframes rgevo { to { box-shadow: 0 0 30px #ffd23aaa, inset 0 0 22px #ffd23a33; } }
+@media (prefers-reduced-motion: reduce) { .rgopts .evo { animation: none; } }

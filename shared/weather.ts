@@ -106,7 +106,7 @@ export const WARM: Record<string, number> = {
 };
 export const WARM_FULL = 80;
 /** 吃熱食回復的體溫 */
-export const HOT_FOOD: Record<string, number> = { cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60 };
+export const HOT_FOOD: Record<string, number> = { cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60, bread: 8, pumpkin_soup: 40, hotpot: 70, braised_crucian: 20, sweet_carp: 20, eel_rice: 25, shrimp_rice: 15, smoked_trout: 10, catfish_pot: 55, grilled_saury: 12, takoyaki: 20, lobster_feast: 25, puffer_pot: 45 };
 export const warmth = (equip: Slot[]) => equip.reduce((a, e) => a + (e ? WARM[e.id] ?? 0 : 0), 0);
 export const warmOf = (s: SaveData) => s.player.warm ?? 100;
 /** 低於此值移動變慢；歸零後持續失血 */
