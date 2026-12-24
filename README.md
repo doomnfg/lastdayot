@@ -119,6 +119,7 @@ npm run typecheck
 - **首領連戰**：首領順序、強度與獎勵在 `shared/rush.ts`，成績存在 `rush` 資料表；挑戰用獨立存檔，不會寫回。打完九隻後的無限挑戰由 `ENDLESS`、`rushPower()`、`rushSupply()` 決定。
 - **噩夢試煉（肉鴿）**：攻擊技、被動、敵人、首領、獎勵與每一步的推進都在 `shared/rogue.ts`（不含畫面，可直接模擬），畫面與操作在 `client/src/rogue.ts`。最佳分數與領獎日存在存檔的 `rogue`。
 - **技能樹與獨特技能**：技能、前置條件（`need`）與每級效果在 `shared/skills.ts`；獨特技能與試煉在 `shared/unique.ts`，進度由既有的累計紀錄減去接下時的數值算出。
+- **避難所造型**：新畫面的牆與家具在 `client/src/furnish.ts`（零件的 `t` 為染色倍率、`m` 為材質），搭配 `CRAFT` 材質；自動門的判斷在 `shared/door.ts`。
 - **畫面風格**：材質 shader、地面暗影與剪影在 `client/src/art.ts`，預設為新畫面，由「畫面設定」切換；視角另外選（`View.setTilt`，45 度或正面，立刻生效），鏡頭角度是 `View.yaw`，方向鍵依 `Keys.yaw` 轉換。塔防與噩夢試煉會隱藏地圖，維持正面視角。
 - **防衛戰地圖**：路線、障礙、特殊地形與血量倍率在 `shared/td.ts` 的 `MAPS`，場景配色與擺設在 `client/src/td.ts` 的 `LOOKS`。
 - **世界首領強度**：生命、狂暴階段、追加招式與同伴在 `shared/raid.ts`；調整生命時用 `RAID_SINCE` 指定生效週次，避免改變已結算的週。

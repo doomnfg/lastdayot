@@ -67,14 +67,36 @@ if(uArt>.1){
 /** 角色：衣服與皮膚加上淡淡的筆觸，腳邊較暗 */
 const BODY = `
 if(uArt>.1){ vec2 g=abs(vN0.y)>.7?vP.xz:(abs(vN0.x)>.5?vP.zy:vP.xy); diffuseColor.rgb*=(.72+fbm(g*9.)*.5)*mix(.62,1.,smoothstep(-.1,1.1,vW.y)); }`;
-const CODE = { thing: PAINT, ground: GROUND, floor: FLOOR, body: BODY };
+/** 避難所的牆與家具：每個零件帶有自己的木紋方向與材質（見 models.ts 的 grain） */
+const CRAFT = `
+if(uArt>.1){
+  vec3 c=diffuseColor.rgb; float k=vG.w; bool up=vN0.y>.7;
+  if(k<1.5){
+    if(vG.z>.5){ float r=vG.y+vn(vP.xz*14.)*.012; c=mix(c,vec3(.56,.36,.17),.35)*(.74+.3*smoothstep(-.4,.7,sin(r*105.)))*(.8+.3*smoothstep(.0,.05,r)); }
+    else { vec2 g=vG.xy; float wob=fbm(vec2(g.x*1.4,g.y*3.))*.3, line=vn(vec2(g.x*1.2,(g.y+wob*.22)*22.)), fine=vn(vec2(g.x*3.5,g.y*70.)), knot=vn(vec2(g.x*2.3,g.y*7.));
+      c*=(.5+line*.62+fine*.24+fbm(g*2.3)*.2)*(1.-.45*smoothstep(.8,.9,knot))*vec3(1.,.94,.9); }
+  } else if(k<2.5){
+    vec2 q=up?vP.xz:(abs(vN0.x)>.6?vP.zy:vP.xy); float f=fbm(q*6.+vG.x), spot=vn(q*19.);
+    c*=(.55+f*.8)*(.86+spot*.28); c=mix(c,c*vec3(.72,.92,.5),.55*smoothstep(.56,.74,vn(q*2.3+4.))*(up?.8:smoothstep(.9,.1,vW.y)));
+  } else if(k<3.5){ vec2 q=up?vP.xz:(abs(vN0.x)>.6?vP.zy:vP.xy); c*=.72+fbm(q*7.)*.36+vn(q*vec2(46.,46.))*.16; }
+  else if(k<4.5){
+    vec2 cell=floor(vW.xz*.5), g=vP.xz; float s=h21(cell)*37., row=floor((g.y+1.)/.495), at=(vW.x+h21(vec2(row,cell.y))*6.)/2.6, cut=abs(fract(at)-.5)*2.6;
+    float wob=fbm(vec2(g.x*1.3,g.y*3.)+s)*.35, line=vn(vec2(g.x*1.1+s,(g.y+wob*.25)*17.)), fine=vn(vec2(g.x*3.+s,g.y*55.));
+    float nail=smoothstep(.035,.02,length(vec2(cut-.09,abs(fract((g.y+1.)/.495)*.495-.247)-.14)));
+    c*=(.52+line*.5+fine*.24+fbm(g*2.+s)*.2)*mix(.34,1.,smoothstep(.015,.05,cut))*(.8+h21(vec2(row+cell.y*4.,floor(at+.5)))*.4)*(1.-.6*nail)*(.82+fbm(vW.xz*.55)*.36)*vec3(.98,.9,.86);
+  } else { totalEmissiveRadiance+=c*.85; }
+  if(k<4.5){ if(up) c*=1.16; else c*=mix(.4,1.04,smoothstep(-.05,.85,vW.y)); }
+  diffuseColor.rgb=c;
+}`;
+const CODE = { craft: CRAFT, thing: PAINT, ground: GROUND, floor: FLOOR, body: BODY };
 /** 讓材質支援新畫面；關閉時完全維持原本的顏色 */
 export function paint<T extends THREE.Material>(m: T, kind: keyof typeof CODE = 'thing'): T {
   m.onBeforeCompile = (sh) => {
+    const own = kind === 'craft';
     sh.uniforms.uArt = ART;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CODE[kind]}`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;' + (own ? '\nattribute vec4 aG; varying vec4 vG;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (own ? 'vG=aG; ' : '') + 'vP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CODE[kind]}`);
   };
   m.customProgramCacheKey = () => `art:${kind}`;
   return m;

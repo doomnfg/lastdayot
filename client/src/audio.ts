@@ -69,6 +69,7 @@ export const sfx = {
   groan: () => tone('sawtooth', 95 + Math.random() * 30, 60, 0.6, 0.06),
   craft: () => { tone('triangle', 440, 440, 0.08, 0.12); tone('triangle', 660, 660, 0.1, 0.12, 0.08); },
   build: () => { noise(0.08, 0.35, 1200); tone('triangle', 240, 160, 0.1, 0.2, 0.05); },
+  door: () => { noise(0.07, 0.12, 800); tone('triangle', 170, 115, 0.13, 0.07, 0.03); },
   level: () => [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.2, 0.12, i * 0.1)),
   break: () => { noise(0.2, 0.3, 2000); tone('square', 300, 80, 0.2, 0.08); },
   alarm: () => { tone('square', 1500, 1500, 0.07, 0.05); tone('square', 1900, 1900, 0.07, 0.05, 0.1); tone('square', 1500, 1500, 0.07, 0.05, 0.2); },

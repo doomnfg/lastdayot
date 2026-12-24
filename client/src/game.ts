@@ -92,7 +92,8 @@ import type { Reach } from '../../shared/paint.ts';
 import { contact, outline, showOutline } from './art.ts';
 import { EXECUTE_AT } from '../../shared/skills.ts';
 import { has as knows, ready as uniqueReady, rise, U, UNIQUES } from '../../shared/unique.ts';
-import { Actor, bagGeo, MAT, boxGeo, buildGeo, cropGeo, mesh, lockGeo, nodeGeo, noteGeo, partGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
+import { doorWants } from '../../shared/door.ts';
+import { Actor, bagGeo, CRAFT, boxGeo, buildGeo, cropGeo, mesh, lockGeo, nodeGeo, noteGeo, partGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
 import { Drones } from './drone.ts';
 import { Shaft } from './shaft.ts';
 import { Ranch } from './ranch.ts';
@@ -937,10 +938,10 @@ export class Game {
     if (b.zone === 'maze') b.d ??= this.s.maze.d; if (b.zone === 'realm') b.d ??= this.s.realm!.now!.d;
     this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
   drawBuild(b: Building) {
-    const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c)), kind = BUILDS[b.t].kind;
+    const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c), CRAFT), kind = BUILDS[b.t].kind;
     if (b.t === 'beacon') o.add(beamOf(b.lv ?? 0));
-    if (this.view.art && b.t !== 'floor' && b.t !== 'rug') o.add(kind === 'edge' ? contact(3, 1.5, 1) : contact(2.5, 2.2));
-    if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
+    if (this.view.art && b.t !== 'floor' && b.t !== 'rug') o.add(kind === 'edge' ? contact(3, 1.5, 1) : b.t === 'chair' || b.t === 'lamp' ? contact(1.4, 1.4) : contact(2.5, 2.2));
+    if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b), b.dir ? 1.004 : 1); // 轉角的柱子略為錯開，避免兩面重疊閃爍
     else {
       this.put(`d${b.id}`, o, b.x * 2 + 1, b.z * 2 + 1, -(b.rot ?? 0) * Math.PI / 2);
       if (b.t === 'garden' && b.job) { const c = mesh(cropGeo(b.job.out > 0, b.job.r)); o.add(c); }
@@ -958,15 +959,24 @@ export class Game {
     });
   }
   private toggleDoor(b: Building) {
-    if (b.open && this.doorBusy(b)) { sfx.error(); this.ui.toast('門口有東西擋住，無法關門', 'bad'); return; }
     const from = this.doorAngle(b);
     b.open = !b.open;
     // 正轉時門往 -z（橫門）或 +x（直門）開
     if (b.open) this.doorSide.set(b.id, b.dir ? (this.p.x > b.x * 2 ? -1 : 1) : (this.p.z < b.z * 2 ? -1 : 1));
-    sfx.build(); this.drawBuild(b); this.rebuild();
+    sfx.door(); this.drawBuild(b); this.rebuild();
     const o = this.objs.get(`d${b.id}`)!;
     o.rotation.y = from; this.swings.push({ o, to: this.doorAngle(b) });
-    this.ui.save();
+  }
+  private stride = { x: 0, z: 0 };
+  /** 走近門自動打開，離開後自動關上 */
+  private autoDoors() {
+    if (this.p.zone !== 'home') return;
+    const go = this.moving2 ? this.stride : null, friends = this.pet ? [this.pet] : [];
+    let foes: Enemy[] | null = null;
+    for (const b of this.s.builds) if (b.t === 'door') {
+      foes ??= this.enemies.filter((e) => !isAnimal(e.t));
+      if (doorWants(b, this.p, go, friends, foes, !!b.open && this.doorBusy(b)) !== !!b.open) this.toggleDoor(b);
+    }
   }
   private nearBuild(b: Building, x: number, z: number, m: number) {
     if (BUILDS[b.t].kind === 'edge') {
@@ -1909,7 +1919,7 @@ export class Game {
     let best: Target | null = null, bd = REACH;
     const { x, z } = this.p;
     const test = (d: number, t: Target, first = 0) => { if (d < REACH && d - first < bd) { bd = d - first; best = t; } };
-    if (this.s.visit) { for (const b of this.s.builds) if (b.t === 'door') test(Math.hypot(b.x * 2 + (b.dir ? 0 : 1) - x, b.z * 2 + (b.dir ? 1 : 0) - z) - 0.5, { k: 'build', o: b }); return best; }
+    if (this.s.visit) return null;
     for (const w of this.ranch.wild) test(Math.hypot(w.x - x, w.z - z) - 0.9, { k: 'wild', o: w }, 1);
     if (this.shaft.marks.length) test(Math.hypot(STATION.x - x, STATION.z - z) - 0.7, { k: 'station' }, 1);
     for (const n of this.world.nodes) {
@@ -1923,10 +1933,8 @@ export class Game {
     }
     for (const b of this.s.bags) if (bagHere(this.s, b)) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
     if (this.p.zone === 'home') for (const b of this.s.builds) {
-      if (b.t === 'floor' || b.t === 'wall' || b.t === 'spikes' || BUILDS[b.t].decor) continue;
-      const edge = BUILDS[b.t].kind === 'edge';
-      const cx = b.x * 2 + (edge && b.dir ? 0 : 1), cz = b.z * 2 + (edge && !b.dir ? 0 : 1);
-      test(Math.hypot(cx - x, cz - z) - (edge ? 0.5 : 0.8), { k: 'build', o: b });
+      if (b.t === 'floor' || BUILDS[b.t].kind === 'edge' || b.t === 'spikes' || BUILDS[b.t].decor) continue; // 門會自動開關
+      test(Math.hypot(b.x * 2 + 1 - x, b.z * 2 + 1 - z) - 0.8, { k: 'build', o: b });
     }
     const cl = this.clue;
     if (cl) test(Math.hypot(cl.x - x, cl.z - z) - 0.6, { k: 'clue', o: cl }, 1);
@@ -2006,7 +2014,6 @@ export class Game {
       const n = count(this.s.inv, 'empty_bottle'), fill = n ? `裝髒水（空瓶 ${n} 個）` : '裝髒水（需空瓶）';
       return isRod(this.handItem?.id) ? `E 拋竿釣魚${count(this.s.inv, 'bait') ? `（魚餌 ${count(this.s.inv, 'bait')}）` : ''}・R ${fill}` : `E ${fill}・拿釣竿可釣魚`;
     }
-    if (t.o.t === 'door') return t.o.open ? 'E 關門' : 'E 開門';
     if (t.o.t === 'bed') return 'E 睡覺';
     return `E 使用${BUILDS[t.o.t].name}`;
   }
@@ -2080,8 +2087,7 @@ export class Game {
     else if (t.k === 'pond') this.fillBottles();
     else {
       const b = t.o;
-      if (b.t === 'door') this.toggleDoor(b);
-      else if (b.t === 'bed') this.sleep();
+      if (b.t === 'bed') this.sleep();
       else this.ui.openPanel({ title: BUILDS[b.t].name, slots: b.box, build: b, x: b.x * 2 + 1, z: b.z * 2 + 1 });
     }
   }
@@ -2120,7 +2126,7 @@ export class Game {
     sfx.break(); this.xp(3); this.rebuild(); this.ui.save();
   }
   private doorBusy(b: Building) {
-    return [this.p, ...this.enemies].some((o) => this.nearBuild(b, o.x, o.z, 0.38));
+    return [this.p, ...this.enemies, ...this.pet ? [this.pet] : []].some((o) => this.nearBuild(b, o.x, o.z, 0.38));
   }
   gather(n: GNode) {
     if (this.gatherCd > 0) return;
@@ -2264,7 +2270,7 @@ export class Game {
       if (!b) return;
       this.poseGhost(b.t, b.x, b.z, b.dir, b.rot);
       if (t === 'paint' && canPaint(b.t)) { // 直接預覽換色後的樣子；開著的門跟著目前角度
-        this.ghost.geometry = buildGeo(b.t, b.tier, b.lv, this.buildColor ?? undefined); this.ghost.material = MAT;
+        this.ghost.geometry = buildGeo(b.t, b.tier, b.lv, this.buildColor ?? undefined); this.ghost.material = CRAFT;
         if (BUILDS[b.t].kind === 'edge') this.ghost.rotation.y = this.doorAngle(b);
         return;
       }
@@ -2378,7 +2384,7 @@ export class Game {
     this.updateRoll(dt);
     this.updateRun(dt, !!(mx || mz));
     if (this.powers.dashing || this.rollMove) mx = mz = 0;
-    this.moving2 = !!(mx || mz); this.keys.yaw = this.view.yaw; // 遊戲中可切換視角
+    this.moving2 = !!(mx || mz); this.stride = { x: mx, z: mz }; this.keys.yaw = this.view.yaw; // 遊戲中可切換視角
     if (mx || mz) {
       speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + (this.gale > 0 ? U.gale : 0) + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
       const l = Math.hypot(mx, mz);
@@ -2411,7 +2417,7 @@ export class Game {
     }
     if (!this.buildTool && !this.toss.aim) { if (k.has('Mouse')) this.attack(); else if (k.has('Space')) this.attack(true); }
     k.settle();
-    this.swingDoors(dt);
+    this.autoDoors(); this.swingDoors(dt);
 
     this.updateCraft(dt);
     if (this.panel && !this.panel.pet && Math.hypot(this.panel.x - p.x, this.panel.z - p.z) > 4) this.ui.closePanel();

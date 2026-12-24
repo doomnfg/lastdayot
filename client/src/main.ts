@@ -39,6 +39,7 @@ import { TdGame } from './td.ts';
 import { RogueGame } from './rogue.ts';
 import * as RG from '../../shared/rogue.ts';
 import { displayMenu } from './display.ts';
+import { settingsMenu } from './settings.ts';
 import { installButton } from './install.ts';
 import { initTurn, turnButton, turnName, turnScreen } from './turn.ts';
 import { Guide } from './guide.ts';
@@ -76,12 +77,12 @@ let google = false, who = 0;
 let admin = false;
 /** 正式站：以 Google 帳號登入 */
 function signIn(err = '') {
-  modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><button class="main" id="gsign">使用 Google 帳號登入</button><p class="note">只用來辨認是你，不會取得 email 與姓名。<a href="/privacy.html" target="_blank" rel="noopener">隱私權說明</a></p><p class="err" role="alert"></p><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   document.querySelector('.err')!.textContent = err;
   besideRanks($('modal'));
   installButton(document.querySelector('.foot')!, () => signIn()); turnButton(document.querySelector('.foot')!, () => signIn());
   $('gsign').onclick = () => { location.href = '/api/auth/google'; };
-  $('screen').onclick = () => displayMenu(view, () => signIn(), 'title');
+  $('screen').onclick = () => settingsMenu(view, () => signIn());
   $('notes').onclick = () => releaseNotes(() => signIn(), 'title');
 }
 /** 第一次登入時取暱稱，之後可以更改 */
@@ -115,12 +116,12 @@ async function boot() {
 }
 function login(typed?: string) {
   if (google) return signIn();
-  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">畫面設定</button><button id="notes">版本說明</button></div></div>`, 'title');
+  const m = modal(`<div class="card"><h1>末日黎明</h1><p>搜刮、製作、築牆，撐過下一個夜晚。</p><form><label for="name">暱稱</label><input id="name" maxlength="16" autocomplete="off" required><button class="main">進入</button><p class="err" role="alert"></p></form><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes">版本說明</button></div></div>`, 'title');
   besideRanks(m);
   const input = $<HTMLInputElement>('name');
   installButton(m.querySelector('.foot')!, () => login(input.value)); turnButton(m.querySelector('.foot')!, () => login(input.value));
   input.value = typeof typed === 'string' ? typed : localStorage.getItem('lastdawn:name') ?? '';
-  $('screen').onclick = () => { const keep = input.value; displayMenu(view, () => login(keep), 'title'); };
+  $('screen').onclick = () => { const keep = input.value; settingsMenu(view, () => login(keep)); };
   $('notes').onclick = () => { const keep = input.value; releaseNotes(() => login(keep), 'title'); };
   if (!touch.on) input.focus(); // 觸控時不主動叫出螢幕鍵盤
   m.querySelector('form')!.onsubmit = async (e) => {
@@ -135,7 +136,9 @@ function login(typed?: string) {
 }
 async function slots(p: { id: number; name: string }) {
   const list = await api.list(p.id);
-  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p>${google ? '<div class="row"><button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button></div>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div>`, 'title');
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  const again = () => void slots(p).catch(() => login());
+  $('screen').onclick = () => settingsMenu(view, again); $('notes').onclick = () => releaseNotes(again, 'title');
   besideRanks(m);
   if (admin) $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login()));
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;

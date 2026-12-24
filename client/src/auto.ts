@@ -10,6 +10,7 @@ import type { GNode } from '../../shared/worldgen.ts';
 import type { Enemy, Game } from './game.ts';
 import { Nav } from './nav.ts';
 import { blocked } from './physics.ts';
+import type { Collider } from './physics.ts';
 
 /** 喪屍進入這個距離就主動迎擊；已經盯上玩家的不限種類 */
 const GUARD = 5, CHASED = 11;
@@ -20,6 +21,8 @@ const GIVE_UP = 4, IGNORE = 6;
 /** 低於 HEAL_HP 自動補血；沒有補品且低於 LOW_HP 時停止 */
 const HEAL_HP = 0.5, LOW_HP = 0.3, HEAL_CD = 1.2;
 
+/** 門會自動打開，找路時不當成障礙 */
+const walls = (cs: Collider[]) => cs.filter((c) => c.build?.t !== 'door');
 /** 自動採集：找最近可採的資源走過去採，有敵人靠近時先反擊 */
 export class Auto {
   on = false;
@@ -142,7 +145,7 @@ export class Auto {
   private pick(): GNode | null {
     const g = this.g;
     let full = false, tool = false, best: GNode | null = null, bd = Infinity;
-    const all = new Nav(g.def.half, g.cs);
+    const all = new Nav(g.def.half, walls(g.cs));
     all.update(g.p.x, g.p.z);
     for (const n of g.world.nodes) {
       const def = NODES[n.t];
@@ -173,7 +176,7 @@ export class Auto {
     const g = this.g;
     if (!this.nav || this.navTo !== to || this.navCs !== g.cs || (this.navT -= dt) <= 0) {
       this.navTo = to; this.navCs = g.cs; this.navT = n ? 5 : 0.4;
-      this.nav = new Nav(g.def.half, n ? g.cs.filter((c) => c.x !== n.x || c.z !== n.z) : g.cs);
+      this.nav = new Nav(g.def.half, walls(n ? g.cs.filter((c) => c.x !== n.x || c.z !== n.z) : g.cs));
       this.nav.update(to.x, to.z);
     }
     const a = this.nav.dir(g.p.x, g.p.z);
