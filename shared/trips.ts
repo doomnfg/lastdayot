@@ -18,6 +18,7 @@ export const TRIPS: TripDef[] = [
   { z: 'harbor', hours: 10, risk: 0.22, boxes: ['icebox', 'icebox', 'crate'], sure: [['mackerel', 3, 6]], note: '海魚、魚餌與代幣' },
   { z: 'base', hours: 12, risk: 0.3, boxes: ['military', 'military', 'armory'], sure: [['parts', 2, 4]], note: '彈藥、零件與武器' },
   { z: 'funpark', hours: 12, risk: 0.28, boxes: ['prizebox', 'crate'], sure: [['cloth', 4, 8]], note: '代幣與獎品' },
+  { z: 'mine', hours: 8, risk: 0.18, boxes: ['minecart'], sure: [['iron_ore', 8, 14], ['copper_ore', 8, 14]], note: '鐵礦石、銅礦石，偶爾有銀礦石' },
 ];
 /** 出發要消耗的飽足；每小時 */
 export const TRIP_FOOD = 3;

@@ -12,7 +12,7 @@ import type { EnemyType } from '../../shared/zones.ts';
 
 export type CodexTab = 'ach' | 'foe' | 'item' | 'set';
 const TABS: Record<CodexTab, string> = { ach: '成就', foe: '敵人', item: '物品', set: '套裝' };
-const FACE: Record<EnemyType, string> = { jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
+const FACE: Record<EnemyType, string> = { miner: '👷', foreman: '🌀', jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
   wendigo: '🦌', walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', finner: '🧜', crab: '🦀', jelly: '🪼', kraken: '🐙', pirate: '🏴‍☠️', captain: '⚓', jester: '🃏', mirror: '🪞', ringmaster: '🎪', mutant: '🧫', chimera: '🧪', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', eden: '🤖', mora: '🔮', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
 /** 只在屍潮或村莊防衛戰出現的補充說明不列，僅列野外地區 */

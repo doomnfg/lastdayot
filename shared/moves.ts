@@ -10,6 +10,10 @@ export interface Move {
 export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   boss: [{ k: 'slam', name: '地裂拳', max: 5, wind: 1, cd: 6, dmg: 1.3, r: 4, lose: 'arm' }],
   butcher: [{ k: 'cone', name: '橫掃', max: 5, wind: 0.85, cd: 5.5, dmg: 1.2, r: 5, lose: 'arm' }],
+  foreman: [
+    { k: 'line', name: '鑽地突進', min: 2, max: 11, wind: 0.85, cd: 5, dmg: 1.3, r: 11, lose: 'leg' }, { k: 'rain', name: '坑頂落石', min: 2, max: 14, wind: 1, cd: 6, dmg: 0.9, r: 2.1, n: 6 },
+    { k: 'cone', name: '鑽頭橫掃', max: 5.5, wind: 0.85, cd: 5, dmg: 1.2, r: 5.5, lose: 'arm' }, { k: 'ring', name: '引爆坑道', max: 12, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },
+  ],
   warden: [{ k: 'ring', name: '震地警棍', max: 9, wind: 0.9, cd: 7, dmg: 1, r: 11, lose: 'arm' }],
   titan: [{ k: 'rain', name: '腐蝕噴發', min: 3, max: 13, wind: 1, cd: 7, dmg: 0.9, r: 2, n: 4 }, { k: 'slam', name: '重擊', max: 5, wind: 0.95, cd: 6, dmg: 1.3, r: 4, lose: 'arm' }],
   kraken: [

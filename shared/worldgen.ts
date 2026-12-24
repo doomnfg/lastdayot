@@ -15,7 +15,7 @@ import type { Belt } from './hall.ts';
 import { FESTS } from './festival.ts';
 import type { FestId } from './festival.ts';
 import { isle } from './isle.ts';
-import { isBoss } from './zones.ts';
+import { isBoss, MINE } from './zones.ts';
 import type { Rite } from './realmmap.ts';
 import type { RealmId } from './realm.ts';
 
@@ -40,7 +40,7 @@ const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
 /** 村莊的房屋；大門朝南 */
 export interface House extends Rect { id: ShopId }
-export interface Decor { t: 'fest' | 'gifts' | 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower' | 'optable' | 'rsword' | 'rbanner' | 'rgrave' | 'rcrystal' | 'bench' | 'cargo' | 'cargoz' | 'crane' | 'bridge' | 'bollard' | 'boat' | 'nets' | 'stall' | 'depot' | 'crowd' | 'crowdz' | 'skiff' | 'wreck' | 'palm' | 'ferris' | 'carousel' | 'coaster' | 'booth'; x: number; z: number; rot: number }
+export interface Decor { t: 'beam' | 'rail' | 'fest' | 'gifts' | 'desk' | 'cross' | 'torch' | 'well' | 'barrel' | 'cart' | 'light' | 'sandbag' | 'tank' | 'bunk' | 'console' | 'tube' | 'train' | 'turnstile' | 'fountain' | 'mannequin' | 'tower' | 'optable' | 'rsword' | 'rbanner' | 'rgrave' | 'rcrystal' | 'bench' | 'cargo' | 'cargoz' | 'crane' | 'bridge' | 'bollard' | 'boat' | 'nets' | 'stall' | 'depot' | 'crowd' | 'crowdz' | 'skiff' | 'wreck' | 'palm' | 'ferris' | 'carousel' | 'coaster' | 'booth'; x: number; z: number; rot: number }
 /** 裝飾的碰撞尺寸；沒有列出的可以穿過 */
 export const DECOR_SIZE: Partial<Record<Decor['t'], [number, number]>> = { fest: [2.6, 2.6], gifts: [1.8, 1.4], rsword: [0.8, 0.8], rbanner: [0.4, 0.4], rgrave: [1, 0.6], rcrystal: [1, 1], optable: [1.2, 2.4], desk: [3, 0.8], torch: [0.3, 0.3], barrel: [0.8, 0.8], cart: [2.4, 1.6], well: [2.3, 2.3], light: [0.3, 0.3], sandbag: [2.6, 0.8], tank: [3, 5.4], bunk: [1.1, 2.1], console: [2.4, 0.8], tube: [1.5, 1.5], train: [13, 2.8], turnstile: [0.5, 1.4], fountain: [4, 4], mannequin: [0.5, 0.5], tower: [3, 3], bench: [2, 1.1], cargo: [6, 2.5], cargoz: [2.5, 6], crane: [2.2, 2.2], bridge: [7.6, 3.6], bollard: [0.5, 0.5], wreck: [11, 4.6], palm: [0.6, 0.6], crowd: [5.6, 2.2], crowdz: [2.2, 5.6], stall: [2.4, 1.1], depot: [2.4, 1.2], ferris: [9, 3], carousel: [6, 6], coaster: [13, 2.6], booth: [2.4, 2] };
 /** 點到海面邊緣的距離；在海裡為 0，沒有海則為無限大 */
@@ -52,11 +52,11 @@ export function seaAt(w: World, x: number, z: number): { x: number; z: number } 
 }
 /** 電梯位置與出電梯時的位置；三層相同 */
 export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
-export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up && !ZONES[z].isle ? LIFT.z + 2.8 : ZONES[z].half - 5 });
+export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up && !ZONES[z].isle && ZONES[z].layout !== 'cave' ? LIFT.z + 2.8 : ZONES[z].half - 5 });
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -204,6 +204,10 @@ function pit(w: World): World {
   return w;
 }
 
+/** 礦坑的豎井：往上的梯子在南端，往下的井口在最北端 */
+export const SHAFT = { up: { x: 0, z: 28 }, down: { x: 0, z: -21 } };
+/** 從礦坑某一層往上或往下會到哪一層 */
+export const mineTo = (z: ZoneId, k: Stair['k']): ZoneId | null => { const i = MINE.indexOf(z); return i < 0 ? null : MINE[i + (k === 'down' ? 1 : -1)] ?? null; };
 /** 洞穴：以迷宮保證全部連通，再挖出幾處空洞；最北端是首領的巢穴 */
 function cave(w: World, R: () => number, zone: ZoneId): World {
   const def = ZONES[zone], N = def.half * 2 / CAVE_CELL, mid = (N - 1) / 2;
@@ -244,7 +248,14 @@ function cave(w: World, R: () => number, zone: ZoneId): World {
     const p = at(c, r);
     return { x: p.x + dc * gap, z: p.z + dr * gap, rot: Math.atan2(-dc, -dr) };
   };
-  w.boxes.push({ id: 's0', t: 'skillchest', x: 0, z: -25.2, rot: 0 }, { id: 's1', t: 'military', x: -7, z: -25.2, rot: 0 }, { id: 's2', t: 'military', x: 7, z: -25.2, rot: 0 });
+  const floor = MINE.indexOf(zone);
+  if (floor >= 0) {
+    w.stairs = [];
+    if (floor > 0) w.stairs.push({ k: 'up', ...SHAFT.up });
+    if (floor < MINE.length - 1) w.stairs.push({ k: 'down', ...SHAFT.down });
+  }
+  if (def.boxes.skillchest) w.boxes.push({ id: 's0', t: 'skillchest', x: 0, z: -25.2, rot: 0 });
+  w.boxes.push({ id: 's1', t: 'military', x: -7, z: -25.2, rot: 0 }, { id: 's2', t: floor >= 0 ? 'minecart' : 'military', x: 7, z: -25.2, rot: 0 });
   w.decor.push({ t: 'torch', x: -3, z: -25.4, rot: 0 }, { t: 'torch', x: 3, z: -25.4, rot: 0 }, { t: 'torch', x: 1.6, z: 27.5, rot: 0 });
   for (const [t, n] of Object.entries(def.boxes) as [BoxType, number][]) {
     for (let i = w.boxes.filter((b) => b.t === t).length; i < n; i++) { const p = byWall(1.4); if (p) w.boxes.push({ id: `b${t}${i}`, t, ...p }); }
@@ -257,9 +268,20 @@ function cave(w: World, R: () => number, zone: ZoneId): World {
   let k = 0;
   for (const [t, n] of Object.entries(def.enemies) as [EnemyType, number][]) {
     for (let i = 0; i < n; i++) {
-      if (t === 'boss') { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: -20 }); continue; }
+      if (isBoss(t)) { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: -20 }); continue; }
       const p = at(...dens[k++ % dens.length]);
       w.enemies.push({ id: `${t}${i}`, t, x: p.x + (R() - 0.5) * 1.6, z: p.z + (R() - 0.5) * 1.6 });
+    }
+  }
+  if (floor >= 0) {
+    // 坑道支架與鐵軌：只放在兩側都是岩壁的直線通道
+    let n = 0;
+    for (const [c, r] of free) {
+      const ns = !open[r][c - 1] && !open[r][c + 1], ew = !open[r - 1][c] && !open[r + 1][c];
+      if (ns === ew || n >= 14) continue;
+      const p = { ...at(c, r), rot: ns ? 0 : quarter };
+      w.decor.push({ t: 'rail', ...p });
+      if (n++ % 2 === 0) w.decor.push({ t: 'beam', ...p });
     }
   }
   return w;

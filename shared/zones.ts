@@ -1,16 +1,16 @@
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | SiteId;
-export type EnemyType = 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | SiteId;
+export type EnemyType = 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
   | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
-export type NodeType = 'tree' | 'rock' | 'iron' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe';
+export type NodeType = 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
+export type BoxType = 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -68,6 +68,24 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 100, food: 8, water: 10 }, ground: ['#37333a', '#403b42'],
     nodes: { iron: 16, rock: 7, mushroom: 14, pebble: 6 }, boxes: { crate: 5, military: 3, skillchest: 1 },
     enemies: { crawler: 11, walker: 6, runner: 4, bloater: 3, boss: 1, stalker: 3 }, layout: 'cave',
+  },
+  mine: {
+    name: '廢棄礦坑 B1', danger: 3, desc: '鐵礦與銅礦的大礦場，坑道每次都不一樣。最深處有豎井通往 B2 與 B3，愈深的金屬愈稀有，也需要更好的鎬子。', half: 30, map: [32, 44], lv: 4,
+    travel: { minutes: 80, food: 6, water: 8 }, ground: ['#4a4036', '#554a3e'],
+    nodes: { iron: 17, copper: 17, rock: 6, pebble: 5 }, boxes: { minecart: 4, crate: 3, military: 1 },
+    enemies: { miner: 9, crawler: 5, rat: 5, walker: 3 }, layout: 'cave',
+  },
+  mine_b2: {
+    name: '廢棄礦坑 B2', danger: 4, desc: '銀礦與鈦礦。銀礦要用鐵鎬，鈦礦要用精鐵鎬。', half: 30, map: [32, 44], up: 'mine',
+    travel: { minutes: 3, food: 0, water: 0 }, ground: ['#39404a', '#434b57'],
+    nodes: { silver: 15, titan: 7, copper: 7, iron: 7, mushroom: 5 }, boxes: { minecart: 5, military: 2, medcab: 1 },
+    enemies: { miner: 11, crawler: 6, bloater: 3, stalker: 3, breaker: 1 }, layout: 'cave',
+  },
+  mine_b3: {
+    name: '廢棄礦坑 B3', danger: 5, desc: '鈦礦與隕鐵，隕鐵只有鈦鎬挖得動。鑽頭督工守著隕石落下的地方。', half: 30, map: [32, 44], up: 'mine',
+    travel: { minutes: 3, food: 0, water: 0 }, ground: ['#3c2a2a', '#4a3230'],
+    nodes: { meteor: 8, titan: 12, silver: 8, mushroom: 6 }, boxes: { minecart: 4, military: 3, skillchest: 1, medcab: 1 },
+    enemies: { miner: 13, crawler: 7, bloater: 3, stalker: 3, screamer: 1, breaker: 2, foreman: 1 }, layout: 'cave',
   },
   village: {
     name: '河谷村', danger: 0, desc: '有圍牆保護的安全村莊，平時不能動武。有雜貨店、鐵匠、診所、酒館與村長的任務，也能協助村民打防衛戰。', half: 24, map: [49, 38], lv: 3,
@@ -162,18 +180,28 @@ export const ZONE_IDS = Object.keys(ZONES) as ZoneId[];
 /** 世界地圖上的區域，不含地下樓層 */
 export const MAP_IDS = ZONE_IDS.filter((z) => !ZONES[z].up && !ZONES[z].fest);
 
-export interface NodeDef { name: string; hp: number; tool?: 'axe' | 'pick'; r: number; solid: boolean; xp: number; drops: [ItemId, number, number, number?][] }
+/** 礦坑各層，由上往下 */
+export const MINE: ZoneId[] = ['mine', 'mine_b2', 'mine_b3'];
+
+export interface NodeDef { name: string; hp: number; tool?: 'axe' | 'pick'; /** 工具的最低採集力 */ need?: number; r: number; solid: boolean; xp: number; drops: [ItemId, number, number, number?][] }
 /** drops: [物品, 最少, 最多, 機率]；有工具需求的每次敲擊都掉落 */
 export const NODES: Record<NodeType, NodeDef> = {
   tree: { name: '松樹', hp: 5, tool: 'axe', r: 0.45, solid: true, xp: 2, drops: [['wood', 1, 2]] },
   rock: { name: '岩石', hp: 5, tool: 'pick', r: 0.95, solid: true, xp: 2, drops: [['stone', 1, 2]] },
   iron: { name: '鐵礦脈', hp: 4, tool: 'pick', r: 0.95, solid: true, xp: 3, drops: [['iron_ore', 1, 2], ['stone', 1, 1, 0.4]] },
+  copper: { name: '銅礦脈', hp: 4, tool: 'pick', r: 0.95, solid: true, xp: 3, drops: [['copper_ore', 1, 2], ['stone', 1, 1, 0.3]] },
+  silver: { name: '銀礦脈', hp: 6, tool: 'pick', need: 2, r: 0.95, solid: true, xp: 5, drops: [['silver_ore', 1, 1]] },
+  titan: { name: '鈦礦脈', hp: 9, tool: 'pick', need: 3, r: 0.95, solid: true, xp: 7, drops: [['titan_ore', 1, 1]] },
+  meteor: { name: '隕鐵礦脈', hp: 12, tool: 'pick', need: 4, r: 0.95, solid: true, xp: 12, drops: [['meteor_ore', 1, 1]] },
   bush: { name: '莓果叢', hp: 1, r: 0.6, solid: false, xp: 2, drops: [['berries', 2, 4], ['seeds', 1, 1, 0.45]] },
   grass: { name: '長草', hp: 1, r: 0.4, solid: false, xp: 1, drops: [['fiber', 2, 4], ['seeds', 1, 1, 0.1]] },
   branch: { name: '樹枝', hp: 1, r: 0.4, solid: false, xp: 1, drops: [['wood', 1, 2]] },
   mushroom: { name: '發光蘑菇', hp: 1, r: 0.35, solid: false, xp: 2, drops: [['mushroom', 1, 3]] },
   pebble: { name: '碎石', hp: 1, r: 0.3, solid: false, xp: 1, drops: [['stone', 1, 2]] },
 };
+
+/** 採集需要的工具名稱 */
+export const toolText = (d: NodeDef) => (d.tool === 'axe' ? '斧頭' : d.need === 4 ? '鈦鎬' : d.need ? `${d.need === 3 ? '精鐵鎬' : '鐵鎬'}以上的鎬子` : '鎬子');
 
 export interface EnemyDef { name: string; hp: number; dmg: number; speed: number; sight: number; range: number; cd: number; scale: number; xp: number; drops: [ItemId, number, number, number][]; /** 對牆、門與房屋的傷害倍率 */ smash?: number; /** 掉落稀有武器的機率 */ rare?: number; /** big：不易擊退；boss：首領 */ tier?: 'big' | 'boss' }
 export const ENEMIES: Record<EnemyType, EnemyDef> = {
@@ -193,6 +221,8 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   butcher: { name: '隧道屠夫', hp: 1150, dmg: 32, speed: 2.8, sight: 13, range: 2.3, cd: 1.6, scale: 1.8, xp: 290, drops: [['blueprint', 2, 3, 1], ['token', 22, 34, 1], ['parts', 5, 8, 1], ['shell', 10, 16, 1], ['medkit', 1, 2, 1], ['headlamp', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   mannequin: { name: '假人', hp: 65, dmg: 14, speed: 3.6, sight: 3.6, range: 1.4, cd: 1, scale: 1, xp: 26, drops: [['token', 1, 4, 0.5], ['cloth', 1, 3, 0.6], ['tape', 1, 2, 0.3]], rare: 0.04 },
   clown: { name: '小丑', hp: 1050, dmg: 26, speed: 3.1, sight: 14, range: 1.9, cd: 1.3, scale: 1.55, xp: 300, drops: [['blueprint', 2, 3, 1], ['token', 35, 55, 1], ['gunpowder', 6, 10, 1], ['parts', 5, 8, 1], ['adrenaline', 1, 2, 1], ['sneakers', 1, 1, 0.5]], rare: 1, tier: 'boss' },
+  miner: { name: '感染礦工', hp: 82, dmg: 14, speed: 2.5, sight: 9, range: 1.5, cd: 1.15, scale: 1.05, xp: 23, drops: [['token', 1, 3, 0.45], ['copper_ore', 1, 3, 0.35], ['charcoal', 1, 2, 0.3], ['gunpowder', 1, 2, 0.2]], rare: 0.03 },
+  foreman: { name: '鑽頭督工', hp: 1550, dmg: 34, speed: 2.7, sight: 13, range: 2.5, cd: 1.6, scale: 1.85, xp: 380, drops: [['blueprint', 3, 4, 1], ['token', 28, 42, 1], ['parts', 6, 9, 1], ['meteor_ore', 5, 8, 1], ['titan_bar', 3, 5, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
   inmate: { name: '囚犯喪屍', hp: 78, dmg: 13, speed: 2.8, sight: 10, range: 1.3, cd: 1, scale: 1.05, xp: 22, drops: [['token', 1, 3, 0.45], ['cloth', 1, 2, 0.4], ['scrap', 1, 3, 0.35], ['tape', 1, 1, 0.2]], rare: 0.03 },
   warden: { name: '典獄長', hp: 1450, dmg: 33, speed: 2.6, sight: 13, range: 2.3, cd: 1.7, scale: 1.8, xp: 340, drops: [['blueprint', 3, 4, 1], ['token', 25, 38, 1], ['parts', 6, 9, 1], ['ammo_rifle', 12, 18, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['swat_vest', 1, 1, 0.5]], smash: 3, rare: 1, tier: 'boss' },
   raider: { name: '掠奪者', hp: 80, dmg: 13, speed: 3.4, sight: 12, range: 1.7, cd: 0.95, scale: 1, xp: 26, drops: [['token', 2, 6, 0.8], ['canned', 1, 1, 0.3], ['bandage', 1, 2, 0.35], ['cloth', 1, 2, 0.3]], rare: 0.05 },
@@ -248,6 +278,7 @@ export const isBig = (t: EnemyType) => !!ENEMIES[t].tier;
 export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId }
 /** table: [物品, 權重, 最少, 最多] */
 export const LOOT: Record<BoxType, LootTable> = {
+  minecart: { name: '礦車', rolls: [3, 4], table: [['iron_ore', 9, 3, 7], ['copper_ore', 10, 3, 7], ['silver_ore', 5, 1, 3], ['charcoal', 7, 2, 5], ['gunpowder', 6, 2, 4], ['token', 6, 3, 8], ['parts', 5, 1, 3], ['grenade', 3, 1, 2], ['iron_bar', 4, 1, 3], ['topaz1', 1, 1, 1], ['ruby1', 1, 1, 1]] },
   crate: { name: '木箱', rolls: [2, 4], table: [['molotov', 2, 1, 1], ['token', 6, 1, 4], ['cloth', 10, 1, 3], ['rope', 8, 1, 3], ['canned', 8, 1, 2], ['water', 8, 1, 2], ['scrap', 9, 1, 3], ['tape', 5, 1, 2], ['bandage', 6, 1, 2], ['seeds', 5, 1, 2], ['empty_bottle', 5, 1, 2], ['nails', 5, 3, 8]] },
   cabinet: { name: '置物櫃', rolls: [2, 4], table: [['token', 6, 2, 5], ['canned', 9, 1, 2], ['soda', 9, 1, 2], ['cloth', 7, 2, 4], ['tape', 7, 1, 2], ['scrap', 8, 2, 4], ['bandage', 7, 1, 2], ['parts', 4, 1, 2], ['gunpowder', 4, 1, 3], ['medkit', 2, 1, 1]] },
   car: { name: '廢棄車輛', rolls: [2, 3], table: [['token', 4, 1, 4], ['scrap', 14, 2, 5], ['parts', 6, 1, 2], ['tape', 7, 1, 2], ['soda', 6, 1, 2], ['cloth', 5, 1, 3], ['nails', 5, 4, 10]] },
@@ -278,6 +309,7 @@ export const LOOT: Record<BoxType, LootTable> = {
 
 /** 拆解空箱得到的材料：[物品, 最少, 最多] */
 export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
+  minecart: [['scrap', 4, 7], ['iron_bar', 1, 2]],
   crate: [['wood', 2, 4], ['nails', 2, 5]],
   cabinet: [['scrap', 2, 4], ['nails', 2, 4]],
   car: [['scrap', 5, 9], ['parts', 1, 2]],

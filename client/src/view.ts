@@ -14,7 +14,7 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -203,7 +203,7 @@ export class View {
     this.owned.push(g, gm);
 
     // 邊界外的裝飾樹林，讓地圖邊緣清楚可辨
-    const trees = new THREE.InstancedMesh(nodeGeo(zone === 'quarry' || zone === 'gas' || zone === 'cave' ? 'rock' : 'tree'), gmTree, 260);
+    const trees = new THREE.InstancedMesh(nodeGeo(zone === 'quarry' || zone === 'gas' || def.layout === 'cave' ? 'rock' : 'tree'), gmTree, 260);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 260; i++) {
       const side = i % 4, t = (((i * 0.618034) % 1) * 2 - 1) * (def.half + 14), d = def.half + 3 + ((i * 7.31) % 12);
@@ -236,12 +236,13 @@ export class View {
     }
     if (this.art && w.decor.length) { const o = contacts(w.decor); this.world.add(o); this.owned.push(o); }
     for (const p of w.decor) { const o = mesh(p.t === 'fest' ? festGeo(w.fest!) : p.t === 'gifts' ? giftsGeo(HALLS[w.fest!].goods) : decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
-    for (const p of w.stairs ?? []) { const o = mesh(theme ? stairGeo(p.k) : flightGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
+    for (const p of w.stairs ?? []) { const o = mesh(def.layout === 'cave' ? shaftGeo(p.k) : theme ? stairGeo(p.k) : flightGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
     if (def.layout === 'cave' || theme) {
       const at = w.walls.flatMap((r) => Array.from({ length: r.w / CAVE_CELL }, (_, i) => [r.x - r.w / 2 + (i + 0.5) * CAVE_CELL, r.z]));
       const rocks = new THREE.InstancedMesh(caveGeo(), gmTree, at.length);
       at.forEach(([x, z], i) => rocks.setMatrixAt(i, m.makeRotationY((i * 7 % 4) * Math.PI / 2).setPosition(x, 0, z)));
       if (theme) { const c = new THREE.Color(theme.rock), c2 = new THREE.Color(land?.half?.rock ?? theme.rock); at.forEach(([x], i) => rocks.setColorAt(i, x < 0 ? c2 : c)); }
+      const tint = MINE_ROCK[zone]; if (tint) { const c = new THREE.Color(tint); at.forEach((_, i) => rocks.setColorAt(i, c)); }
       rocks.castShadow = rocks.receiveShadow = true;
       this.world.add(rocks); this.owned.push(rocks);
     } else if (def.layout === 'village') {
@@ -446,6 +447,8 @@ export const MAZE_LOOKS = [
   { ground: ['#4a433c', '#574f46'], rock: '#ffe6c8', lamp: '#ffb060' }, { ground: ['#35462f', '#425638'], rock: '#a8e08a', lamp: '#c8ff7a' },
   { ground: ['#3d5566', '#4c687a'], rock: '#a8dcff', lamp: '#9fe0ff' }, { ground: ['#4a2a22', '#5c3226'], rock: '#ff9a7a', lamp: '#ff6a30' }, { ground: ['#2e2742', '#3a3154'], rock: '#b49cff', lamp: '#b07aff' },
 ];
+/** 礦坑各層的岩壁色調 */
+const MINE_ROCK: Partial<Record<ZoneId, string>> = { mine: '#ffe0b4', mine_b2: '#b8d4ff', mine_b3: '#ff9c84' };
 interface RealmLook { ground: string[]; rock: string; lamp: string; sky: string; sun: string; sunI: number; amb: number; torch: number; /** 西半邊換成另一種地貌 */ half?: { ground: string[]; rock: string } }
 /** 四個異世界：雲海、黃沙、墓原、冰火交界 */
 const REALM_LOOKS: Record<RealmId, RealmLook> = {

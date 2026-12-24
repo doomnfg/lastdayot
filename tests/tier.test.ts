@@ -28,7 +28,7 @@ describe('關卡難易度', () => {
   });
 });
 it('五星地圖的敵人更耐打、更快、攻擊更頻繁；簡單難度、迷宮、異世界與劇情首領不強化', () => {
-  const five = (Object.keys(ZONES) as ZoneId[]).filter(isFive); expect(five.sort()).toEqual(['base', 'base_b1', 'base_b2', 'cave', 'funpark', 'institute', 'island', 'prison']);
+  const five = (Object.keys(ZONES) as ZoneId[]).filter(isFive); expect(five.sort()).toEqual(['base', 'base_b1', 'base_b2', 'cave', 'funpark', 'institute', 'island', 'mine_b3', 'prison']);
   const s = newSave(), none = { hp: 1, fast: 1, cd: 1 };
   for (const z of five) for (const t of Object.keys(ZONES[z].enemies) as (keyof typeof ENEMIES)[]) { const q = toughen(s, z, t); expect(q.hp, `${z} ${t}`).toBeGreaterThan(1); expect(q.cd).toBeLessThan(1); expect(q.fast).toBeGreaterThan(1); expect(ENEMIES[t].speed * q.fast).toBeLessThanOrEqual(FIVE.top + 1e-9); }
   expect(toughen(s, 'gas', 'runner')).toEqual(none); expect(toughen(s, 'maze', 'runner')).toEqual(none); expect(toughen(s, 'realm', 'runner')).toEqual(none); expect(toughen(s, 'cave', 'boss', 'plotboss')).toEqual(none);

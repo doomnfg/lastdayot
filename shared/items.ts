@@ -29,6 +29,7 @@ export interface ItemDef {
   equip?: EquipSlot;
   armor?: number;
   slots?: number; /** 背包：單格沒有數量上限 */ endless?: boolean;
+  /** 合金防具：放寬護甲減傷上限的比例 */ tough?: number;
   use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number };
 }
 
@@ -39,6 +40,17 @@ const gem = (c: string, hi: string, lv: number) => gun(`<g transform="translate(
 /** 海魚圖示：身體、背部與花紋 */
 const fish = (body: string, back: string, extra = '') => gun(`<path d="M22 12l8-6v12z" fill="${back}"/><path d="M2 12C7 3 19 3 25 12 19 21 7 21 2 12z" fill="${body}"/><path d="M2 12C7 3 19 3 25 12z" fill="${back}"/>${extra}<circle cx="7" cy="11" r="1.5" fill="#fff"/><circle cx="7" cy="11" r=".8" fill="#111"/>`);
 const S = '#b9c0c6', D = '#7d868d', W = '#a9743f';
+/** 礦石與金屬錠：同一個形狀，顏色分辨種類 */
+const ore = (c: string, hi: string) => gun(`<path d="M3 19l3-10 7-6 9 2 7 8-2 8-13 2z" fill="#6e655e"/><path d="M8 13l3-5 5 1 1 5-5 3zM18 17l3-5 5 2 0 4-5 2z" fill="${c}"/><path d="M10 11l2-2 2 1zM20 15l2-2 2 1zM14 20l2-1 2 2z" fill="${hi}"/>`);
+const bar = (c: string, hi: string) => gun(`<path d="M2 18l6-9h17l5 9-4 4H6z" fill="${c}"/><path d="M8 9h17l3 5H5z" fill="${hi}"/><path d="M11 11h10" stroke="${c}" stroke-width="1.400"/>`);
+const sword = (c: string, hi: string, w = 3) => gun(`<path d="M9 18L27 1l3 1-1 3L12 20z" fill="${c}" stroke="${c}" stroke-width="${w - 2}"/><path d="M11 18L28 3" stroke="${hi}" stroke-width="1"/><path d="M6 13l8 8M8 19l-5 4" stroke="#4a3424" stroke-width="2.600"/>`);
+const pick = (c: string, hi: string) => gun(`<path d="M5 23L20 7" stroke="#4a3a2c" stroke-width="2.600"/><path d="M10 3c9-3 18 4 18 14-3-7-9-12-18-14z" fill="${c}" stroke="${c}" stroke-width="1.600"/><path d="M12 3c7 0 13 5 15 11" fill="none" stroke="${hi}" stroke-width="1"/>`);
+const axe = (c: string, hi: string) => gun(`<path d="M6 23L20 5" stroke="#4a3a2c" stroke-width="2.600"/><path d="M15 5l5-4c6 1 10 6 9 12-4-3-7-3-10-2z" fill="${c}"/><path d="M21 2c5 2 8 6 8 11" fill="none" stroke="${hi}" stroke-width="1.200"/>`);
+const shieldOf = (c: string, hi: string) => gun(`<path d="M6 3l10-2 10 2v9c0 6-5 9-10 11C11 21 6 18 6 12z" fill="${c}"/><path d="M9 5l7-1.500V20c-4-2-7-4-7-8z" fill="${hi}" opacity=".7"/>`);
+const helm = (c: string, hi: string) => gun(`<path d="M5 18V12C5 0 27 0 27 12v6h-6v-5H11v5z" fill="${c}"/><path d="M8 10c1-6 7-7 10-7" fill="none" stroke="${hi}" stroke-width="1.600"/><path d="M15 3h2v10h-2z" fill="${hi}"/>`);
+const plate = (c: string, hi: string) => gun(`<path d="M6 3l6-2c2 3 6 3 8 0l6 2 2 7-4 1v11H8V11l-4-1z" fill="${c}"/><path d="M10 10h12M10 15h12M16 6v15" stroke="${hi}" stroke-width="1.300"/>`);
+const glove = (c: string, hi: string) => gun(`<path d="M9 23V12L6 8l3-2 3 3V2h3v6h1V1h3v7h1V3h3v11l-2 9z" fill="${c}"/><path d="M9 18h12" stroke="${hi}" stroke-width="2"/>`);
+const boot = (c: string, hi: string) => gun(`<path d="M10 1h9v13l8 4v4H9z" fill="${c}"/><path d="M10 5h9M9 21h18" stroke="${hi}" stroke-width="1.800"/>`);
 const ICON = {
   pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
   torch: gun(`<path d="M14 12h4l-1 11h-2z" fill="${W}"/><path d="M16 0c5 5 5 8 3 12h-6c-3-4 1-6 3-12z" fill="#ff9a2e"/><path d="M16 5c2 3 2 5 1 7h-2c-2-2 0-4 1-7z" fill="#ffe07a"/>`),
@@ -81,6 +93,14 @@ export const ITEMS = {
   brick: { name: '石磚', icon: '🧱', stack: 50, cat: '材料' },
   iron_ore: { name: '鐵礦石', icon: '🟠', stack: 50, cat: '材料' },
   iron_bar: { name: '鐵錠', icon: '⬜', stack: 50, cat: '材料' },
+  copper_ore: { name: '銅礦石', icon: ore('#d0743a', '#ffb47a'), stack: 50, cat: '材料', desc: '在廢棄礦坑開採，用熔爐煉成銅錠。' },
+  copper_bar: { name: '銅錠', icon: bar('#b8622e', '#e89a60'), stack: 50, cat: '材料', desc: '做銅製武器，也能做子彈，比用鐵錠做得更多。' },
+  silver_ore: { name: '銀礦石', icon: ore('#c8d2da', '#ffffff'), stack: 50, cat: '材料', desc: '廢棄礦坑 B2 以下才有，要用鐵鎬以上的鎬子開採。' },
+  silver_bar: { name: '銀錠', icon: bar('#a9b6c0', '#eef4f8'), stack: 50, cat: '材料', desc: '做銀刃與鈦合金裝備。' },
+  titan_ore: { name: '鈦礦石', icon: ore('#7f92e0', '#cfd8ff'), stack: 50, cat: '材料', desc: '廢棄礦坑 B2 以下才有，要用精鐵鎬以上的鎬子開採。' },
+  titan_bar: { name: '鈦錠', icon: bar('#5f73c4', '#a9b8ff'), stack: 50, cat: '材料', desc: '輕而堅硬，用來做鈦合金裝備。' },
+  meteor_ore: { name: '隕鐵原石', icon: ore('#ff7a3a', '#ffe09a'), stack: 50, cat: '材料', desc: '只在廢棄礦坑 B3，要用鈦鎬開採。' },
+  meteor_bar: { name: '隕鐵錠', icon: bar('#65568f', '#ff8a4a'), stack: 50, cat: '材料', desc: '還帶著餘溫的金屬，用來做隕鐵裝備。' },
   charcoal: { name: '木炭', icon: '⚫', stack: 50, cat: '材料' },
   nails: { name: '釘子', icon: '📌', stack: 50, cat: '材料' },
   hide: { name: '生皮', icon: '🟤', stack: 50, cat: '材料' },
@@ -215,6 +235,11 @@ export const ITEMS = {
   iron_sword: { name: '鐵劍', icon: '🗡️', stack: 1, cat: '武器', dur: 170, desc: '出手快，傷害穩定。', weapon: { dmg: 36, range: 2.3, cd: 0.55 } },
   iron_hammer: { name: '鐵鎚', twoHanded: true, icon: '🔨', stack: 1, cat: '武器', dur: 180, desc: '沉重緩慢，但一鎚就很痛。', weapon: { dmg: 58, range: 2.4, cd: 0.95 } },
   battle_axe: { name: '鐵戰斧', twoHanded: true, icon: '🪓', stack: 1, cat: '武器', dur: 200, desc: '能戰鬥也能砍樹，砍樹效率與鐵斧相同。', tool: { kind: 'axe', power: 2 }, weapon: { dmg: 48, range: 2.3, cd: 0.75 } },
+  copper_sword: { name: '銅劍', icon: sword('#c8743a', '#ffc08a'), stack: 1, cat: '武器', dur: 120, desc: '鐵劍之前的好選擇，材料在廢棄礦坑 B1。', weapon: { dmg: 29, range: 2.2, cd: 0.55 } },
+  silver_blade: { name: '銀刃', icon: sword('#d4dde4', '#ffffff'), stack: 1, cat: '武器', dur: 240, desc: '輕薄鋒利，出手比鐵劍更快。', weapon: { dmg: 39, range: 2.3, cd: 0.48 } },
+  titan_sword: { name: '鈦合金劍', icon: sword('#7f92e0', '#dfe5ff'), stack: 1, cat: '武器', dur: 420, desc: '輕而堅硬，很少需要修理。', weapon: { dmg: 51, range: 2.4, cd: 0.5 } },
+  meteor_sword: { name: '隕鐵大劍', twoHanded: true, icon: sword('#65568f', '#ff8a4a', 4), stack: 1, cat: '武器', dur: 600, desc: '劍身的裂紋裡還有火光，揮得慢，但範圍長、傷害高。', weapon: { dmg: 86, range: 2.9, cd: 0.82 } },
+  meteor_bow: { name: '隕鐵弓', twoHanded: true, icon: gun('<path d="M9 2c12 3 12 17 0 20" fill="none" stroke="#65568f" stroke-width="3.200"/><path d="M10 3c10 3 10 15 0 18" fill="none" stroke="#ff8a4a" stroke-width="1"/><path d="M9 2v20" stroke="#dfe6ea" stroke-width=".8"/><path d="M6 12h21l-3-2.500M27 12l-3 2.500" stroke="#d9cfae" stroke-width="1.400" fill="none"/>'), stack: 1, cat: '武器', dur: 420, desc: '沒有槍聲，威力卻不輸步槍。', weapon: { dmg: 54, range: 17, cd: 0.88, ammo: 'arrow', noise: 5 } },
   machete: { name: '開山刀', icon: '🔪', stack: 1, cat: '武器', dur: 110, weapon: { dmg: 30, range: 2.1, cd: 0.55 } },
   bow: { name: '獵弓', twoHanded: true, icon: '🏹', stack: 1, cat: '武器', dur: 80, desc: '安靜，適合潛行狙殺。', weapon: { dmg: 28, range: 15, cd: 0.95, ammo: 'arrow', noise: 4 } },
   pistol: { name: '手槍', icon: ICON.pistol, stack: 1, cat: '武器', dur: 120, desc: '槍聲會引來附近的喪屍。', weapon: { dmg: 34, range: 16, cd: 0.38, ammo: 'ammo_9mm', noise: 18 } },
@@ -259,6 +284,8 @@ export const ITEMS = {
   iron_hatchet: { name: '鐵斧', icon: '🪓', stack: 1, cat: '工具', dur: 140, tool: { kind: 'axe', power: 2 }, weapon: { dmg: 15, range: 1.9, cd: 0.7 } },
   iron_pickaxe: { name: '鐵鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 140, tool: { kind: 'pick', power: 2 }, weapon: { dmg: 15, range: 1.9, cd: 0.8 } },
   steel_hatchet: { name: '精鐵斧', icon: '🪓', stack: 1, cat: '工具', dur: 340, desc: '砍樹比鐵斧更快，耐用得多。', tool: { kind: 'axe', power: 3 }, weapon: { dmg: 21, range: 1.9, cd: 0.7 } },
+  titan_hatchet: { name: '鈦斧', icon: axe('#7f92e0', '#dfe5ff'), stack: 1, cat: '工具', dur: 700, desc: '砍樹最快的斧頭，非常耐用。', tool: { kind: 'axe', power: 4 }, weapon: { dmg: 27, range: 1.9, cd: 0.68 } },
+  titan_pickaxe: { name: '鈦鎬', icon: pick('#7f92e0', '#dfe5ff'), stack: 1, cat: '工具', dur: 700, desc: '採礦最快的鎬子，只有它挖得動隕鐵。', tool: { kind: 'pick', power: 4 }, weapon: { dmg: 27, range: 1.9, cd: 0.78 } },
   steel_pickaxe: { name: '精鐵鎬', icon: '⛏️', stack: 1, cat: '工具', dur: 340, desc: '採礦比鐵鎬更快，耐用得多。', tool: { kind: 'pick', power: 3 }, weapon: { dmg: 21, range: 1.9, cd: 0.8 } },
   iron_rod: { name: '鐵釣竿', icon: ICON.rod, stack: 1, cat: '工具', dur: 150, equip: 'right', desc: '用法與釣竿相同，耐用得多。' },
   farm_robot: { name: '農作機器人', icon: '🤖', stack: 1, cat: '工具', desc: '在避難所按 B，從「設施」放置。會自動照顧附近的菜圃。' },
@@ -297,6 +324,16 @@ export const ITEMS = {
   medic_shoes: { name: '醫護鞋', icon: '👟', stack: 1, cat: '防具', dur: 90, equip: 'feet', armor: 4, speed: 0.12, desc: '在廢棄醫院尋找，或向升級後的村莊診所購買。' },
   headlamp: { name: '頭燈', icon: ICON.headlamp, stack: 1, cat: '防具', dur: 160, equip: 'head', armor: 6, light: true, desc: '戴在頭上照明，效果與火把相同但不會燒完，左手可以空出來。只在地鐵站找得到。' },
   sneakers: { name: '名牌跑鞋', icon: '👟', stack: 1, cat: '防具', dur: 160, equip: 'feet', armor: 5, speed: 0.2, desc: '跑得最快的鞋。只在購物中心找得到。' },
+  copper_shield: { name: '銅盾', icon: shieldOf('#b8622e', '#ffb47a'), stack: 1, cat: '防具', dur: 80, equip: 'left', block: 0.32 },
+  titan_shield: { name: '鈦盾', icon: shieldOf('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 340, equip: 'left', block: 0.55, desc: '格擋機率最高的盾牌。' },
+  titan_helmet: { name: '鈦盔', icon: helm('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 320, equip: 'head', armor: 15, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },
+  titan_vest: { name: '鈦甲', icon: plate('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 420, equip: 'body', armor: 34, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },
+  titan_gloves: { name: '鈦護手', icon: glove('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 380, equip: 'hands', armor: 8, grip: 0.18, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },
+  titan_boots: { name: '鈦靴', icon: boot('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 380, equip: 'feet', armor: 12, speed: 0.1, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },
+  meteor_helmet: { name: '隕鐵盔', icon: helm('#65568f', '#ff8a4a'), stack: 1, cat: '防具', dur: 480, equip: 'head', armor: 19, tough: 0.02, desc: '隕鐵防具，摸起來永遠是溫的。' },
+  meteor_vest: { name: '隕鐵重甲', icon: plate('#65568f', '#ff8a4a'), stack: 1, cat: '防具', dur: 600, equip: 'body', armor: 42, tough: 0.02, desc: '隕鐵防具，摸起來永遠是溫的。' },
+  meteor_gloves: { name: '隕鐵護手', icon: glove('#65568f', '#ff8a4a'), stack: 1, cat: '防具', dur: 520, equip: 'hands', armor: 11, grip: 0.15, tough: 0.02, desc: '隕鐵防具，摸起來永遠是溫的。' },
+  meteor_boots: { name: '隕鐵靴', icon: boot('#65568f', '#ff8a4a'), stack: 1, cat: '防具', dur: 520, equip: 'feet', armor: 16, speed: 0.06, tough: 0.02, desc: '隕鐵防具，摸起來永遠是溫的。' },
   riot_shield: { name: '鎮暴盾', icon: '🛡️', stack: 1, cat: '防具', dur: 220, equip: 'left', block: 0.5, desc: '警用透明盾牌。只在監獄找得到。' },
   hazmat: { name: '防護衣', icon: '🥼', stack: 1, cat: '防具', dur: 260, equip: 'body', armor: 26, desc: '密封的黃色防護衣，酸雨與沙塵暴傷不到你，也不會中毒。只在研究所找得到。' },
   swat_vest: { name: '防彈背心', icon: '🦺', stack: 1, cat: '防具', dur: 280, equip: 'body', armor: 32, desc: '特警裝備，防護最好的上衣。只在監獄找得到。' },

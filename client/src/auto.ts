@@ -139,25 +139,25 @@ export class Auto {
     return NODES[n.t].drops.every(([id]) => this.g.s.inv.some((s) => !s || (s.id === id && s.n < maxStack(id, bagMul(this.g.s)))));
   }
   private pick(): GNode | null {
-    const g = this.g, lack = { axe: !g.toolFor('axe'), pick: !g.toolFor('pick') };
+    const g = this.g;
     let full = false, tool = false, best: GNode | null = null, bd = Infinity;
     const all = new Nav(g.def.half, g.cs);
     all.update(g.p.x, g.p.z);
     for (const n of g.world.nodes) {
       const def = NODES[n.t];
       if (this.skip.has(n.id) || Math.max(Math.abs(n.x), Math.abs(n.z)) > this.limit + def.r * n.s + 0.3) continue;
-      if (def.tool && lack[def.tool]) { tool = true; continue; }
+      if (def.tool && !g.toolFor(def.tool, def.need)) { tool = true; continue; }
       if (!this.fits(n)) { full = true; continue; }
       const d = all.near(n.x, n.z, def.r * n.s + 1.4);
       if (d >= 0 && d < bd) { best = n; bd = d; }
     }
-    if (!best) this.stop(full ? '背包已滿，自動採集已停止' : tool ? '剩下的資源需要斧頭或鎬子，自動採集已停止' : '附近沒有可採集的資源了', full || tool ? 'bad' : 'info');
+    if (!best) this.stop(full ? '背包已滿，自動採集已停止' : tool ? '剩下的資源需要斧頭、鎬子或更好的工具，自動採集已停止' : '附近沒有可採集的資源了', full || tool ? 'bad' : 'info');
     return best;
   }
   private work(dt: number): [number, number] {
     const g = this.g, p = g.p;
     if (this.node && !g.world.nodes.includes(this.node)) this.node = null;
-    if (this.node && (!this.fits(this.node) || (NODES[this.node.t].tool && !g.toolFor(NODES[this.node.t].tool!)))) this.node = null;
+    if (this.node && (!this.fits(this.node) || (NODES[this.node.t].tool && !g.toolFor(NODES[this.node.t].tool!, NODES[this.node.t].need)))) this.node = null;
     if (!this.node) {
       this.nav = null; this.node = this.pick();
       if (!this.node) return [0, 0];

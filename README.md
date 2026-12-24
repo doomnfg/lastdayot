@@ -126,6 +126,7 @@ npm run typecheck
 - **節慶會場與任務線**：各節慶的外觀、敵人、首領與對白在 `shared/hall.ts`，場地在 `shared/sites.ts` 的 `festhall()`，步驟與重置在 `shared/festquest.ts`；輸送帶與壓床在 `client/src/belts.ts`。
 - **任務追蹤**：`client/src/tracker.ts` 的 `tracks()` 彙整所有任務；釘選與收合記在瀏覽器的 localStorage。
 - **限時救援**：失血速度與謝禮倍率在 `shared/happen.ts` 的 `siegeDrain()`、`thanks()`。
+- **廢棄礦坑**：三層地圖與礦脈在 `shared/zones.ts`（`MINE`、`NODES` 的 `need` 為需要的採集力），通道與豎井在 `shared/worldgen.ts` 的 `cave()`、`mineTo()`；金屬裝備在 `shared/items.ts`、`shared/recipes.ts`，防具的 `tough` 放寬減傷上限。
 - **招式特效**：招式名稱對應的風格在 `shared/movelook.ts`（新增招式時要一起補，有測試把關），畫面在 `client/src/bossfx.ts`；肉鴿關卡共用同一套粒子，武器與道具外形在 `client/src/rogue.ts` 的 `ART`。粒子數量會隨畫質降低。
 - **魚種習性**：夜晚與季節倍率在 `shared/fishing.ts` 的 `HABIT`。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。

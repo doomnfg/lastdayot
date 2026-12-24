@@ -33,9 +33,9 @@ import { benches, pay, rented, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
-import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, openBox, openSpot, PIT_DOOR, PIT_GATE, PIT_STAIR, RING, rollLoot, rollPrize, salvage, seaAt, seaGap } from '../../shared/worldgen.ts';
+import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, mineTo, openBox, openSpot, PIT_DOOR, PIT_GATE, PIT_STAIR, RING, SHAFT, rollLoot, rollPrize, salvage, seaAt, seaGap } from '../../shared/worldgen.ts';
 import type { Decor, Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
-import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, ZONES } from '../../shared/zones.ts';
+import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, toolText, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
@@ -120,13 +120,13 @@ export interface Enemy {
   form: number; maskT: number; fast: number;
 }
 /** 會低頭衝撞的敵人 */
-const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'crab', 'cavalry', 'golem'];
+const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'foreman', 'crab', 'cavalry', 'golem'];
 /** 遠距離攻擊的異世界敵人：投射物外型、速度與飛行秒數 */
 const CASTERS: Partial<Record<EnemyType, [string, number, number]>> = { talisman: ['paper', 11, 1], archer: ['arrow', 17, 0.8], wraith: ['wisp', 9, 1.1], jelly: ['spit', 8.5, 1.2] };
 /** 異世界敵人手上的武器 */
-const ARMS: Partial<Record<EnemyType, string>> = { swordling: 'iron_sword', fallen: 'azure_sword', terracotta: 'iron_spear', archer: 'bow', wargod: 'army_halberd', skeleton: 'iron_sword', lich: 'soul_scythe', frostling: 'battle_axe' };
+const ARMS: Partial<Record<EnemyType, string>> = { miner: 'iron_pickaxe', foreman: 'drill', swordling: 'iron_sword', fallen: 'azure_sword', terracotta: 'iron_spear', archer: 'bow', wargod: 'army_halberd', skeleton: 'iron_sword', lich: 'soul_scythe', frostling: 'battle_axe' };
 /** 首領在血量剩 2/3 與 1/3 時召喚的同伴 */
-const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], butcher: ['rat', 5], warden: ['inmate', 3], kraken: ['finner', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2], eden: ['soldier', 2], ringmaster: ['jester', 3], chimera: ['mutant', 2], mora: ['crawler', 4], fallen: ['swordling', 2], wargod: ['terracotta', 3], lich: ['skeleton', 4] };
+const KIN: Partial<Record<EnemyType, [EnemyType, number]>> = { boss: ['crawler', 3], foreman: ['miner', 3], butcher: ['rat', 5], warden: ['inmate', 3], kraken: ['finner', 3], zero: ['soldier', 2], siren: ['walker', 4], raven: ['raider', 2], eden: ['soldier', 2], ringmaster: ['jester', 3], chimera: ['mutant', 2], mora: ['crawler', 4], fallen: ['swordling', 2], wargod: ['terracotta', 3], lich: ['skeleton', 4] };
 interface Shot { x: number; z: number; vx: number; vz: number; life: number; dmg: number; mine: boolean; sneak: boolean; me?: string[]; /** 瞄準的部位 */ part?: Limb; /** 貫穿彈已打中的敵人 */ pierce?: Set<Enemy>; /** 命中玩家時可能造成的傷勢 */ wound?: readonly [WoundId, number]; mesh: THREE.Mesh }
 export type Target =
   | { k: 'gate' } | { k: 'sgate' } | { k: 'rite'; o: Rite } | { k: 'lock'; o: LB.Lock } | { k: 'note'; o: LB.Note }
@@ -494,6 +494,16 @@ export class Game {
     this.load(); this.goals(); this.ui.save();
     this.ui.toast(locked ? '門禁卡已授權，B2 開放' : `抵達${ZONES[z].name}`, locked ? 'good' : 'info');
     return null;
+  }
+  /** 礦坑的豎井：往上一層或往下一層，站在對應的井口旁 */
+  takeShaft(k: Stair['k']) {
+    const z = mineTo(this.p.zone, k);
+    if (!z) return;
+    Object.assign(this.p, { zone: z }, k === 'down' ? { x: 0, z: SHAFT.up.z - 2.4 } : { x: 0, z: SHAFT.down.z + 2.6 });
+    this.s.time += ZONES.mine_b2.travel.minutes;
+    this.s.stats.visited[z] = (this.s.stats.visited[z] ?? 0) + 1;
+    this.load(); this.goals(); this.ui.save();
+    this.ui.toast(`抵達${ZONES[z].name}`);
   }
   /** 醫院的樓梯：1F 與 2F 互通 */
   takeStairs() {
@@ -1843,11 +1853,10 @@ export class Game {
     let best: Target | null = null, bd = REACH;
     const { x, z } = this.p;
     const test = (d: number, t: Target, first = 0) => { if (d < REACH && d - first < bd) { bd = d - first; best = t; } };
-    const lack = { axe: !this.toolFor('axe'), pick: !this.toolFor('pick') };
     for (const n of this.world.nodes) {
       const d = NODES[n.t];
       // 缺工具的目標排在後面，避免搶走旁邊可撿的東西
-      test(Math.hypot(n.x - x, n.z - z) - d.r + (d.tool && lack[d.tool] ? 0.9 : 0), { k: 'node', o: n });
+      test(Math.hypot(n.x - x, n.z - z) - d.r + (d.tool && !this.toolFor(d.tool, d.need) ? 0.9 : 0), { k: 'node', o: n });
     }
     for (const b of this.world.boxes) {
       const [w, d] = BOX_SIZE[b.t], turn = Math.abs(Math.sin(b.rot)) > 0.5, hw = (turn ? d : w) / 2, hd = (turn ? w : d) / 2;
@@ -1890,7 +1899,7 @@ export class Game {
     if (!t) return '';
     if (t.k === 'node') {
       const d = NODES[t.o.t];
-      if (d.tool && !this.toolFor(d.tool)) return `${d.name}：需要${d.tool === 'axe' ? '斧頭' : '鎬子'}`;
+      if (d.tool && !this.toolFor(d.tool, d.need)) return `${d.name}：需要${toolText(d)}`;
       return `${d.tool ? '按住' : ''} E 採集${d.name}`;
     }
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return `按住 E 拆解空${LOOT[t.o.t].name}（${SALVAGE[t.o.t].map((x) => item(x[0]).name).join('、')}）`;
@@ -1919,6 +1928,8 @@ export class Game {
     if (t.k === 'stair' && this.p.zone === 'realm') return t.o.k === 'portal' ? 'E 離開異世界' : t.o.k === 'up' ? 'E 回上一個房間' : this.roomLeft ? `通道被封住：還有 ${this.roomLeft} 個敵人` : 'E 前往下一個房間';
     if (t.k === 'stair' && this.p.zone === 'village') return 'E 進入地下競技場';
     if (t.k === 'stair' && this.p.zone === 'pit') return 'E 回到河谷村';
+    const shaft = t.k === 'stair' ? mineTo(this.p.zone, t.o.k) : null;
+    if (t.k === 'stair' && shaft) return `E ${t.o.k === 'up' ? '爬上' : '下到'}${ZONES[shaft].name}`;
     if (t.k === 'stair' && this.p.zone !== 'maze') return t.o.k === 'up' ? 'E 上樓到 2F' : 'E 下樓回 1F';
     if (t.k === 'stair') return t.o.k === 'portal' ? 'E 使用傳送門' : t.o.k === 'down' ? `E 往下到第 ${this.s.maze.d + 1} 層` : this.s.maze.d === 1 ? 'E 離開迷宮' : `E 往上到第 ${this.s.maze.d - 1} 層`;
     if (t.k === 'boat') return this.p.zone === 'island' ? 'E 上船返航' : boatOf(this.s).fix.length < 3 ? 'E 修理漁船' : 'E 使用漁船';
@@ -1936,9 +1947,9 @@ export class Game {
     if (t.o.t === 'bed') return 'E 睡覺';
     return `E 使用${BUILDS[t.o.t].name}`;
   }
-  /** 右手與背包中最好的工具；同級時優先用手上的 */
-  toolFor(kind: 'axe' | 'pick'): { arr: Slot[]; i: number; st: Stack } | null {
-    let best: { arr: Slot[]; i: number; st: Stack } | null = null, pw = 0;
+  /** 右手與背包中最好的工具；同級時優先用手上的。need 為最低採集力 */
+  toolFor(kind: 'axe' | 'pick', need = 1): { arr: Slot[]; i: number; st: Stack } | null {
+    let best: { arr: Slot[]; i: number; st: Stack } | null = null, pw = need - 1;
     for (const arr of [this.s.equip, this.s.inv]) arr.forEach((st, i) => { const t = st && item(st.id).tool; if (st && t?.kind === kind && t.power > pw) { best = { arr, i, st }; pw = t.power; } });
     return best;
   }
@@ -2052,8 +2063,8 @@ export class Game {
     this.face = Math.atan2(n.x - this.p.x, n.z - this.p.z);
     let power = 1;
     if (def.tool) {
-      const tool = this.toolFor(def.tool);
-      if (!tool) { this.gatherCd = 1; sfx.error(); this.ui.toast(`需要${def.tool === 'axe' ? '斧頭' : '鎬子'}（可徒手製作）`, 'bad'); return; }
+      const tool = this.toolFor(def.tool, def.need);
+      if (!tool) { this.gatherCd = 1; sfx.error(); this.ui.toast(`需要${toolText(def)}${def.need ? '' : '（可徒手製作）'}`, 'bad'); return; }
       const { id } = tool.st, name = item(id).name;
       power = item(id).tool!.power;
       this.actor.hold(id);

@@ -99,8 +99,8 @@ export function healSlot(s: SaveData): number {
   return best;
 }
 export const armorOf = (equip: Slot[]) => equip.reduce((a, e) => a + (e ? armorVal(e) : 0), 0);
-/** 護甲減傷比例；一般上限 60%，身上防具每強化一級再放寬 1% */
-export const guardOf = (equip: Slot[]) => Math.min(0.6 + equip.reduce((a, e) => a + (e && item(e.id).armor ? (e.u ?? 0) * 0.01 : 0), 0), armorOf(equip) / 75);
+/** 護甲減傷比例；一般上限 60%，身上防具每強化一級再放寬 1%，合金防具另有加成 */
+export const guardOf = (equip: Slot[]) => Math.min(0.6 + equip.reduce((a, e) => a + (e && item(e.id).armor ? (e.u ?? 0) * 0.01 + (item(e.id).tough ?? 0) : 0), 0), armorOf(equip) / 75);
 /** 手套帶來的攻擊與採集加速 */
 export const gripOf = (equip: Slot[]) => (equip[HANDS] ? item(equip[HANDS].id).grip ?? 0 : 0);
 /** 套用盾牌與護甲並磨損，回傳實際傷害；0 代表被盾牌擋下 */
