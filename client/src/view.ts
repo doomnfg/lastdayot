@@ -7,7 +7,7 @@ import { hallLook, SITE_LOOK } from '../../shared/sites.ts';
 import { HALLS } from '../../shared/hall.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
-import { ART, contacts, floorMat, loadOrbit, paint, PITCH, saveOrbit, setTilt, wantArt, wantTilt } from './art.ts';
+import { ART, SEE, contacts, floorMat, loadOrbit, paint, PITCH, saveOrbit, setTilt, wantArt, wantTilt } from './art.ts';
 import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
@@ -15,7 +15,7 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -327,7 +327,7 @@ export class View {
       }
       const alt = look.alt, hull = (r: { x: number; z: number }) => !!alt && r.x >= alt.area[0] && r.z >= alt.area[1] && r.x <= alt.area[2] && r.z <= alt.area[3];
       for (const r of w.walls) { const o = mesh(siteWall(r.w, r.d, hull(r) ? alt!.wall : look.wall)); o.position.set(r.x, 0, r.z); this.world.add(o); }
-    } else if (w.walls.length) {
+    } else if (w.walls.some((r) => !r.hid)) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color);
         const o = new THREE.Mesh(bg, bm);
@@ -342,9 +342,11 @@ export class View {
         slab(0, -14, 5.6, 27.6, '#8fa39e', 0.04); slab(11.5, -23, 16.6, 9.6, '#96a0a8', 0.04); slab(-11.5, -23, 16.6, 9.6, '#9fb8b4', 0.04);
       } else { slab(0, 4, 24, 13, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -12, 20, 12, '#8b8272', 0.03); }
       if (!upper) for (let z = 14; z < 38; z += 4) slab(0, z, 0.3, 2, '#c9b25a', 0.03);
-      for (const r of w.walls) { const o = mesh((clinic ? hospitalWall : stationWall)(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
+      for (const r of w.walls) if (!r.hid) { const o = mesh((clinic ? hospitalWall : stationWall)(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       for (const p of w.pumps) { const o = mesh(pumpGeo()); o.position.set(p.x, 0, p.z); this.world.add(o); }
     }
+    for (const r of w.walls) if (r.hid) { const o = mesh(ruinWall(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
+    for (const r of w.tunnels ?? []) { const o = mesh(tunnelGeo()); o.position.set(r.x, 0, r.z); this.world.add(o); }
   }
 
   follow(x: number, z: number, dt: number, snap = false) {
@@ -356,12 +358,14 @@ export class View {
     const yaw = this.yaw, tip = this.world.visible ? this.now.pitch : PITCH.base, far = Math.hypot(19, 14.5) * this.zoom, back = Math.cos(tip) * far;
     this.camera.position.set(this.focus.x + Math.sin(yaw) * back + j(), Math.sin(tip) * far + j(), this.focus.z + Math.cos(yaw) * back);
     this.camera.lookAt(this.focus.x, 0.6, this.focus.z);
+    SEE.value.set(x, 1, z, this.world.visible && !this.stage ? 1 : 0);
     this.sun.target.position.copy(this.focus);
   }
   /** 整體調色與四周壓暗用 CSS 疊加，不增加 3D 負擔 */
   private artLook(on = this.art) { ART.value = on ? (this.quality < 2 ? 1 : 0.5) : 0; document.body.classList.toggle('art', on); document.body.classList.toggle('gloom', on && (this.dark || !!this.land)); }
   setTime(t: number) {
     this.sky(t);
+    if (!this.world.visible || this.stage) SEE.value.w = 0;
     // 噩夢試煉會隱藏地圖，這時切回原本畫面
     const on = this.art && (this.world.visible || this.stage);
     if (document.body.classList.contains('art') !== on) this.artLook(on);

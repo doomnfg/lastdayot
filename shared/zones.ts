@@ -16,7 +16,7 @@ export const isMeek = (t: EnemyType) => isTimid(t) || t === 'boar';
 /** 所有動物，含猛獸；不受喪屍騷動影響，也不算喪屍 */
 export const isAnimal = (t: EnemyType) => isMeek(t) || isBeast(t);
 export type NodeType = 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase' | 'hiderack';
+export type BoxType = 'cellar' | 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase' | 'hiderack';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -312,6 +312,7 @@ export const isBig = (t: EnemyType) => !!ENEMIES[t].tier;
 export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId }
 /** table: [物品, 權重, 最少, 最多] */
 export const LOOT: Record<BoxType, LootTable> = {
+  cellar: { name: '地窖', rolls: [5, 6], always: 'token', table: [['token', 9, 8, 18], ['canned', 8, 3, 6], ['medkit', 6, 1, 2], ['parts', 7, 2, 5], ['ammo_9mm', 6, 10, 20], ['iron_bar', 7, 4, 9], ['blueprint', 4, 1, 2], ['skill_book', 3, 1, 1], ['home_scroll', 3, 1, 1], ['whetstone', 3, 1, 1], ['gene1', 1, 1, 1]] },
   // B2 軍械庫：武器架每個必有一把好武器，配件箱只放改造零件
   gunrack: { name: '特種武器架', rolls: [1, 1], table: [['rifle', 8, 1, 1], ['smg', 8, 1, 1], ['shotgun', 7, 1, 1], ['silver_blade', 5, 1, 1], ['titan_sword', 4, 1, 1], ['meteor_sword', 1, 1, 1], ['meteor_bow', 1, 1, 1], ['dragon_shotgun', 1, 1, 1], ['frost_smg', 1, 1, 1], ['judge_rifle', 1, 1, 1]] },
   hiderack: { name: '晾皮架', rolls: [2, 3], always: 'leather', table: [['leather', 9, 2, 4], ['hide', 10, 3, 6], ['rope', 6, 2, 4], ['jerky', 5, 1, 3], ['whetstone', 2, 1, 1], ['leather_cap', 1, 1, 1], ['leather_vest', 1, 1, 1], ['leather_gloves', 1, 1, 1], ['boots', 1, 1, 1]] },
@@ -348,6 +349,7 @@ export const LOOT: Record<BoxType, LootTable> = {
 
 /** 拆解空箱得到的材料：[物品, 最少, 最多] */
 export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
+  cellar: [['plank', 3, 5], ['nails', 3, 6]],
   gunrack: [['iron_bar', 3, 5], ['parts', 1, 2]],
   hiderack: [['wood', 3, 5], ['rope', 1, 2]],
   modcase: [['scrap', 3, 6], ['parts', 1, 2]],

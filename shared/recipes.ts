@@ -227,7 +227,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -285,5 +285,7 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   war_drum: { name: '古戰鼓', icon: '🥁', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, plank: 8, leather: 3 }, lv: 5, hp: 160, solid: true, desc: '古代戰場風格的擺設。' },
   soul_lamp: { name: '引魂燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, iron_bar: 4, cloth: 3 }, lv: 5, hp: 120, solid: true, desc: '亡靈世界風格的燈，夜裡照出紫光。' },
   dragon_egg: { name: '雙龍蛋', icon: '🥚', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, stone: 10, charcoal: 6 }, lv: 5, hp: 160, solid: true, desc: '冰與火風格的擺設，一顆溫熱、一顆冰涼。' },
+  stand: { name: '展示架', icon: '🗡️', kind: 'furniture', group: '家具', slots: 1, cost: { plank: 4, iron_bar: 2, cloth: 1 }, lv: 3, hp: 120, solid: true, desc: '放上一件武器或任何物品，會直接立在架上。朋友來參觀也看得到。' },
+  trophy: { name: '戰利品牆', icon: '🏆', kind: 'furniture', group: '家具', slots: 6, cost: { plank: 10, nails: 8, leather: 2 }, lv: 5, hp: 160, solid: true, desc: '掛上六件收藏：首領印記、傳說武器或稀有的魚。朋友來參觀也看得到。' },
   rug: { name: '地毯', icon: '🟥', kind: 'furniture', group: '家具', decor: true, cost: { cloth: 4 }, lv: 1, hp: 40, solid: false, desc: '擺設，可以走過。' },
 };

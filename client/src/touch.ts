@@ -2,13 +2,14 @@ import { campOf } from '../../shared/camp.ts';
 import { count } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
 import type { Game } from './game.ts';
+import { bindText } from './binds.ts';
 import { touchText } from './keys.ts';
 import { buzz, pad } from './pad.ts';
 
 /** on：目前以觸控操作。最後一次是用手指點就切成觸控，用滑鼠點則切回鍵盤滑鼠 */
 export const touch = { on: typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches };
 /** 觸控時把按鍵說明換成畫面上的按鈕名稱 */
-export const hint = (s: string) => (touch.on ? touchText(s) : s);
+export const hint = (s: string) => (touch.on ? touchText(s) : bindText(s));
 
 export interface PadHost {
   game(): Game | null;
@@ -162,6 +163,7 @@ export function padFrame(g: Game, news: boolean) {
   if (id && b.dataset.key !== key) { b.dataset.key = key; b.innerHTML = `${item(id).icon}<small>投擲 ${count(g.s.inv, id)}</small>`; }
   const camp = g.campable; $('phome').hidden = g.p.zone !== 'home' && (!camp || !!campOf(g.s));
   const icon = camp ? '🔥' : '🔨'; if ($('phome').textContent !== icon) { $('phome').textContent = icon; $('phome').setAttribute('aria-label', camp ? '架營火' : '建造'); }
-  $('pfill').hidden = g.target?.k !== 'pond' || !!g.target.sea;
+  const fill = g.target?.k === 'pond' && !g.target.sea; $('pfill').hidden = !fill;
+  $('pheavy').hidden = fill || !g.canHeavy; on('plock', !!g.lock); $('plock').hidden = !g.lock && !g.lockable();
   $('pturn').hidden = !g.canTurn;
 }

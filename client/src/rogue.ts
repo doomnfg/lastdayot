@@ -7,7 +7,7 @@ import type { EnemyType } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import { BossFx, GEO, sector } from './bossfx.ts';
 import { floorMat } from './art.ts';
-import { codeOf } from './keys.ts';
+import { actionOf } from './binds.ts';
 import { Actor, box, geo, heldGeo, ico, mesh, nodeGeo } from './models.ts';
 import { buzz } from './pad.ts';
 import { hint } from './touch.ts';
@@ -103,14 +103,14 @@ export class RogueGame {
   private bind() {
     const on = { signal: this.off.signal }, cv = this.view.renderer.domElement, live = () => !this.paused && !this.ended && !this.s.choice;
     addEventListener('keydown', (e) => {
-      const code = codeOf(e);
+      const code = actionOf(e);
       if (!code || this.paused || this.ended) return;
       if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
       if (this.s.choice) { if (!e.repeat) { if (/^Digit[1-6]$/.test(code)) this.take(Number(code[5]) - 1); else if (code === 'KeyR') this.again(); } }
       else if (!e.repeat && (code === 'Space' || code.startsWith('Shift'))) this.wantDash = true;
       this.keys.add(code);
     }, on);
-    addEventListener('keyup', (e) => this.keys.delete(codeOf(e)), on);
+    addEventListener('keyup', (e) => this.keys.delete(actionOf(e)), on);
     addEventListener('blur', () => { this.keys.clear(); this.drop(); }, on);
     // 觸控：按住任意位置就是搖桿；滑鼠：按住時往游標方向移動
     cv.addEventListener('pointerdown', (e) => {

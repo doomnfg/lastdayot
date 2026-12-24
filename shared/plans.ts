@@ -10,7 +10,7 @@ export type PlanItem = [t: number, x: number, z: number, dir: number, tier: numb
 export interface Plan { name: string; list: PlanItem[] }
 export const PLAN_MAX = 5, PLAN_NAME = 12, PLAN_SIZE = 1500;
 /** 代碼使用的順序：只能往後加，不能更動 */
-const ORDER: BuildType[] = ['floor', 'wall', 'door', 'workbench', 'campfire', 'chest', 'furnace', 'rain', 'garden', 'bed', 'spikes', 'turret', 'robot', 'recycler', 'kitchen', 'cabinet', 'table', 'chair', 'lamp', 'rug', 'pen', 'beacon', 'altar', 'rift', 'compass', 'sword_shrine', 'war_drum', 'soul_lamp', 'dragon_egg'];
+const ORDER: BuildType[] = ['floor', 'wall', 'door', 'workbench', 'campfire', 'chest', 'furnace', 'rain', 'garden', 'bed', 'spikes', 'turret', 'robot', 'recycler', 'kitchen', 'cabinet', 'table', 'chair', 'lamp', 'rug', 'pen', 'beacon', 'altar', 'rift', 'compass', 'sword_shrine', 'war_drum', 'soul_lamp', 'dragon_egg', 'stand', 'trophy'];
 export const planType = (p: PlanItem) => ORDER[p[0]];
 const EMPTY = 31;
 export const capture = (builds: Pick<Building, 't' | 'x' | 'z' | 'dir' | 'tier' | 'rot' | 'c'>[]): PlanItem[] => builds.map((b) => [ORDER.indexOf(b.t), b.x, b.z, b.dir, b.tier, b.rot ?? 0, b.c ?? EMPTY]);

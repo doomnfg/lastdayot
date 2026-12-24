@@ -5,7 +5,7 @@ export const TEXTS: [number, string][] = [[1, '標準'], [1.15, '大'], [1.3, '�
 const KEY = 'lastdawn:pad';
 const fresh = (): PadSet => ({ left: false, size: 1, text: 1, buzz: true, pos: { p: {}, l: {} } });
 /** 可以移動的按鈕：名稱對應畫面上的元素 */
-export const MOVABLE = ['#stick', '#acts .atk', '#acts .use', '#acts .roll', '#acts .sneak', '#acts .auto', '#acts .fill', '#acts .toss', '#powers', '#aim', '#hotbar', '#tools'];
+export const MOVABLE = ['#stick', '#acts .atk', '#acts .use', '#acts .roll', '#acts .sneak', '#acts .auto', '#acts .fill', '#acts .toss', '#acts .heavy', '#acts .lock', '#powers', '#aim', '#hotbar', '#tools'];
 
 /** 讀取設定；內容不合理時用預設值 */
 export function parsePad(raw: string | null): PadSet {

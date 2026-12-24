@@ -1,5 +1,8 @@
 import { hurtPet, petDamage, petDef, petGuard, petMaxHp } from '../../shared/events.ts';
-import { ENEMIES, isAnimal } from '../../shared/zones.ts';
+import { petKnows, PX } from '../../shared/petskill.ts';
+import { isItem, item } from '../../shared/items.ts';
+import type { GNode } from '../../shared/worldgen.ts';
+import { ENEMIES, isAnimal, isBoss, NODES } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Enemy, Game } from './game.ts';
 import { Actor } from './models.ts';
@@ -34,22 +37,40 @@ export class PetUnit {
     }
     return best;
   }
+  /** 撿東西：正要去撿的素材；走太久就放棄 */
+  private want: GNode | null = null;
+  private tries = 0;
+  private skip = new Set<string>();
+  private room(n: GNode) { const pack = this.g.s.pet!.pack; return pack.includes(null) || NODES[n.t].drops.every(([id]) => isItem(id) && pack.some((s) => s?.id === id && s.n < item(id).stack)); }
+  private seek(dt: number): GNode | null {
+    const g = this.g, pet = g.s.pet!, w = this.want;
+    if (!petKnows(pet, 'fetch') || pet.mode !== 'follow' || g.running) return (this.want = null);
+    const ok = (n: GNode) => !NODES[n.t].tool && !this.skip.has(n.id) && Math.hypot(n.x - g.p.x, n.z - g.p.z) < PX.reach;
+    if (w && g.world.nodes.includes(w) && ok(w)) { if ((this.tries += dt) > 5) { this.skip.add(w.id); this.want = null; } return this.want; }
+    this.tries = 0; this.want = null; let bd = 99;
+    for (const n of g.world.nodes) { const d = Math.hypot(n.x - this.x, n.z - this.z); if (d < bd && ok(n) && this.room(n)) { bd = d; this.want = n; } }
+    return this.want;
+  }
   update(dt: number) {
     const g = this.g, pet = g.s.pet!, foe = pet.food > 0 ? this.foe() : null;
     this.cd -= dt;
     let tx = g.p.x, tz = g.p.z, stop = 2.1, speed = 0;
     if (foe) { tx = foe.x; tz = foe.z; stop = 0.9 + ENEMIES[foe.t].scale * 0.3; }
+    const pick = foe || pet.food <= 0 ? null : this.seek(dt);
+    if (pick) { tx = pick.x; tz = pick.z; stop = 0.75; }
+    else if (foe) { /* 已指定目標 */ }
     else if (pet.mode === 'home') { tx = 1.5; tz = 4.5; stop = 1.2; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
     if (d > stop) {
-      const top = petDef(pet).speed; speed = Math.min(foe ? top : Math.max(5.2, top - 0.4), (d - stop) * 3 + 1);
+      const top = petDef(pet).speed; speed = Math.min(foe || pick ? top : Math.max(5.2, top - 0.4), (d - stop) * 3 + 1);
       let a = Math.atan2(dx, dz);
       if (!this.fly && !foe && g.nav && blocked(g.cs, this.x, this.z, tx, tz)) a = g.nav.dir(this.x, this.z) ?? a;
       const nx = this.x + Math.sin(a) * speed * dt, nz = this.z + Math.cos(a) * speed * dt, q = this.fly ? { x: nx, z: nz } : resolve(g.cs, nx, nz, 0.3);
       this.x = q.x; this.z = q.z; this.dir = a;
-    } else if (foe) {
+    } else if (pick) { this.want = null; this.actor.attack(); g.petPick(pick); }
+    else if (foe) {
       this.dir = Math.atan2(dx, dz);
-      if (this.cd <= 0) { this.cd = pet.kind === 'bear' ? 1.3 : 0.9; this.actor.attack(); if (pet.kind === 'hawk') sfx.bow(); else sfx.bark(); g.damage(foe, petDamage(g.s), false, true); }
+      if (this.cd <= 0) { this.cd = pet.kind === 'bear' ? 1.3 : 0.9; this.actor.attack(); if (pet.kind === 'hawk') sfx.bow(); else sfx.bark(); if (petKnows(pet, 'pounce') && Math.random() < PX.pounce * (isBoss(foe.t) ? 0.5 : 1)) { foe.stun = Math.max(foe.stun, PX.stun); g.ui.float('撲倒！', foe.x, foe.z, 'gain'); } g.damage(foe, petDamage(g.s), false, true); }
     }
     // 卡在障礙後面時直接回到身邊
     this.far = pet.mode === 'follow' && Math.hypot(g.p.x - this.x, g.p.z - this.z) > 7 ? this.far + dt : 0;

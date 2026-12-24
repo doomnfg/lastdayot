@@ -1,3 +1,5 @@
+import { BADGE_SHOP } from '../shared/bounty.ts';
+import { PILL } from '../shared/crosstrade.ts';
 import { HERD, HERD_IDS } from '../shared/ranch.ts';
 import { REALM_IDS, REALMS } from '../shared/realm.ts';
 import { GEM_IDS } from '../shared/gem.ts';
@@ -33,7 +35,7 @@ describe('內容完整性', () => {
     expect(recipeById.size).toBe(RECIPES.length);
   });
   it('所有物品都能從零取得，不會卡關', () => {
-    const got = new Set<string>(['empty_bottle', 'dirty_water', 'serum', 'home_scroll', 'rift_shard', ...REALM_FISH, ...REALM_IDS.map((w) => REALMS[w].gear), ...GEM_IDS, ...FEST_IDS.flatMap((id) => [FESTS[id].coin, FESTS[id].food, FESTS[id].hat])]); // 血清在「黎明」結局後由診所販售
+    const got = new Set<string>(['empty_bottle', 'dirty_water', 'serum', 'home_scroll', 'rift_shard', ...REALM_FISH, ...REALM_IDS.map((w) => REALMS[w].gear), ...GEM_IDS, 'hunter_badge', ...BADGE_SHOP.map((o) => o.id), ...Object.values(PILL), ...FEST_IDS.flatMap((id) => [FESTS[id].coin, FESTS[id].food, FESTS[id].hat])]); // 血清在「黎明」結局後由診所販售
     [...CATCH, ...SEA_CATCH].forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
     const has = (c: object) => Object.keys(c).every((k) => got.has(k));
     for (const k of HERD_IDS) if (HERD[k].out) got.add(HERD[k].out!); // 野外引誘回來的動物

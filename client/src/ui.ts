@@ -20,6 +20,13 @@ import type { Reach } from '../../shared/paint.ts';
 import { depotBoxes, depotLeft, depotLock, depotPrice, DEPOT, rentDepot } from '../../shared/depot.ts';
 import { dreamOf, sleepDream } from '../../shared/dream.ts';
 import { saveSet, SETS, wearSet } from '../../shared/loadout.ts';
+import { bountyAct, bountyPanel } from './bounty.ts';
+import { bountyIndex } from '../../shared/bounty.ts';
+import { crossAct, crossPanel } from './cross.ts';
+import { petSkills } from './petui.ts';
+import { isPetSkill, learnPet, resetPet } from '../../shared/petskill.ts';
+import { isShow } from '../../shared/showcase.ts';
+import { CELLAR, spotted } from '../../shared/secret.ts';
 import { enchanterAct, enchanterPanel } from './enchanter.ts';
 import { fisherAct, fisherPanel } from './fisher.ts';
 import { peddlerAct, peddlerPanel } from './peddler.ts';
@@ -40,6 +47,7 @@ import type { SkillId } from '../../shared/skills.ts';
 import { acceptQuest, questHint, questName, questOf, questProg, questReady } from '../../shared/quests.ts';
 import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/crew.ts';
 import type { Job } from '../../shared/crew.ts';
+import { stanceOf, STANCES } from '../../shared/stance.ts';
 import { MODS, modsFor, weaponOf } from '../../shared/mods.ts';
 import { bossOf, RAID_SEC } from '../../shared/raid.ts';
 import { canSocket, drill, GEM_IDS, gemText, HOLES, isGem, socket, unsocket } from '../../shared/gem.ts';
@@ -92,8 +100,8 @@ import { b2Open, LIFT_FLOORS, mineTo } from '../../shared/worldgen.ts';
 import { cropOf, gardensOf } from '../../shared/robot.ts';
 import { CROPS, cropRate, isCrop, seasonText } from '../../shared/crops.ts';
 import { mealNow, MEALS } from '../../shared/meal.ts';
-import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
-import type { Prize, Spin } from '../../shared/slots.ts';
+import { MACHINES, spin, TIERS as WINS } from '../../shared/slots.ts';
+import type { Machine, Spin, Tier } from '../../shared/slots.ts';
 import { ENEMIES, isAnimal, isMeek, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { NodeType, ZoneId } from '../../shared/zones.ts';
 import { adviseLv, HARSH, hasTier, NORMAL, tierLocked, tierLv, TIERS, underLv } from '../../shared/tier.ts';
@@ -163,6 +171,8 @@ export class UI implements Hooks {
   private sel: Ref | null = null;
   /** 正在看交情分頁；said 為 NPC 剛才的回應 */
   private bondOn = false;
+  /** 聯絡員的懸賞分頁 */
+  private wantOn = false;
   private said = '';
   /** 等待再次確認請離的倖存者 */
   private ask = 0;
@@ -782,6 +792,7 @@ export class UI implements Hooks {
     if (err) { sfx.error(); this.toast(err, 'bad'); } else sfx.pick();
     this.sel = null; this.stale = true;
     this.g.cleanBags();
+    const b = this.g.panel?.build; if (b && isShow(b.t)) { this.g.drawBuild(b); this.save(); }
   }
   private mul() { return this.g.panel?.bag ? Infinity : R.storageMul(this.g.panel?.build); }
   private move(a: Ref, b: Ref) { this.after(moveSlot(this.g.s, this.g.panel?.slots ?? null, a, b, undefined, this.mul())); }
@@ -844,7 +855,7 @@ export class UI implements Hooks {
     }
     const ped = this.g.panel?.peddler ? peddlerAct(this.g.s, this.g.zone, act, v) : null;
     if (ped) { if (ped.err) { sfx.error(); this.toast(ped.err, 'bad'); } else { sfx.pick(); this.toast(ped.msg, ped.rob ? 'bad' : 'good'); this.save(); } this.stale = true; if (ped.rob) this.g.rob(ped.rob); return; }
-    const fish = fisherAct(this.g.s, act, v) ?? snowAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
+    const fish = fisherAct(this.g.s, act, v) ?? bountyAct(this.g.s, act, v) ?? crossAct(this.g.s, act, v) ?? snowAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
     if (fish) { if (fish.err) { sfx.error(); this.toast(fish.err, 'bad'); } else { sfx.craft(); this.toast(fish.msg, 'good'); this.save(); } this.stale = true; return; }
     if (act === 'pittab') { pitPick.tab = v as 'bet' | 'duel'; this.stale = true; return; }
     if (act === 'pitchip') { pitPick.chip = Number(v); this.stale = true; return; }
@@ -871,7 +882,7 @@ export class UI implements Hooks {
       this.toast(w.n || lack || w.full ? `${SET_NAMES[Number(v)]}組：換了 ${w.n} 件${lack}${w.full ? '，背包已滿，有裝備沒能換下' : ''}` : `已經穿著「${SET_NAMES[Number(v)]}」組`, lack || w.full ? 'bad' : 'good');
       this.g.cleanBags(); this.save(); return;
     }
-    if (act === 'bondtab') { this.bondOn = v === '1'; if (this.g.panel) this.g.panel.poker = false; this.said = ''; this.stale = true; return; }
+    if (act === 'bondtab') { this.bondOn = v === '1'; this.wantOn = v === '2'; if (this.g.panel) this.g.panel.poker = false; this.said = ''; this.stale = true; return; }
     if (act === 'pktab') { if (this.g.panel) { this.g.panel.poker = true; this.bondOn = false; } this.stale = true; return; }
     if (act === 'cslot' && this.roll) return;
     if (this.casino.act(act, v)) { if (act === 'cslot' || act === 'cgame') { this.endSpin(); this.lastSpin = null; } return; }
@@ -976,6 +987,9 @@ export class UI implements Hooks {
       const err = act === 'petgear' ? (EV.isGear(v) ? EV.dressPet(g.s, v) : '無法使用') : g.p.zone !== 'home' ? '回避難所才能換' : EV.isPet(v) ? EV.switchPet(g.s, v) : '沒有這隻寵物';
       if (err) { sfx.error(); this.toast(err, 'bad'); }
       else { sfx.build(); g.pet?.actor.dispose(); g.pet = null; g.syncVisitors(); this.closePanel(); g.petPanel(); this.save(); }
+    } else if (act === 'petlearn' || act === 'petreset') {
+      const pet = g.s.pet, err = !pet ? '沒有寵物' : act === 'petreset' ? resetPet(g.s, pet) : isPetSkill(v) ? learnPet(pet, v) : '沒有這個技能';
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); pet!.hp = Math.min(pet!.hp, EV.petMaxHp(pet!)); this.sel = null; this.save(); }
     } else if (act === 'petmode') {
       const pet = g.s.pet!;
       pet.mode = pet.mode === 'follow' ? 'home' : 'follow';
@@ -1030,6 +1044,7 @@ export class UI implements Hooks {
     const wp = weaponOf(st), one = (n: number) => Math.round(n * 10) / 10;
     if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
     if (wp) t.push(`間隔 ${Math.round(wp.cd * 100) / 100} 秒`);
+    if (wp && !wp.ammo) { const k = STANCES[stanceOf(st.id, d.weapon)]; t.push(`${k.icon} ${k.name}：${k.text}`, `重擊（${hint('按住 U')}）：${k.heavy}`); }
     if (st.m) t.push(`配件：${st.m.map((m) => MODS[m as ModId].short).join('、')}`);
     if (st.h) t.push(`寶石孔 ${st.g?.length ?? 0}/${st.h}`);
     if (isGem(st.id)) t.push(`鑲在武器：${gemText(st.id, 'machete')}`, `鑲在防具：${gemText(st.id, 'helmet')}`);
@@ -1091,7 +1106,7 @@ export class UI implements Hooks {
     const g = this.g, home = g.p.zone === 'home';
     const rest = (g.s.kennel ?? []).map((p) => { const q = EV.petDef(p), k = p.kind ?? 'dog', wait = p.downUntil - g.s.time; return `<div class="recipe"><div class="ic">${q.icon}</div><div>${q.name}・等級 ${p.level}<small>${q.trait}</small>${wait > 0 ? `<small class="no">休養中，還要 ${Math.ceil(wait / 60)} 小時</small>` : ''}</div><button data-act="petswap" data-v="${k}" ${home ? '' : 'disabled'}>${home ? '換牠出門' : '回家才能換'}</button></div>`; }).join('');
     const wild = EV.PET_KINDS.filter((k) => !EV.ownsPet(g.s, k)).map((k) => `${EV.PETS[k].icon} ${EV.PETS[k].wild}：${ZONES[EV.PETS[k].zone].name}（${EV.PETS[k].eats}，等級 ${EV.PETS[k].lv}）`);
-    return `${rest ? `<h3>在家休息的寵物</h3>${rest}` : ''}${wild.length ? `<p class="note">還能遇見：${wild.join('、')}</p>` : ''}`;
+    return `${petSkills(g.s.pet!)}${rest ? `<h3>在家休息的寵物</h3>${rest}` : ''}${wild.length ? `<p class="note">還能遇見：${wild.join('、')}</p>` : ''}`;
   }
   /** 儲物箱目前的容量與下一級升級 */
   private storeHead(b: Building) {
@@ -1183,9 +1198,11 @@ export class UI implements Hooks {
     if (p?.fest) return `<h2>${p.title}</h2>${festPanel(g.s)}`;
     if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
     const who = p?.shop ?? (p?.quest ? 'giver' : null);
-    const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn || p!.poker ? '' : 'on'}">${p!.shop ? '店鋪' : '每日任務'}</button>${p!.shop === 'tavern' ? `<button data-act="pktab" data-v="" class="${p!.poker ? 'on' : ''}">🃏 德州撲克</button>` : ''}<button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
+    const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn || p!.poker || (this.wantOn && p!.quest) ? '' : 'on'}">${p!.shop ? '店鋪' : '每日任務'}</button>${p!.quest ? `<button data-act="bondtab" data-v="2" class="${this.wantOn && !this.bondOn ? 'on' : ''}">☠️ 懸賞</button>` : ''}${p!.shop === 'tavern' ? `<button data-act="pktab" data-v="" class="${p!.poker ? 'on' : ''}">🃏 德州撲克</button>` : ''}<button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
     if (who && this.bondOn) return `<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`;
     if (p?.shop === 'tavern' && p.poker) return `<h2>${p.title}</h2>${tabs}${this.casino.pokerHtml()}`;
+    if (p?.quest && this.wantOn) return `<h2>${p.title}</h2>${tabs}${bountyPanel(g.s)}`;
+    if (p?.cross) return `<h2>${p.title}</h2>${crossPanel(g.s, (c) => this.cost(c))}`;
     if (p?.pit) return pitPanel(g.s);
     if (p?.enchanter) return enchanterPanel(g.s, (c) => this.cost(c));
     if (p?.fisher) return fisherPanel(g.s);
@@ -1258,25 +1275,26 @@ export class UI implements Hooks {
   }
   private slotHtml(i: number) {
     const g = this.g, m = MACHINES[i], have = stock(g.s, 'token'), last = this.lastSpin;
-    const pc = (n: number) => `${Math.round(n * 100)}%`, pool = (l: Prize[]) => l.map(([id, n]) => `<span>${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('');
-    const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : last.kind === 'none' ? '沒中，再接再厲' : `${{ jackpot: '大獎！', rare: '中獎！', back: '小獎：' }[last.kind]}${item(last.id!).name} ×${last.n}`;
-    return `<h2>${m.name}</h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces().map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
+    const pc = (n: number) => `${+(n * 100).toFixed(1)}%`, tiers = Object.keys(WINS) as Tier[], kind = last?.kind, none = 1 - m.back - tiers.reduce((a, k) => a + m.odds[k], 0);
+    const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : kind === 'none' ? '沒中，再接再厲' : `${kind === 'back' ? '小獎：' : `${WINS[kind as Tier].name}！`}${item(last.id!).name} ×${last.n}`;
+    return `<h2>${m.name}<small class="purse">${m.theme}</small></h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces(m).map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
       <button class="main spin" data-act="spin" ${this.roll || have < m.bet ? 'disabled' : ''}>投入 ${m.bet} 代幣（持有 ${have}）</button>
-      <div class="scroll odds"><div><b>💎 大獎 ${pc(m.jackpot)}</b>${pool(JACKPOT)}</div><div><b>⭐ 中獎 ${pc(m.rare)}</b>${pool(RARE)}</div><div><b>🪙 小獎 ${pc(m.back)}</b><span>代幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(1 - m.jackpot - m.rare - m.back)}</b></div></div>`;
+      <div class="scroll odds">${tiers.map((k) => `<div class="${k}"><b>${WINS[k].icon} ${WINS[k].name} ${pc(m.odds[k])}</b>${m.pool[k].map(([id, n]) => `<span title="${item(id).desc ?? ''}">${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('')}</div>`).join('')}<div><b>🪙 小獎 ${pc(m.back)}</b><span>代幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(none)}</b></div></div>`;
   }
-  /** 三個轉輪目前的圖案 */
-  private faces(): string[] {
-    const all = ['💎', '⭐', '🪙', '💀', '🥫'];
-    if (this.roll) return [0, 1, 2].map((i) => all[(this.roll!.tick + i * 2) % all.length]);
-    const k = this.lastSpin?.kind;
-    return k === 'jackpot' ? ['💎', '💎', '💎'] : k === 'rare' ? ['⭐', '⭐', '⭐'] : k === 'back' ? ['🪙', '🪙', '🪙'] : k === 'none' ? ['💀', '⭐', '🥫'] : ['💎', '⭐', '🪙'];
+  /** 三個轉輪目前的圖案：直接用這台機器的獎品 */
+  private faces(m: Machine): string[] {
+    const all = [...m.pool.legend, ...m.pool.jackpot, ...m.pool.rare].map(([id]) => item(id).icon), at = (i: number) => all[i % all.length];
+    if (this.roll) return [0, 1, 2].map((i) => at(this.roll!.tick + i * 5));
+    const r = this.lastSpin;
+    return !r ? ['👑', '💎', '⭐'] : r.kind === 'none' ? ['💀', at(0), at(m.pool.legend.length)] : Array<string>(3).fill(item(r.id!).icon);
   }
   private endSpin() {
     const r = this.roll?.r;
     if (!r) return;
     this.roll = null; this.lastSpin = r;
-    if (r.kind === 'jackpot') count1(this.g.s, 'jackpot');
-    if (r.id) { if (canAffix(r.id)) this.g.giveRare(undefined, r.id); else this.g.give(r.id, r.n); if (r.kind === 'jackpot') { sfx.level(); this.toast(`大獎！獲得${item(r.id).name}`, 'good'); } else sfx.craft(); }
+    const big = r.kind === 'jackpot' || r.kind === 'legend';
+    if (big) count1(this.g.s, 'jackpot');
+    if (r.id) { if (canAffix(r.id)) this.g.giveRare(undefined, r.id); else this.g.give(r.id, r.n); if (big) { sfx.level(); if (r.kind === 'legend') this.g.powers.wave('#ffd23a', 4, this.g.p.x, this.g.p.z); this.toast(`${WINS[r.kind as Tier].name}！獲得${item(r.id).name}${r.n > 1 ? ` ×${r.n}` : ''}`, 'good'); } else sfx.craft(); }
     this.stale = true; this.save();
   }
   private render() {
@@ -1328,7 +1346,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (this.roll) {
       const now = performance.now(), k = Math.floor(now / 90);
       if (now >= this.roll.end) this.endSpin();
-      else if (k !== this.roll.tick) { this.roll.tick = k; sfx.reel(); const f = this.faces(); document.querySelectorAll('.reels b').forEach((el, i) => { el.textContent = f[i]; }); }
+      else if (k !== this.roll.tick) { this.roll.tick = k; sfx.reel(); const f = this.faces(MACHINES[g.panel?.slot ?? this.casino.machine]); document.querySelectorAll('.reels b').forEach((el, i) => { el.innerHTML = f[i]; }); }
     }
     const prog = document.getElementById('prog');
     if (prog && g.orders.length) {
@@ -1398,9 +1416,9 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   }
   /** 交戰中的首領血條 */
   private bossbar() {
-    const g = this.g, e = g.enemies.find((x) => isBoss(x.t) && x.id !== 'pit' && x.mode !== 'idle' && Math.hypot(x.x - g.p.x, x.z - g.p.z) < 32), el = $('boss');
+    const g = this.g, e = g.enemies.find((x) => (isBoss(x.t) || bountyIndex(x.id) >= 0) && x.id !== 'pit' && x.mode !== 'idle' && Math.hypot(x.x - g.p.x, x.z - g.p.z) < 32), el = $('boss');
     el.hidden = !e;
-    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : foeName(e.t)}</b>${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
+    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : e.title ?? foeName(e.t)}</b>${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
   }
   /** 季節與天氣 */
   private sky() {
@@ -1493,7 +1511,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.world.pond) dot(g.world.pond.x, g.world.pond.z, g.world.pond.r * k, '#3d7188');
     for (const n of g.world.nodes) if (VEIN[n.t]) dot(n.x, n.z, 1.5, VEIN[n.t]![1]);
     c.fillStyle = '#d8d0bc';
-    for (const r of g.world.walls) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, Math.max(1.5, r.w * k), Math.max(1.5, r.d * k));
+    for (const r of g.world.walls) if (!r.hid) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, Math.max(1.5, r.w * k), Math.max(1.5, r.d * k));
     for (const p of g.world.stairs ?? []) dot(p.x, p.z, 4, { up: '#6fe08a', down: '#ff9a48', portal: '#b7a6ff' }[p.k]);
     if (g.world.lift) { const r = g.world.lift; c.fillStyle = '#6fd0ff'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.strokeText('電梯', 75 + 3 * k, 75 + r.z * k); c.fillText('電梯', 75 + 3 * k, 75 + r.z * k); }
     if (g.gate) { const now = g.s.realm!.now!, left = g.gate.x > 0, x = 75 + g.gate.x * k + (left ? -8 : 8), y = 75 + g.gate.z * k, col = REALM_GRADES[now.g].color; dot(g.gate.x, g.gate.z, 5, '#fff'); dot(g.gate.x, g.gate.z, 3.6, col); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#000b'; c.fillStyle = col; c.textAlign = left ? 'right' : 'left'; c.strokeText('傳送門', x, y); c.fillText('傳送門', x, y); }
@@ -1515,7 +1533,9 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     c.fillStyle = '#c9a06a';
     if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
     const fire = campOf(g.s); if (fire) dot(fire.x * 2 + 1, fire.z * 2 + 1, 3.2, '#ff7a2a');
-    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' || b.t === 'gunrack' || b.t === 'modcase' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
+    g.world.tunnels?.forEach((t, i) => { if (spotted(g.zone, `t${i}`)) label(t.x, t.z, '密道', '#b7a6ff'); });
+    for (const e of g.enemies) if (e.title && (e.mode !== 'idle' || Math.hypot(e.x - g.p.x, e.z - g.p.z) < 22)) label(e.x, e.z, e.title.split('・')[1], '#ff6a4a');
+    for (const b of g.world.boxes) if (b.t === 'cellar') { if (spotted(g.zone, CELLAR) && g.boxState(b) !== 'empty') label(b.x, b.z, '地窖', '#ffd23a'); } else dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' || b.t === 'gunrack' || b.t === 'modcase' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3) continue; // 隱身中的潛伏者

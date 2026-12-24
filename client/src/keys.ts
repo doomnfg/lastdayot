@@ -10,7 +10,7 @@ export function codeOf(e: { code: string; key: string; keyCode?: number }): stri
 }
 
 /** 鍵盤說明對應的觸控按鈕名稱 */
-const BUTTON: Record<string, string> = { K: '技能', T: '天賦', G: '職業', L: '主線', J: '成就', F: '寵物', B: '建造', M: '地圖', Q: '自動', C: '潛行', R: '裝水', E: '互動', Esc: '選單' };
+const BUTTON: Record<string, string> = { K: '技能', T: '天賦', G: '職業', L: '主線', J: '成就', F: '寵物', B: '建造', M: '地圖', Q: '自動', U: '重擊', C: '潛行', R: '裝水', E: '互動', Esc: '選單' };
 /** 把鍵盤操作說明改寫成觸控說明 */
 export function touchText(s: string): string {
   return s.replace(/（(?:按 )?(?:[BEFGHJKLMQRTUVXYZ]|Esc|Tab)）/g, '').replace(/・空白鍵/g, '')

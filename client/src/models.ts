@@ -127,6 +127,7 @@ const HIDE_FRAME = (): Part[] => [...[-0.82, 0.82].flatMap((x) => [cyl(0.045, 0.
 const RACK = (full: boolean): Part[] => [box(1.7, 1.7, 0.16, [0, 0.85, -0.2], '#2c333a'), box(1.7, 0.16, 0.6, [0, 0.08, 0], '#39424a'), ...[-0.82, 0.82].map((x) => box(0.1, 1.7, 0.6, [x, 0.85, 0], '#39424a')), ...[0.62, 1.2].map((y) => box(1.56, 0.06, 0.2, [0, y, -0.02], '#5b666f')), box(1.72, 0.08, 0.62, [0, 1.72, 0], '#ff8a5c'),
   ...(full ? [-0.52, 0, 0.52].flatMap((x, i) => [box(0.07, 1.05, 0.08, [x, 0.86, 0.08], i % 2 ? '#aab4bc' : '#20262b'), box(0.1, 0.34, 0.13, [x, 0.36, 0.08], '#7a5733'), box(0.05, 0.16, 0.14, [x + 0.07, 0.74, 0.1], '#4a545c')]) : [])];
 const BOX_PARTS: Record<BoxType, () => Part[]> = {
+  cellar: () => [box(1.6, 0.14, 1.3, [0, 0.07, 0], '#6f6a62'), ...[0, 1, 2, 3].map((i) => box(0.32, 0.08, 1.05, [-0.51 + i * 0.34, 0.17, 0], i % 2 ? '#6d4b28' : '#7d5a33')), ...[-0.35, 0.35].map((z) => box(1.4, 0.05, 0.12, [0, 0.23, z], '#4a4d50')), cyl(0.11, 0.11, 0.05, [0.42, 0.27, 0], '#c9a24a', 10)],
   gunrack: () => RACK(true),
   hiderack: () => [...HIDE_FRAME(), box(0.66, 0.72, 0.05, [-0.4, 1.08, 0], '#b07a48'), box(0.5, 0.14, 0.05, [-0.4, 0.68, 0], '#9a673a'), box(0.58, 0.8, 0.05, [0.36, 1.04, 0.02], '#8a5a34'), box(0.3, 0.3, 0.06, [0.36, 1.1, 0.03], '#d9b488')],
   modcase: () => [box(1.3, 0.56, 0.8, [0, 0.28, 0], '#39424a'), box(1.34, 0.12, 0.84, [0, 0.62, 0], '#4b5660'), ...[-0.42, 0.42].map((x) => box(0.12, 0.72, 0.86, [x, 0.35, 0], '#ff8a5c')), box(0.26, 0.14, 0.06, [0, 0.5, 0.43], '#c9d1d6')],
@@ -166,6 +167,7 @@ const hollow = (w: number, h: number, d: number, c: string): Part[] => [
 ];
 /** 開過的容器：掀蓋、開門或打開引擎蓋 */
 const OPEN_PARTS: Record<BoxType, () => Part[]> = {
+  cellar: () => [box(1.6, 0.14, 1.3, [0, 0.07, 0], '#6f6a62'), box(1.3, 0.03, 1, [0, 0.15, 0], '#0c0a09'), ...[0, 1, 2].map((i) => box(0.9, 0.04, 0.2, [0, 0.17 - i * 0.004, 0.32 - i * 0.26], ['#5a4028', '#3e2c1c', '#241a12'][i])), box(1.4, 1.05, 0.08, [0, 0.62, -0.62], '#7d5a33', [-0.18, 0, 0])],
   gunrack: () => RACK(false),
   hiderack: () => HIDE_FRAME(),
   modcase: () => [...hollow(1.3, 0.56, 0.8, '#39424a'), box(1.34, 0.1, 0.84, [0, 0.92, -0.5], '#4b5660', [-1.75, 0, 0])],
@@ -243,6 +245,8 @@ function buildParts(t: BuildType, tier: number): Part[] {
     case 'recycler': return [box(1.4, 0.75, 1, [0, 0.38, 0], '#56707a'), box(1.1, 0.35, 0.8, [0, 0.92, 0], '#3f5159'), box(0.9, 0.04, 0.6, [0, 1.1, 0], '#1f2628'), cyl(0.09, 0.09, 0.85, [0, 1.1, -0.13], '#c8ccd0', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.85, [0, 1.1, 0.13], '#c8ccd0', 8, [0, 0, Math.PI / 2]), box(0.7, 0.24, 0.06, [0, 0.3, 0.5], '#1f2628'), box(0.14, 0.14, 0.05, [0.55, 0.58, 0.5], '#6fe08a')];
     case 'turret': return [cyl(0.5, 0.62, 0.2, [0, 0.1, 0], '#4a5157', 8), cyl(0.16, 0.22, 0.75, [0, 0.55, 0], '#6d757c', 8), box(0.36, 0.3, 0.3, [0.42, 0.32, 0], '#6b7a4a')];
     case 'robot': return [cyl(0.55, 0.62, 0.16, [0, 0.08, 0], '#4d5a60', 10), cyl(0.4, 0.4, 0.04, [0, 0.18, 0], '#6fd0a0', 10), box(0.5, 0.6, 0.34, [0, 0.3, -0.52], '#d8dcd6'), box(0.3, 0.16, 0.04, [0, 0.42, -0.33], '#6fe08a'), cyl(0.025, 0.025, 0.7, [0.2, 0.9, -0.52], '#8c9498', 5), ico(0.06, [0.2, 1.27, -0.52], '#ff6a4a')];
+    case 'stand': return [box(1, 0.12, 0.8, [0, 0.06, 0], '#7d5a33'), box(0.86, 0.1, 0.66, [0, 0.17, 0], '#a87b48'), box(0.8, 0.03, 0.6, [0, 0.235, 0], '#8c3b32'), ...[-0.3, 0.3].map((x) => box(0.07, 1.35, 0.07, [x, 0.85, -0.26], '#7d5a33')), box(0.78, 0.09, 0.09, [0, 1.5, -0.26], '#a87b48'), box(0.66, 0.06, 0.07, [0, 0.62, -0.26], '#a87b48'), ...[-0.4, 0.4].map((x) => cyl(0.05, 0.07, 0.12, [x, 0.28, 0.28], '#d8b84e', 8))];
+    case 'trophy': return [...[-0.86, 0.86].map((x) => box(0.12, 1.85, 0.16, [x, 0.92, 0], '#7d5a33')), box(1.7, 1.24, 0.07, [0, 1.15, 0], '#a87b48'), ...[0.5, 1.8].map((y) => box(1.9, 0.1, 0.14, [0, y, 0.02], '#7d5a33')), ...[0, 1, 2, 3, 4, 5].map((i) => box(0.5, 0.48, 0.03, [-0.6 + (i % 3) * 0.6, i < 3 ? 1.42 : 0.86, 0.045], '#5a3f26')), ...[-0.5, 0.5].map((x) => box(0.5, 0.08, 0.5, [x * 1.6, 0.04, 0], '#6d4b28')), cyl(0, 0.13, 0.2, [0, 1.95, 0], '#d8b84e', 4)];
     case 'table': return [box(1.6, 0.1, 1.1, [0, 0.72, 0], '#a87b48'), ...([[-0.68, -0.42], [0.68, -0.42], [-0.68, 0.42], [0.68, 0.42]] as [number, number][]).map(([x, z]) => box(0.11, 0.7, 0.11, [x, 0.35, z], '#6d4b28')), cyl(0.2, 0.14, 0.07, [-0.35, 0.8, 0.1], '#e8e2d2', 9), cyl(0.07, 0.07, 0.16, [0.25, 0.85, -0.15], '#4f9fc9', 7)];
     case 'chair': return [box(0.6, 0.08, 0.58, [0, 0.45, 0], '#a87b48'), box(0.6, 0.65, 0.08, [0, 0.8, -0.26], '#93693c'), ...([[-0.24, -0.23], [0.24, -0.23], [-0.24, 0.23], [0.24, 0.23]] as [number, number][]).map(([x, z]) => box(0.08, 0.45, 0.08, [x, 0.22, z], '#6d4b28'))];
     case 'lamp': return [cyl(0.22, 0.26, 0.08, [0, 0.04, 0], '#4a3a2a', 8), cyl(0.035, 0.035, 1.4, [0, 0.72, 0], '#6d4b28', 5), cyl(0.17, 0.27, 0.36, [0, 1.5, 0], '#ffd98a', 8)];
@@ -497,7 +501,7 @@ export const pondRim = (r: number, c: string) => geo(`rim:${r}:${c}`, () => Arra
 /** 藏寶地點：沙堆與紅色叉號 */
 export const digGeo = () => geo('dig', () => [cyl(0.7, 0.9, 0.16, [0, 0.08, 0], '#b89a62', 9), box(1.1, 0.05, 0.2, [0, 0.18, 0], '#c4282c', [0, 0.785, 0]), box(1.1, 0.05, 0.2, [0, 0.18, 0], '#c4282c', [0, -0.785, 0])]);
 /** 不該殺的敵人腳下的微光 */
-export const mercyRing = () => { const o = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.82, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff6d8', transparent: true, opacity: 0.7, depthWrite: false })); o.position.y = 0.08; return o; };
+export const mercyRing = (color = '#fff6d8') => { const o = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.82, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false })); o.position.y = 0.08; return o; };
 /** 洞穴岩壁的一格 */
 export const caveGeo = () => geo('cave', () => [box(4.02, 1.75, 4.02, [0, 0.87, 0], '#554e58'), ico(1.5, [-0.7, 1.55, -0.6], '#625a66', 0.35), ico(1.2, [1, 1.6, 0.8], '#6b6370', 0.35, [0, 1, 0]), ico(0.9, [-0.9, 1.6, 1.1], '#5c5560', 0.4, [0, 2, 0])]);
 export const hospitalWall = (w: number, d: number) => geo(`hw:${w}:${d}`, () => [box(w, 1.7, d, [0, 0.85, 0], '#d5dcd6'), box(w + 0.1, 0.12, d + 0.1, [0, 1.72, 0], '#5f9c98'), box(w + 0.03, 0.4, d + 0.03, [0, 0.2, 0], '#8fb8b2')]);
@@ -549,6 +553,7 @@ function heldParts(id: string): Part[] {
     case 'hatchet': case 'iron_hatchet': return [cyl(0.035, 0.035, 0.75, [0, 0, 0.3], haft, 5, [Math.PI / 2, 0, 0]), box(0.06, 0.32, 0.2, [0, 0.08, 0.6], id === 'hatchet' ? '#85857f' : steel)];
     case 'pickaxe': case 'iron_pickaxe': return [cyl(0.035, 0.035, 0.85, [0, 0, 0.3], haft, 5, [Math.PI / 2, 0, 0]), box(0.07, 0.8, 0.1, [0, 0, 0.68], id === 'pickaxe' ? '#85857f' : steel)];
     case 'storm_bow': return [...dye(heldParts('bow'), '#4f8fe0'), ico(0.09, [0, 0, 0.18], '#bfe6ff')];
+    case 'hunter_blade': return [box(0.05, 0.07, 0.3, [0, 0, 0], '#3a2a20'), box(0.2, 0.14, 0.07, [0, 0, 0.17], '#e0b84a'), box(0.035, 0.18, 1, [0, 0.02, 0.7], '#dfe6ea'), box(0.045, 0.04, 0.9, [0, -0.05, 0.68], '#a8303a'), cyl(0, 0.09, 0.24, [0, 0.03, 1.3], '#dfe6ea', 4, [Math.PI / 2, 0, 0])];
     case 'azure_sword': return [box(0.05, 0.06, 0.3, [0, 0, 0], '#2f6f78'), box(0.03, 0.13, 1.15, [0, 0.02, 0.72], '#8ff0e0'), box(0.34, 0.07, 0.07, [0, 0, 0.16], '#e0b84a')];
     case 'army_halberd': return [cyl(0.04, 0.04, 2.1, [0, 0, 0.5], '#5a4028', 6, [Math.PI / 2, 0, 0]), cyl(0, 0.08, 0.5, [0, 0, 1.8], steel, 4, [Math.PI / 2, 0, 0]), box(0.05, 0.5, 0.34, [0, 0.24, 1.4], '#e0b84a'), box(0.05, 0.2, 0.14, [0, -0.14, 1.4], steel)];
     case 'soul_scythe': return [cyl(0.035, 0.045, 1.9, [0, 0, 0.5], '#4a4058', 6, [Math.PI / 2, 0, 0]), box(0.04, 0.5, 0.2, [0, 0.24, 1.38], '#b8a4ff', [-0.3, 0, 0]), box(0.04, 0.5, 0.14, [0, 0.58, 1.16], '#d8ccff', [-0.9, 0, 0]), ico(0.09, [0, 0, 1.44], '#6affb0')];
@@ -563,6 +568,14 @@ function heldParts(id: string): Part[] {
     default: return [];
   }
 }
+/** 隱藏地點的殘牆：高低不齊的磚石 */
+export const ruinWall = (w: number, d: number) => geo(`ruin:${w}:${d}`, () => {
+  const long = Math.max(w, d), n = Math.max(2, Math.round(long / 0.62)), side = w > d;
+  return [...Array.from({ length: n }, (_, i) => { const at = -long / 2 + (i + 0.5) * long / n, h = 1.95 + ((i * 7) % 5) * 0.13, q = long / n; return box(side ? q + 0.02 : 0.4, h, side ? 0.4 : q + 0.02, [side ? at : 0, h / 2, side ? 0 : at], ['#7c766c', '#8a8378', '#726c63'][i % 3]); }),
+    ...Array.from({ length: n - 1 }, (_, i) => { const at = -long / 2 + (i + 1) * long / n; return ico(0.2 + (i % 3) * 0.05, [side ? at : (i % 2 ? 0.34 : -0.34), 0.1, side ? (i % 2 ? 0.4 : -0.34) : at], '#6a645b'); })];
+});
+/** 密道入口：石框裡的黑洞與梯子 */
+export const tunnelGeo = () => geo('tunnel', () => [...Array.from({ length: 9 }, (_, i) => { const a = i * 0.698; return box(0.5, 0.26, 0.32, [Math.sin(a) * 0.72, 0.12, Math.cos(a) * 0.72], i % 2 ? '#7c766c' : '#8a8378', [0, a, 0]); }), cyl(0.62, 0.62, 0.04, [0, 0.05, 0], '#070606', 16), ...[-0.2, 0.2].map((x) => cyl(0.035, 0.035, 0.8, [x, 0.36, -0.42], '#6d4b28', 6, [-0.25, 0, 0])), ...[0.22, 0.5].map((y) => box(0.42, 0.05, 0.05, [0, y, -0.42 - y * 0.12], '#a87b48'))]);
 /** 附魔光暈：沿模型表面往外推一層，同色共用材質 */
 const glows = new Map<string, THREE.Material>();
 const glowMat = (color: string) => {
@@ -660,6 +673,7 @@ const DEALER_LOOK: Look = { skin: '#d9a97e', shirt: '#2b2b33', pants: '#1f1f25',
 const INN_LOOK: Look = { skin: '#e3b78f', shirt: '#3f6a8a', pants: '#4a3a2e', hair: '#8a5a30' };
 const HOST_LOOK: Look = { skin: '#d9a97e', shirt: '#b3373c', pants: '#3a2f3a', hair: '#5a4632' };
 const FISHER_LOOK: Look = { skin: '#c99870', shirt: '#e0b03a', pants: '#2f4f66', hair: '#c9c5ba' };
+const CROSS_LOOK: Look = { skin: '#ead0ae', shirt: '#22283a', pants: '#161a26', hair: '#eef0f4' };
 const PEDDLER_LOOK: Look = { skin: '#e0b48a', shirt: '#5a3f8a', pants: '#7a5a34', hair: '#8a8a8a', fat: 1.35 };
 const RANGER_LOOK: Look = { skin: '#d9a97e', shirt: '#b8443a', pants: '#3a4450', hair: '#3a2a22' };
 const ENCHANTER_LOOK: Look = { skin: '#e3b78f', shirt: '#4a2f78', pants: '#2a2046', hair: '#d8d0ea' };
@@ -683,7 +697,7 @@ const SHOP_HEAD: Record<ShopId, Part[]> = {
 /** 村民與夥伴的長相 */
 const NPC_FACE: Record<string, Face> = { ranger: { shape: 2, hair: 3, eyes: 1 }, peddler: { shape: 1, beard: 3, hair: 2 },
   trader: { beard: 4, eyes: 4 }, gambler: { beard: 2, eyes: 3, brow: 3, mouth: 1 }, giver: { hair: 6, eyes: 1, shape: 2, mouth: 1 }, chen: { hair: 0, eyes: 2, mark: 1 }, host: { hair: 2, mouth: 4, shape: 4 }, dealer: { hair: 7, shape: 5, eyes: 1, brow: 2, mouth: 1 },
-  inn: { hair: 3, shape: 1, eyes: 1, mark: 5, mouth: 1 }, fisher: { hair: 1, beard: 5, brow: 1, eyes: 5 }, enchanter: { hair: 5, shape: 5, eyes: 3, iris: 7, brow: 2, mouth: 1 }, depot: { hair: 1, beard: 1, shape: 3, mouth: 2 }, pit: { hair: 9, shape: 3, mark: 3, brow: 3, mouth: 2 }, tenant: { hair: 8, mouth: 1 },
+  inn: { hair: 3, shape: 1, eyes: 1, mark: 5, mouth: 1 }, fisher: { hair: 1, beard: 5, brow: 1, eyes: 5 }, cross: { hair: 5, shape: 2, eyes: 3, brow: 2, beard: 0 }, enchanter: { hair: 5, shape: 5, eyes: 3, iris: 7, brow: 2, mouth: 1 }, depot: { hair: 1, beard: 1, shape: 3, mouth: 2 }, pit: { hair: 9, shape: 3, mark: 3, brow: 3, mouth: 2 }, tenant: { hair: 8, mouth: 1 },
   chief: { beard: 5, brow: 1, eyes: 4 }, store: { shape: 1, mouth: 1, beard: 2 }, smith: { hair: 11, beard: 4, brow: 1, shape: 3, nose: 3, mouth: 2 }, clinic: { hair: 7, shape: 2, eyes: 1, brow: 2, mark: 1 }, tavern: { hair: 2, beard: 2, shape: 1, nose: 4, mouth: 1 },
   crew0: { hair: 0, beard: 1 }, crew1: { hair: 6, shape: 2, eyes: 1, brow: 2 }, crew2: { hair: 4, eyes: 3, brow: 3, mark: 9 }, crew3: { hair: 3, shape: 5, eyes: 1, mark: 4, mouth: 1 },
 };
@@ -940,9 +954,9 @@ export class Actor {
   private zombie: boolean;
   private low: boolean;
 
-  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'ranger' | 'peddler' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId) {
+  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'ranger' | 'peddler' | 'cross' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId) {
     const dog = kind === 'dog' || kind === 'stray', beast = kind === 'cat' || kind === 'hawk' || kind === 'bear';
-    const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'host' || kind === 'dealer' || kind === 'inn' || kind === 'fisher' || kind === 'ranger' || kind === 'peddler' || kind === 'enchanter' || kind === 'depot' || kind === 'pit' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
+    const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'host' || kind === 'dealer' || kind === 'inn' || kind === 'fisher' || kind === 'ranger' || kind === 'peddler' || kind === 'cross' || kind === 'enchanter' || kind === 'depot' || kind === 'pit' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
     this.deer = kind === 'deer' || kind === 'boar' || kind === 'rabbit' || kind === 'sika' || kind === 'wolf' || kind === 'leopard' || kind === 'hippo' || kind === 'rat' || kind === 'crab' || kind === 'jelly' || kind === 'cavalry' || kind === 'pyro' || kind === 'cryo' || dog || beast || Object.hasOwn(HERD, kind);
     this.low = kind === 'crawler';
     this.zombie = !this.deer && kind !== 'player' && !merchant && kind !== 'raider' && kind !== 'gunner' && kind !== 'raidlord' && kind !== 'raven';
@@ -1082,7 +1096,7 @@ export class Actor {
       for (const [n, x, z] of [['legL', -0.15, 0.4], ['legR', 0.15, 0.4], ['armL', 0.15, -0.4], ['armR', -0.15, -0.4]] as const) add(n, () => [box(0.11, 0.75, 0.12, [0, -0.37, 0], d)], [x, 0.75, z]);
       return;
     }
-    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'ranger' ? RANGER_LOOK : kind === 'peddler' ? PEDDLER_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
+    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'ranger' ? RANGER_LOOK : kind === 'peddler' ? PEDDLER_LOOK : kind === 'cross' ? CROSS_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
     add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'enchanter' ? [box(0.72, 0.5, 0.5, [0, -0.52, 0], '#4a2f78'), box(0.12, 1.1, 0.03, [0, -0.2, 0.26], '#e0b84a'), box(0.66, 0.12, 0.42, [0, 0.29, 0], '#e0b84a'), ico(0.09, [0, 0.2, 0.22], '#c98aff')] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), ...stains(v, f)])], [0, 1.08, 0]);
     const npc = kind === 'player' ? {} : merchant ? NPC_FACE[kind] ?? {} : null;
     add('head', () => [...(npc ? headParts(npc, k.hair, HATTED.has(kind), k.skin, kind === 'player') : foeHead(kind, k, v, this.zombie)), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'enchanter' ? [cyl(0.46, 0.46, 0.05, [0, 0.44, 0], '#3a2560', 12), cyl(0.03, 0.27, 0.62, [0, 0.76, -0.03], '#4a2f78', 10, [-0.12, 0, 0]), cyl(0.28, 0.28, 0.08, [0, 0.5, 0], '#e0b84a', 10)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? [])], [0, 1.4, 0]);

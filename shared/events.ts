@@ -7,6 +7,8 @@ import { dayOf, hourOf } from './rules.ts';
 import type { SaveData } from './save.ts';
 import { pay, snapshot } from './stock.ts';
 import { bonus } from './skills.ts';
+import { petKnows, PX, validPetSkills } from './petskill.ts';
+import type { PetSkill } from './petskill.ts';
 import { irand, rng } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
@@ -23,6 +25,8 @@ export interface Pet {
   /** 種類；沒有記錄時為狗 */
   kind?: PetKind;
   gear?: PetGear;
+  /** 學會的技能，見 petskill.ts */
+  sk?: PetSkill[];
 }
 type Feed = [ItemId, number, number];
 export interface PetDef {
@@ -45,12 +49,14 @@ export const isGear = (x: unknown): x is PetGear => typeof x === 'string' && Obj
 export const PET_NAME = PETS.dog.name;
 export const PET_PACK = 6;
 export const TAME_NEED = PETS.dog.need;
-export const petMaxHp = (p: Pick<Pet, 'level' | 'kind'>) => Math.round((70 + p.level * 10) * petDef(p).hp);
-export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (1 + bonus(s, 'beast')));
+export const petMaxHp = (p: Pick<Pet, 'level' | 'kind' | 'sk'>) => Math.round((70 + p.level * 10) * petDef(p).hp * (petKnows(p, 'tough') ? 1 + PX.tough : 1));
+export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (1 + bonus(s, 'beast') + (petKnows(s.pet, 'fierce') ? PX.fierce : 0)));
 export const petXpNeed = (p: Pet) => 40 * p.level;
 export const PET_MAX_LEVEL = 10;
 /** 跟在身邊、沒有休養也沒有餓壞的寵物是不是這一種 */
 export const petWith = (s: SaveData, k: PetKind) => !!s.pet && (s.pet.kind ?? 'dog') === k && s.pet.mode === 'follow' && s.pet.food > 0 && s.time >= s.pet.downUntil;
+/** 跟在身邊、能行動而且學會這項技能 */
+export const petHelps = (s: SaveData, k: PetSkill) => !!s.pet && petWith(s, s.pet.kind ?? 'dog') && petKnows(s.pet, k);
 /** 所有養過的寵物，正在使用的排最前面 */
 export const allPets = (s: SaveData): Pet[] => [...(s.pet ? [s.pet] : []), ...(s.kennel ?? [])];
 export const ownsPet = (s: SaveData, k: PetKind) => allPets(s).some((p) => (p.kind ?? 'dog') === k);
@@ -145,7 +151,7 @@ const whole = (x: unknown, lo: number, hi: number) => typeof x === 'number' && N
 export const validPet = (x: unknown, slots: (v: unknown) => boolean): boolean => {
   const t = x as Pet;
   return typeof t === 'object' && t !== null && whole(t.hp, 0, 1000) && whole(t.food, 0, 100) && whole(t.level, 1, 99) && whole(t.xp, 0, 1e9) && whole(t.downUntil, 0, 1e12)
-    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && (t.gear === undefined || isGear(t.gear));
+    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && (t.gear === undefined || isGear(t.gear)) && validPetSkills(t);
 };
 export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v: unknown) => boolean): boolean => {
   if (tames !== undefined && !(typeof tames === 'object' && tames !== null && Object.entries(tames).every(([a, n]) => isPet(a) && Number.isInteger(n) && whole(n, 0, 99)))) return false;

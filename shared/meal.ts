@@ -36,6 +36,11 @@ export const MEALS: Record<string, Meal> = {
   bone_broth: { stat: 'melee', v: 0.3, min: FEAST, text: '近戰傷害 +30%' },
   twin_platter: { stat: 'ranged', v: 0.28, min: FEAST, text: '弓與槍械傷害 +28%' },
   star_feast: { stat: 'xp', v: 0.4, min: FEAST, text: '獲得的經驗 +40%' },
+  // 萬界交易的丹藥
+  pill_spirit: { stat: 'regen', v: 3, min: FEAST, text: '自然恢復速度 +300%' },
+  pill_power: { stat: 'melee', v: 0.4, min: FEAST, text: '近戰傷害 +40%' },
+  pill_soul: { stat: 'xp', v: 0.5, min: FEAST, text: '獲得的經驗 +50%' },
+  pill_guard: { stat: 'guard', v: 0.35, min: FEAST, text: '受到的傷害 −35%' },
   sashimi: { stat: 'ranged', v: 0.2, min: FEAST, text: '弓與槍械傷害 +20%' },
 };
 export interface MealState { id: string; until: number }

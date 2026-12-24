@@ -5,7 +5,7 @@ import type { HomeView } from '../../shared/homes.ts';
 import { claimRush, rushSave } from '../../shared/rush.ts';
 import { rushChoice, rushPanel, rushResult } from './rush.ts';
 import { marketPage } from './market.ts';
-import { codeOf } from './keys.ts';
+import { actionOf, keyBar } from './binds.ts';
 import { initTouch, touch } from './touch.ts';
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
 import { clock, dayOf, maxHp } from '../../shared/rules.ts';
@@ -613,14 +613,14 @@ function focusView() { (document.activeElement as HTMLElement | null)?.blur?.();
 let imeTold = -Infinity;
 addEventListener('keydown', (e) => {
   if (!game || (e.target as HTMLElement).tagName === 'INPUT') return;
-  const code = codeOf(e);
+  const code = actionOf(e);
   if (!code) { // 輸入法完全攔截，無法得知按了哪個鍵
     if (!e.repeat && e.key === 'Process' && performance.now() - imeTold > 15000 && !game.paused) { imeTold = performance.now(); focusView(); ui.toast('按鍵被輸入法攔截，請切換成英文輸入', 'bad'); }
     return;
   }
   if (td) { if (code === 'Escape' && !e.repeat) { if (td.paused) td.resume(); else td.confirmQuit(); } return; }
   // 遊戲進行中攔下捲動與按鈕觸發；對話框內保留瀏覽器原本行為
-  if (!game.paused && (['Tab', 'Space'].includes(code) || code.startsWith('Arrow'))) e.preventDefault();
+  if (!game.paused && (['Tab', 'Space'].includes(e.code) || code.startsWith('Arrow'))) e.preventDefault();
   if (code === 'Escape') {
     if (menuOpen) return closeMenu();
     if (ui.mapOpen) return ui.closeMap();
@@ -643,7 +643,7 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyG' && ui.jobOpen && !e.repeat) return ui.closeJob();
   if (code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
   if (game.paused) return;
-  if (e.repeat) { game.keys.add(code); return; }
+  if (e.repeat) { if (code !== 'KeyU') game.keys.add(code); return; }
   command(code, true);
 });
 /** 執行一個快捷鍵；鍵盤與觸控按鈕共用。held 表示之後會收到放開的事件 */
@@ -664,6 +664,7 @@ function command(code: string, held = false) {
   else if (code === 'KeyR') game.fillBottles();
   else if (code === 'KeyQ') game.auto.toggle();
   else if (code === 'KeyY') { if (!ui.open) { game.keys.clear(); ui.openGather(); } }
+  else if (code === 'Backquote') game.toggleLock();
   else if (code === 'KeyC') game.sneak = !game.sneak;
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
@@ -672,7 +673,7 @@ function command(code: string, held = false) {
   else if (code === 'KeyO') { view.resetTurn(); ui.toast('視角已轉正'); }
   else if (code === 'KeyN') { if (!ui.open) game.toss.begin(code); }
 }
-addEventListener('keyup', (e) => { const code = codeOf(e); if (code) game?.toss.release(code); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
+addEventListener('keyup', (e) => { const code = actionOf(e); if (code) game?.toss.release(code); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
 addEventListener('compositionstart', () => game?.keys.clear());
 addEventListener('blur', () => { if (game) { game.keys.clear(); game.toss.cancel(); } });
 // 手指點擊後瀏覽器會補送滑鼠事件，觸控時一律忽略
@@ -685,6 +686,12 @@ $('view').addEventListener('mousedown', (e) => {
   if (game.toss.aim) game.toss.go(); else if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');
 });
 addEventListener('mouseup', () => game?.keys.release('Mouse'));
+// 滑鼠中鍵按住也能蓄力重擊
+$('view').addEventListener('mousedown', (e) => { if (e.button !== 1 || touch.on) return; e.preventDefault(); if (game && !game.paused && !td && !game.buildTool) { game.mouse = { x: e.clientX, y: e.clientY }; game.keys.press('KeyU'); } });
+addEventListener('mouseup', (e) => { if (e.button === 1) game?.keys.release('KeyU'); });
+/** 操作列與提示改用玩家設定的按鍵 */
+function showKeys() { $('keys').textContent = keyBar(); game?.keys.clear(); }
+addEventListener('ldid:keys', showKeys); showKeys();
 // 按住右鍵拖曳轉動鏡頭；只點一下仍是取消投擲或離開建造
 let orbit: { x: number; y: number; moved: boolean } | null = null, swung = 0;
 $('view').addEventListener('mousedown', (e) => { if (e.button === 2 && game && !game.paused && !td && !touch.on) orbit = { x: e.clientX, y: e.clientY, moved: false }; });

@@ -18,7 +18,7 @@ export const TIERS: Tier[] = [
 ];
 export const NORMAL = 1;
 /** 珍貴物資：[物品, 權重, 最少, 最多] */
-export const PRIZES: [ItemId, number, number, number][] = [['blueprint', 4, 1, 2], ['skill_book', 4, 1, 1], ['parts', 5, 4, 7], ['medkit', 4, 2, 3], ['token', 5, 15, 30], ['keycard', 2, 1, 1]];
+export const PRIZES: [ItemId, number, number, number][] = [['blueprint', 4, 1, 2], ['skill_book', 4, 1, 1], ['parts', 5, 4, 7], ['medkit', 4, 2, 3], ['token', 5, 15, 30], ['rift_shard', 2, 1, 1]];
 
 /** 基地地下樓層沿用 1F 的選擇 */
 export const rootOf = (z: ZoneId): ZoneId => ZONES[z].up ?? z;

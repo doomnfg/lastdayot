@@ -79,7 +79,7 @@ export function claimGift(s: SaveData, ms: number, r = Math.random()): Lot[] | s
 }
 export interface Ware { id: ItemId; n: number; price: number; /** 整個活動期間可換的次數 */ max: number; /** 節慶限定，列在前面 */ own: boolean }
 /** 每個節慶都有的補給 */
-const SUPPLY: FestDef['special'] = [['bandage', 5, 8, 8], ['repair_kit', 2, 16, 5], ['iron_bar', 10, 14, 6], ['parts', 4, 18, 6], ['home_scroll', 1, 12, 5], ['adrenaline', 1, 20, 3], ['keycard', 1, 25, 3], ['rift_shard', 1, 50, 2]];
+const SUPPLY: FestDef['special'] = [['bandage', 5, 8, 8], ['repair_kit', 2, 16, 5], ['iron_bar', 10, 14, 6], ['parts', 4, 18, 6], ['home_scroll', 1, 12, 5], ['adrenaline', 1, 20, 3], ['whetstone', 1, 25, 3], ['rift_shard', 1, 50, 2]];
 /** used 依這裡的順序記錄次數，新品項只能接在後面；最多 20 項 */
 export const waresOf = (d: FestDef): Ware[] => ([
   { id: d.hat, n: 1, price: 40, max: 1 }, { id: d.food, n: 2, price: 8, max: 20 }, { id: 'medkit', n: 2, price: 12, max: 5 },

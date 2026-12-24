@@ -1,3 +1,4 @@
+import { PILL } from '../shared/crosstrade.ts';
 import { describe, expect, it, test } from 'vitest';
 import { CROPS } from '../shared/crops.ts';
 import { rng } from '../shared/worldgen.ts';
@@ -10,6 +11,7 @@ import { addItem, count } from '../shared/inventory.ts';
 import { isItem } from '../shared/items.ts';
 import { readNote, unlock, trapped } from '../shared/lab.ts';
 import { MEALS } from '../shared/meal.ts';
+import { LORD_MOVES } from '../shared/lord.ts';
 import { MOVES } from '../shared/moves.ts';
 import { MOVE_LOOK } from '../shared/movelook.ts';
 import { RAID_MOVES } from '../shared/raid.ts';
@@ -62,9 +64,9 @@ test('新魚種都釣得到，季節與夜晚影響機率；作物與料理都�
   expect(rareMul('trout', { season: 3 })).toBe(3); expect(rareMul('trout', { season: 1 })).toBe(1); expect(rareMul('saury', { season: 2 })).toBe(4); expect(rareMul('catfish', { night: true })).toBe(3); expect(rareMul('eel', { bait: true, night: true })).toBe(8);
   const used = new Set(RECIPES.flatMap((r) => Object.keys(r.cost))), made = new Set<string>(RECIPES.map((r) => r.out));
   for (const id of [...POND_FISH, 'saury', 'octopus', 'lobster', 'puffer', ...Object.keys(CROPS).map((k) => k.slice(7))]) expect(used.has(id), id).toBe(true);
-  for (const id of Object.keys(MEALS)) expect(made.has(id), id).toBe(true);
+  for (const id of Object.keys(MEALS)) expect(made.has(id) || Object.values(PILL).includes(id as never), id).toBe(true); // 丹藥只能向萬界行商換
 });
 test('每個首領招式都有對應的畫面風格', () => {
-  const names = [...Object.values(MOVES).flat(), ...RAID_MOVES].map((m) => m.name); for (const n of names) expect(MOVE_LOOK[n], n).toBeDefined();
+  const names = [...Object.values(MOVES).flat(), ...RAID_MOVES, ...Object.values(LORD_MOVES).flat()].map((m) => m.name); for (const n of names) expect(MOVE_LOOK[n], n).toBeDefined();
   expect(Object.keys(MOVE_LOOK).filter((n) => !names.includes(n))).toEqual([]);
 });

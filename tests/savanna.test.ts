@@ -9,7 +9,7 @@ import type { EnemyType } from '../shared/zones.ts';
 test('猛獸草原只有動物，狼成群、河馬守在水塘邊，出發點附近安全', () => {
   expect(MAP_IDS).toContain('savanna'); expect(Object.keys(ZONES.savanna.enemies).every((t) => isAnimal(t as EnemyType))).toBe(true); expect(Object.keys(ZONES.savanna.enemies).sort()).toEqual(['boar', 'hippo', 'leopard', 'rabbit', 'sika', 'wolf']);
   for (let i = 1; i < 60; i++) {
-    const w = generate('savanna', i); expect(w.enemies).toHaveLength(33); expect(w.boxes).toHaveLength(7);
+    const w = generate('savanna', i); expect(w.enemies).toHaveLength(33); expect(w.boxes.filter((b) => b.t !== 'cellar')).toHaveLength(7);
     for (const e of w.enemies) {
       expect(Math.hypot(e.x, e.z - ZONES.savanna.half + 5)).toBeGreaterThan(15); expect(Math.max(Math.abs(e.x), Math.abs(e.z))).toBeLessThan(ZONES.savanna.half - 1);
       if (e.t === 'hippo') expect(Math.hypot(e.x - w.pond!.x, e.z - w.pond!.z)).toBeLessThan(w.pond!.r + 5);

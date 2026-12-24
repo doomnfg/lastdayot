@@ -8,13 +8,14 @@ export type RealmGrade = 'D' | 'C' | 'B' | 'A' | 'S';
 export interface GradeDef {
   color: string; hue: string; /** 建議等級 */ lv: number; /** 入口開放的遊戲小時 */ hours: number; /** 分房間時的房間數 */ rooms: number;
   /** 一般敵人與首領的生命、傷害倍率 */ hp: number; boss: number; dmg: number; /** 寶箱沿用的關卡難度 */ tier: number;
+  /** 最高級的威壓：一般敵人與首領的移速、攻擊間隔倍率，首領招式冷卻倍率，與玩家減傷上限 */ press?: { foe: { fast: number; cd: number }; lord: { fast: number; cd: number }; move: number; guard: number };
 }
 export const REALM_GRADES: Record<RealmGrade, GradeDef> = {
   D: { color: '#b4bac0', hue: '灰', lv: 3, hours: 12, rooms: 3, hp: 1, boss: 1, dmg: 0.9, tier: 1 },
   C: { color: '#5fd07a', hue: '綠', lv: 6, hours: 10, rooms: 3, hp: 1.35, boss: 1.7, dmg: 1.1, tier: 1 },
   B: { color: '#4f9bff', hue: '藍', lv: 10, hours: 8, rooms: 4, hp: 1.9, boss: 2.9, dmg: 1.35, tier: 2 },
   A: { color: '#b56bff', hue: '紫', lv: 15, hours: 6, rooms: 5, hp: 2.7, boss: 4.4, dmg: 1.65, tier: 2 },
-  S: { color: '#ffc93a', hue: '金', lv: 20, hours: 5, rooms: 6, hp: 3.8, boss: 6.2, dmg: 2, tier: 3 },
+  S: { color: '#ffc93a', hue: '金', lv: 20, hours: 5, rooms: 6, hp: 6, boss: 15, dmg: 3, tier: 3, press: { foe: { fast: 1.25, cd: 0.75 }, lord: { fast: 1.25, cd: 0.75 }, move: 0.6, guard: 0.65 } },
 };
 export const GRADE_IDS = Object.keys(REALM_GRADES) as RealmGrade[];
 export const gradeRank = (g: RealmGrade) => GRADE_IDS.indexOf(g);

@@ -1,3 +1,4 @@
+import { bountyOf, DIRS } from '../../shared/bounty.ts';
 import { BONDS, bondOf, errandOf, errandReady, errandText } from '../../shared/bond.ts';
 import type { BondId } from '../../shared/bond.ts';
 import { festOf } from '../../shared/festival.ts';
@@ -33,6 +34,7 @@ export function tracks(s: SaveData): Track[] {
     const d = questOf(q), n = questProg(s, q);
     out.push({ id: `daily${i}`, icon: '📋', name: '每日任務', text: `${questName(d)} ${Math.min(n, d.n)}/${d.n}`, f: Math.min(1, n / d.n), ok: n >= d.n });
   });
+  s.bounty?.list.forEach((q, i) => { if (!q.on || q.done) return; const b = bountyOf(q); out.push({ id: `bounty${i}`, icon: '☠️', name: `懸賞・${b.name}`, text: `${ZONES[b.z].name.replace(' 1F', '')}的${DIRS[b.dir]}${b.z === s.player.zone ? '，就在這張地圖' : ''}` }); });
   for (const id of Object.keys(BONDS) as BondId[]) if (bondOf(s, id).on && errandOf(s, id)) out.push({ id: `bond:${id}`, icon: BONDS[id].icon, name: errandOf(s, id)!.name, text: errandReady(s, id) ? '回去找對方' : errandText(s, id), ok: errandReady(s, id) });
   const u = s.uniq?.on?.id;
   if (u) { const g = UNIQUES[u].goals, p = progress(s, u); out.push({ id: 'uniq', icon: UNIQUES[u].icon, name: `試煉・${UNIQUES[u].name}`, text: ready(s) ? '到技能頁領悟' : g.map((x, i) => `${x.text} ${p[i]}/${x.n}`).join('、'), f: g.reduce((a, x, i) => a + p[i] / x.n, 0) / g.length, ok: ready(s) }); }

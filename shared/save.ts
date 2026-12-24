@@ -1,3 +1,8 @@
+import { validBounty } from './bounty.ts';
+import type { Bounties } from './bounty.ts';
+import { validCross } from './crosstrade.ts';
+import type { CrossLog } from './crosstrade.ts';
+import { validSecrets } from './secret.ts';
 import { POKER_MAX } from './poker.ts';
 import { validPen } from './ranch.ts';
 import type { Beast } from './ranch.ts';
@@ -124,6 +129,9 @@ export interface Building {
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
 export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
 export interface SaveData {
+  /** 賞金獵人名單 */ bounty?: Bounties;
+  /** 萬界交易的今日紀錄 */ cross?: CrossLog;
+  /** 找到過地窖的地圖 */ secrets?: ZoneId[];
   version: number;
   /** 遊戲開始後經過的遊戲分鐘 */
   time: number;
@@ -434,6 +442,9 @@ export function validateSave(d: unknown): string | null {
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
+  if (d.bounty !== undefined && !validBounty(d.bounty)) return '賞金錯誤';
+  if (d.cross !== undefined && !validCross(d.cross)) return '萬界交易錯誤';
+  if (d.secrets !== undefined && !validSecrets(d.secrets)) return '隱藏地點錯誤';
   if (!validGene(d.gene, d.genePast, Number(d.loop ?? 0))) return 'gene 錯誤';
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);

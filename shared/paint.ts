@@ -21,6 +21,8 @@ export const PAINT: Partial<Record<BuildType, Record<string, number>>> = {
   war_drum: { '#a8382c': 1, '#7a2a22': 0.75 },
   soul_lamp: { '#4a4458': 1, '#383346': 0.75 },
   dragon_egg: { '#5a5058': 1, '#463e46': 0.78 },
+  stand: { '#7d5a33': 0.7, '#a87b48': 1, '#8c3b32': 0.8 },
+  trophy: { '#7d5a33': 0.7, '#a87b48': 1 },
   rug: { '#8c3b32': 0.85, '#9c463a': 1 },
 };
 export const canPaint = (t: BuildType) => !!PAINT[t];

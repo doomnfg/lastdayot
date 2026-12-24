@@ -102,6 +102,7 @@ button.danger { color: #ffb3a6; }
 .gun { width: 1.3em; height: 1em; display: inline-block; vertical-align: -.12em; pointer-events: none; }
 .reels { display: flex; justify-content: center; gap: 10px; padding: 14px; border-radius: 8px; background: #15130f; border: 2px solid var(--line); }
 .reels b { width: 72px; height: 72px; display: grid; place-items: center; font-size: 40px; background: #f4f0e0; border-radius: 6px; }
+.reels.legend { border-color: #ff8a3a; box-shadow: 0 0 22px #ffb03a; } .reels b svg { width: 48px; height: 48px; } .odds .legend > b { color: #ffb03a; } .odds span svg { width: 22px; height: 22px; vertical-align: -5px; }
 .reels.jackpot { border-color: #ffd23a; } .reels.rare { border-color: var(--good); }
 .spinmsg { text-align: center; min-height: 24px; margin: 8px 0; } .spin { width: 100%; }
 .odds div { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; } .odds div > b { display: block; margin-bottom: 4px; } .odds span { display: inline-block; margin-right: 12px; }
@@ -459,7 +460,7 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
   .touch #clock { top: calc(var(--t) + max(128px, var(--vh, 0px) + var(--tk, 0px) + 10px)); } .touch #clock:not(.more) { max-width: calc(100vw - var(--l) - var(--r) - 182px); padding-left: 0; } .touch #clock .alarm { padding: 1px 7px; }
   .touch #goal { max-height: 152px; }
 }
-@media (orientation: landscape) and (max-height: 520px) { .touch #goal { max-height: 112px; } }
+@media (orientation: landscape) and (max-height: 520px) { .touch #goal { max-height: 90px; } }
 @media (orientation: portrait) and (max-width: 345px) { .touch #vitals { width: 108px; } }
 /* 開著視窗時：受傷閃紅，觸控另在左上角顯示生命與食物 */
 #hurt { position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; background: #c0281a38; box-shadow: inset 0 0 110px 24px #e0301c; } #hurt.on { animation: hurt .5s ease-out; } @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
@@ -636,3 +637,15 @@ body.orbit, body.orbit * { cursor: grabbing !important; }
 @media (max-height: 460px) { .boons.genes button.talent { min-height: 0; padding: 8px; gap: 3px; font-size: 13px; } .genes .talent .grade { font-size: 26px; } .genes .talent strong { font-size: 16px; } }
 /* 說明很長時，箱子格子至少留兩列，整欄改為捲動，不會被壓到看不見 */
 @media (min-width: 861px) { body:not(.touch) #window .right:has(> .grid.scroll) { overflow-y: auto; overflow-x: hidden; } body:not(.touch) #window .right > .grid.scroll { min-height: 56px; } body:not(.touch) #window .right > .grid.scroll.two { min-height: 118px; } }
+/* 自訂按鍵、重擊與鎖定 */
+.keycard { width: min(720px, 94vw); max-height: 88vh; overflow-y: auto; } .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; } .keygrid button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; } .keygrid kbd { display: inline-block !important; min-width: 26px; padding: 1px 7px; text-align: center; white-space: nowrap; } .keygrid .on kbd { color: var(--accent); } .keygrid .wait { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#acts .heavy { right: calc(var(--r) + 158px); bottom: calc(var(--b) + 4px + var(--up)); } #acts .lock { right: calc(var(--r) + 126px); bottom: calc(var(--b) + 126px + var(--up)); }
+.lefty.touch #acts .heavy { right: auto; left: calc(var(--l) + 158px); } .lefty.touch #acts .lock { right: auto; left: calc(var(--l) + 126px); }
+/* 懸賞、萬界交易與寵物技能 */
+.recipe.wanted .stars { color: #ffb03a; margin-left: 6px; }
+.recipe.crossdeal { border-left: 3px solid var(--c, #8ff0e0); }
+.recipe.crossdeal b { display: block; color: var(--c, #8ff0e0); font-size: 0.86em; }
+.petskills { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; }
+.petskills button { text-align: left; display: block; padding: 7px 9px; height: auto; white-space: normal; line-height: 1.4; }
+.petskills button small { display: block; opacity: 0.85; }
+.petskills button.on { outline: 2px solid #6fbf5a; opacity: 1; }

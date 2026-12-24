@@ -53,7 +53,9 @@ const glove = (c: string, hi: string) => gun(`<path d="M9 23V12L6 8l3-2 3 3V2h3v
 const boot = (c: string, hi: string) => gun(`<path d="M10 1h9v13l8 4v4H9z" fill="${c}"/><path d="M10 5h9M9 21h18" stroke="${hi}" stroke-width="1.800"/>`);
 /** 首領印記：圓牌加上圖案 */
 const mark = (c: string, d: string) => gun(`<circle cx="16" cy="12.5" r="11" fill="${c}"/><circle cx="16" cy="12.5" r="9" fill="none" stroke="#f0d890" stroke-width="1.2"/><path d="${d}" fill="#f6e6b8" stroke="#f6e6b8" stroke-width="1"/>`);
+const pill = (a: string, b: string) => gun(`<circle cx="16" cy="12.5" r="9.5" fill="${b}"/><circle cx="16" cy="12.5" r="8.300" fill="${a}"/><path d="M10 14c2 4 9 5 12 0" fill="none" stroke="${b}" stroke-width="1.300" opacity=".7"/><ellipse cx="13" cy="8.500" rx="3" ry="1.800" fill="#fff" opacity=".75" transform="rotate(-30 13 8.500)"/>`);
 const ICON = {
+  hunter: gun('<path d="M4 21l3-3 3 2-4 3z" fill="#3a2a20"/><path d="M8 16l3 4 3-2-4-4z" fill="#e0b84a"/><path d="M10 14L25 1c3 0 4 2 3 5L14 18z" fill="#dfe6ea"/><path d="M12 16L27 4" stroke="#a8303a" stroke-width="1.600"/><path d="M17 8l2 2M20 5l2 2" stroke="#6a7480"/>'),
   pipe: gun(`<rect x="6" y="7" width="21" height="4" rx="1" fill="${S}"/><rect x="12" y="6" width="3" height="6" fill="#d9cfae"/><path d="M6 9h7l-3 11H5z" fill="${W}"/>`),
   torch: gun(`<path d="M14 12h4l-1 11h-2z" fill="${W}"/><path d="M16 0c5 5 5 8 3 12h-6c-3-4 1-6 3-12z" fill="#ff9a2e"/><path d="M16 5c2 3 2 5 1 7h-2c-2-2 0-4 1-7z" fill="#ffe07a"/>`),
   rod: gun(`<path d="M3 22L25 3" stroke="${W}" stroke-width="2"/><path d="M25 3v13" stroke="#dfe6ea" stroke-width=".7"/><circle cx="25" cy="17" r="2" fill="#d8493c"/><rect x="6" y="15" width="4" height="4" rx="2" fill="${D}"/>`),
@@ -244,6 +246,11 @@ export const ITEMS = {
   gene1: { name: '初級基因優化液', icon: gun('<g transform="rotate(40 16 12) translate(16 12) scale(1.45 1.05) translate(-16 -12.500)"><path d="M13 5h6v15a3 3 0 0 1-6 0z" fill="#dcecf4" opacity=".55"/><path d="M13 11h6v9a3 3 0 0 1-6 0z" fill="#2f8fe0"/><path d="M13 11h6v1.500h-6z" fill="#9fdcff"/><path d="M12 2h8v4h-8z" fill="#8a929a"/><circle cx="15" cy="17" r=".9" fill="#fff" opacity=".8"/><circle cx="17" cy="14.500" r=".7" fill="#fff" opacity=".8"/></g>'), stack: 50, cat: '醫療', desc: '喝下後選一項能力永久提升：生命、體力、攻擊或跑速，每次輪迴最多 8 瓶。醫院的管制藥櫃、研究所的標本櫃與特種軍械庫找得到。', use: { gene: 1 } },
   gene2: { name: '中級基因優化液', icon: gun('<g transform="rotate(40 16 12) translate(16 12) scale(1.45 1.05) translate(-16 -12.500)"><path d="M13 5h6v15a3 3 0 0 1-6 0z" fill="#dcecf4" opacity=".55"/><path d="M13 11h6v9a3 3 0 0 1-6 0z" fill="#8a4fe0"/><path d="M13 11h6v1.500h-6z" fill="#d8b8ff"/><path d="M12 2h8v4h-8z" fill="#7a7f88"/><circle cx="15" cy="17" r=".9" fill="#fff" opacity=".8"/><circle cx="17" cy="14.500" r=".7" fill="#fff" opacity=".8"/></g>'), stack: 50, cat: '醫療', desc: '效果是初級的 2 倍，每次輪迴最多 6 瓶。用異界結晶調製，或打倒 A 級異世界的首領取得。', use: { gene: 2 } },
   gene3: { name: '高級基因優化液', icon: gun('<g transform="rotate(40 16 12) translate(16 12) scale(1.45 1.05) translate(-16 -12.500)"><path d="M13 5h6v15a3 3 0 0 1-6 0z" fill="#dcecf4" opacity=".55"/><path d="M13 11h6v9a3 3 0 0 1-6 0z" fill="#f0a020"/><path d="M13 11h6v1.500h-6z" fill="#ffe9a0"/><path d="M12 2h8v4h-8z" fill="#c8a040"/><circle cx="15" cy="17" r=".9" fill="#fff" opacity=".8"/><circle cx="17" cy="14.500" r=".7" fill="#fff" opacity=".8"/></g>'), stack: 50, cat: '醫療', desc: '效果是初級的 3 到 4 倍，每次輪迴最多 4 瓶，還有 25% 機率讓目前的天賦提升一級。用異界結晶調製，或打倒 S 級異世界的首領取得。', use: { gene: 3 } },
+  pill_spirit: { name: '回靈丹', icon: pill('#7af0d0', '#1f7f6a'), stack: 50, cat: '醫療', desc: '修仙界的丹藥，入口即化。藥效與料理的加成不能同時存在。', use: { hp: 160 } },
+  pill_power: { name: '虎骨丹', icon: pill('#ffb04a', '#a8482e'), stack: 50, cat: '醫療', desc: '古代戰場的軍中秘藥，吞下去渾身發燙。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
+  pill_soul: { name: '還魂丹', icon: pill('#c8b0ff', '#5a3a9a'), stack: 50, cat: '醫療', desc: '亡靈世界的丹藥，吃完好像多活了幾年。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
+  pill_guard: { name: '龍血丹', icon: pill('#ff6a4a', '#7a1a1e'), stack: 50, cat: '醫療', desc: '冰與火世界的丹藥，皮膚會硬得像鱗片。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
+  hunter_badge: { name: '獵人徽章', icon: mark('#7a5a2a', 'M16 5l2.200 5 5.300.5-4 3.600 1.200 5.400-4.700-2.800-4.700 2.800 1.200-5.400-4-3.600 5.300-.5z'), stack: 999, cat: '貨幣', desc: '打倒懸賞目標的證明，向避難所的聯絡員兌換獎品。' },
   skill_book: { name: '技能書', icon: '📘', stack: 50, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },
@@ -259,6 +266,7 @@ export const ITEMS = {
   army_halberd: { name: '破軍戟', twoHanded: true, icon: ICON.halberd, stack: 1, cat: '武器', dur: 420, desc: '古代戰場限定。每一擊都帶著千軍萬馬的重量。', weapon: { dmg: 88, range: 3.1, cd: 0.95, legend: 'quake' } },
   soul_scythe: { name: '冥王鐮', twoHanded: true, icon: ICON.scythe, stack: 1, cat: '武器', dur: 420, desc: '亡靈世界限定。收走的命，會有一部分留在你身上。', weapon: { dmg: 70, range: 2.9, cd: 0.72, legend: 'reap' } },
   dragon_lance: { name: '龍牙槍', twoHanded: true, icon: ICON.lance, stack: 1, cat: '武器', dur: 420, desc: '冰與火限定。槍尖是炎龍換下來的牙，至今沒有冷卻。', weapon: { dmg: 76, range: 3.4, cd: 0.78, legend: 'inferno' } },
+  hunter_blade: { name: '獵頭刃', icon: ICON.hunter, stack: 1, cat: '武器', dur: 450, desc: '賞金獵人限定。每一道刻痕，都是一張結掉的懸賞。', weapon: { dmg: 66, range: 2.5, cd: 0.5, legend: 'reap' } },
   iron_spear: { name: '鐵矛', icon: '🔱', stack: 1, cat: '武器', dur: 120, desc: '攻擊距離很長，不讓敵人近身。', weapon: { dmg: 24, range: 2.9, cd: 0.7 } },
   mallet: { name: '大力士木槌', icon: '🔨', stack: 1, cat: '武器', dur: 260, twoHanded: true, desc: '遊樂園測力機的巨大木槌，揮得慢，但沒有任何武器比它更痛。只在遊樂園找得到。', weapon: { dmg: 78, range: 2.5, cd: 1.15 } },
   harpoon: { name: '魚叉', icon: ICON.harpoon, stack: 1, cat: '武器', dur: 260, desc: '捕鯨用的長柄魚叉，單手武器中攻擊距離最遠。只在漁港找得到。', weapon: { dmg: 40, range: 3.2, cd: 0.68 } },

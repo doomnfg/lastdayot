@@ -10,6 +10,9 @@ import { recipeById } from '../shared/recipes.ts';
 import { demolish, placeBuild, startJob, useItem } from '../shared/rules.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import { learn, skillPoints } from '../shared/skills.ts';
+import { ITEMS } from '../shared/items.ts';
+import { worth } from '../shared/market.ts';
+import { PAY } from '../shared/peddler.ts';
 import { MACHINES, spin } from '../shared/slots.ts';
 import { STAIR_SIZE, STAIRS, arrival, b2Open, BOX_SIZE, callLift, DECOR_SIZE, enterZone, generate, LIFT_FLOORS, rollLoot } from '../shared/worldgen.ts';
 import { outdoor } from '../shared/weather.ts';
@@ -30,7 +33,7 @@ describe('有隔間的區域', () => {
     for (let seed = 1; seed <= 25; seed++) {
       const w = generate(zone, seed), cs = colliders(w), half = ZONES[zone].half, nav = new Nav(half, cs), start = arrival(zone);
       expect(w.boxes.filter((b) => b.t === 'skillchest')).toHaveLength(ZONES[zone].boxes.skillchest ?? 0);
-      expect(w.boxes).toHaveLength(Object.values(ZONES[zone].boxes).reduce((a, b) => a + b, 0));
+      expect(w.boxes.filter((b) => b.t !== 'cellar')).toHaveLength(Object.values(ZONES[zone].boxes).reduce((a, b) => a + b, 0));
       nav.update(start.x, start.z);
       for (const t of [...w.boxes, ...w.enemies, ...w.nodes]) {
         // 目標旁 1.6 單位內有可達的格子
@@ -160,11 +163,15 @@ describe('代幣與拉霸機', () => {
   it('扣代幣、依機率給獎，代幣不足不能玩', () => {
     const s = newSave(); expect(spin(s, 0)).toMatch('需要');
     addItem(s.inv, 'token', 40);
-    expect(spin(s, 2, 0, 0)).toEqual({ kind: 'jackpot', id: 'skill_book', n: 1 }); expect(count(s.inv, 'token')).toBe(30);
-    expect(spin(s, 2, 0.3)).toMatchObject({ kind: 'rare' }); expect(spin(s, 2, 0.7)).toMatchObject({ kind: 'back', n: 20 }); expect(spin(s, 2, 0.99)).toMatchObject({ kind: 'none' });
+    expect(spin(s, 2, 0, 0)).toEqual({ kind: 'legend', id: 'blood_blade', n: 1 }); expect(count(s.inv, 'token')).toBe(30);
+    addItem(s.inv, 'token', 10); expect(spin(s, 2, 0.1)).toMatchObject({ kind: 'jackpot' }); expect(spin(s, 2, 0.3)).toMatchObject({ kind: 'rare' }); expect(spin(s, 2, 0.6)).toMatchObject({ kind: 'back', n: 20 }); expect(spin(s, 2, 0.99)).toMatchObject({ kind: 'none' });
   });
   it('小獎退回的代幣平均低於投入，不能無限玩', () => {
-    for (const m of MACHINES) { expect(m.back * m.tokens).toBeLessThan(m.bet); expect(m.jackpot + m.rare + m.back).toBeLessThan(1); }
+    for (const m of MACHINES) {
+      const tiers = Object.keys(m.odds) as (keyof typeof m.odds)[], sell = tiers.reduce((a, k) => { const w = m.pool[k].reduce((x, p) => x + p[2], 0); return a + m.odds[k] * m.pool[k].reduce((x, [id, n, q]) => x + worth(id) * PAY * n * q / w, 0); }, m.back * m.tokens);
+      expect(sell, m.name).toBeLessThan(m.bet); expect(tiers.reduce((a, k) => a + m.odds[k], m.back)).toBeLessThan(1); expect(m.odds.legend).toBeLessThan(m.odds.jackpot); expect(m.odds.jackpot).toBeLessThan(m.odds.rare);
+      for (const k of tiers) for (const [id, n] of m.pool[k]) { expect(ITEMS).toHaveProperty(id); expect(n).toBeLessThanOrEqual(ITEMS[id].stack); }
+    }
   });
   it('兩種商人不同天來；旅行商人收代幣，賣出再買回不會賺', () => {
     for (let d = 1; d < 90; d++) expect(EV.traderDay(d) && EV.gamblerDay(d)).toBe(false);

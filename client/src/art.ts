@@ -96,15 +96,22 @@ if(uArt>.1){
   if(k<4.5){ if(up) c*=1.16; else c*=mix(.4,1.04,smoothstep(-.05,.85,vW.y)); }
   diffuseColor.rgb=c;
 }`;
+/** 遮擋半透明：xyz 為玩家位置，w 為 1 時啟用。擋在鏡頭與玩家之間的部分改成網點透明 */
+export const SEE = { value: new THREE.Vector4() };
+const VEIL = `
+if(uSee.w>.5&&vW.y>.45){
+  vec3 d=uSee.xyz-cameraPosition; float far=length(d); d/=far; vec3 q=vW-cameraPosition; float t=dot(q,d), r=length(q-d*t);
+  if(t<far-1.5&&r<2.1&&fract(52.9829*fract(.06711*floor(gl_FragCoord.x)+.00584*floor(gl_FragCoord.y)))>mix(.2,1.,smoothstep(1.,2.1,r))) discard;
+}`;
 const CODE = { craft: CRAFT, thing: PAINT, ground: GROUND, floor: FLOOR, body: BODY };
 /** 讓材質支援新畫面；關閉時完全維持原本的顏色 */
 export function paint<T extends THREE.Material>(m: T, kind: keyof typeof CODE = 'thing'): T {
   m.onBeforeCompile = (sh) => {
-    const own = kind === 'craft';
-    sh.uniforms.uArt = ART;
+    const own = kind === 'craft', veil = own || kind === 'thing';
+    sh.uniforms.uArt = ART; if (veil) sh.uniforms.uSee = SEE;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;' + (own ? '\nattribute vec4 aG; varying vec4 vG;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (own ? 'vG=aG; ' : '') + 'vP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CODE[kind]}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : ''}${veil ? 'uniform vec4 uSee;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${veil ? VEIL : ''}${CODE[kind]}`);
   };
   m.customProgramCacheKey = () => `art:${kind}`;
   return m;
