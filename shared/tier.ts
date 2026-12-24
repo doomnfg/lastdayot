@@ -29,14 +29,30 @@ export const tierLv = (z: ZoneId, t: number) => (t < 2 ? 1 : Math.max(t === 2 ? 
 const live = (s: SaveData, z: ZoneId): ZoneState | null => { const st = s.zones[rootOf(z)]; return st && s.time < st.resetAt ? st : null; };
 /** 該區域目前的難度；舊存檔與不適用的區域都是普通 */
 export const tierOf = (s: SaveData, z: ZoneId): number => (s.week === undefined && hasTier(rootOf(z)) ? s.zones[rootOf(z)]?.tier ?? NORMAL : NORMAL);
-/** 五星探索地圖的敵人強化：生命、移動速度與攻擊間隔的倍率；首領本來就強，幅度較小。選「簡單」時不強化 */
-export const FIVE = { foe: { hp: 1.5, speed: 1.25, cd: 0.75 }, boss: { hp: 1.3, speed: 1.15, cd: 0.8 }, /** 比走路快、比奔跑慢，跑得掉但走不掉 */ top: 5.2 };
-/** 迷宮與異世界依樓層和傳送門等級另外計算，不在此列 */
-export const isFive = (z: ZoneId) => ZONES[z].danger >= 5 && hasTier(rootOf(z)) && z !== 'realm';
-export function toughen(s: SaveData, z: ZoneId, t: EnemyType, id = ''): { hp: number; fast: number; cd: number } {
-  if (s.week !== undefined || !isFive(z) || isAnimal(t) || id === 'plotboss' || id === 'festboss' || tierOf(s, z) < NORMAL) return { hp: 1, fast: 1, cd: 1 };
-  const q = isBoss(t) ? FIVE.boss : FIVE.foe, v = ENEMIES[t].speed;
-  return { hp: q.hp, fast: Math.max(1, Math.min(v * q.speed, FIVE.top) / v), cd: q.cd };
+/** 危險度加成：愈危險的探索地圖，同一種敵人愈強。首領本來就強，幅度較小。選「簡單」時不加成 */
+export interface Harsh { hp: number; dmg: number; speed: number; cd: number }
+export const HARSH: Record<number, { foe: Harsh; boss: Harsh }> = {
+  2: { foe: { hp: 1.2, dmg: 1.12, speed: 1.05, cd: 0.95 }, boss: { hp: 1, dmg: 1, speed: 1, cd: 1 } },
+  3: { foe: { hp: 1.7, dmg: 1.45, speed: 1.12, cd: 0.9 }, boss: { hp: 1.1, dmg: 1.1, speed: 1.05, cd: 0.95 } },
+  4: { foe: { hp: 2.1, dmg: 1.7, speed: 1.18, cd: 0.82 }, boss: { hp: 1.2, dmg: 1.15, speed: 1.1, cd: 0.88 } },
+  5: { foe: { hp: 2.5, dmg: 1.9, speed: 1.25, cd: 0.75 }, boss: { hp: 1.35, dmg: 1.2, speed: 1.15, cd: 0.8 } },
+};
+/** 比走路快、比奔跑慢，跑得掉但走不掉 */
+export const TOP_SPEED = 5.2;
+/** 建議等級；沒列出的以地圖的開放等級為準 */
+const ADVISE: Partial<Record<ZoneId, number>> = { quarry: 2, hospital: 5, hospital_2f: 7, mine: 5, mine_b2: 8, mine_b3: 11, gas: 7, cave: 10, base: 12, base_b1: 13, base_b2: 14, island: 14 };
+export const adviseLv = (z: ZoneId) => ADVISE[z] ?? ZONES[z].lv ?? 1;
+/** 低於建議等級時，每差一級敵人的生命與傷害提高的比例與上限 */
+export const UNDER = { each: 0.06, max: 0.6 };
+export const underLv = (level: number, z: ZoneId) => (hasTier(rootOf(z)) && z !== 'realm' ? Math.min(UNDER.max, Math.max(0, adviseLv(z) - level) * UNDER.each) : 0);
+/** 敵人在這張地圖的生命、傷害、移動與攻擊間隔倍率；經驗依實際生命計算。迷宮與異世界依樓層和傳送門等級另外計算 */
+export function toughen(s: SaveData, z: ZoneId, t: EnemyType, id = ''): { hp: number; dmg: number; fast: number; cd: number } {
+  const none = { hp: 1, dmg: 1, fast: 1, cd: 1 };
+  if (s.week !== undefined || !hasTier(rootOf(z)) || z === 'realm' || isAnimal(t) || id === 'plotboss' || id === 'festboss') return none;
+  const h = HARSH[ZONES[z].danger], under = 1 + underLv(s.player.level, z), v = ENEMIES[t].speed;
+  if (!h || tierOf(s, z) < NORMAL) return { ...none, hp: under, dmg: under };
+  const q = isBoss(t) ? h.boss : h.foe;
+  return { hp: q.hp * under, dmg: q.dmg * under, fast: Math.max(1, Math.min(v * q.speed, TOP_SPEED) / v), cd: q.cd };
 }
 /** 已去過而尚未重生時，難度固定；minutes 為路程時間 */
 export const tierLocked = (s: SaveData, z: ZoneId, minutes = 0): number | null => { const st = live(s, z); return st && s.time + minutes < st.resetAt ? st.tier ?? NORMAL : null; };

@@ -127,7 +127,7 @@ npm run typecheck
 - **畫面風格**：材質 shader、地面暗影與剪影在 `client/src/art.ts`，預設為新畫面，由「畫面設定」切換；視角另外選（`View.setTilt`，45 度或正面，立刻生效），鏡頭角度是 `View.yaw`，方向鍵依 `Keys.yaw` 轉換。塔防與噩夢試煉會隱藏地圖，維持正面視角。
 - **防衛戰地圖**：路線、障礙、特殊地形與血量倍率在 `shared/td.ts` 的 `MAPS`，場景配色與擺設在 `client/src/td.ts` 的 `LOOKS`。
 - **世界首領強度**：生命、狂暴階段、追加招式與同伴在 `shared/raid.ts`；調整生命時用 `RAID_SINCE` 指定生效週次，避免改變已結算的週。
-- **五星地圖強化**：倍率在 `shared/tier.ts` 的 `FIVE`，由 `toughen()` 套用；「簡單」難度、迷宮、異世界、劇情與節慶首領除外。
+- **危險度與建議等級**：倍率在 `shared/tier.ts` 的 `HARSH`，建議等級在 `ADVISE`，低於建議等級的加成在 `UNDER`，由 `toughen()` 套用；迷宮、異世界、每週挑戰、劇情與節慶首領、動物除外。
 - **節慶會場與任務線**：各節慶的外觀、敵人、首領與對白在 `shared/hall.ts`，場地在 `shared/sites.ts` 的 `festhall()`，步驟與重置在 `shared/festquest.ts`；輸送帶與壓床在 `client/src/belts.ts`。
 - **任務追蹤**：`client/src/tracker.ts` 的 `tracks()` 彙整所有任務；釘選與收合記在瀏覽器的 localStorage。
 - **限時救援**：失血速度與謝禮倍率在 `shared/happen.ts` 的 `siegeDrain()`、`thanks()`。

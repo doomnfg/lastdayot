@@ -93,7 +93,7 @@ import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
 import type { Prize, Spin } from '../../shared/slots.ts';
 import { ENEMIES, isAnimal, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { NodeType, ZoneId } from '../../shared/zones.ts';
-import { hasTier, isFive, NORMAL, tierLocked, tierLv, TIERS } from '../../shared/tier.ts';
+import { adviseLv, HARSH, hasTier, NORMAL, tierLocked, tierLv, TIERS, underLv } from '../../shared/tier.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
 import { PART_NAME } from '../../shared/fight.ts';
 import { ruleOf } from '../../shared/weekly.ts';
@@ -405,9 +405,10 @@ export class UI implements Hooks {
         const fixed = tierLocked(g.s, z, t.minutes), row = document.createElement('span');
         if (g.p.level < tierLv(z, tier)) tier = NORMAL;
         row.className = 'diffs tiers';
+        const d0 = HARSH[ZONES[z].danger]?.foe, under = underLv(g.p.level, z);
         const draw = () => {
           const now = fixed ?? tier;
-          row.innerHTML = TIERS.map((d, i) => { const low = g.p.level < tierLv(z, i); return `<button data-tier="${i}" class="${i === now ? 'on' : ''}" ${low || (fixed !== null && i !== now) ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><small>${low ? `等級 ${tierLv(z, i)} 開放` : `${'★'.repeat(i + 1)}物資`}</small></button>`; }).join('') + `<em>${TIERS[now].text}${isFive(z) && now >= NORMAL ? '五星地圖：敵人生命 +50%、更快、攻擊更頻繁（選「簡單」不強化）。' : ''}${fixed !== null ? '這裡尚未重生，難度沿用上次的選擇。' : ''}</em>`;
+          row.innerHTML = TIERS.map((d, i) => { const low = g.p.level < tierLv(z, i); return `<button data-tier="${i}" class="${i === now ? 'on' : ''}" ${low || (fixed !== null && i !== now) ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><small>${low ? `等級 ${tierLv(z, i)} 開放` : `${'★'.repeat(i + 1)}物資`}</small></button>`; }).join('') + `<em>${TIERS[now].text}${now >= NORMAL && d0 ? `危險 ${ZONES[z].danger}：敵人生命 ×${d0.hp}、傷害 ×${d0.dmg}，移動與攻擊也更快。` : ''}${under ? `<b class="no">你低於建議等級 ${adviseLv(z)}：敵人生命與傷害再 +${Math.round(under * 100)}%</b>` : `建議等級 ${adviseLv(z)}。`}${fixed !== null ? '這裡尚未重生，難度沿用上次的選擇。' : ''}</em>`;
           row.querySelectorAll<HTMLElement>('[data-tier]').forEach((b) => { b.onclick = () => { if (fixed === null) { tier = Number(b.dataset.tier); draw(); } }; });
         };
         draw(); $('zinfo').append(row); $('go').scrollIntoView({ block: 'nearest' });

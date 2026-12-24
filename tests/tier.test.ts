@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newSave, validateSave } from '../shared/save.ts';
-import { FIVE, hasTier, isFive, PRIZES, tierLocked, tierLv, tierOf, TIERS, toughen } from '../shared/tier.ts';
+import { adviseLv, HARSH, hasTier, PRIZES, tierLocked, tierLv, tierOf, TIERS, TOP_SPEED, toughen, UNDER, underLv } from '../shared/tier.ts';
 import { enterZone, openBox, rollLoot } from '../shared/worldgen.ts';
 import { ENEMIES, ZONES } from '../shared/zones.ts';
 import type { ZoneId } from '../shared/zones.ts';
@@ -27,10 +27,13 @@ describe('關卡難易度', () => {
     for (const x of [4, -1, 1.5, '2']) { st.tier = x as number; expect(validateSave(JSON.parse(JSON.stringify(s)))).not.toBeNull(); }
   });
 });
-it('五星地圖的敵人更耐打、更快、攻擊更頻繁；簡單難度、迷宮、異世界與劇情首領不強化', () => {
-  const five = (Object.keys(ZONES) as ZoneId[]).filter(isFive); expect(five.sort()).toEqual(['base', 'base_b1', 'base_b2', 'cave', 'funpark', 'institute', 'island', 'mine_b3', 'prison']);
-  const s = newSave(), none = { hp: 1, fast: 1, cd: 1 };
-  for (const z of five) for (const t of Object.keys(ZONES[z].enemies) as (keyof typeof ENEMIES)[]) { const q = toughen(s, z, t); expect(q.hp, `${z} ${t}`).toBeGreaterThan(1); expect(q.cd).toBeLessThan(1); expect(q.fast).toBeGreaterThan(1); expect(ENEMIES[t].speed * q.fast).toBeLessThanOrEqual(FIVE.top + 1e-9); }
-  expect(toughen(s, 'gas', 'runner')).toEqual(none); expect(toughen(s, 'maze', 'runner')).toEqual(none); expect(toughen(s, 'realm', 'runner')).toEqual(none); expect(toughen(s, 'cave', 'boss', 'plotboss')).toEqual(none);
-  enterZone(s, 'base').tier = 0; expect(toughen(s, 'base_b2', 'soldier')).toEqual(none);
+it('危險度愈高敵人愈強；低於建議等級更難；簡單只看等級，迷宮、異世界、劇情首領與動物不受影響', () => {
+  const s = newSave(), none = { hp: 1, dmg: 1, fast: 1, cd: 1 }; s.player.level = 30;
+  for (const k of ['foe', 'boss'] as const) for (let d = 3; d <= 5; d++) { expect(HARSH[d][k].hp).toBeGreaterThan(HARSH[d - 1][k].hp); expect(HARSH[d][k].dmg).toBeGreaterThan(HARSH[d - 1][k].dmg); expect(HARSH[d][k].cd).toBeLessThan(HARSH[d - 1][k].cd); }
+  for (const z of Object.keys(ZONES) as ZoneId[]) for (const t of Object.keys(ZONES[z].enemies) as (keyof typeof ENEMIES)[]) { const q = toughen(s, z, t); expect(ENEMIES[t].speed * q.fast, `${z} ${t}`).toBeLessThanOrEqual(Math.max(TOP_SPEED, ENEMIES[t].speed) + 1e-9); expect(q.hp).toBeGreaterThanOrEqual(1); }
+  expect(toughen(s, 'gas', 'walker').hp).toBe(2.1); expect(toughen(s, 'base_b2', 'soldier').hp).toBe(2.5); expect(toughen(s, 'forest', 'walker')).toEqual(none);
+  for (const [z, t, id] of [['maze', 'runner', ''], ['realm', 'runner', ''], ['village', 'walker', ''], ['cave', 'boss', 'plotboss'], ['quarry', 'boar', '']] as const) { s.player.level = 1; expect(toughen(s, z, t, id)).toEqual(none); }
+  expect(underLv(1, 'hospital')).toBeCloseTo(0.24); expect(underLv(5, 'hospital')).toBe(0); expect(underLv(1, 'base')).toBe(UNDER.max); expect(toughen(s, 'hospital', 'walker').hp).toBeCloseTo(1.7 * 1.24);
+  enterZone(s, 'base').tier = 0; expect(toughen(s, 'base_b2', 'soldier')).toEqual({ ...none, hp: 1.6, dmg: 1.6 });
+  for (const z of Object.keys(ZONES) as ZoneId[]) expect(adviseLv(z)).toBeGreaterThanOrEqual(ZONES[z].lv ?? 1);
 });

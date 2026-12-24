@@ -11,20 +11,21 @@ export interface FestDef {
   name: string; icon: string; color: string; host: string; hello: string; /** 節慶代幣、料理與限定頭飾 */ coin: ItemId; food: ItemId; hat: ItemId;
   boss: EnemyType; bossName: string; /** 活動期間的加成 */ buff: { stat: string; v: number; text: string };
   /** 每日禮物的驚喜內容，隨機一份 */ gifts: Lot[];
+  /** 這個節慶才有的兌換品：[物品, 數量, 價格, 可換次數] */ special: [ItemId, number, number, number][];
 }
 export const FESTS: Record<FestId, FestDef> = {
   xmas: { name: '聖誕節', icon: '🎄', color: '#7fe08a', host: '聖誕使者', hello: '馴鹿走丟了，禮物還在。來，挑一個吧。', coin: 'candy_cane', food: 'gingerbread', hat: 'santa_hat', boss: 'krampus', bossName: '暴走聖誕老人',
-    buff: { stat: 'xp', v: 0.25, text: '獲得的經驗 +25%' }, gifts: [['medkit', 3], ['skill_book', 1], ['blueprint', 2], ['parts', 5]] },
+    buff: { stat: 'xp', v: 0.25, text: '獲得的經驗 +25%' }, gifts: [['medkit', 3], ['skill_book', 1], ['blueprint', 2], ['parts', 5]], special: [['wool', 10, 12, 5], ['frost_core', 3, 18, 4], ['sapphire2', 1, 60, 2], ['fur_coat', 1, 45, 1], ['polar_coat', 1, 140, 1]] },
   newyear: { name: '新年', icon: '🎆', color: '#ffd76a', host: '倒數主持人', hello: '又活過了一年。這件事值得放一整晚的煙火！', coin: 'firework', food: 'champagne', hat: 'party_hat', boss: 'chrono', bossName: '倒數魔',
-    buff: { stat: 'ranged', v: 0.15, text: '弓與槍械傷害 +15%' }, gifts: [['ammo_9mm', 50], ['shell', 25], ['ammo_rifle', 20], ['skill_book', 1]] },
+    buff: { stat: 'ranged', v: 0.15, text: '弓與槍械傷害 +15%' }, gifts: [['ammo_9mm', 50], ['shell', 25], ['ammo_rifle', 20], ['skill_book', 1]], special: [['ammo_9mm', 60, 14, 5], ['ammo_rifle', 25, 18, 4], ['grenade', 3, 20, 3], ['ruby2', 1, 60, 2], ['smg', 1, 130, 1]] },
   lunar: { name: '農曆新年', icon: '🧧', color: '#ff8a7a', host: '福氣婆婆', hello: '恭喜發財！不管外面多亂，紅包還是要包的。', coin: 'red_envelope', food: 'rice_cake', hat: 'tiger_hat', boss: 'nian', bossName: '年獸',
-    buff: { stat: 'scavenge', v: 0.2, text: '開新箱子時多 20% 機率多一份物資' }, gifts: [['token', 28], ['token', 58], ['token', 88], ['token', 168]] },
+    buff: { stat: 'scavenge', v: 0.2, text: '開新箱子時多 20% 機率多一份物資' }, gifts: [['token', 28], ['token', 58], ['token', 88], ['token', 168]], special: [['seeds', 15, 12, 5], ['token', 88, 70, 3], ['treasure_map', 1, 40, 2], ['topaz2', 1, 60, 2], ['titan_sword', 1, 130, 1]] },
   dragon: { name: '端午節', icon: '🐉', color: '#7fd8c0', host: '划槳手阿龍', hello: '粽子剛起鍋。吃飽了，我們去把江裡那東西趕走。', coin: 'reed_leaf', food: 'zongzi', hat: 'bamboo_hat', boss: 'drowned', bossName: '江底水鬼',
-    buff: { stat: 'swift', v: 0.08, text: '移動速度 +8%' }, gifts: [['cooked_fish', 8], ['rope', 10], ['medkit', 3], ['skill_book', 1]] },
+    buff: { stat: 'swift', v: 0.08, text: '移動速度 +8%' }, gifts: [['cooked_fish', 8], ['rope', 10], ['medkit', 3], ['skill_book', 1]], special: [['rope', 12, 10, 5], ['eel_rice', 3, 15, 5], ['emerald2', 1, 60, 2], ['deep_rod', 1, 90, 1], ['titan_shield', 1, 110, 1]] },
   moon: { name: '中秋節', icon: '🥮', color: '#ffe9a0', host: '賞月人', hello: '月亮還是同一個月亮。坐下來，肉快烤好了。', coin: 'moon_shard', food: 'mooncake', hat: 'rabbit_ears', boss: 'moonhare', bossName: '狂月兔',
-    buff: { stat: 'regen', v: 1, text: '自然恢復速度加倍' }, gifts: [['cooked_meat', 10], ['jerky', 10], ['blueprint', 2], ['skill_book', 1]] },
+    buff: { stat: 'regen', v: 1, text: '自然恢復速度加倍' }, gifts: [['cooked_meat', 10], ['jerky', 10], ['blueprint', 2], ['skill_book', 1]], special: [['leather', 10, 14, 5], ['sashimi', 3, 15, 5], ['treasure_map', 1, 40, 2], ['amethyst2', 1, 60, 2], ['tactical_bag', 1, 130, 1]] },
   hallow: { name: '萬聖節', icon: '🎃', color: '#ffa04a', host: '南瓜先生', hello: '不給糖就搗蛋。放心，我是活的，大概。', coin: 'pumpkin_candy', food: 'pumpkin_pie', hat: 'pumpkin_head', boss: 'jack', bossName: '南瓜王',
-    buff: { stat: 'melee', v: 0.15, text: '近戰傷害 +15%' }, gifts: [['repair_kit', 3], ['adrenaline', 1], ['parts', 5], ['skill_book', 1]] },
+    buff: { stat: 'melee', v: 0.15, text: '近戰傷害 +15%' }, gifts: [['repair_kit', 3], ['adrenaline', 1], ['parts', 5], ['skill_book', 1]], special: [['pumpkin_soup', 3, 12, 5], ['molotov', 3, 18, 4], ['ruby2', 1, 60, 2], ['combat_gloves', 1, 60, 1], ['meteor_sword', 1, 140, 1]] },
 };
 export const FEST_IDS = Object.keys(FESTS) as FestId[];
 export const FEST_BOSSES = FEST_IDS.map((id) => FESTS[id].boss);
@@ -76,11 +77,15 @@ export function claimGift(s: SaveData, ms: number, r = Math.random()): Lot[] | s
   s.fest!.gift = dayKey(ms);
   return got;
 }
-export interface Ware { id: ItemId; n: number; price: number; /** 整個活動期間可換的次數 */ max: number }
-export const waresOf = (d: FestDef): Ware[] => [
+export interface Ware { id: ItemId; n: number; price: number; /** 整個活動期間可換的次數 */ max: number; /** 節慶限定，列在前面 */ own: boolean }
+/** 每個節慶都有的補給 */
+const SUPPLY: FestDef['special'] = [['bandage', 5, 8, 8], ['repair_kit', 2, 16, 5], ['iron_bar', 10, 14, 6], ['parts', 4, 18, 6], ['home_scroll', 1, 12, 5], ['adrenaline', 1, 20, 3], ['keycard', 1, 25, 3], ['rift_shard', 1, 50, 2]];
+/** used 依這裡的順序記錄次數，新品項只能接在後面；最多 20 項 */
+export const waresOf = (d: FestDef): Ware[] => ([
   { id: d.hat, n: 1, price: 40, max: 1 }, { id: d.food, n: 2, price: 8, max: 20 }, { id: 'medkit', n: 2, price: 12, max: 5 },
   { id: 'blueprint', n: 2, price: 25, max: 3 }, { id: 'skill_book', n: 1, price: 45, max: 2 }, { id: 'token', n: 15, price: 15, max: 10 },
-];
+  ...[...SUPPLY, ...d.special].map(([id, n, price, max]) => ({ id, n, price, max })),
+] as Omit<Ware, 'own'>[]).map((w, i, all) => ({ ...w, own: i < 2 || i >= all.length - d.special.length }));
 /** 兌換商品；代幣以背包加避難所的箱櫃合計，優先使用背包 */
 export function festBuy(s: SaveData, i: number): string | null {
   const d = festOf(s), w = d && waresOf(d)[i];
