@@ -228,6 +228,7 @@ export const ITEMS = {
   blueprint: { name: '圖紙碎片', icon: '📜', stack: 50, cat: '材料', desc: '傳說武器的設計圖殘頁。首領必定掉落，巨屍與迷宮深層的傳送門也會取得；集滿後在工作台製作。' },
   lab_card: { name: '研究所門禁卡', icon: '🪪', stack: 50, cat: '材料', desc: '刷開研究所西側的生物實驗室。每次開門用掉一張，研究所重生後門會重新鎖上。' },
   keycard: { name: '門禁卡', icon: '💳', stack: 50, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止。' },
+  rift_shard: { name: '異界結晶', icon: gun('<path d="M16 1l6 8-3 13h-6L10 9z" fill="#7a5cff"/><path d="M16 1l-2 9 2 12 2-12z" fill="#c9f4ff"/><path d="M10 9h12l-4 1h-4z" fill="#a98bff"/><path d="M5 12l3 4-2 6H4l-2-6zM27 11l3 4-2 7h-2l-2-6z" fill="#5fd8f0"/>'), stack: 50, cat: '材料', desc: '兩個世界的裂縫凝成的晶體。打倒異世界傳送門裡的首領必定獲得，等級愈高愈多，用來製作異次元背包與異次元儲物櫃。' },
   skill_book: { name: '技能書', icon: '📘', stack: 50, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },

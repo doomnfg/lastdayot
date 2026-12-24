@@ -1,3 +1,4 @@
+import { BUILDS, recipeById } from '../shared/recipes.ts';
 import { describe, expect, it } from 'vitest';
 import { addItem, count, newStack } from '../shared/inventory.ts';
 import { item } from '../shared/items.ts';
@@ -117,4 +118,8 @@ describe('存檔檢查', () => {
     expect(validateSave(newSave())).toBeNull();
   });
   it('所有異世界敵人都屬於某個世界', () => { for (const w of R.REALM_IDS) for (const t of [...R.REALMS[w].bosses, R.REALMS[w].mercy, ...R.REALMS[w].foes.map((f) => f[0])]) { expect(ENEMIES[t]).toBeTruthy(); expect(R.realmFor(t)).toBe(w); } });
+  it('每一級的首領都會給異界結晶，愈高級愈多；異次元系列用它製作', () => {
+    const n = R.GRADE_IDS.map((g) => M.winRealm(inside(g), rng(1))!.items.find((x) => x[0] === 'rift_shard')![1]); expect(n).toEqual([1, 2, 3, 4, 6]);
+    for (const c of [recipeById.get('workbench:dimension_bag')!.cost, BUILDS.rift.cost]) { expect(c.rift_shard).toBeGreaterThan(0); expect(c.keycard).toBeUndefined(); }
+  });
 });
