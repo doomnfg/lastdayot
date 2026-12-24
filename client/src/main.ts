@@ -522,12 +522,13 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['orbit', '🧭', '視角轉正'], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
     const c = b.dataset.go!;
     if (c === 'zoom') { view.zoom = [0.75, 1, 1.35][(at + 1) % 3]; view.render(); return sheet(); }
+    if (c === 'orbit') { view.setTilt(view.tilt); closeMenu(); return; }
     if (c === 'turn') return void turnScreen(closeMenu, sheet);
     if (c === 'screen') return displayMenu(view, sheet);
     if (c === 'sound') return soundMenu(sheet);
@@ -605,6 +606,8 @@ function command(code: string, held = false) {
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }
   else if (/^Digit[1-6]$/.test(code)) game.pressSlot(Number(code[5]) - 1, code);
+  else if (code === 'Comma' || code === 'Period') { view.turn(code === 'Comma' ? -Math.PI / 4 : Math.PI / 4, 0); view.keepTurn(); }
+  else if (code === 'KeyO') { view.resetTurn(); ui.toast('視角已轉正'); }
   else if (code === 'KeyN') { if (!ui.open) game.toss.begin(code); }
 }
 addEventListener('keyup', (e) => { const code = codeOf(e); if (code) game?.toss.release(code); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
@@ -620,10 +623,24 @@ $('view').addEventListener('mousedown', (e) => {
   if (game.toss.aim) game.toss.go(); else if (game.buildTool) game.buildClick(); else game.keys.press('Mouse');
 });
 addEventListener('mouseup', () => game?.keys.release('Mouse'));
+// 按住右鍵拖曳轉動鏡頭；只點一下仍是取消投擲或離開建造
+let orbit: { x: number; y: number; moved: boolean } | null = null, swung = 0;
+$('view').addEventListener('mousedown', (e) => { if (e.button === 2 && game && !game.paused && !td && !touch.on) orbit = { x: e.clientX, y: e.clientY, moved: false }; });
+addEventListener('mousemove', (e) => {
+  if (!orbit) return;
+  if (!(e.buttons & 2)) return endOrbit(); // 在視窗外放開
+  const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
+  if (!orbit.moved && Math.hypot(dx, dy) < 5) return;
+  orbit.moved = true; orbit.x = e.clientX; orbit.y = e.clientY; document.body.classList.add('orbit'); view.turn(-dx * 0.006, dy * 0.005);
+});
+function endOrbit() { if (orbit?.moved) { swung = performance.now(); view.keepTurn(); } orbit = null; document.body.classList.remove('orbit'); }
+addEventListener('mouseup', (e) => { if (e.button === 2) endOrbit(); });
+addEventListener('blur', endOrbit);
+addEventListener('contextmenu', (e) => { if (orbit?.moved || performance.now() - swung < 200) { e.preventDefault(); e.stopPropagation(); } }, true);
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.toss.aim) game.toss.cancel(); else if (game?.buildTool) ui.toggleBuild(); });
 $('view').addEventListener('wheel', (e) => { zoom(view.zoom + Math.sign(e.deltaY) * 0.08); }, { passive: true });
 const zoom = (z: number) => { view.zoom = Math.max(0.65, Math.min(1.35, z)); };
-initTouch($('view'), { game: () => game, busy: () => !!td || !game || game.paused || ui.open, command, more: sheet, zoom: (r) => zoom(view.zoom * r), changed: () => { game?.keys.clear(); if (game) ui.dirty(); } });
+initTouch($('view'), { game: () => game, busy: () => !!td || !game || game.paused || ui.open, command, more: sheet, zoom: (r) => zoom(view.zoom * r), orbit: (dx, dy) => view.turn(-dx * 0.008, dy * 0.006), settled: () => view.keepTurn(), changed: () => { game?.keys.clear(); if (game) ui.dirty(); } });
 $('winx').onclick = () => ui.closePanel();
 addEventListener('pagehide', () => { if (game && sync) sync.stash(mine().s); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(mine().s, true); });

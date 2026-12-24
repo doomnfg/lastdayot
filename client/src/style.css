@@ -625,3 +625,6 @@ h2 .was { margin-left: 8px; font-size: 13px; opacity: .65; font-weight: 400; } .
 .touch #hud:has(#boss:not([hidden])) #clock:not(.more) :is(.event, .news) { display: none; }
 .homes .lot button.on { background: #35603f; color: #dff5e4; }
 .homes .lot { grid-template-columns: 34px 1fr auto auto auto; } @media (max-width: 520px) { .homes .lot { grid-template-columns: 30px 1fr auto; } .homes .lot button { grid-column: auto / span 1; } .homes .lot button:last-child { grid-column: 3; } .homes .lot button:nth-last-child(2):not(:first-child) { grid-column: 1 / 3; } }
+/* 回家捲軸傳送瞬間的白光 */
+#warpflash { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff8e0 0%, #d6c6ff 45%, #8f6cf0 100%); }
+body.orbit, body.orbit * { cursor: grabbing !important; }

@@ -16,6 +16,9 @@ export interface PadHost {
   command(code: string): void;
   more(): void;
   zoom(ratio: number): void;
+  /** 兩指一起拖曳轉動鏡頭；放開後記住角度 */
+  orbit(dx: number, dy: number): void;
+  settled(): void;
   /** 切換觸控與鍵盤滑鼠時重畫介面 */
   changed(): void;
 }
@@ -52,6 +55,9 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
     stick.classList.toggle('run', f.out);
   };
   const spread = () => { const [a, b] = [...fingers.values()].filter((f) => f.kind === 'pinch'); return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  /** 兩指的中點 */
+  const middle = (): [number, number] => { const l = [...fingers.values()].filter((f) => f.kind === 'pinch'); return [l.reduce((a, f) => a + f.x, 0) / l.length, l.reduce((a, f) => a + f.y, 0) / l.length]; };
+  let mid: [number, number] = [0, 0];
   const toPinch = (f: Finger) => {
     clearTimeout(f.timer);
     const g = host.game()!;
@@ -72,7 +78,7 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
     else if (building) f.kind = 'build';
     else if (all.some((o) => o.kind === 'aim')) return;
     fingers.set(e.pointerId, f);
-    if (f.kind === 'pinch') gap = spread();
+    if (f.kind === 'pinch') { gap = spread(); mid = middle(); }
     else if (f.kind === 'stick') {
       stick.style.translate = ''; const b = stick.getBoundingClientRect();
       const z = zoomOf(stick); stick.style.translate = `${(f.x - b.left - b.width / 2) / z}px ${(f.y - b.top - b.height / 2) / z}px`; stick.classList.add('live');
@@ -87,7 +93,7 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
     f.x = e.clientX; f.y = e.clientY;
     if (!host.game() || host.busy()) return;
     if (f.kind === 'stick') steer(f);
-    else if (f.kind === 'pinch') { const d = spread(); if (d && gap) host.zoom(gap / d); gap = d; }
+    else if (f.kind === 'pinch') { const d = spread(); if (d && gap) { host.zoom(gap / d); const m = middle(); host.orbit(m[0] - mid[0], m[1] - mid[1]); mid = m; } gap = d; }
     else aimAt(f);
   });
   const lift = (e: PointerEvent) => {
@@ -95,6 +101,7 @@ export function initTouch(canvas: HTMLElement, host: PadHost) {
     if (h) { held.delete(e.pointerId); h.el.classList.remove('down'); g?.keys.release(h.code); }
     if (!f) return;
     fingers.delete(e.pointerId); clearTimeout(f.timer);
+    if (f.kind === 'pinch') { gap = 0; host.settled(); }
     if (f.kind === 'stick') { if (g) { g.keys.axis = null; g.keys.run = false; } rest(); }
     else if (f.kind === 'aim' && g) {
       if (e.type === 'pointerup' && performance.now() - f.at < WAIT && !host.busy()) g.keys.press('Mouse'); // 短按攻擊一次

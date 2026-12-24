@@ -1418,6 +1418,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const st = this.g.storm, storm = st ? `<div class="alarm" ${st.on ? '' : 'style="background:#22455cdd"'}>🌩️ ${st.on ? `暴風雨中・還有 ${span(st.left)}` : `暴風雨 ${span(st.left)}後來襲`}</div>` : '';
     return `${warn}${wx}${storm}${rift}${hap}${fest}${dream}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span>${tripNews(s)}</div>`;
   }
+  /** 小地圖上「北」的位置，貼著邊框 */
+  private north(r: number): [number, number] { const a = this.g.view.yaw, f = (v: number) => Math.max(-r, Math.min(r, v * r * 1.42)); return [75 + f(Math.sin(a)), 75 - f(Math.cos(a))]; }
   /** 新畫面的小地圖：羊皮紙底，方向與斜角鏡頭一致 */
   private artMap(c: CanvasRenderingContext2D, dot: (x: number, z: number, r: number, col: string) => void, k: number) {
     const g = this.g;
@@ -1436,7 +1438,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     c.font = '700 13px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round';
     for (const n of g.npcs) { dot(n.x, n.z, 3.8, '#1f5a6a'); c.save(); c.translate(75 + n.x * k, 75 + n.z * k); c.rotate(-g.view.yaw); c.strokeStyle = '#d9c090'; c.strokeText(NPC_TAG[n.k][0], 0, -10); c.fillStyle = '#3a2410'; c.fillText(NPC_TAG[n.k][0], 0, -10); c.restore(); }
     dot(g.p.x, g.p.z, 4.6, '#3a2818'); dot(g.p.x, g.p.z, 3.2, '#fff'); c.restore();
-    c.fillStyle = '#3a2410'; c.font = '700 12px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('北', 128, 22);
+    c.fillStyle = '#3a2410'; c.font = '700 12px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('北', ...this.north(56));
   }
   /** 其他地圖沿用原本的內容，整張轉成與鏡頭相同的方向；文字保持水平並留在框內 */
   private turnMap(c: CanvasRenderingContext2D) {
@@ -1449,7 +1451,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     c.save(); c.fillStyle = '#14110e'; c.fillRect(0, 0, 150, 150); c.setTransform(q, s, -s, q, 75 - 75 * q + 75 * s, 75 - 75 * s - 75 * q);
     c.fillText = flat(CanvasRenderingContext2D.prototype.fillText); c.strokeText = flat(CanvasRenderingContext2D.prototype.strokeText);
     try { this.minimap(true); } finally { Reflect.deleteProperty(c, 'fillText'); Reflect.deleteProperty(c, 'strokeText'); c.restore();
-      c.fillStyle = '#e8d8b0'; c.font = '700 12px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('北', 135, 15); }
+      c.fillStyle = '#e8d8b0'; c.font = '700 12px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('北', ...this.north(61)); }
   }
   private minimap(turned = false) {
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;

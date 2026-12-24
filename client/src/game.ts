@@ -84,6 +84,7 @@ import { useToday } from '../../shared/village.ts';
 import * as F from '../../shared/fight.ts';
 import type { Part as Limb, Wounds } from '../../shared/fight.ts';
 import { Moves } from './moves.ts';
+import { ScrollFx } from './scrollfx.ts';
 import { sfx } from './audio.ts';
 import { GATE, gateSide, inVillage, Siege } from './siege.ts';
 import type { Part } from './siege.ts';
@@ -256,6 +257,7 @@ export class Game {
   powers = new Powers(this);
   toss = new Toss(this);
   moves = new Moves(this);
+  private warp = new ScrollFx(this);
   shaft = new Shaft(this);
   ranch = new Ranch(this);
   /** 剛才是在召喚祭場倒下 */
@@ -1205,18 +1207,19 @@ export class Game {
     if (err) { sfx.error(); this.ui.toast(err, 'bad'); return; }
     if (this.homing) return;
     if (this.auto.on) this.auto.stop('自動採集已關閉');
-    this.homing = { t: 3, x: this.p.x, z: this.p.z }; sfx.pick(); this.powers.wave('#a88cff', 2.2); this.ui.toast('展開回家捲軸，3 秒內別動…');
+    this.homing = { t: 3, x: this.p.x, z: this.p.z }; this.ui.closePanel(); this.warp.start(); this.powers.wave('#a88cff', 2.2); this.ui.toast('展開回家捲軸，3 秒內別動…');
   }
-  private stopScroll() { if (this.homing) { this.homing = null; sfx.error(); this.ui.toast('傳送中斷，捲軸還在', 'bad'); } }
+  private stopScroll() { if (this.homing) { this.homing = null; this.warp.stop(); this.ui.toast('傳送中斷，捲軸還在', 'bad'); } }
   private tickScroll(dt: number) {
     const h = this.homing; if (!h) return;
     if (Math.hypot(this.p.x - h.x, this.p.z - h.z) > 0.5 || this.homeLock()) return this.stopScroll();
     const was = Math.ceil(h.t); h.t -= dt;
-    if (Math.ceil(h.t) < was) { this.powers.wave('#a88cff', 1.4 + (3 - h.t) * 0.7); if (h.t > 0) this.ui.float(String(Math.ceil(h.t)), this.p.x, this.p.z, 'gain'); }
+    if (Math.ceil(h.t) < was && h.t > 0) { this.warp.pulse(3 - Math.ceil(h.t)); this.ui.float(String(Math.ceil(h.t)), this.p.x, this.p.z, 'gain'); }
+    if (h.t <= 0.45 && h.t + dt > 0.45) sfx.warp();
     if (h.t > 0) return;
     this.homing = null;
-    if (!removeItem(this.s.inv, 'home_scroll', 1)) return;
-    this.ui.closePanel(); sfx.level(); this.portalHome();
+    if (!removeItem(this.s.inv, 'home_scroll', 1)) return this.warp.stop();
+    this.ui.closePanel(); this.portalHome(); this.warp.arrive();
   }
   consume(i: number) {
     if (item(this.s.inv[i]?.id ?? 'wood').use?.home) return this.readScroll();
@@ -2521,7 +2524,7 @@ export class Game {
     const e = k.has('KeyE');
     if (!e || k.hit('KeyE')) this.eLatch = false;
     if (e && !this.buildTool) this.interact();
-    if (this.gatherCd <= 0) this.actor.hold(this.handItem?.id ?? '', enchantColor(this.handItem?.e));
+    if (this.gatherCd <= 0) this.actor.hold(this.homing ? '' : this.handItem?.id ?? '', enchantColor(this.handItem?.e));
     const off = offhand(this.s.equip);
     this.actor.holdLeft(off?.id ?? ''); this.dress();
     this.view.lantern = this.lit;
@@ -2570,7 +2573,8 @@ export class Game {
     if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2;
     this.actor.root.rotation.y += turn * Math.min(1, dt * 16);
     this.actor.tumble(this.rollMove ? 1 - this.rollMove.t / F.ROLL_SEC : 0);
-    this.actor.update(dt, speed, { sneak: this.sneak || !!this.rollMove, aim: this.aimT > 0 });
+    this.actor.update(dt, speed, { sneak: this.sneak || !!this.rollMove, aim: this.aimT > 0, chase: !!this.homing });
+    this.warp.update(dt, this.homing?.t ?? null);
     this.view.torch.position.set(p.x, 2.6, p.z + 0.5);
     this.updateGhost();
     if (this.show) this.view.follow(RING_MID.x, RING_MID.z + 2, dt * 0.4); else this.view.follow(p.x, p.z, dt);

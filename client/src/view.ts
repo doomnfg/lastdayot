@@ -7,7 +7,7 @@ import { hallLook, SITE_LOOK } from '../../shared/sites.ts';
 import { HALLS } from '../../shared/hall.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
-import { ART, contacts, floorMat, paint, setTilt, wantArt, wantTilt } from './art.ts';
+import { ART, contacts, floorMat, loadOrbit, paint, PITCH, saveOrbit, setTilt, wantArt, wantTilt } from './art.ts';
 import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
@@ -55,9 +55,20 @@ export class View {
   /** 鏡頭的水平旋轉角；特殊關卡隱藏地圖時恢復正面 */
   /** 斜 45 度或正面視角 */
   tilt = wantTilt();
-  get yaw() { return this.tilt && this.world.visible ? Math.PI / 4 : 0; }
+  get yaw() { return this.world.visible ? (this.tilt ? Math.PI / 4 : 0) + this.now.spin : 0; }
+  /** 玩家轉到的角度；now 會平順地跟上 */
+  private orbit = loadOrbit();
+  private now = { ...this.orbit };
+  /** 是否轉離設定的視角 */
+  get turned() { return Math.abs(this.orbit.spin) > 0.01 || Math.abs(this.orbit.pitch - PITCH.base) > 0.01; }
+  /** 轉動鏡頭：spin 為水平、pitch 為俯角 */
+  turn(spin: number, pitch: number) { this.orbit.spin += spin; this.orbit.pitch = Math.max(PITCH.min, Math.min(PITCH.max, this.orbit.pitch + pitch)); }
+  /** 記住目前角度，角度收回 ±180 度以內 */
+  keepTurn() { const n = Math.round(this.orbit.spin / (Math.PI * 2)) * Math.PI * 2; this.orbit.spin -= n; this.now.spin -= n; saveOrbit(this.orbit); }
+  /** 恢復成設定的視角 */
+  resetTurn() { this.keepTurn(); this.orbit = { spin: 0, pitch: PITCH.base }; saveOrbit(this.orbit); }
   /** 切換視角，立刻生效 */
-  setTilt(on: boolean) { setTilt(on); this.tilt = on; if (this.world.visible) this.follow(this.focus.x, this.focus.z, 0, true); }
+  setTilt(on: boolean) { setTilt(on); this.tilt = on; this.resetTurn(); if (this.world.visible) this.follow(this.focus.x, this.focus.z, 0, true); }
   shake = 0;
   lamps: THREE.PointLight[] = [];
   torch = new THREE.PointLight('#ffc27a', 0, 13, 1.4);
@@ -341,8 +352,9 @@ export class View {
     this.focus.x += (x - this.focus.x) * k; this.focus.z += (z - this.focus.z) * k;
     this.shake = Math.max(0, this.shake - dt * 2);
     const j = () => (Math.random() - 0.5) * this.shake * 0.5;
-    const yaw = this.yaw, back = 14.5 * this.zoom;
-    this.camera.position.set(this.focus.x + Math.sin(yaw) * back + j(), 19 * this.zoom + j(), this.focus.z + Math.cos(yaw) * back);
+    const e = snap ? 1 : 1 - Math.exp(-dt * 16); this.now.spin += (this.orbit.spin - this.now.spin) * e; this.now.pitch += (this.orbit.pitch - this.now.pitch) * e;
+    const yaw = this.yaw, tip = this.world.visible ? this.now.pitch : PITCH.base, far = Math.hypot(19, 14.5) * this.zoom, back = Math.cos(tip) * far;
+    this.camera.position.set(this.focus.x + Math.sin(yaw) * back + j(), Math.sin(tip) * far + j(), this.focus.z + Math.cos(yaw) * back);
     this.camera.lookAt(this.focus.x, 0.6, this.focus.z);
     this.sun.target.position.copy(this.focus);
   }

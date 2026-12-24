@@ -10,6 +10,14 @@ const ANGLE = 'lastdawn:angle';
 /** 視角與畫面風格分開選；沒選過時沿用該風格原本的視角 */
 export const wantTilt = () => { const v = localStorage.getItem(ANGLE); return v ? v === '45' : wantArt(); };
 export const setTilt = (on: boolean) => localStorage.setItem(ANGLE, on ? '45' : '0');
+/** 自由視角：在上面的視角之外再轉多少、鏡頭俯角（弧度） */
+const ORBIT = 'lastdawn:orbit';
+export const PITCH = { base: Math.atan2(19, 14.5), min: 0.55, max: 1.35 };
+export const loadOrbit = (): { spin: number; pitch: number } => {
+  try { const v = JSON.parse(localStorage.getItem(ORBIT) ?? ''); if (Number.isFinite(v.spin) && Number.isFinite(v.pitch)) return { spin: v.spin, pitch: Math.max(PITCH.min, Math.min(PITCH.max, v.pitch)) }; } catch { /* 沒有設定過 */ }
+  return { spin: 0, pitch: PITCH.base };
+};
+export const saveOrbit = (o: { spin: number; pitch: number }) => localStorage.setItem(ORBIT, JSON.stringify(o));
 
 const NOISE = `
 uniform float uArt; varying vec3 vP; varying vec3 vN0; varying vec3 vW;
