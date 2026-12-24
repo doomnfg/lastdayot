@@ -634,3 +634,5 @@ body.orbit, body.orbit * { cursor: grabbing !important; }
 .genes .pair { grid-template-columns: repeat(4, 1fr); } .genes h2 svg { width: 34px; vertical-align: -6px; } .genes .row { margin-top: 14px; }
 @media (max-width: 700px) { .genes .pair { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 460px) { .boons.genes button.talent { min-height: 0; padding: 8px; gap: 3px; font-size: 13px; } .genes .talent .grade { font-size: 26px; } .genes .talent strong { font-size: 16px; } }
+/* 說明很長時，箱子格子至少留兩列，整欄改為捲動，不會被壓到看不見 */
+@media (min-width: 861px) { body:not(.touch) #window .right:has(> .grid.scroll) { overflow-y: auto; overflow-x: hidden; } body:not(.touch) #window .right > .grid.scroll { min-height: 56px; } body:not(.touch) #window .right > .grid.scroll.two { min-height: 118px; } }
