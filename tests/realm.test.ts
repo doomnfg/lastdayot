@@ -1,3 +1,4 @@
+import * as F from '../shared/fishing.ts';
 import { BUILDS, recipeById } from '../shared/recipes.ts';
 import { describe, expect, it } from 'vitest';
 import { addItem, count, newStack } from '../shared/inventory.ts';
@@ -121,5 +122,31 @@ describe('存檔檢查', () => {
   it('每一級的首領都會給異界結晶，愈高級愈多；異次元系列用它製作', () => {
     const n = R.GRADE_IDS.map((g) => M.winRealm(inside(g), rng(1))!.items.find((x) => x[0] === 'rift_shard')![1]); expect(n).toEqual([1, 2, 3, 4, 6]);
     for (const c of [recipeById.get('workbench:dimension_bag')!.cost, BUILDS.rift.cost]) { expect(c.rift_shard).toBeGreaterThan(0); expect(c.keycard).toBeUndefined(); }
+  });
+});
+
+describe('魚池與界門羅盤', () => {
+  it('每座異世界都有一池，位置固定、不壓到其他東西，也不擋路', () => {
+    let miss = 0, all = 0;
+    for (let seed = 1; seed <= 40; seed++) for (const g of R.GRADE_IDS) for (const rooms of [1, R.REALM_GRADES[g].rooms]) {
+      const now = { ...make(g).realm!.now!, seed: seed * 6151, rooms, w: R.REALM_IDS[seed % 4] }, d = M.pondRoom(now), w = M.realmWorld({ ...now, d }), p = w.pond; all++;
+      for (let k = 1; k <= rooms; k++) if (k !== d) expect(M.realmWorld({ ...now, d: k }).pond).toBeUndefined();
+      if (!p) { miss++; continue; }
+      expect(M.realmWorld({ ...now, d, altar: true, relics: [0, 1, 2] }).pond).toEqual(p);
+      for (const o of [...w.boxes, ...w.stairs!, ...w.rites!, ...w.enemies]) expect(Math.hypot(o.x - p.x, o.z - p.z), JSON.stringify(o)).toBeGreaterThan(p.r + 0.6);
+      for (const q of w.walls) expect(Math.abs(q.x - p.x) < q.w / 2 + p.r + 1 && Math.abs(q.z - p.z) < q.d / 2 + p.r + 1).toBe(false);
+    }
+    expect(miss / all).toBeLessThan(0.05);
+  });
+  it('各世界的魚只在自己的池子，次數有上限', () => {
+    const r = rng(4);
+    for (const w of R.REALM_IDS) { const got = new Set(Array.from({ length: 600 }, () => F.catchFish(r(), r(), { realm: w }).id)); expect(got.has(F.REALM_CATCH[w])).toBe(true); expect(got.has('star_koi')).toBe(true); expect(got.has('rift_shard')).toBe(true); for (const x of R.REALM_IDS) if (x !== w) expect(got.has(F.REALM_CATCH[x])).toBe(false); }
+    const s = inside(); s.realm!.now!.fished = F.REALM_CASTS; expect(validateSave(s)).toBeNull(); s.realm!.now!.fished = F.REALM_CASTS + 1; expect(validateSave(s)).toBe('異世界錯誤');
+    for (const id of F.REALM_FISH) F.logFish(s, id, 1); expect(F.realmKinds(s)).toBe(5);
+  });
+  it('羅盤：付結晶開指定的傳送門，花費一定比獎勵多', () => {
+    const s = newSave(); s.player.level = 12; s.realm = { next: 1e9, jobs: [], clear: {} }; expect(M.compassLock(s, 'B')).toMatch('結晶'); expect(M.compassLock(s, 'S')).toMatch('等級 17'); addItem(s.inv, 'rift_shard', 6);
+    expect(M.useCompass(s, 'B', 'dead', rng(2))).toBeNull(); expect(s.realm.now).toMatchObject({ g: 'B', w: 'dead' }); expect(count(s.inv, 'rift_shard')).toBe(0); expect(validateSave(s)).toBeNull(); expect(M.compassLock(s, 'D')).toMatch('關閉');
+    for (const g of R.GRADE_IDS) expect(M.COMPASS[g]).toBeGreaterThan(M.winRealm(inside(g), rng(1))!.items.find((x) => x[0] === 'rift_shard')![1]);
   });
 });

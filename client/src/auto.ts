@@ -1,3 +1,4 @@
+import { gatherText, wants } from '../../shared/gather.ts';
 import { GAS } from '../../shared/shaft.ts';
 import { bagMul, count, maxStack, moveSlot } from '../../shared/inventory.ts';
 import type { Stack } from '../../shared/inventory.ts';
@@ -46,13 +47,15 @@ export class Auto {
     if (this.on) return this.stop('自動採集已關閉');
     this.skip.clear(); this.ignore.clear(); this.duel = null; this.reset(); this.stuck = 0;
     this.on = true;
-    this.g.ui.toast('自動採集中，移動即可停止', 'good');
+    this.g.ui.toast(`自動採集中（${gatherText(this.g.s.gather)}），移動即可停止`, 'good');
   }
   stop(msg = '', kind: 'info' | 'bad' = 'info') {
     if (!this.on) return;
     this.on = false; this.reset();
     if (msg) this.g.ui.toast(msg, kind);
   }
+  /** 改變指定的素材後重新找目標 */
+  retarget() { this.skip.clear(); this.reset(); }
   private reset() { this.node = null; this.nav = null; this.navTo = null; this.navT = 0; }
 
   /** 決定這一格的移動方向，並在到位時採集或攻擊 */
@@ -144,19 +147,20 @@ export class Auto {
   }
   private pick(): GNode | null {
     const g = this.g;
-    let full = false, tool = false, best: GNode | null = null, bd = Infinity;
+    let full = false, tool = false, other = false, best: GNode | null = null, bd = Infinity;
     const all = new Nav(g.def.half, walls(g.cs));
     all.update(g.p.x, g.p.z);
     for (const n of g.world.nodes) {
       const def = NODES[n.t];
       if (n.t === 'rubble' || g.shaft.clouds.some((c) => Math.hypot(c.x - n.x, c.z - n.z) < GAS.r + 1)) continue; // 救人與瓦斯區要自己決定
       if (this.skip.has(n.id) || Math.max(Math.abs(n.x), Math.abs(n.z)) > this.limit + def.r * n.s + 0.3) continue;
+      if (!wants(g.s.gather, n.t)) { other = true; continue; }
       if (def.tool && !g.toolFor(def.tool, def.need)) { tool = true; continue; }
       if (!this.fits(n)) { full = true; continue; }
       const d = all.near(n.x, n.z, def.r * n.s + 1.4);
       if (d >= 0 && d < bd) { best = n; bd = d; }
     }
-    if (!best) this.stop(full ? '背包已滿，自動採集已停止' : tool ? '剩下的資源需要斧頭、鎬子或更好的工具，自動採集已停止' : '附近沒有可採集的資源了', full || tool ? 'bad' : 'info');
+    if (!best) this.stop(full ? '背包已滿，自動採集已停止' : tool ? '剩下的資源需要斧頭、鎬子或更好的工具，自動採集已停止' : other ? `這裡沒有你指定的素材了（${gatherText(g.s.gather)}），自動採集已停止` : '附近沒有可採集的資源了', full || tool ? 'bad' : 'info');
     return best;
   }
   private work(dt: number): [number, number] {

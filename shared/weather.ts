@@ -1,3 +1,4 @@
+import { coldMul } from './snow.ts';
 import type { Slot } from './inventory.ts';
 import type { SaveData } from './save.ts';
 import { ZONES } from './zones.ts';
@@ -72,7 +73,9 @@ export function weatherAt(t: number): Weather {
 }
 /** 山洞、地下樓層與迷宮不受天氣影響 */
 export const outdoor = (z: ZoneId) => ZONES[z].layout !== 'cave' && z !== 'maze' && (!ZONES[z].up || !!ZONES[z].isle) && !ZONES[z].dark;
-export const weatherIn = (z: ZoneId, t: number): Weather => (outdoor(z) ? weatherAt(t) : 'clear');
+export const weatherIn = (z: ZoneId, t: number): Weather => (z === 'snowcamp' ? (weatherAt(t) === 'freeze' ? 'freeze' : 'snow') : outdoor(z) ? weatherAt(t) : 'clear');
+/** 雪嶺終年是冬天 */
+export const seasonIn = (z: ZoneId, t: number) => (z === 'snowcamp' ? 3 : seasonAt(t));
 /** 接下來幾次天氣變化 */
 export const forecast = (t: number, n = 3) => Array.from({ length: n }, (_, i) => { const at = (Math.floor(t / BLOCK) + 1 + i) * BLOCK; return { at, w: weatherAt(at) }; });
 
@@ -101,13 +104,14 @@ export function workDone(start: number, now: number, pace: Pace): number {
 // ---------- 體溫 ----------
 /** 防具的保暖值，合計達 WARM_FULL 就不怕冷 */
 export const WARM: Record<string, number> = {
-  cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, gas_mask: 14, bamboo_hat: 12, rabbit_ears: 14, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45, wool_coat: 55,
+  polar_hood: 24, polar_coat: 60, polar_gloves: 14, polar_boots: 20,
+  cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, gas_mask: 14, bamboo_hat: 12, rabbit_ears: 14, jade_crown: 14, war_plume: 14, bone_crown: 14, dragon_horns: 16, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45, wool_coat: 55,
   cloth_gloves: 8, leather_gloves: 12, combat_gloves: 12, medic_gloves: 8, sandals: 2, boots: 14, steel_boots: 12, medic_shoes: 10,
   titan_helmet: 12, titan_vest: 20, titan_gloves: 12, titan_boots: 14, meteor_helmet: 16, meteor_vest: 32, meteor_gloves: 16, meteor_boots: 18,
 };
 export const WARM_FULL = 80;
 /** 吃熱食回復的體溫 */
-export const HOT_FOOD: Record<string, number> = { fried_egg: 8, cream_stew: 40, cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60, bread: 8, pumpkin_soup: 40, hotpot: 70, braised_crucian: 20, sweet_carp: 20, eel_rice: 25, shrimp_rice: 15, smoked_trout: 10, catfish_pot: 55, grilled_saury: 12, takoyaki: 20, lobster_feast: 25, puffer_pot: 45 };
+export const HOT_FOOD: Record<string, number> = { fried_egg: 8, cream_stew: 40, cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60, bread: 8, pumpkin_soup: 40, hotpot: 70, braised_crucian: 20, sweet_carp: 20, eel_rice: 25, shrimp_rice: 15, smoked_trout: 10, catfish_pot: 55, grilled_saury: 12, takoyaki: 20, lobster_feast: 25, puffer_pot: 45, spirit_soup: 45, iron_grill: 20, bone_broth: 50, twin_platter: 30, star_feast: 60 };
 export const warmth = (equip: Slot[]) => equip.reduce((a, e) => a + (e ? WARM[e.id] ?? 0 : 0), 0);
 export const warmOf = (s: SaveData) => s.player.warm ?? 100;
 /** 低於此值移動變慢；歸零後持續失血 */
@@ -117,9 +121,9 @@ export interface Around { /** 附近有火源 */ fire: boolean; /** 在自己鋪
 export function warmRate(s: SaveData, at: Around): number {
   const { zone } = s.player;
   if (at.fire) return 3;
-  if (!seasonOf(s.time).cold || !outdoor(zone) || zone === 'village') return 0.8;
-  const h = (s.time % DAY) / 60, night = h >= 20 || h < 5.5, now = weatherAt(s.time), icy = now === 'freeze';
-  return -0.25 * Math.max(icy ? 0.3 : 0, 1 - warmth(s.equip) / WARM_FULL) * (night ? 1.4 : 1) * (icy ? 2.5 : now === 'snow' ? 1.5 : 1) * (at.roof ? 0.4 : 1) * (at.torch ? 0.6 : 1) * (1 - mealBonus(s, 'cozy'));
+  if ((!seasonOf(s.time).cold && zone !== 'snowcamp') || !outdoor(zone) || zone === 'village') return 0.8;
+  const h = (s.time % DAY) / 60, night = h >= 20 || h < 5.5, now = weatherIn(zone, s.time), icy = now === 'freeze';
+  return -0.25 * Math.max(icy ? 0.3 : 0, 1 - warmth(s.equip) / WARM_FULL) * (night ? 1.4 : 1) * (icy ? 2.5 : now === 'snow' ? 1.5 : 1) * (at.roof ? 0.4 : 1) * (at.torch ? 0.6 : 1) * (1 - mealBonus(s, 'cozy')) * coldMul(s);
 }
 /** 推進體溫；歸零時扣血 */
 export function tickWarm(s: SaveData, min: number, at: Around) {

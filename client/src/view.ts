@@ -1,3 +1,4 @@
+import { snowTree } from './models.ts';
 import type { WorldId } from '../../shared/world.ts';
 import { landmarkGeo } from './models.ts';
 import { parseRes, pixelRatio, tooSlow } from '../../shared/screen.ts';
@@ -14,7 +15,7 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
+import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -49,6 +50,8 @@ export class View {
   zoom = 1;
   /** 使用新畫面 */
   art = false;
+  /** 塔防有自己的場景，但沿用新畫面的光影與材質 */
+  stage = false;
   /** 鏡頭的水平旋轉角；特殊關卡隱藏地圖時恢復正面 */
   /** 斜 45 度或正面視角 */
   tilt = wantTilt();
@@ -207,7 +210,7 @@ export class View {
     this.owned.push(g, gm);
 
     // 邊界外的裝飾樹林，讓地圖邊緣清楚可辨
-    const trees = new THREE.InstancedMesh(nodeGeo(zone === 'quarry' || zone === 'gas' || def.layout === 'cave' ? 'rock' : 'tree'), gmTree, 260);
+    const trees = new THREE.InstancedMesh(zone === 'snowcamp' ? snowTree() : nodeGeo(zone === 'quarry' || zone === 'gas' || def.layout === 'cave' ? 'rock' : 'tree'), gmTree, 260);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 260; i++) {
       const side = i % 4, t = (((i * 0.618034) % 1) * 2 - 1) * (def.half + 14), d = def.half + 3 + ((i * 7.31) % 12);
@@ -230,12 +233,13 @@ export class View {
     }
 
     if (w.pond) {
-      const pg = new THREE.CircleGeometry(w.pond.r, 22).rotateX(-Math.PI / 2), pm = floorMat('#3d7188');
-      const sg = new THREE.CircleGeometry(w.pond.r + 0.8, 22).rotateX(-Math.PI / 2), sm = floorMat('#8d7f5c');
+      const pg = new THREE.CircleGeometry(w.pond.r, 22).rotateX(-Math.PI / 2), pm = w.realm ? new THREE.MeshBasicMaterial({ color: POOLS[w.realm], fog: false }) : floorMat('#3d7188');
+      const sg = new THREE.CircleGeometry(w.pond.r + 0.8, 22).rotateX(-Math.PI / 2), sm = floorMat(land ? land.ground[1] : '#8d7f5c');
       const pond = new THREE.Mesh(pg, pm), shore = new THREE.Mesh(sg, sm);
       pond.position.set(w.pond.x, 0.05, w.pond.z); shore.position.set(w.pond.x, 0.025, w.pond.z);
       pond.receiveShadow = shore.receiveShadow = true;
       this.world.add(shore, pond);
+      if (w.realm) { const rim = mesh(pondRim(w.pond.r, POOLS[w.realm])); rim.position.set(w.pond.x, 0, w.pond.z); this.world.add(rim); }
       this.owned.push(pg, pm, sg, sm);
     }
     if (this.art && w.decor.length) { const o = contacts(w.decor); this.world.add(o); this.owned.push(o); }
@@ -346,8 +350,8 @@ export class View {
   private artLook(on = this.art) { ART.value = on ? (this.quality < 2 ? 1 : 0.5) : 0; document.body.classList.toggle('art', on); document.body.classList.toggle('gloom', on && (this.dark || !!this.land)); }
   setTime(t: number) {
     this.sky(t);
-    // 塔防與噩夢試煉會隱藏地圖，這時切回原本畫面
-    const on = this.art && this.world.visible;
+    // 噩夢試煉會隱藏地圖，這時切回原本畫面
+    const on = this.art && (this.world.visible || this.stage);
     if (document.body.classList.contains('art') !== on) this.artLook(on);
     if (on && !this.dark && !this.land) {
       // 太陽壓低、環境光減弱，影子較長；身邊保留一圈暖光。夜晚本來就暗，環境光少減一些
@@ -455,6 +459,8 @@ export const MAZE_LOOKS = [
 const MINE_ROCK: Partial<Record<ZoneId, string>> = { mine: '#ffe0b4', mine_b2: '#b8d4ff', mine_b3: '#ff9c84' };
 interface RealmLook { ground: string[]; rock: string; lamp: string; sky: string; sun: string; sunI: number; amb: number; torch: number; /** 西半邊換成另一種地貌 */ half?: { ground: string[]; rock: string } }
 /** 四個異世界：雲海、黃沙、墓原、冰火交界 */
+/** 異世界魚池的水色 */
+const POOLS: Record<RealmId, string> = { xian: '#5fd8c8', war: '#4f8a9a', dead: '#6a4fd0', ember: '#e8683a' };
 const REALM_LOOKS: Record<RealmId, RealmLook> = {
   xian: { ground: ['#6f9a86', '#8fb59a'], rock: '#d8fff0', lamp: '#b8fff0', sky: '#a9cfd2', sun: '#fff4dc', sunI: 1.7, amb: 1.25, torch: 6 },
   war: { ground: ['#8f6a42', '#a37c4e'], rock: '#f0dcc6', lamp: '#ff9a48', sky: '#a8764a', sun: '#ffcf8a', sunI: 1.5, amb: 1, torch: 8 },

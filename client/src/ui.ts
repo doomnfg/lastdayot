@@ -21,6 +21,8 @@ import { dreamOf, sleepDream } from '../../shared/dream.ts';
 import { saveSet, SETS, wearSet } from '../../shared/loadout.ts';
 import { enchanterAct, enchanterPanel } from './enchanter.ts';
 import { fisherAct, fisherPanel } from './fisher.ts';
+import { peddlerAct, peddlerPanel } from './peddler.ts';
+import { snowAct, snowPanel } from './snow.ts';
 import { boatAct, boatPanel, span, tripAct, tripNews, tripRow, tripState, voyageHtml, woundChips } from './sea.ts';
 import { away, injured } from '../../shared/trips.ts';
 import { CURES, cureSlot, WOUNDS } from '../../shared/wounds.ts';
@@ -45,6 +47,10 @@ import { turretAmmo } from './crew.ts';
 import * as TD from '../../shared/td.ts';
 import type { Diff } from '../../shared/td.ts';
 import { armorVal, BAG_STEP, blockVal, gearName, isBag } from '../../shared/forge.ts';
+import { canTag, dealOut, KIND_IDS, KINDS, setTag, TAG_NAME, tagTitle } from '../../shared/tags.ts';
+import type { Kind } from '../../shared/tags.ts';
+import { GATHER, GATHER_IDS, gatherText, toggleGather } from '../../shared/gather.ts';
+import type { GatherId } from '../../shared/gather.ts';
 import { BAG_UP, bagSlots, bagUpLock, upgradeBag } from '../../shared/bagup.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { shopOpen, storyReady } from '../../shared/village.ts';
@@ -89,7 +95,7 @@ import { ENEMIES, isAnimal, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared
 import type { NodeType, ZoneId } from '../../shared/zones.ts';
 import { hasTier, isFive, NORMAL, tierLocked, tierLv, TIERS } from '../../shared/tier.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
-import { PART_NAME, STAMINA } from '../../shared/fight.ts';
+import { PART_NAME } from '../../shared/fight.ts';
 import { ruleOf } from '../../shared/weekly.ts';
 import { errandReady, heartsOf } from '../../shared/bond.ts';
 import { dayKey, festOf, giftReady } from '../../shared/festival.ts';
@@ -281,6 +287,8 @@ export class UI implements Hooks {
     this.toast(from ? `⚠️ ${from}正在攻擊你！` : '⚠️ 你受傷了！', 'bad');
     const e = $('hurt'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
   }
+  /** 有禮物等著送出時通知主程式 */
+  onPosts = () => {};
   toast(msg: string, kind = 'info') {
     msg = hint(msg);
     const t = $('toasts');
@@ -812,7 +820,9 @@ export class UI implements Hooks {
       else if (magic.msg) { sfx.level(); this.g.powers.wave(act === 'enchant' ? enchantColor(`${v}1`) : '#ffd27a', 2.4); this.toast(magic.msg, 'good'); this.sel = null; this.g.syncVisitors(); this.save(); } else sfx.pick();
       this.stale = true; return;
     }
-    const fish = fisherAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
+    const ped = this.g.panel?.peddler ? peddlerAct(this.g.s, this.g.zone, act, v) : null;
+    if (ped) { if (ped.err) { sfx.error(); this.toast(ped.err, 'bad'); } else { sfx.pick(); this.toast(ped.msg, ped.rob ? 'bad' : 'good'); this.save(); } this.stale = true; if (ped.rob) this.g.rob(ped.rob); return; }
+    const fish = fisherAct(this.g.s, act, v) ?? snowAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
     if (fish) { if (fish.err) { sfx.error(); this.toast(fish.err, 'bad'); } else { sfx.craft(); this.toast(fish.msg, 'good'); this.save(); } this.stale = true; return; }
     if (act === 'pittab') { pitPick.tab = v as 'bet' | 'duel'; this.stale = true; return; }
     if (act === 'pitchip') { pitPick.chip = Number(v); this.stale = true; return; }
@@ -952,6 +962,12 @@ export class UI implements Hooks {
       const box = g.panel?.slots;
       if (!box) return;
       sortSlots(box, this.mul()); this.sel = null; sfx.pick(); this.save();
+    } else if (act === 'boxtag') {
+      const b = g.panel?.build; if (b && canTag(b)) return this.openTag(b);
+    } else if (act === 'dealout') {
+      const r = dealOut(g.s); this.sel = null;
+      if (r.moved) { sfx.pick(); this.toast(`分送了 ${r.moved} 件：${r.to.map(({ b, n }) => `${tagTitle(b) || BUILDS[b.t].name} ${n}`).join('、')}${r.full ? `；還有 ${r.full} 件放不下` : ''}`, r.full ? 'info' : 'good'); this.save(); }
+      else { sfx.error(); this.toast(r.full ? '對應的箱子都滿了' : g.s.builds.some((b) => b.tag?.take) ? '背包裡沒有能分送的物品（快捷欄與鎖定的不算）' : '先打開箱子，按「標籤」設定要收哪些物品', 'bad'); }
     } else if (act === 'takeall') {
       const box = g.panel?.slots;
       if (box) { let ok = true; box.forEach((s, i) => { if (s && !quickMove(box, i, g.s.inv, bagMul(g.s))) ok = false; }); return this.after(ok && !box.some(Boolean) ? null : '背包已滿'); }
@@ -1081,6 +1097,24 @@ export class UI implements Hooks {
     if (!st || !fit.length) return '<p class="note">武器改造：在左側點選武器，即可加裝或拆下配件。</p>';
     return `<div class="job mods"><b>改造${item(st.id).name}</b>${fit.map((m) => { const on = st.m?.includes(m), have = stock(this.g.s, m); return `<div><span>${item(m).icon} ${MODS[m].short}<small>${MODS[m].desc}</small></span><button data-act="${on ? 'modoff' : 'modon'}" data-v="${m}" ${on || have ? '' : 'disabled'}>${on ? '拆下' : have ? `加裝（${have}）` : '尚未擁有'}</button></div>`; }).join('')}</div>`;
   }
+  /** 設定儲物箱的名稱與要收的種類 */
+  openTag(b: Building, name = b.tag?.name ?? '', take: Kind[] = [...b.tag?.take ?? []]) {
+    const g = this.g; g.paused = true;
+    const m = modal(`<div class="card gatherbox"><h2>🏷️ 儲物箱標籤</h2><label class="tagname">名稱<input id="tagname" maxlength="${TAG_NAME}" placeholder="例如：建材" autocomplete="off"></label><p class="note">選要收的種類，可以選好幾種。之後在背包按「分送」，物品會自動放進對應的箱子；機器人與倖存者帶回來的東西也會優先放這裡。</p><div class="gathergrid">${KIND_IDS.map((k) => `<button data-k="${k}" class="${take.includes(k) ? 'on' : ''}" aria-pressed="${take.includes(k)}"><b>${KINDS[k]}</b>${k}</button>`).join('')}</div><div class="row"><button id="tagok" class="main">儲存</button><button id="tagno">清除標籤</button><button id="tagx">取消</button></div></div>`);
+    const box = $<HTMLInputElement>('tagname'); box.value = name;
+    m.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => { e.onclick = () => { const k = e.dataset.k as Kind; this.openTag(b, box.value, take.includes(k) ? take.filter((x) => x !== k) : [...take, k]); }; });
+    const shut = () => { closeModal(); g.paused = false; this.stale = true; }, done = (n: string, t: Kind[]) => { setTag(b, n, t); g.drawBuild(b); sfx.build(); shut(); this.save(); };
+    $('tagok').onclick = () => done(box.value, take); $('tagno').onclick = () => done('', []); $('tagx').onclick = shut;
+  }
+  /** 指定自動採集的素材 */
+  openGather() {
+    const s = this.g.s; this.g.paused = true;
+    const m = modal(`<div class="card gatherbox"><h2>⛏️ 自動採集的素材</h2><p class="note">點選要採的素材，可以選好幾種；都不選就是全部都採。</p><div class="gathergrid">${GATHER_IDS.map((k) => `<button data-k="${k}" class="${s.gather?.includes(k) ? 'on' : ''}" aria-pressed="${!!s.gather?.includes(k)}"><b>${GATHER[k].icon}</b>${GATHER[k].name}</button>`).join('')}</div><p>目前：<b>${gatherText(s.gather)}</b></p><div class="row"><button id="gaall" ${s.gather ? '' : 'disabled'}>全部都採</button><button id="gago" class="main">${this.g.auto.on ? '繼續採集' : '開始自動採集'}</button><button id="gax">關閉</button></div></div>`);
+    const set = (v: typeof s.gather) => { if (v) s.gather = v; else delete s.gather; this.g.auto.retarget(); this.save(); this.openGather(); };
+    m.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => { b.onclick = () => set(toggleGather(s.gather, b.dataset.k as GatherId)); });
+    const shut = () => { closeModal(); this.g.paused = false; };
+    $('gaall').onclick = () => set(undefined); $('gax').onclick = shut; $('gago').onclick = () => { shut(); if (!this.g.auto.on) this.g.auto.toggle(); };
+  }
   /** 工作台上方的背包強化；沒有選取背包時顯示裝備中的背包 */
   private bagHead() {
     const s = this.g.s, sel = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, st = sel && isBag(sel.id) ? sel : s.equip[BAG_AT];
@@ -1127,6 +1161,8 @@ export class UI implements Hooks {
     if (p?.pit) return pitPanel(g.s);
     if (p?.enchanter) return enchanterPanel(g.s, (c) => this.cost(c));
     if (p?.fisher) return fisherPanel(g.s);
+    if (p?.peddler) return peddlerPanel(g.s, g.zone);
+    if (p?.snow) return snowPanel(g.s);
     if (p?.boat) return boatPanel(g.s, g.p.zone === 'island');
     if (p?.casino) return this.casino.html(() => this.slotHtml(this.casino.machine));
     if (p?.inn) {
@@ -1168,7 +1204,7 @@ export class UI implements Hooks {
     if (p?.depot && !p.slots) return `<h2>${p.title}</h2>${dp}`;
     const store = b && BUILDS[b.t].storage && !p?.depot ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
     if (p?.slots && b?.t === 'recycler') return this.recycler(p.title, p.slots);
-    if (p?.slots && !isNook(b?.t)) return `<h2>${p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${dp}<div class="grid scroll" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>`;
+    if (p?.slots && !isNook(b?.t)) return `<h2>${b && tagTitle(b) ? `${tagTitle(b)}<small class="was">${p.title}</small>` : p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${dp}<div class="grid scroll" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${b && canTag(b) ? '<button data-act="boxtag">🏷️ 標籤</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>`;
     if (b && b.t !== 'workbench') {
       const j = b.job;
       let head = '';
@@ -1189,7 +1225,7 @@ export class UI implements Hooks {
     return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() + this.bagHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
-    return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button><div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
+    return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
   }
   private slotHtml(i: number) {
     const g = this.g, m = MACHINES[i], have = stock(g.s, 'token'), last = this.lastSpin;
@@ -1286,7 +1322,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const bar = (l: string, v: number, m: number, c: string, warn = true) => `<div class="bar ${warn && v / m < 0.25 ? 'low' : ''}" style="--c:${c}"><i style="width:${v / m * 100}%"></i><span><b>${l}</b>${Math.ceil(v)}${warn ? '' : ` / ${m}`}</span></div>`;
     const title = titleOf(g.s);
     const tl = g.s.talent.has;
-    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('體力', g.stamina, STAMINA, '#c9a53a', false) + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + (W.seasonOf(g.s.time).cold || W.warmOf(g.s) < 99 ? bar('體溫', W.warmOf(g.s), 100, '#c9743a') : '') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
+    $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('體力', g.stamina, R.maxStamina(g.s), '#c9a53a', false) + bar('食物', p.food, 100, '#b57f35') + bar('水分', p.water, 100, '#3f86ab') + (W.seasonOf(g.s.time).cold || W.warmOf(g.s) < 99 ? bar('體溫', W.warmOf(g.s), 100, '#c9743a') : '') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.PET_NAME}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
     $('vitals').innerHTML += woundChips(g.s);
     const vit = $('vitals'), rows = `${vit.childElementCount}:${innerWidth}:${document.body.classList.contains('touch')}`; // 數值列數會變，地點與動態要接在它下方
     if (vit.dataset.rows !== rows) { vit.dataset.rows = rows; document.body.style.setProperty('--vh', `${vit.offsetHeight}px`); }
@@ -1315,7 +1351,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';
     $('codexbtn').classList.toggle('main', prize > 0);
     $('autobtn').hidden = this.open || !!g.buildTool;
-    $('autobtn').textContent = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : '⛏️ 自動採集（Q）';
+    const at = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : `⛏️ 自動採集（Q）${g.s.gather ? `：${g.s.gather.map((k) => GATHER[k].icon).join('')}` : ''}`;
+    if ($('autobtn').dataset.t !== at) { $('autobtn').dataset.t = at; $('autobtn').innerHTML = `${at}<i data-set title="指定要採的素材（Y）">⚙️</i>`; }
     $('autobtn').classList.toggle('main', g.auto.on);
     $('buildbtn').hidden = p.zone !== 'home' || !!g.buildTool || this.open;
     $('prompt').textContent = this.open || g.buildTool ? '' : hint(g.prompt());
@@ -1337,8 +1374,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   }
   /** 季節與天氣 */
   private sky() {
-    const g = this.g, t = g.s.time, se = W.seasonOf(t), w = W.WEATHERS[W.weatherAt(t)], wd = WORLDS[worldOf(g.s)], tag = g.s.plot ? `<span style="color:${wd.color}">${wd.icon} ${wd.name}</span>・` : '';
-    return `<div class="sky">${tag}${se.icon} ${se.name}季・剩 ${W.seasonLeft(t)} 天・${W.outdoor(g.p.zone) ? `${w.icon} ${w.name}` : '不受天氣影響'}</div>`;
+    const g = this.g, t = g.s.time, snow = g.p.zone === 'snowcamp', se = W.seasonOf(t), w = W.WEATHERS[snow ? W.weatherIn('snowcamp', t) : W.weatherAt(t)], wd = WORLDS[worldOf(g.s)], tag = g.s.plot ? `<span style="color:${wd.color}">${wd.icon} ${wd.name}</span>・` : '';
+    return `<div class="sky">${tag}${snow ? '❄️ 雪嶺終年寒冬' : `${se.icon} ${se.name}季・剩 ${W.seasonLeft(t)} 天`}・${W.outdoor(g.p.zone) ? `${w.icon} ${w.name}` : '不受天氣影響'}</div>`;
   }
   /** 快捷欄右側的職業技能與冷卻 */
   private powerbar() {

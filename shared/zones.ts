@@ -2,7 +2,7 @@ import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | 'abyss' | SiteId;
-export type EnemyType = 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
+export type EnemyType = 'frostbit' | 'icefang' | 'snowbeast' | 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
   | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
 /** 人類：拿武器的掠奪者 */
@@ -127,6 +127,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 110, food: 9, water: 11 }, ground: ['#66614f', '#716b58'],
     nodes: { grass: 6, pebble: 5 }, boxes: { evidence: 5, armory: 3, military: 2, cabinet: 4, crate: 3, medcab: 2, car: 2, skillchest: 1 },
     enemies: { inmate: 15, walker: 5, soldier: 3, breaker: 2, runner: 2, stalker: 2, screamer: 1, warden: 1 }, layout: 'prison',
+  },
+  snowcamp: {
+    name: '雪嶺營地', danger: 4, desc: '終年下雪的山嶺。圍牆裡的倖存者靠一座暖爐撐著，需要燃料與物資。冰洞深處有東西在吼叫。穿暖一點再來。', half: 40, map: [49, 88], lv: 9,
+    travel: { minutes: 100, food: 9, water: 7 }, ground: ['#cfdbe2', '#e2ebf0'],
+    nodes: { tree: 34, rock: 9, iron: 5, branch: 8, pebble: 4 }, boxes: { crate: 7, cabinet: 6, medcab: 2, military: 3, skillchest: 1 },
+    enemies: { frostbit: 15, icefang: 8, bloater: 2, stalker: 2, screamer: 1, snowbeast: 1 }, layout: 'snowcamp',
   },
   pit: {
     name: '地下競技場', danger: 1, desc: '河谷村地底的非法擂台。可以押注看比賽，也可以自己下場。', half: 20, map: [50, 62], up: 'village',
@@ -257,6 +263,9 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   skeleton: { name: '骷髏兵', hp: 45, dmg: 9, speed: 2.6, sight: 10, range: 1.4, cd: 1, scale: 1, xp: 14, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
   ghoul: { name: '食屍鬼', hp: 55, dmg: 10, speed: 4.1, sight: 11, range: 1.3, cd: 0.9, scale: 0.95, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
   wraith: { name: '怨魂', hp: 40, dmg: 11, speed: 2.6, sight: 13, range: 8, cd: 2.2, scale: 1, xp: 20, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
+  frostbit: { name: '凍屍', hp: 105, dmg: 15, speed: 1.8, sight: 9, range: 1.4, cd: 1.3, scale: 1.05, xp: 20, drops: [['frost_core', 1, 1, 0.3], ['token', 1, 2, 0.35], ['cloth', 1, 2, 0.4]] },
+  icefang: { name: '冰爪獵手', hp: 66, dmg: 13, speed: 4.2, sight: 12, range: 1.4, cd: 0.9, scale: 0.95, xp: 24, drops: [['frost_core', 1, 1, 0.35], ['token', 1, 3, 0.4], ['hide', 1, 2, 0.3]] },
+  snowbeast: { name: '雪嶺巨獸', hp: 1150, dmg: 28, speed: 2.8, sight: 13, range: 2.4, cd: 1.6, scale: 1.8, xp: 320, drops: [['mark_might', 1, 1, 1], ['frost_core', 8, 12, 1], ['blueprint', 2, 3, 1], ['token', 24, 36, 1], ['hide', 5, 8, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5]], smash: 2.8, rare: 0.9, tier: 'boss' },
   frostling: { name: '霜裔戰士', hp: 72, dmg: 11, speed: 2.5, sight: 10, range: 1.5, cd: 1.1, scale: 1.05, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]] },
   cinder: { name: '燼裔獵手', hp: 46, dmg: 10, speed: 4, sight: 12, range: 1.4, cd: 0.9, scale: 0.95, xp: 18, drops: [['token', 1, 3, 0.4], ['cloth', 1, 2, 0.3], ['bandage', 1, 1, 0.12]], rare: 0.03 },
   golem: { name: '玄冰石像', hp: 170, dmg: 16, speed: 1.9, sight: 10, range: 1.8, cd: 1.6, scale: 1.45, xp: 42, drops: [['token', 3, 6, 0.8], ['iron_bar', 1, 3, 0.5], ['medkit', 1, 1, 0.1]], smash: 3, rare: 0.1, tier: 'big' },

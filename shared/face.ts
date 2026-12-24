@@ -10,8 +10,11 @@ export const PICKS = {
   nose: { name: '鼻子', opts: ['標準', '小巧', '高挺', '寬鼻', '圓鼻'] },
   mouth: { name: '嘴巴', opts: ['標準', '微笑', '嚴肅', '厚唇', '大笑', '抿嘴'] },
   hair: { name: '髮型', opts: ['短髮', '平頭', '旁分', '瀏海短髮', '刺蝟頭', '長髮', '馬尾', '丸子頭', '捲髮', '龐克頭', '雙馬尾', '光頭'] },
-  beard: { name: '鬍子', opts: ['無', '鬍渣', '八字鬍', '山羊鬍', '絡腮鬍', '長鬍'] },
+  beard: { name: '鬍子', opts: ['無', '鬍渣', '八字鬍', '山羊鬍', '絡腮鬍', '長鬍', '捲翹鬍', '下巴細鬍', '雙辮鬍', '連鬢鬍'] },
   mark: { name: '特徵', opts: ['無', '眼鏡', '墨鏡', '刀疤', '雀斑', '腮紅', '眼罩', '戰妝', '耳環', 'OK 繃'] },
+  scar: { name: '疤痕', opts: ['無', '左頰長疤', '右眼爪痕', '額頭縫線', '嘴角疤', '十字疤', '斷眉'] },
+  tattoo: { name: '刺青', opts: ['無', '淚滴', '圖騰', '星星', '下巴直紋', '眼下橫線', '額印', '半臉紋'] },
+  jewel: { name: '首飾', opts: ['無', '耳釘', '大耳環', '鼻環', '唇環', '額飾', '項圈', '眉環'] },
 } as const;
 export type Pick = keyof typeof PICKS;
 export const SLIDES = { wide: '臉寬', chin: '下巴', eyeSize: '眼睛大小', eyeGap: '兩眼距離', eyeY: '眼睛高低', noseSize: '鼻子大小', mouthWide: '嘴巴寬度', mouthY: '嘴巴高低' } as const;
@@ -30,6 +33,7 @@ export function randomFace(rnd: () => number = Math.random): Face {
   for (const k of PICK_IDS) f[k] = Math.floor(rnd() * PICKS[k].opts.length);
   if (rnd() < 0.6) f.beard = 0;
   if (rnd() < 0.5) f.mark = 0;
+  for (const k of ['scar', 'tattoo', 'jewel'] as const) if (rnd() < 0.72) f[k] = 0;
   for (const k of SLIDE_IDS) f[k] = 2 + Math.floor(rnd() * 7);
   return f;
 }

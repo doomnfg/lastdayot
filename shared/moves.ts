@@ -15,6 +15,10 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
     { k: 'rain', name: '黑焰', min: 2, max: 15, wind: 0.95, cd: 5, dmg: 0.9, r: 2.2, n: 7 }, { k: 'fan', name: '審判之刃', min: 1.5, max: 14, wind: 0.75, cd: 5, dmg: 0.7, r: 14, n: 9, lose: 'arm' },
     { k: 'blink', name: '虛空步', min: 3, max: 15, wind: 0.85, cd: 6, dmg: 1.2, r: 3.2, rage: true }, { k: 'ring', name: '深淵脈衝', max: 13, wind: 0.9, cd: 6, dmg: 1, r: 14, n: 3, rage: true },
   ],
+  snowbeast: [
+    { k: 'line', name: '雪崩衝撞', min: 2, max: 12, wind: 0.85, cd: 5, dmg: 1.3, r: 12, lose: 'leg' }, { k: 'rain', name: '冰錐', min: 2, max: 14, wind: 1, cd: 6, dmg: 0.9, r: 2.1, n: 6 },
+    { k: 'slam', name: '震雪重擊', max: 5, wind: 0.9, cd: 5, dmg: 1.3, r: 4.4, lose: 'arm' }, { k: 'cone', name: '寒氣吐息', max: 8, wind: 0.95, cd: 6, dmg: 1.1, r: 8, rage: true },
+  ],
   foreman: [
     { k: 'line', name: '鑽地突進', min: 2, max: 11, wind: 0.85, cd: 5, dmg: 1.3, r: 11, lose: 'leg' }, { k: 'rain', name: '坑頂落石', min: 2, max: 14, wind: 1, cd: 6, dmg: 0.9, r: 2.1, n: 6 },
     { k: 'cone', name: '鑽頭橫掃', max: 5.5, wind: 0.85, cd: 5, dmg: 1.2, r: 5.5, lose: 'arm' }, { k: 'ring', name: '引爆坑道', max: 12, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },

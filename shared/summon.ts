@@ -8,7 +8,7 @@ import type { EnemyType } from './zones.ts';
 /** 召喚祭壇：用各地首領的印記召喚終極首領，可以一再挑戰 */
 export type TrophyId = 'mark_might' | 'mark_mask' | 'mark_iron' | 'mark_tide' | 'mark_gene';
 const FROM: Record<TrophyId, EnemyType[]> = {
-  mark_might: ['boss', 'butcher', 'titan'], mark_mask: ['clown', 'ringmaster'], mark_iron: ['warden', 'foreman'], mark_tide: ['kraken', 'captain'], mark_gene: ['chimera', 'wendigo'],
+  mark_might: ['boss', 'butcher', 'titan', 'snowbeast'], mark_mask: ['clown', 'ringmaster'], mark_iron: ['warden', 'foreman'], mark_tide: ['kraken', 'captain'], mark_gene: ['chimera', 'wendigo'],
 };
 export const TROPHIES = Object.keys(FROM) as TrophyId[];
 export const trophyOf = (t: EnemyType): TrophyId | undefined => TROPHIES.find((id) => FROM[id].includes(t));

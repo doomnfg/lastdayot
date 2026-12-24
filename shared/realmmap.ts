@@ -1,11 +1,13 @@
+import { REALM_CASTS } from './fishing.ts';
 import { rollGem } from './gem.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { isMystery } from './job.ts';
 import { GRADE_IDS, gradeRank, LUCK_IDS, LUCKS, REALM_GRADES, REALM_IDS, REALM_LV, realmLog, REALMS, secretDone } from './realm.ts';
-import type { LuckId, Realm, RealmGrade } from './realm.ts';
+import type { LuckId, Realm, RealmGrade, RealmId } from './realm.ts';
 import { maxHp } from './rules.ts';
 import type { SaveData, ZoneState } from './save.ts';
+import { pay, stock } from './stock.ts';
 import { arrival, CAVE_CELL, hash, irand, openSpot, rng } from './worldgen.ts';
 import type { Decor, World } from './worldgen.ts';
 import { ZONES } from './zones.ts';
@@ -24,14 +26,32 @@ export function rollGrade(lv: number, r: Rand = Math.random): RealmGrade {
   let k = r() * w.reduce((a, b) => a + b, 0);
   return can.find((_, i) => (k -= w[i]) < 0) ?? 'D';
 }
-export function openRealm(s: SaveData, r: Rand = Math.random, g = rollGrade(s.player.level, r)): Realm | null {
+export function openRealm(s: SaveData, r: Rand = Math.random, g = rollGrade(s.player.level, r), world?: RealmId): Realm | null {
   const at = placesFor(s), log = realmLog(s);
   if (!at.length) return null;
   const d = REALM_GRADES[g];
   return log.now = {
-    id: s.nextId++, g, w: REALM_IDS[Math.floor(r() * REALM_IDS.length)], z: at[Math.floor(r() * at.length)], seed: Math.floor(r() * 2 ** 31), until: s.time + d.hours * 60,
+    id: s.nextId++, g, w: world ?? REALM_IDS[Math.floor(r() * REALM_IDS.length)], z: at[Math.floor(r() * at.length)], seed: Math.floor(r() * 2 ** 31), until: s.time + d.hours * 60,
     rooms: r() < 0.5 ? 1 : d.rooms, d: 1, floors: {}, relics: [], ...(gradeRank(g) >= 2 ? { secret: r() < 0.5 ? 'spare' as const : 'relic' as const } : {}),
   };
+}
+/** 界門羅盤：各級要花的異界結晶，比打倒首領拿回的多一些；指定世界再加 */
+export const COMPASS: Record<RealmGrade, number> = { D: 2, C: 3, B: 5, A: 7, S: 10 };
+export const COMPASS_WORLD = 1;
+export const compassCost = (g: RealmGrade, w?: RealmId) => COMPASS[g] + (w ? COMPASS_WORLD : 0);
+export function compassLock(s: SaveData, g: RealmGrade, w?: RealmId): string | null {
+  if (s.week !== undefined || s.arena) return '挑戰中不能使用';
+  if (s.realm?.now) return '要等目前的傳送門關閉';
+  if (s.player.level < REALM_GRADES[g].lv - 3) return `等級 ${REALM_GRADES[g].lv - 3} 才能開啟`;
+  if (!placesFor(s).length) return '附近還沒有適合開門的地方';
+  return stock(s, 'rift_shard') < compassCost(g, w) ? '異界結晶不足' : null;
+}
+/** 付出異界結晶，打開指定等級（與世界）的傳送門 */
+export function useCompass(s: SaveData, g: RealmGrade, w?: RealmId, r: Rand = Math.random): string | null {
+  const err = compassLock(s, g, w);
+  if (err) return err;
+  if (!pay(s, { rift_shard: compassCost(g, w) })) return '異界結晶不足';
+  return openRealm(s, r, g, w) ? null : '傳送門沒有打開';
 }
 /** 傳送門消失：裡面的遺物與掉落物一起消失；回傳是否有遺物不見 */
 export function closeRealm(s: SaveData, r: Rand = Math.random): boolean {
@@ -82,6 +102,10 @@ const foesIn = (now: Realm, d: number) => { const k = gradeRank(now.g); return n
 /** 祭壇所在的房間，以及不該殺的敵人所在的房間 */
 export const altarRoom = (now: Realm) => (now.rooms === 1 ? 1 : Math.ceil(now.rooms / 2));
 const mercyRoom = (now: Realm) => (now.rooms === 1 ? 1 : now.rooms - 1);
+
+/** 魚池所在的房間與半徑 */
+export const pondRoom = (now: Realm) => (now.rooms === 1 ? 1 : 2);
+const POND_R = 2.2;
 
 export function realmWorld(now: Realm): World {
   const d = now.d, def = REALMS[now.w], R = rng((now.seed ^ hash(`realm${d}`)) >>> 0), half = ZONES.realm.half, N = half * 2 / CAVE_CELL, solo = now.rooms === 1, last = d === now.rooms;
@@ -139,6 +163,16 @@ export function realmWorld(now: Realm): World {
   }
   if (now.secret === 'spare' && d === mercyRoom(now) && !now.slain) { const p = dens.at(-1)!; w.enemies.push({ id: 'mercy', t: def.mercy, x: p.x, z: p.z }); }
   if (last) def.bosses.forEach((t, i) => w.enemies.push({ id: `lord${i}`, t, x: boss.x + (def.bosses.length > 1 ? (i ? 4 : -4) : 0), z: boss.z }));
+  // 魚池最後才放，不影響其他東西的位置；選四周都空著的一格，周圍才走得過去
+  if (d === pondRoom(now)) {
+    const around = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j]));
+    const put = [...spots, ...w.boxes, ...w.stairs, start, end, ...(last ? [boss] : [])];
+    const can = queue.filter(([c, r]) => around.every(([i, j]) => open[r + j]?.[c + i])).map(([c, r]) => at(c, r)).filter((p) => far(p, start) > 7 && put.every((o) => far(o, p) > POND_R + 1.6) && (!last || far(p, boss) > 9));
+    if (can.length) {
+      const p = w.pond = { ...can[Math.floor(R() * can.length)], r: POND_R };
+      for (const e of w.enemies) { const l = far(e, p); if (l < POND_R + 1) { const a = l ? Math.atan2(e.x - p.x, e.z - p.z) : 0; e.x = p.x + Math.sin(a) * (POND_R + 1); e.z = p.z + Math.cos(a) * (POND_R + 1); } }
+    }
+  }
   return w;
 }
 
@@ -184,6 +218,6 @@ export function validRealm(x: unknown, area: (z: unknown) => boolean): boolean {
   const flag = (v: unknown) => v === undefined || v === true;
   return typeof n === 'object' && n !== null && int(n.id, 0, 1e9) && Object.hasOwn(REALM_GRADES, String(n.g)) && Object.hasOwn(REALMS, String(n.w)) && PLACES.includes(n.z) && int(n.seed, 0, 2 ** 32) && Number.isFinite(n.until)
     && (n.rooms === 1 || n.rooms === REALM_GRADES[n.g].rooms) && int(n.d, 1, n.rooms) && typeof n.floors === 'object' && n.floors !== null && Object.entries(n.floors).every(([k, z]) => int(Number(k), 1, n.rooms) && area(z))
-    && [n.entered, n.won, n.altar, n.slain, n.warned].every(flag) && (n.luck === undefined || Object.hasOwn(LUCKS, n.luck)) && (n.secret === undefined || n.secret === 'spare' || n.secret === 'relic')
+    && (n.fished === undefined || int(n.fished, 0, REALM_CASTS)) && [n.entered, n.won, n.altar, n.slain, n.warned].every(flag) && (n.luck === undefined || Object.hasOwn(LUCKS, n.luck)) && (n.secret === undefined || n.secret === 'spare' || n.secret === 'relic')
     && Array.isArray(n.relics) && n.relics.length <= 3 && new Set(n.relics).size === n.relics.length && n.relics.every((i) => int(i, 0, 2));
 }

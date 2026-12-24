@@ -32,7 +32,7 @@ describe('河谷村', () => {
     expect(V.offersOf('store', 5)).toEqual(V.offersOf('store', 5)); expect(V.offersOf('store', 5)).not.toEqual(V.offersOf('store', 6));
     const cheap = (id: string) => Math.min(...[...V.STORE.flatMap((t) => t.goods), ...V.offersOf('clinic', 1).map((o) => [o.id, o.n, o.price] as const)].filter((g) => g[0] === id).map((g) => Math.ceil(g[2] * 0.8) / g[1]), ...TOKEN_GOODS.filter((g) => g[0] === id).map((g) => g[2] / g[1]));
     for (const [id, n, t] of V.BUYS) expect(t / n).toBeLessThan(cheap(id));
-    for (let d = 1; d < 60; d++) { expect(V.offersOf('store', d)).toHaveLength(12); expect(new Set(V.buysOf(d).map((x) => x[0])).size).toBe(5); expect(new Set(V.donationsOf(d).map((x) => x[0])).size).toBe(3); }
+    for (let d = 1; d < 60; d++) { expect(V.offersOf('store', d)).toHaveLength(13); expect(new Set(V.buysOf(d).map((x) => x[0])).size).toBe(5); expect(new Set(V.donationsOf(d).map((x) => x[0])).size).toBe(3); }
   });
   it('買賣會扣款與限量，打烊、錢不夠、背包滿都不會吃掉東西', () => {
     const s = visit(), o = V.offersOf('store', V.villageDay(s))[0]; expect(o.rank).toBe(0);

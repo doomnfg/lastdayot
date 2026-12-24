@@ -1,5 +1,5 @@
 import * as F from '../../shared/fisher.ts';
-import { HABIT, POND_FISH, pondKinds, SEA_FISH, seaKinds } from '../../shared/fishing.ts';
+import { HABIT, POND_FISH, pondKinds, REALM_FISH, realmKinds, SEA_FISH, seaKinds } from '../../shared/fishing.ts';
 import { item } from '../../shared/items.ts';
 import type { ItemId } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -19,7 +19,7 @@ export function fisherPanel(s: SaveData): string {
   }).join('');
   const any = F.FISH_BUYS.some((b) => F.buysLeft(s, b) && stock(s, b.id) >= b.n);
   const page = (l: readonly ItemId[]) => l.map((id) => `<span title="${s.stats.crafted[id] ? item(id).name : '還沒釣過'}${HABIT[id] ? `（${HABIT[id].text}）` : ''}">${s.stats.crafted[id] ? item(id).icon : '❔'}</span>`).join('');
-  return `<h2>漁販・阿海</h2><p class="note">「新鮮的都收，死魚臉的不要。」🪙 ${have}・每天 6:00 重新收購</p><div class="job seabook"><b>淡水魚 ${pondKinds(s)}/${POND_FISH.length}</b><div>${page(POND_FISH)}</div><b>海魚 ${seaKinds(s)}/${SEA_FISH.length}</b><div>${page(SEA_FISH)}</div><small>淡水魚在松樹林的水塘，海魚在廢棄漁港的岸邊、棧橋或貨輪旁。鯰魚、鰻魚夜裡較多，鱒魚在冬春，秋刀魚在秋天。</small></div><div class="scroll"><h3>收購漁獲<button class="mini" data-act="fishall" ${any ? '' : 'disabled'}>全部賣出</button></h3>${buys}<h3>釣具</h3>${sales}</div>`;
+  return `<h2>漁販・阿海</h2><p class="note">「新鮮的都收，死魚臉的不要。」🪙 ${have}・每天 6:00 重新收購</p><div class="job seabook"><b>淡水魚 ${pondKinds(s)}/${POND_FISH.length}</b><div>${page(POND_FISH)}</div><b>海魚 ${seaKinds(s)}/${SEA_FISH.length}</b><div>${page(SEA_FISH)}</div><b>異世界的魚 ${realmKinds(s)}/${REALM_FISH.length}</b><div>${page(REALM_FISH)}</div><small>淡水魚在松樹林的水塘，海魚在廢棄漁港的岸邊、棧橋或貨輪旁。鯰魚、鰻魚夜裡較多，鱒魚在冬春，秋刀魚在秋天。</small></div><div class="scroll"><h3>收購漁獲<button class="mini" data-act="fishall" ${any ? '' : 'disabled'}>全部賣出</button></h3>${buys}<h3>釣具</h3>${sales}</div>`;
 }
 /** 處理漁販的按鈕；不是漁販的動作回傳 null */
 export function fisherAct(s: SaveData, act: string, v: string): { err?: string; msg: string } | null {

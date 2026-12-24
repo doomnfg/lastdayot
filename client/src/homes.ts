@@ -1,5 +1,5 @@
 import { giveItem } from '../../shared/inventory.ts';
-import { GIFTS, isGiftItem, NOTES } from '../../shared/homes.ts';
+import { GIFTS, isGiftItem, NOTES, THANK_NOTE } from '../../shared/homes.ts';
 import type { Homes, HomeView, Post } from '../../shared/homes.ts';
 import { item } from '../../shared/items.ts';
 import type { ItemId } from '../../shared/items.ts';
@@ -23,11 +23,15 @@ async function settle(s: SaveData, player: number, p: Post, save: () => void): P
     drop(s, p.run); if (r.gain) stow(s, ...r.gain); save(); return null;
   } catch (e) {
     if (!(e instanceof ApiError) || ![400, 404, 409].includes(e.status)) return `${why(e)}。已記下，下次開啟會自動完成。`;
+    // 守屍潮的謝禮由系統送出：今天送過了就改天再送，七天後放棄，不會退回物品
+    if (p.op === 'gift' && p.at !== undefined) { if (e.status !== 409 || Date.now() - p.at > 7 * 864e5) drop(s, p.run); save(); return null; }
     drop(s, p.run); if (p.op === 'gift') stow(s, p.item, p.n); save(); return why(e);
   }
 }
 const send = (s: SaveData, player: number, p: Post, save: () => void) => { (s.posts ??= []).push(p); save(); return settle(s, player, p, save); };
 
+/** 重送還沒完成的禮物與謝禮 */
+export async function flushPosts(s: SaveData, player: number, save: () => void) { for (const p of [...s.posts ?? []]) await settle(s, player, p, save); }
 /** 朋友清單與收到的禮物；暱稱一律以純文字放入 */
 export async function homesPage(g: Game, player: number, save: () => void, lock: () => string | null, visit: (v: HomeView) => void, close: () => void) {
   let data: Homes | null = null, busy = false, find = '';
@@ -60,10 +64,19 @@ export async function homesPage(g: Game, player: number, save: () => void, lock:
           busy = true; fill(); say('正在過去…');
           try { const v = await homes.view(player, h.id); busy = false; if (live()) visit(v); } catch (e) { busy = false; if (live()) { fill(); say(why(e)); } }
         };
-        r.append(el('i', 'ic', '🏠'), info, el('em', '', `${h.liked ? '👍' : '🤍'} ${h.likes}`), b); return r;
+        const on = g.s.ally?.id === h.id, call = el('button', on ? 'on' : '', on ? '🛡️ 已約好' : '🛡️ 求援') as HTMLButtonElement;
+        call.title = '請對方的角色分身來幫忙守下一次屍潮'; call.disabled = busy || g.s.horde.wave > 0;
+        call.onclick = async () => {
+          if (on) { delete g.s.ally; save(); fill(); say('已取消求援', true); return; }
+          busy = true; fill(); say('正在聯絡…');
+          try { const v = await homes.view(player, h.id); busy = false; if (!v.hero) throw new Error('暫時無法邀請這位朋友'); g.s.ally = { id: v.id, name: v.name.slice(0, 40), hero: v.hero }; save(); sfx.level(); if (live()) { fill(); say(`${v.name}的分身會在下一次屍潮當天傍晚到你的避難所`, true); } }
+          catch (e) { busy = false; if (live()) { fill(); say(why(e)); } }
+        };
+        r.append(el('i', 'ic', '🏠'), info, el('em', '', `${h.liked ? '👍' : '🤍'} ${h.likes}`), call, b); return r;
       }));
       if (!rows.length) list.textContent = data!.homes.length ? '沒有符合的暱稱。' : '目前沒有其他人開放參觀。';
     };
+    box.append(el('p', 'note', '按「求援」，朋友的角色分身會來幫你守下一次屍潮，一次一位。守住後你多拿代幣與急救包，朋友也會收到謝禮；朋友本人不用在線上，也不會有損失。'));
     q.oninput = () => { find = q.value; fill(); }; fill(); box.append(el('h3', '', '朋友的避難所'), bar, list);
   };
   const load = async () => { try { data = await homes.list(player); if (live()) draw(); } catch (e) { if (live()) { box.textContent = ''; say(`無法讀取：${why(e)}`); } } };
@@ -85,7 +98,7 @@ function giftPage(v: HomeView, player: number, me: Game, save: () => void, sent:
   const now = (window as unknown as { __visit?: Game }).__visit; if (now) { now.keys.clear(); now.paused = true; }
   const m = modal(`<div class="card wide market"><h2>送禮物</h2><p class="note">每位朋友每天一份，每天最多 ${GIFTS.day} 份，一次最多 ${GIFTS.n} 個。送出後不能收回。</p><div class="goods"></div><div class="sellform"><label>數量<input type="number" min="1" inputmode="numeric" value="1"></label><label>留言<select></select></label></div><p class="err" role="alert"></p><div class="row"><button class="main" id="gfok" disabled>送出</button><button id="gfno">取消</button></div></div>`);
   const grid = m.querySelector<HTMLElement>('.goods')!, n = m.querySelector('input')!, sel = m.querySelector('select')!, ok = m.querySelector<HTMLButtonElement>('#gfok')!, out = m.querySelector<HTMLElement>('.err')!;
-  NOTES.forEach((t, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = t; sel.append(o); });
+  NOTES.slice(0, THANK_NOTE).forEach((t, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = t; sel.append(o); });
   const shut = () => { m.replaceChildren(); m.hidden = true; if (now) now.paused = false; }, most = () => (pick ? Math.min(GIFTS.n, sellable(s, pick)) : 1);
   const draw = () => { grid.replaceChildren(...goods.map(([id, k]) => { const b = el('button', id === pick ? 'on' : '') as HTMLButtonElement, ic = el('i', 'ic'); b.type = 'button'; ic.innerHTML = item(id).icon; b.append(ic, el('span', '', item(id).name), el('small', '', `×${k}`)); b.onclick = () => { pick = id; n.max = String(most()); n.value = String(Math.min(5, most())); ok.disabled = false; draw(); }; return b; })); };
   draw(); if (!goods.length) grid.textContent = '沒有可以送的物品。';

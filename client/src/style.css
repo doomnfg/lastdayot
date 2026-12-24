@@ -615,3 +615,13 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 .slides { display: grid; gap: 6px; } .slides label { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; min-height: 36px; } .slides input { width: 100%; }
 @media (max-width: 640px) and (orientation: portrait) { .facecard .cols { grid-template-columns: minmax(0, 1fr); gap: 10px; } .facecard .dollbox { width: 100%; } .facecard #doll { height: min(230px, 28vh); } .facecard .facelist { height: 34vh; } }
 @media (orientation: landscape) and (max-height: 520px) { .facecard h2 { display: none; } .facecard .cols { grid-template-columns: 170px minmax(0, 1fr); gap: 14px; } .facecard .dollbox { width: 170px; } .facecard #doll { height: calc(100dvh - 190px); min-height: 120px; } .facecard .facelist { height: calc(100dvh - 180px); } .facecard .err:empty { display: none; } }
+#autobtn i { font-style: normal; margin: -4px -6px -4px 8px; padding: 4px 6px; border-left: 1px solid var(--line); }
+.gathergrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; } .gathergrid button { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; } .gathergrid b { font-size: 24px; } .gathergrid .on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+@media (orientation: landscape) and (max-height: 520px) { .gathergrid { grid-template-columns: repeat(5, 1fr); gap: 5px; } .gathergrid button { padding: 4px; } .gathergrid b { font-size: 18px; } }
+.crops .on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+h2 .was { margin-left: 8px; font-size: 13px; opacity: .65; font-weight: 400; } .tagname { display: flex; align-items: center; gap: 10px; } .tagname input { flex: 1; min-width: 0; }
+.styleslot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* 首領血條出現時收起活動列，避免疊在一起 */
+.touch #hud:has(#boss:not([hidden])) #clock:not(.more) :is(.event, .news) { display: none; }
+.homes .lot button.on { background: #35603f; color: #dff5e4; }
+.homes .lot { grid-template-columns: 34px 1fr auto auto auto; } @media (max-width: 520px) { .homes .lot { grid-template-columns: 30px 1fr auto; } .homes .lot button { grid-column: auto / span 1; } .homes .lot button:last-child { grid-column: 3; } .homes .lot button:nth-last-child(2):not(:first-child) { grid-column: 1 / 3; } }

@@ -1,4 +1,5 @@
 import { addItem, count, removeItem } from './inventory.ts';
+import { item } from './items.ts';
 import { BUILDS } from './recipes.ts';
 import type { Slot } from './inventory.ts';
 import type { Cost } from './recipes.ts';
@@ -9,9 +10,11 @@ export const storageMul = (b?: Building) => (b && BUILDS[b.t].endless ? Infinity
 /** 避難所的儲物箱與大櫃子；不論玩家在哪裡都能取得 */
 export const stores = (s: SaveData): { slots: Slot[]; mul: number }[] =>
   s.builds.filter((b) => BUILDS[b.t].storage && b.box).map((b) => ({ slots: b.box!, mul: storageMul(b) }));
-/** 放進儲物箱，回傳放不下的數量 */
+/** 放進儲物箱，回傳放不下的數量；有指定要收這種物品的箱子優先，指定收別種的排最後 */
 export function putStores(s: SaveData, id: string, n: number): number {
-  for (const x of stores(s)) { if (!n) break; n = addItem(x.slots, id, n, x.mul); }
+  const cat = item(id).cat, rank = (b: Building) => (!b.tag?.take?.length ? 1 : b.tag.take.includes(cat) ? 0 : 2);
+  const list = s.builds.filter((b) => BUILDS[b.t].storage && b.box).sort((a, b) => rank(a) - rank(b)).map((b) => ({ slots: b.box!, mul: storageMul(b) }));
+  for (const x of list) { if (!n) break; n = addItem(x.slots, id, n, x.mul); }
   return n;
 }
 /** 只用儲物箱的材料付款 */

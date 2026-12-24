@@ -144,7 +144,7 @@ describe('正式站玩家市集', () => {
     s.builds.push({ id: 901, t: 'pen', x: 2, z: 0, dir: 0, tier: 0, hp: 180, box: Array(8).fill(null), herd: [{ k: 'goat', age: 60, prog: 1 }] }); s.nextId = 950;
     await req('POST', a.url, a.sid, { writer: A, data: s });
     expect((await req('GET', url(b), b.sid)).body.homes).toMatchObject([{ id: a.id, name: '小明' }]); expect((await req('GET', url(a), b.sid)).code).toBe(403);
-    expect((await req('GET', `${url(b)}?host=${a.id}`, b.sid)).body.herd[0][1]).toEqual(['goat']); expect((await req('GET', `${url(b)}?host=999`, b.sid)).code).toBe(404); expect((await req('GET', `${url(b)}?host=x`, b.sid)).code).toBe(400);
+    expect((await req('GET', `${url(b)}?host=${a.id}`, b.sid)).body.herd[0][1]).toEqual(['goat']); expect((await req('GET', `${url(b)}?host=${a.id}`, b.sid)).body.hero).toMatchObject({ level: 1, hand: null }); expect((await req('GET', `${url(b)}?host=999`, b.sid)).code).toBe(404); expect((await req('GET', `${url(b)}?host=x`, b.sid)).code).toBe(400);
     for (let i = 0; i < 2; i++) expect((await req('POST', url(b), b.sid, { op: 'like', host: a.id })).body).toEqual({ likes: 1 });
     const gift = { op: 'gift', run: run('a'), host: a.id, item: 'wood', n: 5, note: 0 }; for (let i = 0; i < 2; i++) expect((await req('POST', url(b), b.sid, gift)).code).toBe(200);
     expect((await req('POST', url(b), b.sid, { ...gift, run: run('b') })).code).toBe(409);

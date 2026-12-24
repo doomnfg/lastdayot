@@ -19,7 +19,21 @@ export const COLORS: [string, string][] = [
 export const DYE_COST = 5;
 /** 便服與頭髮免費 */
 export const dyePrice = (p: DyePart) => ((GEARS as DyePart[]).includes(p) ? DYE_COST : 0);
-export interface LookState { dye: Partial<Record<DyePart, number>>; /** 不顯示頭部裝備 */ bare?: boolean; /** 捏臉；沒有時為標準長相 */ face?: Face }
+export interface LookState { dye: Partial<Record<DyePart, number>>; /** 不顯示頭部裝備 */ bare?: boolean; /** 捏臉；沒有時為標準長相 */ face?: Face; /** 存起來的造型，空位為 null */ saved?: (Style | null)[] }
+/** 一組造型：長相與髮色 */
+export interface Style { hair?: number; face: Face }
+export const STYLE_MAX = 3;
+export function saveStyle(l: LookState, i: number) {
+  const list = Array.from({ length: STYLE_MAX }, (_, k) => l.saved?.[k] ?? null);
+  list[i] = { ...(l.dye.hair === undefined ? {} : { hair: l.dye.hair }), face: { ...l.face } }; l.saved = list;
+}
+export function wearStyle(l: LookState, i: number): boolean {
+  const st = l.saved?.[i];
+  if (!st) return false;
+  l.face = { ...st.face }; if (st.hair === undefined) delete l.dye.hair; else l.dye.hair = st.hair;
+  return true;
+}
+const validStyle = (x: Style | null) => x === null || (typeof x === 'object' && validFace(x.face) && (x.hair === undefined || (Number.isInteger(x.hair) && !!COLORS[x.hair])));
 export function dye(s: SaveData, p: DyePart, c: number | null): string | null {
   const now = s.look?.dye[p];
   if (c === null) { if (s.look) delete s.look.dye[p]; return null; }
@@ -32,11 +46,11 @@ export function dye(s: SaveData, p: DyePart, c: number | null): string | null {
   return null;
 }
 export interface Outfit { wear: Partial<Record<Gear, string>>; color: Partial<Record<DyePart, string>>; face: Face }
-export function outfitOf(s: SaveData): Outfit {
+export function outfitOf(s: Pick<SaveData, 'equip' | 'look'>): Outfit {
   const wear: Outfit['wear'] = {}, color: Outfit['color'] = {};
   for (const g of GEARS) { const st = s.equip[EQUIP_ORDER.indexOf(g)]; if (st && !(g === 'head' && s.look?.bare)) wear[g] = st.id; }
   for (const [p, c] of Object.entries(s.look?.dye ?? {})) color[p as DyePart] = COLORS[c][1];
   return { wear, color, face: s.look?.face ?? {} };
 }
-export const validLook = (x: unknown) => { const l = x as LookState; return typeof l === 'object' && l !== null && (l.bare === undefined || typeof l.bare === 'boolean') && (l.face === undefined || validFace(l.face)) && typeof l.dye === 'object' && l.dye !== null
+export const validLook = (x: unknown) => { const l = x as LookState; return typeof l === 'object' && l !== null && (l.bare === undefined || typeof l.bare === 'boolean') && (l.face === undefined || validFace(l.face)) && (l.saved === undefined || (Array.isArray(l.saved) && l.saved.length <= STYLE_MAX && l.saved.every(validStyle))) && typeof l.dye === 'object' && l.dye !== null
   && Object.entries(l.dye).every(([p, c]) => Object.hasOwn(DYE_NAME, p) && Number.isInteger(c) && c >= 0 && c < COLORS.length); };

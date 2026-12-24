@@ -1,4 +1,5 @@
 import type { ItemId } from './items.ts';
+import type { RealmId } from './realm.ts';
 import type { SaveData } from './save.ts';
 
 type Haul = [ItemId, number, number, number];
@@ -10,19 +11,24 @@ export const CATCH: Haul[] = [
 export const POND_FISH = ['crucian', 'carp', 'river_shrimp', 'catfish', 'trout', 'eel'] as const satisfies readonly ItemId[];
 /** 海釣的魚，由常見到稀有 */
 export const SEA_FISH = ['mackerel', 'saury', 'squid', 'octopus', 'grouper', 'puffer', 'tuna', 'lobster', 'lanternfish', 'coelacanth'] as const satisfies readonly ItemId[];
-export const RARE_FISH: ItemId[] = ['eel', 'tuna', 'lobster', 'lanternfish', 'coelacanth'];
+/** 異世界魚池：每個世界一種，加上到處都有但很難釣的星辰錦鯉 */
+export const REALM_CATCH: Record<RealmId, ItemId> = { xian: 'spirit_carp', war: 'iron_fish', dead: 'bone_fish', ember: 'flame_fish' };
+export const REALM_FISH = ['spirit_carp', 'iron_fish', 'bone_fish', 'flame_fish', 'star_koi'] as const satisfies readonly ItemId[];
+/** 每座異世界的魚池可以釣幾次 */
+export const REALM_CASTS = 8;
+export const RARE_FISH: ItemId[] = ['eel', 'tuna', 'lobster', 'lanternfish', 'coelacanth', 'star_koi'];
 /** 漁港外海的漁獲 */
 export const SEA_CATCH: Haul[] = [
   ['mackerel', 36, 1, 2], ['squid', 14, 1, 2], ['saury', 8, 1, 3], ['octopus', 7, 1, 1], ['puffer', 3, 1, 1], ['lobster', 2.5, 1, 1], ['grouper', 14, 1, 1], ['tuna', 4, 1, 1], ['lanternfish', 2, 1, 1], ['coelacanth', 0.6, 1, 1],
   ['rope', 6, 1, 3], ['scrap', 6, 1, 3], ['empty_bottle', 5, 1, 2], ['token', 6, 3, 6], ['parts', 2, 1, 2],
 ];
-export const isFish = (id: string) => id === 'raw_fish' || (POND_FISH as readonly string[]).includes(id) || (SEA_FISH as readonly string[]).includes(id);
+export const isFish = (id: string) => id === 'raw_fish' || (POND_FISH as readonly string[]).includes(id) || (SEA_FISH as readonly string[]).includes(id) || (REALM_FISH as readonly string[]).includes(id);
 /** 魚咬鉤後可收竿的秒數 */
 export const BITE_WINDOW = 1.2;
 /** 魚餌讓等待時間縮短的比例 */
 export const BAIT_HASTE = 0.4;
 export const biteDelay = (roll = Math.random(), bait = false) => (2.5 + roll * 4.5) * (bait ? 1 - BAIT_HASTE : 1);
-export interface Cast { /** 在海邊 */ sea?: boolean; night?: boolean; bait?: boolean; /** 深海釣竿 */ deep?: boolean; /** 0 春、1 夏、2 秋、3 冬 */ season?: number }
+export interface Cast { /** 在海邊 */ sea?: boolean; /** 在異世界的魚池 */ realm?: RealmId; night?: boolean; bait?: boolean; /** 深海釣竿 */ deep?: boolean; /** 0 春、1 夏、2 秋、3 冬 */ season?: number }
 /** 只在特定時候多起來的魚：夜裡或當季的權重倍率 */
 export const HABIT: Partial<Record<ItemId, { night?: number; season?: number[]; mul?: number; text: string }>> = {
   catfish: { night: 3, text: '夜裡較多' }, eel: { night: 4, text: '夜裡較多' }, lanternfish: { night: 4, text: '夜裡較多' },
@@ -33,7 +39,8 @@ export function rareMul(id: ItemId, c: Cast): number {
   const h = HABIT[id];
   return (RARE_FISH.includes(id) ? (c.bait ? 2 : 1) * (c.deep ? 2 : 1) : 1) * (h?.night && c.night ? h.night : 1) * (h?.season && c.season !== undefined && h.season.includes(c.season) ? h.mul! : 1);
 }
-export const haulOf = (c: Cast): Haul[] => (c.sea ? SEA_CATCH : CATCH).map(([id, w, lo, hi]): Haul => [id, w * rareMul(id, c), lo, hi]);
+const realmHaul = (w: RealmId): Haul[] => [[REALM_CATCH[w], 56, 1, 2], ['token', 16, 5, 10], ['raw_fish', 12, 2, 3], ['parts', 6, 1, 3], ['rift_shard', 4, 1, 1], ['star_koi', 3, 1, 1]];
+export const haulOf = (c: Cast): Haul[] => (c.realm ? realmHaul(c.realm) : c.sea ? SEA_CATCH : CATCH).map(([id, w, lo, hi]): Haul => [id, w * rareMul(id, c), lo, hi]);
 export function catchFish(roll = Math.random(), size = Math.random(), c: Cast = {}): { id: ItemId; n: number } {
   const list = haulOf(c);
   let r = roll * list.reduce((a, x) => a + x[1], 0);
@@ -51,4 +58,5 @@ export function logFish(s: SaveData, id: ItemId, n: number): boolean {
   return first;
 }
 export const pondKinds = (s: SaveData) => POND_FISH.filter((id) => s.stats.crafted[id]).length;
+export const realmKinds = (s: SaveData) => REALM_FISH.filter((id) => s.stats.crafted[id]).length;
 export const seaKinds = (s: SaveData) => SEA_FISH.filter((id) => s.stats.crafted[id]).length;

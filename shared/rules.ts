@@ -21,6 +21,7 @@ import { bonus, extra } from './skills.ts';
 import { benches, canPay, isNook, pay, snapshot, sources, stock } from './stock.ts';
 import { carryBag } from './bagup.ts';
 import { MODS } from './mods.ts';
+import { STAMINA } from './fight.ts';
 import type { ModId } from './mods.ts';
 import type { Pace } from './weather.ts';
 export { storageMul } from './stock.ts';
@@ -40,6 +41,8 @@ export const clock = (t: number) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
+/** 體力上限 */
+export const maxStamina = (s: SaveData) => STAMINA + bonus(s, 'vigor');
 export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality') + gemSum(s.equip, 'hp') + enchantSum(s.equip, 'vigor');
 export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
 /** 裝備、套裝、天賦與祝福合計的減傷比例；最多 80%，避免後期幾乎不受傷 */
@@ -74,7 +77,7 @@ export function useItem(s: SaveData, i: number): string | null {
   if (ruleOf(s)?.noHeal && item(s.inv[i]?.id ?? 'wood').cat === '醫療') return '本週規則：醫療品無效';
   const st = s.inv[i];
   const u = st && item(st.id).use;
-  if (!st || !u) return '這個物品不能使用';
+  if (!st || !u || u.home) return '這個物品不能使用';
   const p = s.player, mhp = maxHp(s);
   const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90) || mealWorth(s, st.id);
   if (!useful) return '現在不需要';

@@ -1,3 +1,5 @@
+import { heroOf } from './ally.ts';
+import type { Hero } from './ally.ts';
 import type { ItemId } from './items.ts';
 import { ITEMS } from './items.ts';
 import { validRun } from './market.ts';
@@ -11,10 +13,12 @@ import type { Building, SaveData } from './save.ts';
 export interface HomeRow { id: number; name: string; level: number; day: number; builds: number; likes: number; liked: boolean; gifted: boolean }
 export interface Parcel { id: number; from: string; item: ItemId; n: number; note: number }
 export interface Homes { homes: HomeRow[]; /** 等著領取的禮物 */ box: Parcel[]; /** 自己收到的讚 */ likes: number }
-export interface HomeView { id: number; name: string; level: number; day: number; list: PlanItem[]; lv: [number, number][]; herd: [number, HerdId[]][]; likes: number; liked: boolean; gifted: boolean }
+export interface HomeView { id: number; name: string; level: number; day: number; list: PlanItem[]; lv: [number, number][]; herd: [number, HerdId[]][]; likes: number; liked: boolean; gifted: boolean; /** 分身的外觀與裝備 */ hero?: Hero }
 /** 送出或領取中的禮物；物品已從存檔扣下，連線中斷時下次重送 */
-export type Post = { op: 'gift'; run: string; host: number; item: ItemId; n: number; note: number } | { op: 'take'; run: string; id: number };
-export const NOTES = ['來串門子囉', '蓋得真漂亮！', '辛苦了，補充一下', '下次一起打首領', '小心屍潮', '謝謝你的禮物'];
+export type Post = { op: 'gift'; run: string; host: number; item: ItemId; n: number; note: number; /** 守屍潮的謝禮：建立時間 */ at?: number } | { op: 'take'; run: string; id: number };
+export const NOTES = ['來串門子囉', '蓋得真漂亮！', '辛苦了，補充一下', '下次一起打首領', '小心屍潮', '謝謝你的禮物', '你的分身幫我守住了屍潮，謝謝！'];
+/** 守屍潮的謝禮，系統自動附上，玩家不能自己選 */
+export const THANK_NOTE = NOTES.length - 1;
 /** 每天能送出的禮物數，同一位每天一份；一次的數量上限與保留天數 */
 export const GIFTS = { day: 5, n: 20, keep: 30, shown: 40 };
 const int = (x: unknown, lo = 0, hi = 1e9) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
@@ -44,7 +48,7 @@ const LAST = `s.slot = (SELECT slot FROM saves x WHERE x.player_id = s.player_id
 const MORE = `json_extract(s.data, '$.player.level') AS level, json_extract(s.data, '$.time') AS time,
   (SELECT count(*) FROM likes l WHERE l.host = p.id) AS likes, EXISTS (SELECT 1 FROM likes l WHERE l.host = p.id AND l.guest = ?1) AS liked, EXISTS (SELECT 1 FROM gifts g WHERE g.host = p.id AND g.guest = ?1 AND g.day = ?2) AS gifted`;
 export const H_LIST = `SELECT p.id, coalesce(p.name, '無名倖存者') AS name, json_array_length(s.data, '$.builds') AS builds, ${MORE} FROM players p JOIN saves s ON s.player_id = p.id WHERE p.id <> ?1 AND ${LAST} AND json_array_length(s.data, '$.builds') > 0 ORDER BY s.updated_at DESC LIMIT ${GIFTS.shown}`;
-export const H_VIEW = `SELECT p.id, coalesce(p.name, '無名倖存者') AS name, json_extract(s.data, '$.builds') AS data, ${MORE} FROM players p JOIN saves s ON s.player_id = p.id WHERE p.id = ?3 AND ${LAST}`;
+export const H_VIEW = `SELECT p.id, coalesce(p.name, '無名倖存者') AS name, json_extract(s.data, '$.builds') AS data, json_extract(s.data, '$.equip') AS equip, json_extract(s.data, '$.look') AS look, ${MORE} FROM players p JOIN saves s ON s.player_id = p.id WHERE p.id = ?3 AND ${LAST}`;
 export const H_LIKE = 'INSERT INTO likes (host, guest, day) SELECT ?1, ?2, ?3 WHERE ?1 <> ?2 AND EXISTS (SELECT 1 FROM players WHERE id = ?1) ON CONFLICT DO NOTHING';
 export const H_LIKES = 'SELECT count(*) AS n FROM likes WHERE host = ?';
 /** ?1 代號 ?2 對象 ?3 自己 ?4 物品 ?5 數量 ?6 留言 ?7 時間 ?8 日期 */
@@ -63,10 +67,11 @@ type ListRow = { id: number; name: string; builds: number; level: number; time: 
 const dayNo = (time: number) => Math.floor(time / 1440) + 1;
 export const homeRow = (r: ListRow): HomeRow => ({ id: r.id, name: r.name, level: r.level, day: dayNo(r.time), builds: r.builds, likes: r.likes, liked: !!r.liked, gifted: !!r.gifted });
 /** 只取出格局、升級外觀與動物種類 */
-export function homeView(r: ListRow & { data: string }): HomeView {
+const parse = (x?: string | null): unknown => { try { return JSON.parse(x ?? 'null'); } catch { return null; } };
+export function homeView(r: ListRow & { data: string; equip?: string | null; look?: string | null }): HomeView {
   const all = JSON.parse(r.data) as Building[], herd: HomeView['herd'] = [], lv: HomeView['lv'] = [];
   all.forEach((b, i) => { if (b.lv) lv.push([i, b.lv]); if (b.herd?.length) herd.push([i, b.herd.map((a) => a.k).filter((k) => Object.hasOwn(HERD, k))]); });
-  return { id: r.id, name: r.name, level: r.level, day: dayNo(r.time), list: capture(all), lv, herd, likes: r.likes, liked: !!r.liked, gifted: !!r.gifted };
+  return { id: r.id, name: r.name, level: r.level, day: dayNo(r.time), list: capture(all), lv, herd, likes: r.likes, liked: !!r.liked, gifted: !!r.gifted, hero: heroOf(r.level, parse(r.equip), parse(r.look)) };
 }
 /** 把朋友的避難所放進暫時的角色 */
 export function visitSave(s: SaveData, v: HomeView): SaveData {

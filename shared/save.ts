@@ -9,6 +9,10 @@ import { validPlans } from './plans.ts';
 import type { Plan } from './plans.ts';
 import { validPosts } from './homes.ts';
 import type { Post } from './homes.ts';
+import { validTag } from './tags.ts';
+import type { BoxTag } from './tags.ts';
+import { validGather } from './gather.ts';
+import type { GatherId } from './gather.ts';
 import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { isNook, stores } from './stock.ts';
@@ -72,6 +76,10 @@ import { isCrop } from './crops.ts';
 import { validWounds } from './wounds.ts';
 import type { WoundId } from './wounds.ts';
 import { validTrip } from './trips.ts';
+import { validAlly } from './ally.ts';
+import type { Ally } from './ally.ts';
+import { validSnow } from './snow.ts';
+import type { Snow } from './snow.ts';
 import { validBoat } from './boat.ts';
 import type { Boat } from './boat.ts';
 import { validPit } from './pit.ts';
@@ -95,6 +103,8 @@ export interface Building {
   /** 配色，COLORS 的索引；沒有就是原色 */
   c?: number;
   box?: Slot[];
+  /** 儲物箱的名稱與要收的種類 */
+  tag?: BoxTag;
   /** 儲物箱已升級的次數 */
   lv?: number;
   job?: { r: string; left: number; start: number; out: number };
@@ -187,6 +197,8 @@ export interface SaveData {
   rushed?: { week: number; tier: number };
   /** 世界首領獎勵的領取記錄 */
   raid?: RaidGot;
+  /** 自動採集只採這些素材；沒有就是全部 */
+  gather?: GatherId[];
   /** 新手引導進行到第幾步；沒有或完成後不存在 */
   guide?: number;
   /** 地下競技場戰績 */
@@ -203,6 +215,10 @@ export interface SaveData {
   wounds?: Partial<Record<WoundId, number>>;
   /** 漁船與航程 */
   boat?: Boat;
+  /** 下一次屍潮來幫忙的朋友分身 */
+  ally?: Ally;
+  /** 雪嶺營地 */
+  snow?: Snow;
   /** 染色與外觀 */
   look?: LookState;
   /** 與 NPC 的好感 */
@@ -311,6 +327,7 @@ export function validateSave(d: unknown): string | null {
     if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, def.endless ? Infinity : up?.mul)) return '儲物箱內容錯誤';
     if (b.full !== undefined && !(b.t === 'rain' && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
     if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
+    if (!validTag(b as { t: unknown })) return '儲物箱標籤錯誤';
     if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (b.job !== undefined) {
@@ -373,6 +390,8 @@ export function validateSave(d: unknown): string | null {
   if (d.meal !== undefined && !validMeal(d.meal)) return '料理效果錯誤';
   if (d.wounds !== undefined && !validWounds(d.wounds)) return '傷勢錯誤';
   if (d.boat !== undefined && !validBoat(d.boat, (x) => validSlot(x, 1))) return '漁船錯誤';
+  if (d.ally !== undefined && !validAlly(d.ally)) return '合作防守錯誤';
+  if (d.snow !== undefined && !validSnow(d.snow)) return '雪嶺營地錯誤';
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
@@ -395,6 +414,7 @@ export function validateSave(d: unknown): string | null {
   if (d.deals !== undefined && !validDeals(d.deals)) return '市集交易錯誤';
   if (d.rushed !== undefined && !validRush(d.rushed)) return '首領連戰錯誤';
   if (d.raid !== undefined && !validRaid(d.raid)) return '世界首領記錄錯誤';
+  if (d.gather !== undefined && !validGather(d.gather)) return '自動採集設定錯誤';
   if (d.guide !== undefined && !(Number.isInteger(d.guide) && num(d.guide, 0, 30))) return '新手引導錯誤';
   if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
@@ -409,7 +429,7 @@ export function validateSave(d: unknown): string | null {
   if (d.maze !== undefined) {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
     if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)
-      || !obj(m.floors) || Object.keys(m.floors).length > 60 || !Object.entries(m.floors).every(([k, z]) => /^[1-9]\d{0,3}$/.test(k) && area(z)) || (m.run !== undefined && !validRun(m.run))) return 'maze 錯誤';
+      || !obj(m.floors) || Object.keys(m.floors).length > 60 || !Object.entries(m.floors).every(([k, z]) => /^[1-9]\d{0,3}$/.test(k) && area(z)) || (m.grudge !== undefined && !num(m.grudge)) || (m.run !== undefined && !validRun(m.run))) return 'maze 錯誤';
   }
   const s = d.stats;
   if (!obj(s) || !num(s.kills, 0) || !num(s.deaths, 0) || !counts(s.crafted) || !counts(s.built) || !counts(s.visited)) return 'stats 錯誤';

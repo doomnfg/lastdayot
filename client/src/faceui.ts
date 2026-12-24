@@ -1,17 +1,20 @@
 import { IRIS, pickOf, PICKS, randomFace, SKINS, SLIDE_MAX, SLIDE_MID, SLIDES } from '../../shared/face.ts';
 import type { Face, Pick, Slide } from '../../shared/face.ts';
-import { COLORS } from '../../shared/look.ts';
+import { COLORS, saveStyle, STYLE_MAX, wearStyle } from '../../shared/look.ts';
 import type { LookState, Outfit } from '../../shared/look.ts';
 import { sfx } from './audio.ts';
 import { showDoll } from './doll.ts';
 import { modal } from './ui.ts';
 
-const TABS: { name: string; picks: Pick[]; slides: Slide[]; dye?: true }[] = [
+const TABS: { name: string; picks: Pick[]; slides: Slide[]; dye?: true; saved?: true }[] = [
   { name: '臉型', picks: ['shape', 'skin'], slides: ['wide', 'chin'] },
   { name: '眼睛', picks: ['eyes', 'iris', 'brow'], slides: ['eyeSize', 'eyeGap', 'eyeY'] },
   { name: '鼻嘴', picks: ['nose', 'mouth'], slides: ['noseSize', 'mouthWide', 'mouthY'] },
   { name: '頭髮', picks: ['hair'], slides: [], dye: true },
   { name: '鬍子特徵', picks: ['beard', 'mark'], slides: [] },
+  { name: '疤痕刺青', picks: ['scar', 'tattoo'], slides: [] },
+  { name: '首飾', picks: ['jewel'], slides: [] },
+  { name: '造型', picks: [], slides: [], saved: true },
 ];
 const SWATCH: Partial<Record<Pick, [string, string][]>> = { skin: SKINS, iris: IRIS };
 const outfit = (l: LookState): Outfit => ({ wear: {}, color: Object.fromEntries(Object.entries(l.dye).map(([k, c]) => [k, COLORS[c][1]])), face: l.face ?? {} });
@@ -31,7 +34,10 @@ export function facePanel(from: LookState, o: Opts) {
     list.innerHTML = t.picks.map((k) => `<h3>${PICKS[k].name}</h3>${SWATCH[k] ? dots(SWATCH[k]!, pickOf(f, k), `data-k="${k}" data-v`) : `<div class="opts">${PICKS[k].opts.map((n, i) => `<button type="button" data-k="${k}" data-v="${i}" class="${pickOf(f, k) === i ? 'on' : ''}" aria-pressed="${pickOf(f, k) === i}">${n}</button>`).join('')}</div>`}`).join('')
       + (t.dye ? `<h3>髮色</h3>${dots(COLORS, l.dye.hair, 'data-hair')}<button type="button" class="mini" data-hair="x">自然棕色</button>` : '')
       + (t.slides.length ? `<h3>微調</h3><div class="slides">${t.slides.map((k) => `<label>${SLIDES[k]}<input type="range" min="0" max="${SLIDE_MAX}" step="1" value="${f[k] ?? SLIDE_MID}" data-s="${k}"></label>`).join('')}</div>` : '');
+    if (t.saved) list.innerHTML = `<p class="note">把現在的長相和髮色存成一組，之後點「套用」就能換回來。</p>${Array.from({ length: STYLE_MAX }, (_, i) => { const st = l.saved?.[i]; return `<div class="styleslot"><b>造型 ${i + 1}</b><small>${st ? `${PICKS.hair.opts[pickOf(st.face, 'hair')]}・${PICKS.shape.opts[pickOf(st.face, 'shape')]}` : '空的'}</small><button type="button" data-wear="${i}" ${st ? '' : 'disabled'}>套用</button><button type="button" data-keep="${i}">${st ? '覆蓋' : '存入'}</button></div>`; }).join('')}`;
     list.scrollTop = at;
+    list.querySelectorAll<HTMLElement>('[data-keep]').forEach((b) => { b.onclick = () => { saveStyle(l, Number(b.dataset.keep)); sfx.build(); draw(); }; });
+    list.querySelectorAll<HTMLElement>('[data-wear]').forEach((b) => { b.onclick = () => { if (wearStyle(l, Number(b.dataset.wear))) { const n = l.face!; l.face = f; swap(n); } }; });
     list.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => { b.onclick = () => { f[b.dataset.k as Pick] = Number(b.dataset.v); sfx.pick(); draw(); show(); }; });
     list.querySelectorAll<HTMLElement>('[data-hair]').forEach((b) => { b.onclick = () => { if (b.dataset.hair === 'x') delete l.dye.hair; else l.dye.hair = Number(b.dataset.hair); sfx.pick(); draw(); show(); }; });
     list.querySelectorAll<HTMLInputElement>('[data-s]').forEach((b) => { b.oninput = () => { f[b.dataset.s as Slide] = Number(b.value); show(); }; });

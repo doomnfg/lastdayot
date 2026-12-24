@@ -2,22 +2,26 @@ import { BEACON_TOP, BEAMS, beaconLv } from '../../shared/beacon.ts';
 import { item } from '../../shared/items.ts';
 import { addFeed, breed, breedLock, butcher, FEED, HERD, HERD_IDS, PEN } from '../../shared/ranch.ts';
 import type { HerdId } from '../../shared/ranch.ts';
+import { GRADE_IDS, REALM_GRADES, REALM_IDS, REALMS } from '../../shared/realm.ts';
+import type { RealmGrade, RealmId } from '../../shared/realm.ts';
+import { COMPASS_WORLD, compassCost, compassLock } from '../../shared/realmmap.ts';
 import type { Cost } from '../../shared/recipes.ts';
 import { nextStorage, upgradeStorage } from '../../shared/rules.ts';
 import type { Building } from '../../shared/save.ts';
 import { canPay, stock } from '../../shared/stock.ts';
 import { offering, ownedMarks, SUMMON, summonLock, summonOf, trophyFrom } from '../../shared/summon.ts';
 import { foeName } from '../../shared/world.ts';
+import { ZONES } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Game } from './game.ts';
 
 /** 避難所的特殊設施：畜欄、信標與召喚祭壇的面板 */
-export const isEstate = (t?: string) => t === 'pen' || t === 'beacon' || t === 'altar';
+export const isEstate = (t?: string) => t === 'pen' || t === 'beacon' || t === 'altar' || t === 'compass';
 let kill: string | null = null;
 export const estateReset = () => { kill = null; };
 
 export function estatePanel(g: Game, b: Building, cost: (c: Cost) => string, grid: string): string {
-  return b.t === 'pen' ? penPanel(g, b, grid) : b.t === 'beacon' ? beaconPanel(g, b, cost) : altarPanel(g);
+  return b.t === 'pen' ? penPanel(g, b, grid) : b.t === 'beacon' ? beaconPanel(g, b, cost) : b.t === 'compass' ? compassPanel(g) : altarPanel(g);
 }
 function penPanel(g: Game, b: Building, grid: string): string {
   const s = g.s, herd = b.herd ?? [], feed = Math.floor(b.feed ?? 0), days = herd.length ? (b.feed ?? 0) / (herd.length * PEN.eat * 24) : 0;
@@ -39,6 +43,17 @@ function beaconPanel(g: Game, b: Building, cost: (c: Cost) => string): string {
   return `<h2>信標 等級 ${lv}/${BEACON_TOP}</h2><p class="note">在避難所裡永久生效；升到最高級後，離開避難所也保有一半效果。</p><div class="scroll beams">${[1, 2, 3].map((n) => `<div class="recipe ${lv >= n ? '' : 'locked'}"><div class="ic">${lv >= n ? '✨' : '🔒'}</div><div>第 ${n} 級<small>${BEAMS.filter((x) => x.lv === n).map((x) => x.text).join('・')}${n === BEACON_TOP ? '・離家也有一半效果' : ''}</small></div></div>`).join('')}</div>
     ${up ? `<div class="job upbox"><div>升到第 ${lv + 1} 級<small>${cost(up.cost)}</small></div><button class="main" data-act="beaconup" ${!locked && canPay(g.s, up.cost) ? '' : 'disabled'}>${locked ? `等級 ${up.lv}` : '升級'}</button></div>` : '<div class="job">已是最高等級</div>'}`;
 }
+/** 界門羅盤選定的世界；沒選就隨機 */
+let pick: RealmId | undefined;
+function compassPanel(g: Game): string {
+  const s = g.s, now = s.realm?.now, have = stock(s, 'rift_shard');
+  return `<h2>界門羅盤</h2><p class="note">花異界結晶（家中箱子與背包共 <b>${have}</b> 顆），馬上在野外打開一座傳送門。${now ? `<b class="no">目前已有 ${now.g} 級傳送門在${ZONES[now.z].name.replace(' 1F', '')}，要等它關閉。</b>` : ''}</p>
+    <h3>要去的世界</h3><div class="crops"><button data-act="gateto" data-v="" class="${pick ? '' : 'on'}">🎲 隨機</button>${REALM_IDS.map((w) => `<button data-act="gateto" data-v="${w}" class="${pick === w ? 'on' : ''}">${REALMS[w].icon} ${REALMS[w].name}<small>結晶 +${COMPASS_WORLD}</small></button>`).join('')}</div>
+    <div class="scroll">${GRADE_IDS.map((k) => {
+      const d = REALM_GRADES[k], n = compassCost(k, pick), lock = compassLock(s, k, pick);
+      return `<div class="recipe ${lock ? 'locked' : ''}"><div class="ic" style="color:${d.color}">${k}</div><div>${k} 級傳送門<small>建議等級 ${d.lv}・開放 ${d.hours} 小時</small><small class="${have < n ? 'no' : ''}">${item('rift_shard').name} ${have}/${n}</small></div><button data-act="gateopen" data-v="${k}" ${lock ? 'disabled' : ''}>${lock && have >= n ? lock : '開啟'}</button></div>`;
+    }).join('')}</div>`;
+}
 function altarPanel(g: Game): string {
   const s = g.s, log = summonOf(s);
   return `<h2>召喚祭壇</h2><p class="note">打倒各地首領可取得印記。獻上幾種不同的印記，就能挑戰${foeName('overlord')}，次數不限。中途離開或倒下，印記不會退回。</p>
@@ -50,7 +65,7 @@ function altarPanel(g: Game): string {
 }
 /** 處理按鈕；回傳 true 表示已處理 */
 export function estateAct(g: Game, act: string, v: string): boolean {
-  if (!['penfeed', 'penbreed', 'penkill', 'beaconup', 'summon'].includes(act)) return false;
+  if (!['penfeed', 'penbreed', 'penkill', 'beaconup', 'summon', 'gateto', 'gateopen'].includes(act)) return false;
   const b = g.panel?.build, bad = (t: string) => { sfx.error(); g.ui.toast(t, 'bad'); };
   if (act !== 'penkill') kill = null;
   if (!b) return true;
@@ -62,6 +77,8 @@ export function estateAct(g: Game, act: string, v: string): boolean {
     kill = null; const r = butcher(b, i);
     if (typeof r === 'string') bad(r); else { sfx.hit(); for (const [id, n] of r) g.give(id, n); g.ui.save(); }
   } else if (act === 'beaconup') { const r = upgradeStorage(g.s, b); if (r) bad(r); else { sfx.level(); g.powers.wave('#8fd8ff', 7, b.x * 2 + 1, b.z * 2 + 1); g.jobChanged(b); g.ui.toast('信標升級完成', 'good'); g.ui.save(); } }
+  else if (act === 'gateto') pick = REALM_IDS.find((w) => w === v);
+  else if (act === 'gateopen') { const r = g.openGate(v as RealmGrade, pick); if (r) bad(r); }
   else if (act === 'summon') { const r = g.enterAbyss(Number(v)); if (r) bad(r); }
   g.ui.dirty(); return true;
 }

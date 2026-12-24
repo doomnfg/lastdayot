@@ -30,7 +30,7 @@ export interface ItemDef {
   armor?: number;
   slots?: number; /** 背包：單格沒有數量上限 */ endless?: boolean;
   /** 合金防具：放寬護甲減傷上限的比例 */ tough?: number;
-  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number };
+  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number; /** 傳送回避難所 */ home?: true };
 }
 
 /** 槍械沒有合適的 emoji，以 SVG 繪製；內容為程式常數，可安全放入 innerHTML */
@@ -113,6 +113,7 @@ export const ITEMS = {
   silver_bar: { name: '銀錠', icon: bar('#a9b6c0', '#eef4f8'), stack: 50, cat: '材料', desc: '做銀刃與鈦合金裝備。' },
   titan_ore: { name: '鈦礦石', icon: ore('#7f92e0', '#cfd8ff'), stack: 50, cat: '材料', desc: '廢棄礦坑 B2 以下才有，要用精鐵鎬以上的鎬子開採。' },
   titan_bar: { name: '鈦錠', icon: bar('#5f73c4', '#a9b8ff'), stack: 50, cat: '材料', desc: '輕而堅硬，用來做鈦合金裝備。' },
+  frost_core: { name: '冰霜核心', icon: gun('<path d="M16 3l4 7 8 2-5 6 1 9-8-3-8 3 1-9-5-6 8-2z" fill="#6fc8ec"/><path d="M16 8v16M9 12l14 8M23 12L9 20" stroke="#f0fbff" stroke-width="1.6"/>'), stack: 50, cat: '材料', desc: '雪嶺的冰凍怪物身上結出的核心，永遠不會融化。製作極地裝備用，營地也收。' },
   meteor_ore: { name: '隕鐵原石', icon: ore('#ff7a3a', '#ffe09a'), stack: 50, cat: '材料', desc: '只在廢棄礦坑 B3，要用鈦鎬開採。' },
   meteor_bar: { name: '隕鐵錠', icon: bar('#65568f', '#ff8a4a'), stack: 50, cat: '材料', desc: '還帶著餘溫的金屬，用來做隕鐵裝備。' },
   charcoal: { name: '木炭', icon: '⚫', stack: 50, cat: '材料' },
@@ -186,6 +187,16 @@ export const ITEMS = {
   puffer: { name: '河豚', icon: '🐡', stack: 50, cat: '食物', desc: '內臟有毒，千萬別生吃。會煮的人才知道有多鮮。', use: { food: 6, hp: -35 } },
   braised_crucian: { name: '紅燒鯽魚', icon: '🍛', stack: 50, cat: '食物', desc: '廚房料理，微辣下飯。', use: { food: 45, water: 8, hp: 16 } },
   sweet_carp: { name: '糖醋鯉魚', icon: '🍲', stack: 50, cat: '食物', desc: '廚房料理，酸酸甜甜。', use: { food: 55, water: 12, hp: 20 } },
+  spirit_carp: { name: '靈鯉', icon: fish('#c8fff0', '#4fc0a8', '<path d="M11 9q2 3 0 6M15 8q2 4 0 8" fill="none" stroke="#ffffff"/>'), stack: 50, cat: '食物', desc: '修仙界魚池裡的魚，吃了幾百年靈氣。', use: { food: 14, hp: 4 } },
+  iron_fish: { name: '鐵甲魚', icon: fish('#b08a5a', '#5a4632', '<path d="M10 7v9M13 6v11M16 6v11M19 7v8" stroke="#e0c48a" stroke-width="1.3"/>'), stack: 50, cat: '食物', desc: '古代戰場魚池裡的魚，鱗片像札甲。', use: { food: 12, hp: -4 } },
+  bone_fish: { name: '幽骨魚', icon: fish('#3a3458', '#8a78d8', '<path d="M8 12h13M11 8v8M14 7v10M17 8v8" stroke="#ece8f4" stroke-width="1.4"/>'), stack: 50, cat: '食物', desc: '亡靈世界魚池裡的魚，看得見骨頭，卻還在游。', use: { food: 8, hp: -12 } },
+  flame_fish: { name: '炎冰魚', icon: fish('#ff8a4a', '#4aa8e0', '<path d="M14 6l3 5-3 6" fill="none" stroke="#fff3c0" stroke-width="1.5"/>'), stack: 50, cat: '食物', desc: '冰與火魚池裡的魚，一半燙手、一半凍手。', use: { food: 10, hp: -8 } },
+  star_koi: { name: '星辰錦鯉', icon: fish('#2a2f6a', '#ffd76a', '<circle cx="11" cy="9" r="1" fill="#fff"/><circle cx="16" cy="13" r="1.2" fill="#ffe9a0"/><circle cx="18" cy="8" r=".8" fill="#fff"/><circle cx="12" cy="15" r=".8" fill="#9fe0ff"/>'), stack: 50, cat: '食物', desc: '傳說中的魚，每個異世界都有機會遇到。身上有一整片夜空。', use: { food: 20, hp: 20 } },
+  spirit_soup: { name: '靈鯉羹', icon: '🍵', stack: 50, cat: '食物', desc: '廚房料理，喝完神清氣爽。', use: { food: 60, water: 45, hp: 45, returns: 'empty_bottle' } },
+  iron_grill: { name: '鐵甲魚燒', icon: '🍘', stack: 50, cat: '食物', desc: '廚房料理，外殼烤到能敲出聲音。', use: { food: 75, hp: 40 } },
+  bone_broth: { name: '幽骨白湯', icon: '🍜', stack: 50, cat: '食物', desc: '廚房料理，熬到骨頭都化了。', use: { food: 65, water: 40, hp: 35, returns: 'empty_bottle' } },
+  twin_platter: { name: '炎冰雙味', icon: '🍛', stack: 50, cat: '食物', desc: '廚房料理，一半燒、一半涼拌。', use: { food: 75, water: 15, hp: 40 } },
+  star_feast: { name: '星辰御膳', icon: '🍱', stack: 50, cat: '食物', desc: '廚房料理，末日之後最奢侈的一餐。', use: { food: 100, water: 60, hp: 100 } },
   eel_rice: { name: '蒲燒鰻魚飯', icon: '🍱', stack: 50, cat: '食物', desc: '廚房料理，吃完全身是勁。', use: { food: 85, water: 10, hp: 45 } },
   shrimp_rice: { name: '蝦仁炒飯', icon: '🍤', stack: 50, cat: '食物', desc: '廚房料理，粒粒分明。', use: { food: 60, hp: 18 } },
   smoked_trout: { name: '煙燻鱒魚', icon: '🍢', stack: 50, cat: '食物', desc: '廚房料理，適合帶去雪地。', use: { food: 36, hp: 12 } },
@@ -229,6 +240,7 @@ export const ITEMS = {
   lab_card: { name: '研究所門禁卡', icon: '🪪', stack: 50, cat: '材料', desc: '刷開研究所西側的生物實驗室。每次開門用掉一張，研究所重生後門會重新鎖上。' },
   keycard: { name: '門禁卡', icon: '💳', stack: 50, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止。' },
   rift_shard: { name: '異界結晶', icon: gun('<path d="M16 1l6 8-3 13h-6L10 9z" fill="#7a5cff"/><path d="M16 1l-2 9 2 12 2-12z" fill="#c9f4ff"/><path d="M10 9h12l-4 1h-4z" fill="#a98bff"/><path d="M5 12l3 4-2 6H4l-2-6zM27 11l3 4-2 7h-2l-2-6z" fill="#5fd8f0"/>'), stack: 50, cat: '材料', desc: '兩個世界的裂縫凝成的晶體。打倒異世界傳送門裡的首領必定獲得，等級愈高愈多，用來製作異次元背包與異次元儲物櫃。' },
+  home_scroll: { name: '回家捲軸', icon: gun('<path d="M7 6h17v19H7z" fill="#ecdcb0"/><path d="M5 4h21v4H5zM5 23h21v4H5z" fill="#a8743a"/><path d="M10 17l6-6 6 6v5H10z" fill="#7a4fd0"/><path d="M14.500 22v-4h3v4z" fill="#ffe9a0"/>'), stack: 50, cat: '書籍', desc: '站著不動 3 秒，直接傳送回避難所。移動或被打中會中斷，捲軸不會消失。異世界、首領連戰與每週挑戰中不能用。河谷村雜貨店有賣，迷宮的寶箱偶爾會開出。', use: { home: true } },
   skill_book: { name: '技能書', icon: '📘', stack: 50, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: '🔱', stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },
@@ -343,6 +355,14 @@ export const ITEMS = {
   sneakers: { name: '名牌跑鞋', icon: '👟', stack: 1, cat: '防具', dur: 160, equip: 'feet', armor: 5, speed: 0.2, desc: '跑得最快的鞋。只在購物中心找得到。' },
   copper_shield: { name: '銅盾', icon: shieldOf('#b8622e', '#ffb47a'), stack: 1, cat: '防具', dur: 80, equip: 'left', block: 0.32 },
   titan_shield: { name: '鈦盾', icon: shieldOf('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 340, equip: 'left', block: 0.55, desc: '格擋機率最高的盾牌。' },
+  jade_crown: { name: '飛仙玉冠', icon: gun('<path d="M7 20l2-10 5 4 2-11 2 11 5-4 2 10z" fill="#8fe0c8"/><path d="M7 20h18v2H7z" fill="#e8c860"/><circle cx="16" cy="12" r="1.800" fill="#fff"/>'), stack: 1, cat: '防具', dur: 320, equip: 'head', armor: 14, desc: '用異界結晶做的頭飾，修仙界的樣式。' },
+  war_plume: { name: '將軍盔纓', icon: gun('<path d="M7 21V13C7 3 25 3 25 13v8h-5v-5h-8v5z" fill="#8a5a30"/><path d="M15 7C13 3 14 0 18 0c-1 2 0 4-1 7z" fill="#d8342a"/><path d="M8 13h16v2H8z" fill="#e8c860"/>'), stack: 1, cat: '防具', dur: 320, equip: 'head', armor: 14, desc: '用異界結晶做的頭飾，古代戰場的樣式。' },
+  bone_crown: { name: '亡者骨冠', icon: gun('<path d="M6 20L7 7l4 7 2-10 3 9 3-9 2 10 4-7 1 13z" fill="#ece8dc"/><path d="M6 20h20v2H6z" fill="#7a68c8"/><circle cx="16" cy="17" r="1.800" fill="#b48aff"/>'), stack: 1, cat: '防具', dur: 320, equip: 'head', armor: 14, desc: '用異界結晶做的頭飾，亡靈世界的樣式。' },
+  dragon_horns: { name: '雙龍角飾', icon: gun('<path d="M12 21C6 18 4 10 7 2c1 6 4 9 8 11z" fill="#ff7a3a"/><path d="M20 21c6-3 8-11 5-19-1 6-4 9-8 11z" fill="#5ab8f0"/><path d="M10 18h12v3H10z" fill="#4a4048"/>'), stack: 1, cat: '防具', dur: 320, equip: 'head', armor: 14, desc: '用異界結晶做的頭飾，一角是火、一角是冰。' },
+  polar_hood: { name: '極地毛帽', icon: helm('#e4eef4', '#6fb8d8'), stack: 1, cat: '防具', dur: 260, equip: 'head', armor: 12, desc: '雪嶺獵隊的帽子，非常保暖。' },
+  polar_coat: { name: '極地大衣', icon: plate('#e4eef4', '#6fb8d8'), stack: 1, cat: '防具', dur: 340, equip: 'body', armor: 27, desc: '冰霜核心織進內襯，寒氣反而進不來。' },
+  polar_gloves: { name: '極地手套', icon: glove('#e4eef4', '#6fb8d8'), stack: 1, cat: '防具', dur: 300, equip: 'hands', armor: 6, grip: 0.12, desc: '雪嶺獵隊的手套，非常保暖。' },
+  polar_boots: { name: '極地雪靴', icon: boot('#e4eef4', '#6fb8d8'), stack: 1, cat: '防具', dur: 300, equip: 'feet', armor: 9, speed: 0.12, desc: '鞋底有冰爪，踩在雪上也跑得快。' },
   titan_helmet: { name: '鈦盔', icon: helm('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 320, equip: 'head', armor: 15, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },
   titan_vest: { name: '鈦甲', icon: plate('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 420, equip: 'body', armor: 34, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },
   titan_gloves: { name: '鈦護手', icon: glove('#5f73c4', '#cfd8ff'), stack: 1, cat: '防具', dur: 380, equip: 'hands', armor: 8, grip: 0.18, tough: 0.01, desc: '鈦合金防具，輕巧不拖累腳步。' },

@@ -74,6 +74,7 @@ export interface Realm {
   id: number; g: RealmGrade; w: RealmId; /** 出現的地圖 */ z: ZoneId; seed: number; /** 入口關閉的時間；人在裡面時會往後延 */ until: number;
   /** 1 為一張地圖直達首領 */ rooms: number; /** 目前的房間 */ d: number; floors: Record<string, ZoneState>;
   entered?: true; won?: true; /** 祭壇用過了 */ altar?: true; luck?: LuckId;
+  /** 魚池已經釣了幾次 */ fished?: number;
   secret?: SecretId; relics: number[]; /** 不該殺的敵人已經倒下 */ slain?: true; /** 已提醒快要關閉 */ warned?: true;
 }
 export interface RealmLog { /** 下一座傳送門最早出現的時間 */ next: number; now?: Realm; /** 已解鎖的神秘職業 */ jobs: MysteryId[]; clear: Partial<Record<RealmGrade, number>> }

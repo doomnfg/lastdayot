@@ -1,4 +1,4 @@
-import { homesPage, visitBar } from './homes.ts';
+import { flushPosts, homesPage, visitBar } from './homes.ts';
 import { addPlan } from './plans.ts';
 import { visitSave } from '../../shared/homes.ts';
 import type { HomeView } from '../../shared/homes.ts';
@@ -247,6 +247,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
     g.keys.clear(); g.paused = true;
     void marketPage(g, player, () => ui.save(), () => { closeModal(); g.paused = false; });
   };
+  ui.onPosts = () => { const g = game!; if (!real && g.s.posts?.length) void flushPosts(g.s, player, () => { if (game === g) ui.save(); }); };
   ui.onHomes = () => {
     const g = game!;
     if (g.s.week !== undefined || real) return;
@@ -270,7 +271,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   closeModal();
   $('hud').hidden = false;
   $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
-  $('autobtn').onclick = () => { if (!game!.paused) game!.auto.toggle(); };
+  $('autobtn').onclick = (e) => { if (game!.paused) return; if ((e.target as HTMLElement).closest('[data-set]')) command('KeyY'); else game!.auto.toggle(); };
   $('track').onclick = (e) => { const act = (e.target as HTMLElement).closest<HTMLElement>('[data-trk]')?.dataset.trk; if (act && !game!.paused) ui.openTrack(act); };
   $('goal').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openPlot(); } };
   $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
@@ -521,7 +522,7 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
@@ -599,6 +600,7 @@ function command(code: string, held = false) {
   else if (code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
   else if (code === 'KeyR') game.fillBottles();
   else if (code === 'KeyQ') game.auto.toggle();
+  else if (code === 'KeyY') { if (!ui.open) { game.keys.clear(); ui.openGather(); } }
   else if (code === 'KeyC') game.sneak = !game.sneak;
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }

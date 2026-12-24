@@ -11,6 +11,7 @@ export const SETS: Record<string, SetDef> = {
   medic: { name: '醫護套裝', parts: ['medic_cap', 'medic_coat', 'medic_gloves', 'medic_shoes'], two: { heal: 0.5 }, four: { heal: 0.5, regen: 1 }, text: ['醫療品效果 +50%', '醫療品效果加倍，自然恢復加倍'] },
   titan: { name: '鈦合金套裝', parts: ['titan_helmet', 'titan_vest', 'titan_gloves', 'titan_boots'], two: { speed: 0.05, guard: 0.05 }, four: { melee: 0.15, ranged: 0.15, guard: 0.07 }, text: ['移動速度 +5%，受到的傷害再 −5%', '近戰與遠程傷害 +15%，受到的傷害再 −12%'] },
   meteor: { name: '隕鐵套裝', parts: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots'], two: { guard: 0.1 }, four: { melee: 0.3, guard: 0.08, regen: 0.5 }, text: ['受到的傷害再 −10%', '近戰傷害 +30%，受到的傷害再 −18%，自然恢復 +50%'] },
+  polar: { name: '極地套裝', parts: ['polar_hood', 'polar_coat', 'polar_gloves', 'polar_boots'], two: { needs: 0.1, speed: 0.04 }, four: { regen: 0.6, guard: 0.1, speed: 0.04 }, text: ['食物與水分消耗 −10%，移動速度 +4%', '自然恢復 +60%，受到的傷害再 −10%，移動速度 +8%'] },
   riot: { name: '鎮暴套裝', parts: ['helmet', 'plate_vest', 'combat_gloves', 'steel_boots'], two: { guard: 0.08 }, four: { melee: 0.2, guard: 0.07 }, text: ['受到的傷害再 −8%', '近戰傷害 +20%，受到的傷害再 −15%'] },
 };
 export const setOf = (id: string) => Object.values(SETS).find((x) => x.parts.includes(id));

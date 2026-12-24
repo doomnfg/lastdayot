@@ -5,7 +5,7 @@ import { rng } from './worldgen.ts';
 import type { Decor, World } from './worldgen.ts';
 import type { BoxType } from './zones.ts';
 
-export type SiteId = 'subway' | 'mall' | 'prison' | 'harbor' | 'funpark' | 'institute' | 'festhall';
+export type SiteId = 'snowcamp' | 'subway' | 'mall' | 'prison' | 'harbor' | 'funpark' | 'institute' | 'festhall';
 const quarter = Math.PI / 2;
 interface Kit {
   wall: (x: number, z: number, w: number, d: number) => void;
@@ -174,19 +174,41 @@ function festhall({ wall, deco, boxes, locks, seed }: Kit) {
     ['skillchest', 0, -32.3, 0], ['giftbox', -5, -32.3, 0], ['giftbox', 5, -32.3, 0], ['giftbox', -10, -32.3, 0], ['giftbox', 10, -32.3, 0], ['military', -28, -32.4, 0], ['pharma', 28, -32.5, 0]]);
   locks(HALL_LOCKS, partSpots(seed));
 }
-export const LAIR: Record<SiteId, { x: number; z: number }> = { subway: { x: 0, z: -24 }, mall: { x: 0, z: -24.5 }, prison: { x: 0, z: -24 }, harbor: { x: -16, z: -26 }, funpark: { x: 0, z: -25 }, institute: { x: 0, z: -24 }, festhall: HALL_BOSS[0] };
+/** 雪嶺營地：南邊是有圍牆的營地與暖爐，中間是雪埋的村屋，北端是巨獸的冰洞 */
+function snowcamp({ wall, deco, boxes }: Kit) {
+  // 木柵：南北各留一個門
+  for (const s of [-1, 1]) {
+    wall(s * 14, 16.5, 0.5, 21); wall(s * 8.5, 27, 11.5, 0.5); wall(s * 8.5, 6, 11.5, 0.5);
+    deco('tent', s * 9.6, 11.4, s * -quarter); deco('tent', s * 9.6, 16.8, s * -quarter); deco('light', s * 3.4, 26); deco('light', s * 3.4, 7.2); deco('sandbag', s * 5, 4.4);
+    deco('logs', s * 5.6, 23.8); deco('barrel', s * 12.6, 25.6); deco('torch', s * 4.4, 13.6); deco('torch', s * 4.4, 20.4);
+    // 雪埋的村屋
+    wall(s * 24, -9.8, 10.4, 0.4); wall(s * 29, -5, 0.4, 10); wall(s * 21, 0, 4.4, 0.4); wall(s * 28, 0, 2.4, 0.4); wall(s * 19, -5, 0.4, 10);
+    wall(s * 24, 12.2, 10.4, 0.4); wall(s * 29, 17, 0.4, 10); wall(s * 20.6, 22, 3.6, 0.4); wall(s * 27.4, 22, 3.6, 0.4); wall(s * 19, 17, 0.4, 10);
+    deco('light', s * 20.2, -8.6); deco('desk', s * 25.4, -4); deco('desk', s * 25.4, 17);
+    // 冰洞
+    wall(s * 13, -29.5, 0.8, 17); wall(s * 9, -21, 8.6, 0.8);
+    for (const [x, z] of [[11, -23.4], [11.4, -34.6], [8.4, -36], [17, -18], [22.6, -24], [30, -31], [33, -14]]) deco('icespike', s * x, z, s * x);
+  }
+  wall(0, -38, 26.8, 0.8);
+  deco('heater', 0, 17); deco('snowman', -6.6, 9.2, 0.6); deco('light', -11, -27); deco('light', 11, -27);
+  boxes([['crate', -27.9, -8.7, 0], ['cabinet', -25, -9.2, 0], ['medcab', -22, -9.3, 0], ['crate', 27.9, -8.7, 0], ['cabinet', 25, -9.2, 0], ['cabinet', 22, -9.2, 0],
+    ['cabinet', -25, 12.8, 0], ['crate', -28, 13.2, 0], ['cabinet', -28.4, 20, 1], ['cabinet', 25, 12.8, 0], ['crate', 28, 13.2, 0], ['medcab', 28.4, 20, 3],
+    ['military', -9, -37, 0], ['military', 9, -37, 0], ['military', 0, -37, 0], ['skillchest', 4.5, -37, 0], ['crate', -4.5, -37, 0]]);
+}
+export const LAIR: Record<SiteId, { x: number; z: number }> = { snowcamp: { x: 0, z: -30 }, subway: { x: 0, z: -24 }, mall: { x: 0, z: -24.5 }, prison: { x: 0, z: -24 }, harbor: { x: -16, z: -26 }, funpark: { x: 0, z: -25 }, institute: { x: 0, z: -24 }, festhall: HALL_BOSS[0] };
 /** 建築範圍 [左, 上, 右, 下]；野外的資源與車輛不會長在裡面 */
-const AREA: Record<SiteId, [number, number, number, number]> = { subway: [-32, -32, 32, 32], mall: [-28, -32, 28, 8], prison: [-31, -33, 31, 24], harbor: [-38, -38, 38, 26], funpark: [-32, -35, 32, 25], institute: [-34, -34, 34, 34], festhall: [-34, -34, 34, 34] };
+const AREA: Record<SiteId, [number, number, number, number]> = { snowcamp: [-14.5, -38, 14.5, 29], subway: [-32, -32, 32, 32], mall: [-28, -32, 28, 8], prison: [-31, -33, 31, 24], harbor: [-38, -38, 38, 26], funpark: [-32, -35, 32, 25], institute: [-34, -34, 34, 34], festhall: [-34, -34, 34, 34] };
 export function buildSite(w: World, used: { x: number; z: number; r: number }[], id: SiteId, seed: number) {
   w.lair = { ...LAIR[id] };
   if (id === 'festhall') w.belts = BELTS;
-  ({ subway, mall, prison, harbor, funpark, institute, festhall })[id]({
+  ({ snowcamp, subway, mall, prison, harbor, funpark, institute, festhall })[id]({
     seed, locks: (l, n) => { w.locks = l; w.notes = n; },
     sea: (list) => { w.sea = list.map(([x0, z0, x1, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 })); },
     wall: (x, z, ww, d) => w.walls.push({ x, z, w: ww, d }), deco: (t, x, z, rot = 0) => w.decor.push({ t, x, z, rot }),
     boxes: (list) => list.forEach(([t, x, z, q]) => w.boxes.push({ id: `s${w.boxes.length}`, t, x, z, rot: q * quarter })),
   });
   const [x0, z0, x1, z1] = AREA[id];
+  if (id === 'snowcamp') for (const s of [-1, 1]) for (const z of [-5, 17]) used.push({ x: s * 24, z, r: 8 });
   for (let x = x0 + 2; x <= x1; x += 5) for (let z = z0 + 2; z <= z1; z += 5) used.push({ x, z, r: 4 });
 }
 /** 節慶會場的配色依節慶更換 */
@@ -195,6 +217,8 @@ export interface SiteLook { wall: [string, string, string]; slabs: [number, numb
 /** 場景配色：牆 [主體, 頂邊, 踢腳]，地板 [x, z, 寬, 深, 顏色, 高度]；alt 為範圍內改用另一種牆色 */
 export const SITE_LOOK: Record<SiteId, SiteLook> = {
   festhall: hallLook(HALLS.xmas),
+  snowcamp: { wall: ['#6b4a2f', '#f0f6fa', '#4e3522'], alt: { area: [-14, -39, 14, -20], wall: ['#8fc4dc', '#f4fbff', '#5a8aa4'] }, slabs: [[0, 16.5, 27.6, 20.6, '#b7a58c', 0.02], [0, 17, 9, 9, '#8a7a68', 0.03], [0, 30, 5, 12, '#b9b4aa', 0.025], [0, 0, 4.6, 42, '#c2c4c4', 0.015],
+    ...[-1, 1].flatMap((s) => [-5, 17].map((z) => [s * 24, z, 10, 9.8, '#6d5138', 0.03] as [number, number, number, number, string, number])), [0, -29.5, 25.4, 16.4, '#9fc2d2', 0.03], [0, -30, 9, 9, '#c4e2ee', 0.04]] },
   subway: { wall: ['#c9c8ba', '#3f6f8a', '#3f6f8a'], slabs: [[0, 0, 62, 62, '#77756c', 0.02], [0, 21.5, 62, 19, '#8d8a7e', 0.03], [0, 0, 62, 8, '#3a3836', 0.03], [0, 4.2, 62, 0.4, '#e0b84a', 0.05], [0, -4.2, 62, 0.4, '#e0b84a', 0.05],
     ...[-1.9, -0.7, 0.7, 1.9].map((z) => [0, z, 62, 0.14, '#9a9c9e', 0.06] as [number, number, number, number, string, number]), [0, -21.6, 24, 19, '#5a4a44', 0.03]] },
   mall: { wall: ['#e6ded0', '#c8527a', '#b9ad98'], slabs: [[0, 23, 60, 26, '#4b4b4c', 0.02], [0, 12, 12, 8, '#8f887c', 0.03], [0, -12, 56, 40, '#cfc6b4', 0.03], [0, -12, 22, 40, '#e0d8c8', 0.035], [0, -4, 8, 8, '#b98a9c', 0.04], [0, -25.5, 14, 11, '#8a3f5c', 0.04],

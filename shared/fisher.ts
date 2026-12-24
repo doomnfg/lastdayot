@@ -1,4 +1,4 @@
-import { RARE_FISH } from './fishing.ts';
+import { RARE_FISH, REALM_FISH } from './fishing.ts';
 import { giveItem } from './inventory.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
@@ -14,6 +14,7 @@ export const FISH_BUYS: FishBuy[] = [
   { id: 'tuna', n: 1, token: 9, limit: 3 }, { id: 'lanternfish', n: 1, token: 14, limit: 3 }, { id: 'coelacanth', n: 1, token: 45, limit: 1 },
   { id: 'crucian', n: 3, token: 2, limit: 4 }, { id: 'carp', n: 2, token: 3, limit: 4 }, { id: 'river_shrimp', n: 6, token: 3, limit: 4 }, { id: 'catfish', n: 1, token: 2, limit: 4 }, { id: 'trout', n: 1, token: 2, limit: 4 }, { id: 'eel', n: 1, token: 9, limit: 3 },
   { id: 'saury', n: 3, token: 3, limit: 4 }, { id: 'octopus', n: 1, token: 2, limit: 4 }, { id: 'puffer', n: 1, token: 7, limit: 3 }, { id: 'lobster', n: 1, token: 12, limit: 3 },
+  { id: 'spirit_carp', n: 1, token: 6, limit: 4 }, { id: 'iron_fish', n: 1, token: 6, limit: 4 }, { id: 'bone_fish', n: 1, token: 6, limit: 4 }, { id: 'flame_fish', n: 1, token: 6, limit: 4 }, { id: 'star_koi', n: 1, token: 50, limit: 1 },
 ];
 export interface FishSale { id: ItemId; n: number; price: number; stock: number; rank: number }
 export const FISH_SALES: FishSale[] = [
@@ -21,7 +22,7 @@ export const FISH_SALES: FishSale[] = [
 ];
 /** 今日高價收購的魚；只從一般漁獲中挑選 */
 export const FISH_BONUS = 1.5;
-export const hotFish = (day: number): ItemId => { const list = FISH_BUYS.filter((b) => !RARE_FISH.includes(b.id)); return list[Math.floor(rng(day * 8123 + 41)() * list.length)].id; };
+export const hotFish = (day: number): ItemId => { const list = FISH_BUYS.filter((b) => !RARE_FISH.includes(b.id) && !(REALM_FISH as readonly string[]).includes(b.id)); return list[Math.floor(rng(day * 8123 + 41)() * list.length)].id; };
 export const fishPrice = (s: SaveData, b: FishBuy) => Math.ceil(b.token * (hotFish(villageDay(s)) === b.id ? FISH_BONUS : 1));
 const left = (s: SaveData, key: string, max: number) => Math.max(0, max - usedToday(s, key));
 export const buysLeft = (s: SaveData, b: FishBuy) => left(s, `fish:${b.id}`, b.limit);

@@ -7,7 +7,7 @@ import type { Part, V3 } from './models.ts';
 /** 依捏臉選項組出頭部；平滑曲面，頭的底部在 y=0，臉朝 +z */
 const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
 /** 玩家用細緻的面數；村民遠看即可，用較少的面 */
-let fine = true;
+let fine = true, rough = false;
 const ball = (w: number, h: number, d: number, at: V3, c: string, rot?: V3, seg = fine ? 10 : 7): Part => ({ g: new THREE.SphereGeometry(1, seg, Math.ceil(seg * 0.7)).scale(w, h, d), at, c, rot, s: true });
 const cone = (r1: number, r2: number, h: number, at: V3, c: string, rot?: V3, seg = 8): Part => ({ g: new THREE.CylinderGeometry(r1, r2, h, seg), at, c, rot });
 const ring = (r: number, t: number, arc: number, at: V3, c: string, rot?: V3): Part => ({ g: new THREE.TorusGeometry(r, t, fine ? 6 : 4, fine ? 16 : 10, arc), at, c, rot, s: true });
@@ -21,7 +21,7 @@ function skull(f: Face) {
   const [w0, H, D, P, j0] = SHAPES[pickOf(f, 'shape')], W = w0 * (1 + slideOf(f, 'wide') * 0.13), jaw = clamp(j0 - slideOf(f, 'chin') * 0.16, -0.12, 0.55);
   /** 依高度收窄下半臉；t 為 -1 到 1 的高度 */
   const slim = (t: number) => 1 - jaw * clamp(-t) ** 1.5;
-  const base = new THREE.SphereGeometry(1, fine ? 30 : 20, fine ? 22 : 14); base.deleteAttribute('uv'); base.deleteAttribute('normal');
+  const base = new THREE.SphereGeometry(1, fine ? 30 : rough ? 16 : 20, fine ? 22 : rough ? 11 : 14); base.deleteAttribute('uv'); base.deleteAttribute('normal');
   const unit = mergeVertices(base, 1e-4), up = unit.attributes.position;
   /** 沿著頭皮長出一層；厚度為負的地方縮進頭裡，形成平順的髮際線 */
   const shell = (thick: Thick | null): THREE.BufferGeometry => {
@@ -107,7 +107,46 @@ function beardParts(f: Face, k: Skull, hair: string, skin: string): Part[] {
   if (b === 3) return [...stache, ball(0.04, 0.04, 0.034, [0, 0.026, k.front(0, 0.05) - 0.012], c)];
   if (b === 4) return [shell(0.02, c), ...stache];
   if (b === 5) return [shell(0.022, c), ...stache, ball(0.1, 0.13, 0.05, [0, -0.045, k.D * 0.72], c, [-0.12, 0, 0]), ball(0.05, 0.07, 0.035, [0, -0.15, k.D * 0.72 + 0.01], mix(c, '#ffffff', 0.02), [-0.1, 0, 0])];
+  if (b === 6) return [...stache, ...[-1, 1].map((s) => ring(0.02, 0.0055, Math.PI * 1.1, [s * 0.068, y + 0.036, k.front(0.068, y + 0.03) + 0.004], c, [0, s * 0.3, s > 0 ? -Math.PI * 0.75 : Math.PI * 0.65]))];
+  if (b === 7) return [ball(0.012, 0.03, 0.012, [0, 0.045, k.front(0, 0.05) - 0.004], c), ball(0.02, 0.012, 0.01, [0, y - 0.024, k.front(0, y - 0.024)], c)];
+  if (b === 8) return [shell(0.02, c), ...stache, ...[-1, 1].flatMap((s) => [...[0, 1, 2, 3].map((i) => ball(0.026 - i * 0.003, 0.026, 0.024 - i * 0.002, [s * (0.045 + i * 0.004), -0.005 - i * 0.04, k.D * 0.82 - i * 0.004], i % 2 ? mix(c, '#ffffff', 0.05) : c)), ball(0.017, 0.012, 0.017, [s * 0.06, -0.145, k.D * 0.8], '#c8a24a')])];
+  if (b === 9) return [-1, 1].flatMap((s) => [[0.17, 0.15, 0.02, 0.05], [0.155, 0.095, 0.024, 0.042], [0.125, 0.06, 0.028, 0.026]].map(([x, yy, w, h]) => ball(w, h, 0.02, [s * x, yy, k.front(x, yy) - 0.008], c, [0, k.turn(s * x, yy), -s * 0.35])));
   return [];
+}
+/** 疤痕、刺青與首飾；可以和其他特徵一起使用 */
+function extraParts(f: Face, k: Skull): Part[] {
+  const ey = 0.205 + slideOf(f, 'eyeY') * 0.022, ex = 0.079 + slideOf(f, 'eyeGap') * 0.016, my = 0.088 + slideOf(f, 'mouthY') * 0.018, H = MID + k.H, out: Part[] = [];
+  const on = (x: number, y: number, w: number, h: number, c: string, r = 0): Part => ball(w, h, 0.0035, [x, y, k.front(x, y)], c, [0, k.turn(x, y), r], 8);
+  const stitch = (x: number, y: number, len: number, r: number, n: number, c = '#a8483e', d = '#7f2f28') => [on(x, y, len, 0.0042, c, r), ...Array.from({ length: n }, (_, i) => { const t = ((i + 0.5) / n * 2 - 1) * len * 0.8; return on(x + Math.cos(r) * t, y + Math.sin(r) * t, 0.0028, 0.0125, d, r); })];
+  switch (pickOf(f, 'scar')) {
+    case 1: out.push(...stitch(-0.11, 0.14, 0.05, -0.95, 4)); break;
+    case 2: out.push(...[-0.022, 0, 0.022].map((d) => on(ex + d, ey - 0.002, 0.0038, 0.078 - Math.abs(d) * 0.6, '#b0503f', 0.2))); break;
+    case 3: out.push(...stitch(0.04, 0.3, 0.05, 0.15, 5)); break;
+    case 4: out.push(...stitch(-0.062, my + 0.012, 0.03, 2.5, 3)); break;
+    case 5: out.push(on(-0.1, 0.145, 0.04, 0.0045, '#a8483e', 0.7), on(-0.1, 0.145, 0.04, 0.0045, '#a8483e', -0.7)); break;
+    case 6: out.push(on(ex + 0.014, ey + 0.062, 0.005, 0.022, '#c98a70', 0.3), on(ex + 0.02, ey + 0.085, 0.0035, 0.014, '#b0503f', 0.3)); break;
+  }
+  const ink = '#1f2c3f';
+  switch (pickOf(f, 'tattoo')) {
+    case 1: out.push(on(-ex, ey - 0.05, 0.0075, 0.011, ink), on(-ex, ey - 0.036, 0.0035, 0.008, ink)); break;
+    case 2: out.push(...[-1, 1].flatMap((s) => [on(s * 0.115, 0.165, 0.028, 0.0055, ink, s * 0.5), on(s * 0.12, 0.145, 0.03, 0.005, ink, s * 0.3), on(s * 0.112, 0.125, 0.024, 0.0045, ink, s * 0.1)])); break;
+    case 3: out.push(...[0, 1, 2, 3, 4].map((i) => { const a = i * 1.2566; return on(0.108 + Math.sin(a) * 0.011, 0.14 + Math.cos(a) * 0.011, 0.0038, 0.0125, '#c23a34', -a); })); break;
+    case 4: out.push(...[-0.02, 0, 0.02].map((x) => on(x, 0.045, 0.004, 0.019, ink))); break;
+    case 5: out.push(...[-1, 1].map((s) => on(s * ex, ey - 0.042, 0.042, 0.0065, ink, -s * 0.05))); break;
+    case 6: out.push(on(0, 0.3, 0.013, 0.02, '#7a4ae0'), on(0, 0.3, 0.005, 0.01, '#e8dcff'), ...[-1, 1].map((s) => on(s * 0.026, 0.298, 0.01, 0.0035, '#7a4ae0', s * 0.4))); break;
+    case 7: out.push(...[0.28, 0.245, 0.17, 0.14, 0.11].map((y, i) => on(0.1 + (i % 2) * 0.012, y, 0.034 - (i % 2) * 0.008, 0.0055, ink, i < 2 ? -0.5 : 0.45)), on(0.128, 0.205, 0.005, 0.05, ink)); break;
+  }
+  const gold = '#e8c04a', nose = 0.15;
+  switch (pickOf(f, 'jewel')) {
+    case 1: out.push(...[-1, 1].map((s) => ball(0.0095, 0.0095, 0.0095, [s * (k.W + 0.016), 0.148, 0.004], '#e8f4ff', undefined, 8))); break;
+    case 2: out.push(...[-1, 1].map((s) => ring(0.034, 0.0055, Math.PI * 2, [s * (k.W + 0.018), 0.112, 0], gold, [0, Math.PI / 2, 0]))); break;
+    case 3: out.push(ring(0.014, 0.0034, Math.PI * 2, [0, nose - 0.016, k.front(0, nose) + 0.018], gold, [0.25, 0, 0])); break;
+    case 4: out.push(ring(0.0105, 0.0032, Math.PI * 2, [0.028, my - 0.012, k.front(0.028, my) + 0.004], '#d8e0e8', [0, 0.9, 0])); break;
+    case 5: out.push({ g: new THREE.TorusGeometry(1, 0.022, 5, 28).scale(k.W + 0.008, k.D + 0.008, 0.18), at: [0, H - 0.105, 0], c: gold, rot: [Math.PI / 2 - 0.08, 0, 0], s: true }, ball(0.014, 0.018, 0.008, [0, H - 0.105, k.front(0, H - 0.105) + 0.012], '#3f8fd0')); break;
+    case 6: out.push(ring(0.125, 0.012, Math.PI * 2, [0, 0.012, 0.004], '#2a2628', [Math.PI / 2, 0, 0]), ...[-0.6, -0.2, 0.2, 0.6].map((a) => cone(0, 0.009, 0.024, [Math.sin(a) * 0.14, 0.012, Math.cos(a) * 0.14 + 0.004], '#c8ccd0', [Math.PI / 2, 0, -a], 5))); break;
+    case 7: out.push(ring(0.0095, 0.003, Math.PI * 2, [-ex - 0.034, ey + 0.055, k.front(ex + 0.034, ey + 0.055) + 0.003], '#d8e0e8', [0, 0.9, 0])); break;
+  }
+  return out;
 }
 function markParts(f: Face, k: Skull): Part[] {
   const m = pickOf(f, 'mark'), y = 0.205 + slideOf(f, 'eyeY') * 0.022, x0 = 0.079 + slideOf(f, 'eyeGap') * 0.016, z = k.front(x0, y), on = (x: number, yy: number, w: number, h: number, c: string, r = 0): Part => ball(w, h, 0.004, [x, yy, k.front(x, yy)], c, [0, k.turn(x, yy), r]);
@@ -125,12 +164,43 @@ function markParts(f: Face, k: Skull): Part[] {
     default: return [];
   }
 }
+/** 喪屍的頭：凹陷的眼窩、發亮的眼睛、裂開的嘴與傷口；v 決定傷在哪裡 */
+export function foeParts(f: Face, hair: string, skin: string, v: number, eye: string, hat = false): Part[] {
+  fine = false; rough = true;
+  const k = skull(f), rot = mix(skin, '#1a0d10', 0.62), raw = '#7a1f1c', gore = '#4a1012', bone = '#d8cfb4', ey = 0.205, ex = 0.079, my = 0.084;
+  const on = (x: number, y: number, w: number, h: number, d: number, c: string, r = 0): Part => ball(w, h, d, [x, y, k.front(x, y)], c, [0, k.turn(x, y), r], 6);
+  const out: Part[] = [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, cone(0.075, 0.095, 0.12, [0, -0.01, -0.01], mix(skin, '#2a1614', 0.35), undefined, 8)];
+  for (const s of [-1, 1]) {
+    if (v !== 1 || s > 0) out.push(ball(0.018, 0.04, 0.028, [s * k.W * 0.985, 0.185, -0.005], mix(skin, '#2a1614', 0.15), [0, s * -0.25, 0], 6));
+    const low = v === 3 && s < 0 ? -0.014 : 0;
+    out.push(on(s * ex, ey + low, 0.05, 0.043, 0.009, rot), ball(0.026, 0.024, 0.014, [s * ex, ey + low, k.front(ex, ey) + 0.004], v === 2 && s > 0 ? '#e8e6da' : eye, undefined, 7));
+    if (v !== 2 || s < 0) out.push(ball(0.0085, 0.011, 0.006, [s * ex, ey + low, k.front(ex, ey) + 0.017], '#1a0d08', undefined, 5));
+    out.push(on(s * ex, ey + 0.052 + low, 0.052, 0.013, 0.016, mix(skin, '#2a1614', 0.3), s * 0.28));
+  }
+  const nz = k.front(0, 0.15);
+  if (v === 2) out.push(...[-1, 1].map((s) => ball(0.009, 0.02, 0.006, [s * 0.01, 0.15, nz + 0.002], gore, [0, 0, s * 0.25], 6)));
+  else out.push(ball(0.02, 0.034, 0.024, [0, 0.158, nz], mix(skin, '#3a1a18', 0.16), undefined, 7));
+  // 嘴：張開的幅度不同，露出牙齒
+  const w = [0.052, 0.04, 0.058, 0.046][v], h = [0.024, 0.015, 0.03, 0.02][v], mz = k.front(0, my);
+  out.push(ball(w, h, 0.008, [0, my, mz], gore, [0, 0, [0, 0.12, -0.06, 0][v]], 8));
+  for (let i = -2; i <= 2; i++) if ((i + v) % 4 !== 1) out.push({ g: new THREE.BoxGeometry(0.013, 0.012, 0.006), at: [i * w * 0.36, my + h * 0.62 - Math.abs(i) * 0.002, mz + 0.005 - Math.abs(i) * 0.002], c: '#d8cda0' }, ...(i % 2 ? [{ g: new THREE.BoxGeometry(0.012, 0.01, 0.006), at: [i * w * 0.36, my - h * 0.6, mz + 0.004] as V3, c: '#c4b888' }] : []));
+  // 傷口
+  if (v === 0) out.push(on(-0.115, 0.13, 0.038, 0.03, 0.006, raw, 0.4), on(-0.112, 0.128, 0.022, 0.015, 0.009, gore, 0.4), on(0.03, 0.045, 0.016, 0.03, 0.005, raw));
+  if (v === 1) out.push(on(0.055, 0.305, 0.05, 0.026, 0.006, raw, 0.35), on(0.058, 0.306, 0.032, 0.014, 0.01, bone, 0.35), ball(0.012, 0.026, 0.02, [-k.W * 0.98, 0.185, -0.005], raw, undefined, 6));
+  if (v === 2) out.push(on(0.105, 0.12, 0.04, 0.036, 0.005, raw, -0.3), ...[-0.012, 0.006, 0.024].map((d) => on(0.09 + d, 0.1, 0.006, 0.012, 0.012, bone)), on(-0.05, 0.05, 0.02, 0.016, 0.005, raw));
+  if (v === 3) out.push(...[-0.02, 0.004, 0.028].map((d) => on(0.09 + d, 0.17, 0.005, 0.07, 0.005, raw, 0.35)), on(-0.03, 0.31, 0.03, 0.02, 0.005, raw, -0.2));
+  const style = pickOf(f, 'hair');
+  if (style !== 11) out.push(...hairParts(style, k, hair, hat));
+  return out;
+}
+/** 沒有五官的頭：骷髏、鏡像與人偶 */
+export function blankHead(skin: string, hat = false): Part[] { fine = false; rough = true; const k = skull(hat ? { shape: 1 } : {}); return [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, cone(0.07, 0.09, 0.12, [0, -0.01, -0.01], skin, undefined, 8)]; }
 export const skinOf = (f: Face) => SKINS[pickOf(f, 'skin')][1];
 /** hat 為真時收起會穿出帽子的頭髮 */
 export function headParts(f: Face, hair: string, hat = false, skin = skinOf(f), detail = true): Part[] {
-  fine = detail;
+  fine = detail; rough = false;
   const k = skull(f), ear = mix(skin, '#b8583a', 0.12);
   return [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, cone(0.085, 0.1, 0.12, [0, -0.01, -0.01], mix(skin, '#5a2c1c', 0.16), undefined, 12),
     ...[-1, 1].flatMap((s) => [ball(0.02, 0.042, 0.03, [s * (k.W * 0.985), 0.185, -0.005], skin, [0, s * -0.25, 0]), ball(0.008, 0.024, 0.016, [s * (k.W * 0.985 + 0.016), 0.187, 0.002], ear)]),
-    ...eyeParts(f, k, skin, hair), ...noseParts(f, k, skin), ...mouthParts(f, k, skin), ...beardParts(f, k, hair, skin), ...markParts(f, k), ...hairParts(pickOf(f, 'hair'), k, hair, hat)];
+    ...eyeParts(f, k, skin, hair), ...noseParts(f, k, skin), ...mouthParts(f, k, skin), ...beardParts(f, k, hair, skin), ...markParts(f, k), ...extraParts(f, k), ...hairParts(pickOf(f, 'hair'), k, hair, hat)];
 }

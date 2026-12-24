@@ -10,7 +10,7 @@ import { ZONES } from './zones.ts';
 import type { BoxType, EnemyType, NodeType } from './zones.ts';
 
 /** 無盡地下迷宮。d：目前樓層；best：到過最深的樓層；gate：已啟動的最深傳送門；floors：今天走過的樓層 */
-export interface Maze { d: number; best: number; gate: number; resetAt: number; floors: Record<string, ZoneState>; /** 這趟的祝福，不在迷宮時沒有 */ run?: Run }
+export interface Maze { d: number; best: number; gate: number; resetAt: number; floors: Record<string, ZoneState>; /** 這趟的祝福，不在迷宮時沒有 */ run?: Run; /** 偷過商人的東西，記恨到什麼時候 */ grudge?: number }
 export const newMaze = (): Maze => ({ d: 1, best: 0, gate: 0, resetAt: 0, floors: {} });
 /** 每幾層一座傳送門 */
 export const GATE_EVERY = 3;
@@ -56,6 +56,12 @@ export const guardOf = (d: number): EnemyType | null => (isGate(d) ? (['brute', 
 const boxesOf = (d: number): [BoxType, number][] => [['crate', 4], ['cabinet', 2], ['medcab', d % 2 ? 1 : 2], ['military', Math.min(4, 1 + Math.floor(d / 4))], ['armory', isGate(d) ? 1 : 0]];
 const NODES_IN: [NodeType, number][] = [['iron', 4], ['rock', 2], ['mushroom', 5]];
 
+/** 怪物廣場：沒有隔間、擠滿怪物的樓層。第 1 層與傳送門樓層不會出現 */
+export const SWARM = { odds: 0.05, foes: 34, max: 60 };
+export const swarmAt = (seed: number, d: number) => d > 1 && !isGate(d) && rng((seed ^ hash(`swarm${d}`)) >>> 0)() < SWARM.odds;
+/** 迷宮商人的出現機率；第 1 層、傳送門樓層與怪物廣場不會出現 */
+export const SHOP_ODDS = 0.12;
+export const shopAt = (seed: number, d: number) => d > 1 && !isGate(d) && !swarmAt(seed, d) && rng((seed ^ hash(`peddler${d}`)) >>> 0)() < SHOP_ODDS;
 export function mazeWorld(seed: number, d: number): World {
   const R = rng((seed ^ hash(`maze${d}`)) >>> 0), half = ZONES.maze.half, N = half * 2 / CAVE_CELL;
   const w: World = { nodes: [], boxes: [], enemies: [], walls: [], pumps: [], decor: [], theme: themeOf(d) };
@@ -77,6 +83,8 @@ export function mazeWorld(seed: number, d: number): World {
     const c = 1 + 2 * Math.floor(R() * ((N - 3) / 2)), r = 1 + 2 * Math.floor(R() * ((N - 3) / 2));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) open[r + i][c + j] = true;
   }
+  const swarm = swarmAt(seed, d);
+  if (swarm) for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) open[r][c] = true;
   const dist = Array.from({ length: N }, () => Array<number>(N).fill(-1)), queue: [number, number][] = [[sc, sr]];
   dist[sr][sc] = 0;
   for (const [c, r] of queue) for (const [dc, dr] of dirs) if (open[r + dr]?.[c + dc] && dist[r + dr][c + dc] < 0) { dist[r + dr][c + dc] = dist[r][c] + 1; queue.push([c + dc, r + dr]); }
@@ -100,15 +108,20 @@ export function mazeWorld(seed: number, d: number): World {
     const [c, r] = free.splice(i, 1)[0], [dc, dr] = shuffle([...dirs]).find(([x, z]) => !open[r + z][c + x])!, p = at(c, r);
     return { x: p.x + dc * gap, z: p.z + dr * gap, rot: Math.atan2(-dc, -dr) };
   };
-  for (const [t, n] of boxesOf(d)) for (let i = 0; i < n; i++) { const p = byWall(1.4); if (p) w.boxes.push({ id: `b${t}${i}`, t, ...p }); }
+  const chests = boxesOf(d).map(([t, n]) => [t, swarm ? n * 2 + (t === 'armory' ? 1 : 0) : n] as const);
+  for (const [t, n] of chests) for (let i = 0; i < n; i++) { const p = byWall(1.4); if (p) w.boxes.push({ id: `b${t}${i}`, t, ...p }); }
   for (const s of w.stairs) w.decor.push({ t: 'torch', x: s.x + 1.6, z: s.z - 1.6, rot: 0 });
-  for (let i = 0; i < 7; i++) { const p = byWall(1.6); if (p) w.decor.push({ t: 'torch', ...p }); }
+  for (let i = 0; i < (swarm ? 14 : 7); i++) { const p = byWall(1.6); if (p) w.decor.push({ t: 'torch', ...p }); }
   for (const [t, n] of NODES_IN) for (let i = 0; i < n; i++) { const p = byWall(1.1); if (p) w.nodes.push({ id: `${t}${i}`, t, x: p.x, z: p.z, rot: R() * 6.28, s: 0.8 + R() * 0.3 }); }
-  const dens = shuffle(queue.filter(([c, r]) => dist[r][c] >= 4 && !taken.has(`${c},${r}`))), pool = FOES.filter((f) => f[1] <= d), total = pool.reduce((a, f) => a + f[2], 0);
-  for (let i = 0; i < Math.min(26, 10 + d); i++) {
+  const dens = shuffle(queue.filter(([c, r]) => dist[r][c] >= 4 && (!swarm || Math.hypot(at(c, r).x - start.x, at(c, r).z - start.z) > 13) && !taken.has(`${c},${r}`))), pool = FOES.filter((f) => f[1] <= d), total = pool.reduce((a, f) => a + f[2], 0);
+  for (let i = 0; i < (swarm ? Math.min(SWARM.max, SWARM.foes + d) : Math.min(26, 10 + d)); i++) {
     let k = R() * total;
     const t = (pool.find((f) => (k -= f[2]) < 0) ?? pool[0])[0], p = at(...dens[i % dens.length]);
     w.enemies.push({ id: `${t}${i}`, t, x: p.x + (R() - 0.5) * 1.6, z: p.z + (R() - 0.5) * 1.6 });
+  }
+  if (shopAt(seed, d)) {
+    const p = byWall(1);
+    if (p) { w.shop = { x: p.x, z: p.z }; w.decor.push({ t: 'torch', x: p.x + 1.1, z: p.z, rot: 0 }); w.enemies = w.enemies.filter((e) => Math.hypot(e.x - p.x, e.z - p.z) > 7); }
   }
   const guard = guardOf(d);
   if (guard) w.enemies.push({ id: `guard${d}`, t: guard, ...end });

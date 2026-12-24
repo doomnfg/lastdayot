@@ -9,6 +9,7 @@ import { HORDE_EVERY } from '../../shared/events.ts';
 import { EVENT_LV } from '../../shared/happen.ts';
 import { INN_PRICE } from '../../shared/inn.ts';
 import { JOB_LV } from '../../shared/job.ts';
+import { SHOP_ODDS } from '../../shared/maze.ts';
 import { REALM_LV } from '../../shared/realm.ts';
 import { BUILDS } from '../../shared/recipes.ts';
 import { SHOPS } from '../../shared/village.ts';
@@ -41,7 +42,7 @@ export const CHAPTERS: Chapter[] = [
     { icon: '⚔️', name: '攻擊', text: '電腦：空白鍵自動鎖定，左鍵朝游標攻擊，H 切換瞄準部位。手機：⚔️ 自動鎖定，點畫面朝那裡攻擊。' },
     { icon: '💨', name: '翻滾閃避', text: '電腦：Shift。手機：💨。翻滾中不會受傷，在最後一刻閃開還會反擊加傷。' },
     { icon: '✋', name: '互動', text: '電腦：E，砍樹挖礦要按住。手機：「互動」。' },
-    { icon: '⛏️', name: '自動採集', text: '電腦：Q。手機：「自動採集」。會自己找資源，遇到敵人會反擊，血少時自動補血。' },
+    { icon: '⛏️', name: '自動採集', text: '電腦：Q。手機：「自動採集」。會自己找資源，遇到敵人會反擊，血少時自動補血。按 Y（手機：選單「採集素材」）可以指定只採哪幾種素材。' },
     { icon: '🥷', name: '潛行', text: '電腦：C。手機：「潛行」。動物與敵人較難發現你，偷襲還沒發現你的敵人有三倍傷害。' },
     { icon: '🎒', name: '背包', text: '電腦：Tab。手機：🎒。點一下看說明，點兩下使用或裝備，拖曳可以搬動，箱子開著時點兩下會快速轉移。' },
     { icon: '🗺️', name: '地圖、建造與其他頁面', text: '電腦：M 地圖、B 建造、K 技能、T 天賦、G 職業、L 主線、J 成就、F 寵物、Esc 選單。手機：右上角的圖示與 ☰。' },
@@ -54,7 +55,7 @@ export const CHAPTERS: Chapter[] = [
     { ...build('kitchen'), name: '廚房', text: '一次烤兩份肉、煮兩瓶水。料理會有好幾個小時的加成，同時只有一種有效。', at: '建造' },
     { ...build('garden'), name: '菜圃與農作機器人', text: `播種後等收成，當季作物長得快。等級 ${BUILDS.robot.lv} 可以做農作機器人，替你播種、收成並放進箱子。`, at: '建造' },
     { ...build('rain'), name: '集雨器', text: '先放一排空瓶，會自動裝滿乾淨的水。', at: '建造' },
-    { ...build('chest'), name: '儲物箱與大櫃子', text: '用材料升級可以增加格數與單格上限，還有一鍵整理與放入同類物品。', at: '建造' },
+    { ...build('chest'), name: '儲物箱與大櫃子', text: '用材料升級可以增加格數與單格上限，還有一鍵整理與放入同類物品。按「🏷️ 標籤」取名並指定要收的種類，之後在背包按「分送」就會自動放進對應的箱子。', at: '建造' },
     { ...build('rift'), name: BUILDS.rift.name, text: `${BUILDS.rift.slots} 格，可堆疊的物品沒有單格上限，雜物多了就靠它。`, at: '建造' },
     { ...build('recycler'), name: '物品分解機', text: '把不要的裝備拆回材料，最多退回一半。', at: '建造' },
     { ...build('turret'), name: '砲塔與陷阱', text: '尖刺陷阱和放了子彈的自動砲塔會幫忙守家。', at: '建造' },
@@ -95,6 +96,7 @@ export const CHAPTERS: Chapter[] = [
     { icon: '⛏️', name: '廢棄礦坑', text: '鐵、銅與更深處的銀、鈦、隕鐵。愈深需要愈好的鎬子。', ...zone('mine') },
     { icon: '🏥', name: '廢棄醫院', text: '大量藥品，庫房有技能書寶箱。2F 更危險。', ...zone('hospital') },
     { icon: '⛽', name: '廢棄加油站', text: '武器、零件與物資，有巨屍看守。', ...zone('gas') },
+    { icon: '🏔️', name: '雪嶺營地', text: '終年寒冬，先穿暖。替營地的暖爐添木材或木炭取暖，捐物資讓營地升級，每級都有獎勵與加成。圍牆裡很安全，北邊冰洞有雪嶺巨獸。', ...zone('snowcamp') },
     { icon: '🚇', name: '地鐵站', text: '漆黑的月台擠滿變種鼠，記得帶光源。', ...zone('subway') },
     { icon: '🛍️', name: '購物中心', text: '代幣與名牌跑鞋，小心會動的假人。', ...zone('mall') },
     { icon: '⚓', name: '漁港與出海', text: `海釣稀有魚。修好漁船、等級 ${SAIL.lv} 後可以出海到孤島尋寶。`, ...zone('harbor') },
@@ -104,8 +106,10 @@ export const CHAPTERS: Chapter[] = [
   { id: 'challenge', tab: '挑戰', title: '想打架時去這些地方', lead: '每週挑戰、首領連戰與噩夢試煉都不用帶自己的裝備。', items: [
     { icon: '🛡️', name: '村莊防衛戰', text: '和村民一起守住大門，依房屋剩餘耐久評分。完成前兩個村長任務後開放。', at: '村公所', when: '每天一場' },
     { icon: '🏰', name: '防衛戰（塔防）', text: '蓋塔擋住沿路前進的敵人。六張地圖，難度可以分開選。', at: '世界地圖' },
-    { icon: '🌀', name: '無盡地下迷宮', text: '愈深敵人愈強、物資愈多，途中可以選祝福。每 3 層有傳送門可以回家。', at: '世界地圖', ...zone('maze') },
-    { icon: '🌌', name: '異世界傳送門', text: '隨機出現在各地，顏色代表難度：灰 D、綠 C、藍 B、紫 A、金 S。要打倒首領才能出來，還會得到做異次元背包與儲物櫃的異界結晶。', at: '世界地圖', lv: REALM_LV },
+    { icon: '🌀', name: '無盡地下迷宮', text: '愈深敵人愈強、物資愈多，途中可以選祝福。每 3 層有傳送門可以回家。偶爾會遇到擠滿怪物、沒有隔間的「怪物廣場」。', at: '世界地圖', ...zone('maze') },
+    { icon: '🧳', name: '迷宮商人', text: `第 2 層起，每層約 ${Math.round(SHOP_ODDS * 100)}% 機率遇到。用身上的代幣買賣；也能偷光貨架，但店主會追殺你，三天內其他迷宮商人漲價一倍。`, at: '無盡地下迷宮' },
+    { icon: '📜', name: '回家捲軸', text: '站著不動 3 秒，直接回避難所。移動或受傷會中斷，捲軸不會消失。異世界與挑戰中不能用。', at: '河谷村雜貨店、迷宮寶箱與迷宮商人' },
+    { icon: '🌌', name: '異世界傳送門', text: '隨機出現在各地，顏色代表難度：灰 D、綠 C、藍 B、紫 A、金 S。要打倒首領才能出來，還會得到異界結晶，可以做異次元背包、儲物櫃、界門羅盤與異世界家具。部分房間有魚池，能釣到異世界的魚。', at: '世界地圖', lv: REALM_LV },
     { icon: '🎲', name: '噩夢試煉（肉鴿）', text: '從 1 級開始，攻擊自動施放，每升一級三選一強化。', at: '世界地圖或選單' },
     { icon: '👹', name: '首領連戰', text: '連續挑戰九隻首領，打完還能無限挑戰。', at: '選單' },
     { icon: '🏆', name: '每週挑戰', text: '每週規則不同，大家用同樣的裝備比誰走得深。', at: '選單' },
@@ -137,6 +141,7 @@ export const CHAPTERS: Chapter[] = [
     { icon: '🛟', name: '存檔壞了或想回到之前', text: '遊戲會自動存檔並保留備份，可以在選擇存檔的畫面還原。', at: '存檔頁' },
   ] },
   { id: 'friends', tab: '和朋友玩', title: '和其他玩家互動', lead: '這些功能都在遊戲內的選單。', items: [
+    { icon: '🛡️', name: '合作防守', text: '在「參觀避難所」按朋友的「求援」，對方的角色分身會在下一次屍潮當天傍晚到場幫忙。守住後你多拿獎勵，朋友也會收到謝禮。朋友不用在線上。', at: '選單「參觀避難所」' },
     { icon: '🏪', name: '玩家市集', text: '用代幣買賣全新、沒有改造過的物品，上架最多保留 3 天。', at: '選單' },
     { icon: '🏘️', name: '參觀避難所', text: '看看別人的家，可以按讚與送禮。不想公開也能關閉。', at: '選單' },
     { icon: '🏅', name: '排行榜', text: '綜合生存、等級、迷宮等多種排名，登入頁也看得到。', at: '選單' },

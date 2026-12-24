@@ -31,6 +31,11 @@ export const MEALS: Record<string, Meal> = {
   takoyaki: { stat: 'scavenge', v: 0.15, min: LONG, text: '開新箱子時多 15% 機率多一份物資' },
   lobster_feast: { stat: 'guard', v: 0.25, min: FEAST, text: '受到的傷害 −25%' },
   puffer_pot: { stat: 'xp', v: 0.2, min: LONG, text: '獲得的經驗 +20%' },
+  spirit_soup: { stat: 'regen', v: 2.2, min: FEAST, text: '自然恢復速度 +220%' },
+  iron_grill: { stat: 'guard', v: 0.3, min: FEAST, text: '受到的傷害 −30%' },
+  bone_broth: { stat: 'melee', v: 0.3, min: FEAST, text: '近戰傷害 +30%' },
+  twin_platter: { stat: 'ranged', v: 0.28, min: FEAST, text: '弓與槍械傷害 +28%' },
+  star_feast: { stat: 'xp', v: 0.4, min: FEAST, text: '獲得的經驗 +40%' },
   sashimi: { stat: 'ranged', v: 0.2, min: FEAST, text: '弓與槍械傷害 +20%' },
 };
 export interface MealState { id: string; until: number }

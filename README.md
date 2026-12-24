@@ -134,6 +134,11 @@ npm run typecheck
 - **廢棄礦坑**：三層地圖與礦脈在 `shared/zones.ts`（`MINE`、`NODES` 的 `need` 為需要的採集力），通道與豎井在 `shared/worldgen.ts` 的 `cave()`、`mineTo()`；金屬裝備在 `shared/items.ts`、`shared/recipes.ts`，防具的 `tough` 放寬減傷上限。
 - **礦坑事件與礦車**：規則在 `shared/shaft.ts`，畫面在 `client/src/shaft.ts`；炸藥在 `shared/toss.ts`、`client/src/toss.ts`。
 - **牧場、信標、祭壇、藍圖**：規則在 `shared/ranch.ts`、`shared/beacon.ts`、`shared/summon.ts`、`shared/plans.ts`，面板在 `client/src/estate.ts`、`client/src/plans.ts`，動物在 `client/src/ranch.ts`。
+- **雪嶺營地**：供暖、捐獻與營地等級在 `shared/snow.ts`（存檔欄位 `snow`），面板在 `client/src/snow.ts`，地圖在 `shared/sites.ts`。
+- **合作防守**：分身資料與戰力在 `shared/ally.ts`（存檔欄位 `ally`），行動在 `client/src/ally.ts`；謝禮沿用 `/homes` 的禮物端點，不需要新的資料表。
+- **迷宮商人與怪物廣場**：機率在 `shared/maze.ts`（`SHOP_ODDS`、`SWARM`），貨單、收購與偷竊在 `shared/peddler.ts`；貨架存在該樓層的 `loot.shop`。
+- **回家捲軸**：物品在 `shared/items.ts`（`use.home`），迷宮寶箱機率是 `shared/worldgen.ts` 的 `SCROLL_ODDS`。
+- **儲物箱標籤、採集篩選**：`shared/tags.ts`、`shared/gather.ts`。
 - **參觀避難所**：規則與共用 SQL 在 `shared/homes.ts`，畫面在 `client/src/homes.ts`，端點為 `/api/players/:id/homes`；線上版部署前要先套用 `cloud/migrations/0005_homes.sql`。
 - **招式特效**：招式名稱對應的風格在 `shared/movelook.ts`（新增招式時要一起補，有測試把關），畫面在 `client/src/bossfx.ts`；肉鴿關卡共用同一套粒子，武器與道具外形在 `client/src/rogue.ts` 的 `ART`。粒子數量會隨畫質降低。
 - **魚種習性**：夜晚與季節倍率在 `shared/fishing.ts` 的 `HABIT`。

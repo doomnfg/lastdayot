@@ -73,6 +73,10 @@ export const RECIPES: Recipe[] = [
   r('workbench', 5, 'large_bag', 1, 3, { leather: 6, cloth: 6, rope: 4 }),
   r('workbench', 8, 'huge_bag', 1, 4, { leather: 12, cloth: 10, rope: 8, iron_bar: 4 }),
   r('workbench', 12, 'tactical_bag', 1, 5, { leather: 20, cloth: 16, rope: 10, iron_bar: 8, parts: 6 }),
+  r('workbench', 8, 'jade_crown', 1, 6, { rift_shard: 2, silver_bar: 3, cloth: 6 }),
+  r('workbench', 8, 'war_plume', 1, 6, { rift_shard: 2, iron_bar: 8, leather: 3 }),
+  r('workbench', 8, 'bone_crown', 1, 6, { rift_shard: 2, silver_bar: 3, hide: 8 }),
+  r('workbench', 8, 'dragon_horns', 1, 6, { rift_shard: 2, copper_bar: 4, leather: 3 }),
   r('workbench', 15, 'dimension_bag', 1, 8, { tactical_bag: 1, token: 200, rift_shard: 3, parts: 20, iron_bar: 20 }),
   r('workbench', 5, 'medkit', 1, 2.5, { bandage: 3, cloth: 2, tape: 1 }),
   { id: 'workbench:medkit2', at: 'workbench', lv: 3, out: 'medkit', n: 1, time: 2.5, cost: { alcohol: 1, bandage: 2 } },
@@ -126,6 +130,10 @@ export const RECIPES: Recipe[] = [
   r('workbench', 14, 'meteor_vest', 1, 8, { meteor_bar: 9, titan_bar: 4, leather: 5 }),
   r('workbench', 14, 'meteor_gloves', 1, 8, { meteor_bar: 4, titan_bar: 1, leather: 3 }),
   r('workbench', 14, 'meteor_boots', 1, 8, { meteor_bar: 5, titan_bar: 2, leather: 3 }),
+  r('workbench', 9, 'polar_hood', 1, 5, { frost_core: 4, hide: 4, cloth: 4 }),
+  r('workbench', 9, 'polar_coat', 1, 6, { frost_core: 9, hide: 8, leather: 5, cloth: 6 }),
+  r('workbench', 9, 'polar_gloves', 1, 5, { frost_core: 3, leather: 3, cloth: 3 }),
+  r('workbench', 9, 'polar_boots', 1, 5, { frost_core: 5, leather: 4, hide: 3 }),
   // 世界觀專屬
   { ...r('workbench', 3, 'energy_cell', 10, 2, { scrap: 2, charcoal: 1 }), world: 'tech' },
   { ...r('workbench', 6, 'plasma_rifle', 1, 6, { energy_cell: 30, parts: 8, iron_bar: 8, tape: 2 }), world: 'tech' },
@@ -182,6 +190,11 @@ export const RECIPES: Recipe[] = [
   r('kitchen', 4, 'hotpot', 1, 40, { raw_meat: 2, cabbage: 2, chili: 2, water: 1, wood: 1 }),
   r('kitchen', 5, 'eel_rice', 1, 35, { eel: 1, rice: 3, charcoal: 1 }),
   r('kitchen', 5, 'puffer_pot', 1, 40, { puffer: 1, cabbage: 2, water: 1, wood: 1 }),
+  r('kitchen', 6, 'spirit_soup', 1, 40, { spirit_carp: 1, herb: 2, water: 1, wood: 1 }),
+  r('kitchen', 6, 'iron_grill', 1, 40, { iron_fish: 1, chili: 2, charcoal: 1 }),
+  r('kitchen', 6, 'bone_broth', 1, 50, { bone_fish: 1, cabbage: 2, water: 1, wood: 1 }),
+  r('kitchen', 6, 'twin_platter', 1, 40, { flame_fish: 1, tomato: 2, rice: 2, wood: 1 }),
+  r('kitchen', 8, 'star_feast', 1, 60, { star_koi: 1, spirit_carp: 1, iron_fish: 1, bone_fish: 1, flame_fish: 1, rice: 3 }),
   r('kitchen', 6, 'lobster_feast', 1, 45, { lobster: 1, herb: 1, potato: 2, wood: 1 }),
   r('kitchen', 3, 'jerky', 2, 40, { raw_meat: 2, charcoal: 1 }),
   r('furnace', 1, 'charcoal', 1, 15, { wood: 2 }),
@@ -206,7 +219,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg';
 export interface BuildDef {
   name: string; icon: string; kind: 'floor' | 'edge' | 'furniture';
   group: '結構' | '設施' | '家具';
@@ -257,5 +270,10 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   table: { name: '餐桌', icon: '🍽️', kind: 'furniture', group: '家具', decor: true, cost: { wood: 8 }, lv: 1, hp: 80, solid: true, desc: '擺設。' },
   chair: { name: '椅子', icon: '🪑', kind: 'furniture', group: '家具', decor: true, cost: { wood: 4 }, lv: 1, hp: 50, solid: true, desc: '擺設。' },
   lamp: { name: '立燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { wood: 3, cloth: 1, charcoal: 1 }, lv: 1, hp: 40, solid: true, desc: '夜間照明。' },
+  compass: { name: '界門羅盤', icon: '🧭', kind: 'furniture', group: '設施', one: true, cost: { rift_shard: 3, silver_bar: 6, iron_bar: 10, parts: 5 }, lv: 8, hp: 300, solid: true, desc: '花異界結晶打開下一座傳送門，自己決定等級與要去的世界。' },
+  sword_shrine: { name: '斷劍石座', icon: '🗡️', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, stone: 12, iron_bar: 3 }, lv: 5, hp: 160, solid: true, desc: '修仙界風格的擺設，夜裡會發出青光。' },
+  war_drum: { name: '古戰鼓', icon: '🥁', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, plank: 8, leather: 3 }, lv: 5, hp: 160, solid: true, desc: '古代戰場風格的擺設。' },
+  soul_lamp: { name: '引魂燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, iron_bar: 4, cloth: 3 }, lv: 5, hp: 120, solid: true, desc: '亡靈世界風格的燈，夜裡照出紫光。' },
+  dragon_egg: { name: '雙龍蛋', icon: '🥚', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, stone: 10, charcoal: 6 }, lv: 5, hp: 160, solid: true, desc: '冰與火風格的擺設，一顆溫熱、一顆冰涼。' },
   rug: { name: '地毯', icon: '🟥', kind: 'furniture', group: '家具', decor: true, cost: { cloth: 4 }, lv: 1, hp: 40, solid: false, desc: '擺設，可以走過。' },
 };
