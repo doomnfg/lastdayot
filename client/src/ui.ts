@@ -24,7 +24,9 @@ import { pick as pitPick, pitBar, pitPanel } from './pit.ts';
 import * as R from '../../shared/rules.ts';
 import { precious, preview, recycle, yields } from '../../shared/recycle.ts';
 import { canPay, isNook, stock, stores, pooled } from '../../shared/stock.ts';
-import { learn, rank, skillPoints, SKILL_IDS, SKILLS } from '../../shared/skills.ts';
+import { learn, missing, rank, skillPoints, SKILL_IDS, SKILLS } from '../../shared/skills.ts';
+import { abandon, accept, awaken, has as knows, progress, ready as uniqueReady, UNIQUE_IDS, UNIQUES } from '../../shared/unique.ts';
+import type { UniqueId } from '../../shared/unique.ts';
 import type { SkillId } from '../../shared/skills.ts';
 import { acceptQuest, questHint, questName, questOf, questProg, questReady } from '../../shared/quests.ts';
 import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/crew.ts';
@@ -116,6 +118,13 @@ export const closeModal = () => { const m = $('modal'); letGo(m); m.innerHTML = 
 
 /** 裝備預設組的名稱 */
 const SET_NAMES = ['採集', '戰鬥', '保暖'];
+/** 防衛戰地圖的路線縮圖 */
+const TD_TINT: Record<TD.MapId, [string, string]> = { meadow: ['#5b6f44', '#c9ae7a'], snow: ['#cfdbe2', '#5f7f92'], ruins: ['#65665f', '#26282a'], desert: ['#c49d61', '#5b5048'], swamp: ['#43512f', '#a08a5a'], volcano: ['#45332f', '#c98a6a'] };
+const tdPlan = (map: TD.MapId, diff: Diff) => {
+  const d = TD.MAPS[map], [bg, road] = TD_TINT[map], ways = TD.pathsOf(diff, map), end = ways[0].at(-1)!, cell = (q: [number, number][] | undefined, c: string) => (q ?? []).map(([x, z]) => `<rect x="${x + 0.1}" y="${z + 0.1}" width=".8" height=".8" fill="${c}"/>`).join('');
+  return `<svg viewBox="0 0 ${TD.COLS} ${TD.ROWS}" aria-hidden="true"><rect width="${TD.COLS}" height="${TD.ROWS}" fill="${bg}"/>${ways.map((w) => `<polyline points="${w.map(([x, z]) => `${x + 0.5},${z + 0.5}`).join(' ')}" fill="none" stroke="${road}" stroke-width=".9"/>`).join('')}${cell(d.pace?.cells, d.pace && d.pace.k > 1 ? '#8fe4ff' : '#33260f')}${cell(d.block, '#0006')}${cell(d.boost?.cells, '#ffd36a')}<circle cx="${end[0] + 0.5}" cy="${end[1] + 0.5}" r=".75" fill="#e0503c" stroke="#fff" stroke-width=".2"/></svg>`;
+};
+
 export class UI implements Hooks {
   g!: Game;
   onSave: () => void = () => {};
@@ -270,7 +279,7 @@ export class UI implements Hooks {
     $('floats').append(d);
     setTimeout(() => d.remove(), 1100);
   }
-  onTd: (d: Diff) => void = () => {};
+  onTd: (d: Diff, map: TD.MapId) => void = () => {};
   onLoop: () => Promise<void> = async () => {};
   onWeekly: () => void = () => {};
   onRaid: () => void = () => {};
@@ -318,7 +327,7 @@ export class UI implements Hooks {
     $('rg').hidden = g.s.week !== undefined; $('rg').onclick = () => { this.closeMap(); this.onRogue(); };
     $('mk').hidden = g.s.week !== undefined; $('mk').onclick = () => { this.closeMap(); this.onMarket(); };
     $('bs').hidden = g.s.week !== undefined; $('bs').onclick = () => { this.closeMap(); this.onRush(); };
-    let pick: ZoneId | null = null, diff: Diff | null = null, floor = 1, tier = NORMAL;
+    let pick: ZoneId | null = null, diff: Diff | null = null, arena: TD.MapId = TD.featuredMap(R.dayOf(g.s.time)), floor = 1, tier = NORMAL;
     const special = document.createElement('button');
     special.className = 'special'; special.style.cssText = 'left:50%;top:88%';
     special.innerHTML = '防衛戰<small>特殊地圖・塔防</small>';
@@ -327,8 +336,9 @@ export class UI implements Hooks {
       pick = null; diff ??= 'normal';
       m.querySelectorAll('.map button').forEach((b) => b.classList.toggle('on', b === special));
       const t = TD.TD_TRAVEL, sTd = g.s.td;
-      $('zinfo').innerHTML = `蓋塔守住基地，依表現評為 S 到 C 並領取獎勵，每種難度每天可領一次。路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${leaving ? '' : '（走到區域邊緣才能出發）'}<span class="diffs">${TD.DIFF_IDS.map((d) => { const best = sTd.best[d]; return `<button data-d="${d}" class="${d === diff ? 'on' : ''}"><b>${TD.DIFFS[d].name}</b><small>${TD.DIFFS[d].desc}</small><small>${best ? `最佳 ${best} 分（${TD.gradeOf(best)}）` : '尚未挑戰'}${TD.tdClaimed(g.s, d) ? '・今日已領獎' : ''}</small></button>`; }).join('')}</span>`;
-      m.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => { b.onclick = () => { diff = b.dataset.d as Diff; m.querySelectorAll('[data-d]').forEach((o) => o.classList.toggle('on', o === b)); }; });
+      $('zinfo').innerHTML = `蓋塔守住基地，依表現評為 S 到 C 並領取獎勵，每種難度每天可領一次。路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${leaving ? '' : '（走到區域邊緣才能出發）'}<span class="tdmaps">${TD.MAP_IDS.map((k) => `<button data-tdm="${k}" class="${k === arena ? 'on' : ''}">${k === TD.featuredMap(R.dayOf(g.s.time)) ? '<em>今日推薦・代幣 +50%</em>' : ''}${tdPlan(k, diff!)}<b>${TD.MAPS[k].icon} ${TD.MAPS[k].name}</b><small>${TD.MAPS[k].desc}</small></button>`).join('')}</span><span class="diffs">${TD.DIFF_IDS.map((d) => { const best = sTd.best[d]; return `<button data-d="${d}" class="${d === diff ? 'on' : ''}"><b>${TD.DIFFS[d].name}</b><small>${TD.DIFFS[d].desc}</small><small>${best ? `最佳 ${best} 分（${TD.gradeOf(best)}）` : '尚未挑戰'}${TD.tdClaimed(g.s, d) ? '・今日已領獎' : ''}</small></button>`; }).join('')}</span>`;
+      m.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => { b.onclick = () => { diff = b.dataset.d as Diff; m.querySelectorAll('[data-d]').forEach((o) => o.classList.toggle('on', o === b)); m.querySelector('[data-tdm=meadow] svg')!.outerHTML = tdPlan('meadow', diff); }; });
+      m.querySelectorAll<HTMLElement>('[data-tdm]').forEach((b) => { b.onclick = () => { arena = b.dataset.tdm as TD.MapId; m.querySelectorAll('[data-tdm]').forEach((o) => o.classList.toggle('on', o === b)); }; });
       ($('go') as HTMLButtonElement).disabled = !leaving;
       $('go').scrollIntoView({ block: 'nearest' });
     };
@@ -361,7 +371,7 @@ export class UI implements Hooks {
       m.querySelectorAll('[data-z]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.z === z));
     };
     m.querySelectorAll<HTMLElement>('[data-z]').forEach((b) => { b.onclick = () => show(b.dataset.z as ZoneId); });
-    $('go').onclick = () => { this.closeMap(); if (pick) g.travel(pick, floor, tier); else if (diff) this.onTd(diff); };
+    $('go').onclick = () => { this.closeMap(); if (pick) g.travel(pick, floor, tier); else if (diff) this.onTd(diff, arena); };
     $('stay').onclick = () => this.closeMap();
     show(here);
   }
@@ -373,17 +383,57 @@ export class UI implements Hooks {
   openSkills() {
     const g = this.g, s = g.s;
     this.skillsOpen = true; g.paused = true;
+    const BOOKS = [['戰鬥', '⚔️', 'red'], ['採集', '🌲', 'green'], ['生存', '❤️', 'blue'], ['製作', '🔧', 'purple'], ['獨特', '👑', 'gold']] as const;
+    type Pick = SkillId | UniqueId;
+    const isU = (i: Pick): i is UniqueId => Object.hasOwn(UNIQUES, i);
+    let tab = '', pick: Pick = s.uniq?.on?.id ?? SKILL_IDS.find((i) => rank(s, i)) ?? SKILL_IDS[0], top = 0, armed = '';
+    const bookOf = (i: Pick) => (isU(i) ? '獨特' : SKILLS[i].group), color = (i: Pick) => BOOKS.find(([k]) => k === bookOf(i))![2];
+    /** 由前置關係排成一欄一條的技能樹 */
+    const chain = (root: SkillId): SkillId[] => { const out = [root]; for (let i = 0; i < out.length; i++) for (const k of SKILL_IDS) if (!out.includes(k) && SKILLS[k].need && Object.hasOwn(SKILLS[k].need, out[i])) out.push(k); return out; };
     const draw = () => {
-      const pts = skillPoints(s);
-      const col = (['戰鬥', '採集', '生存', '製作'] as const).map((k) => `<section><h3>${k}</h3>${SKILL_IDS.filter((i) => SKILLS[i].group === k).map((i) => {
-        const d = SKILLS[i], r = rank(s, i), full = r >= d.max;
-        return `<button class="skill ${r ? 'on' : ''}" data-s="${i}" ${full || pts < 1 ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><span class="pips">${'●'.repeat(r)}${'○'.repeat(d.max - r)}</span><small>${r ? `目前：${d.desc(r)}` : '尚未學習'}</small><small class="next">${full ? '已達最高級' : `下一級：${d.desc(r + 1)}`}</small></button>`;
-      }).join('')}</section>`).join('');
-      const m = modal(`<div class="card wide"><h2>技能</h2><p>可用技能點 <b class="pts">${pts}</b>，每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。</p><div class="job tlrow"><div><b>天賦</b>${s.talent.has ? `<b class="g${s.talent.has.g}">${s.talent.has.g}</b>${TALENTS[s.talent.has.id].name}<small>${talentText(s.talent.has)}</small>` : '<small>尚未抽取</small>'}</div><button id="sktalent">${s.talent.has ? '查看與重抽（T）' : '免費抽取（T）'}</button></div><div class="skills">${col}</div><div class="row" style="margin-top:16px"><button class="main" id="skdone">完成</button><button id="skreset" ${Object.keys(s.skills).length ? '' : 'disabled'}>重新分配</button></div></div>`);
-      m.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => { b.onclick = () => { const err = learn(s, b.dataset.s as SkillId); if (err) this.toast(err, 'bad'); else sfx.level(); draw(); }; });
-      $('sktalent').onclick = () => { this.closeSkills(); this.openTalent(); };
-      $('skdone').onclick = () => this.closeSkills();
-      $('skreset').onclick = () => { s.skills = {}; g.p.hp = Math.min(g.p.hp, R.maxHp(s)); draw(); };
+      const pts = skillPoints(s), mine = g.powers.list, t = s.talent.has, got: Pick[] = [...UNIQUE_IDS.filter((i) => knows(s, i)), ...SKILL_IDS.filter((i) => rank(s, i))];
+      const lv = (i: Pick) => (isU(i) ? (knows(s, i) ? '★' : '') : rank(s, i) || ''), def = (i: Pick) => (isU(i) ? UNIQUES[i] : SKILLS[i]);
+      const cell = (i: Pick) => `<button data-s="${i}" class="skcell ${color(i)} ${i === pick ? 'sel' : ''}" aria-label="${def(i).name}" title="${def(i).name}"><i>${lv(i)}</i><b>${def(i).icon}</b></button>`;
+      const row = (i: Pick) => {
+        const miss = isU(i) ? [] : missing(s, i), sub = isU(i) ? (knows(s, i) ? '已領悟' : s.uniq?.on?.id === i ? (uniqueReady(s) ? '可以領悟！' : '試煉進行中') : `試煉・等級 ${UNIQUES[i].lv}`)
+          : miss.length ? `🔒 ${miss.map(([k, n]) => `${SKILLS[k].name} ${n}`).join('、')}` : `${rank(s, i)} / ${SKILLS[i].max}`;
+        return `<button data-s="${i}" class="skrow ${color(i)} ${lv(i) ? '' : 'off'} ${miss.length ? 'lock' : ''} ${i === pick ? 'sel' : ''}" aria-pressed="${i === pick}"><b>${def(i).icon}</b><span>${def(i).name}<small>${sub}</small></span>${isU(i) ? '' : `<u style="width:${rank(s, i) / SKILLS[i].max * 100}%"></u>`}</button>`;
+      };
+      const body = (k: string) => k === '獨特' ? `<div>${UNIQUE_IDS.map(row).join('')}</div>` : `<div class="tree">${SKILL_IDS.filter((i) => SKILLS[i].group === k && !SKILLS[i].need).map((i) => `<div>${chain(i).map(row).join('<em>▼</em>')}</div>`).join('')}</div>`;
+      let info = '', act = '';
+      if (isU(pick)) {
+        const d = UNIQUES[pick], own = knows(s, pick), on = s.uniq?.on?.id === pick, now = progress(s, pick);
+        info = `<strong>${d.name}<small>獨特技能</small></strong><p>${d.text}</p><p class="next">${own ? '已領悟，永久生效' : `試煉：${d.goals.map((x, i) => `${x.text} ${on ? `${now[i]}/${x.n}` : x.n}`).join('、')}`}</p>`;
+        act = own ? '<button disabled>已領悟</button>' : on ? (uniqueReady(s) ? '<button class="main" id="skgain">領悟</button>' : `<button id="skdrop" class="${armed === 'drop' ? 'danger' : ''}">${armed === 'drop' ? '確定放棄？' : '放棄試煉'}</button>`)
+          : `<button class="main" id="sktrial" ${s.player.level < d.lv || s.uniq?.on || s.week !== undefined ? 'disabled' : ''}>${s.player.level < d.lv ? `等級 ${d.lv} 開放` : s.uniq?.on ? '已有試煉進行中' : '接下試煉'}</button>`;
+      } else {
+        const d = SKILLS[pick], r = rank(s, pick), full = r >= d.max, miss = missing(s, pick);
+        info = `<strong>${d.name}<small>${r}/${d.max} 級</small></strong><p>${r ? `目前：${d.desc(r)}` : '尚未學習'}</p><p class="next">${full ? '已達最高級' : `${r ? '下一級' : '學會後'}：${d.desc(r + 1)}`}</p>${miss.length ? `<p class="miss">需要先學會：${miss.map(([k, n]) => `${SKILLS[k].name} ${n} 級（目前 ${rank(s, k)}）`).join('、')}</p>` : ''}`;
+        act = `<button class="main" id="sklearn" ${full || pts < 1 || miss.length ? 'disabled' : ''}>${full ? '已滿級' : miss.length ? '尚未解鎖' : pts < 1 ? '技能點不足' : r ? '升級（1 點）' : '學習（1 點）'}</button>`;
+      }
+      const m = modal(`<div class="card skillbook"><header><h2>技能</h2><span>技能點 <b class="pts">${pts}</b></span><button id="skdone">關閉（K）</button></header>
+        <div class="skleft">
+          <section class="skact"><h3>主動技能<button id="skjob">${s.job ? '職業（G）' : '選擇職業（G）'}</button></h3>${mine.map((id, i) => `<p><b>${POWERS[id].icon}</b><span>${POWERS[id].name}<small>${'ZXV'[i]} 鍵・冷卻 ${coolOf(s, id)} 秒・熟練度 ${rankOf(masteryOf(s, id))} 級</small></span></p>`).join('') || '<p class="none">選擇職業後會有主動技能</p>'}</section>
+          <section class="skact"><h3>天賦<button id="sktalent">${t ? '查看（T）' : '免費抽取（T）'}</button></h3>${t ? `<p><b>${TALENTS[t.id].icon}</b><span><em class="g${t.g}">${t.g}</em> ${TALENTS[t.id].name}<small>${talentText(t)}</small></span></p>` : '<p class="none">尚未抽取</p>'}</section>
+          <section class="skown"><h3>已學會<small>${got.length} 種</small></h3><div>${got.map(cell).join('') || '<p class="none">從右邊選一個技能開始</p>'}</div><button id="skreset" class="${armed === 'reset' ? 'danger' : ''}" ${Object.keys(s.skills).length ? '' : 'disabled'}>${armed === 'reset' ? '確定全部重置？' : '重新分配技能點'}</button></section>
+        </div>
+        <div class="sklist">${BOOKS.filter(([k]) => !tab || tab === k).map(([k, , c]) => `<h3 class="${c}">${k}${k === '獨特' ? '<small>完成試煉才能領悟，不用技能點</small>' : ''}</h3>${body(k)}`).join('')}</div>
+        <nav class="sktabs"><button data-tab="" class="${tab ? '' : 'on'}"><b>📖</b><small>全部</small></button>${BOOKS.map(([k, icon, c]) => `<button data-tab="${k}" class="${c} ${tab === k ? 'on' : ''}"><b>${icon}</b><small>${k}</small></button>`).join('')}</nav>
+        <div class="skinfo ${color(pick)}"><b class="ic">${def(pick).icon}</b><div>${info}</div>${act}</div>
+        <p class="sknote">每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。學會的技能全部同時生效。</p></div>`);
+      const list = m.querySelector<HTMLElement>('.sklist')!; list.scrollTop = top; list.onscroll = () => { top = list.scrollTop; };
+      const on = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+      const done = (err: string | null) => { armed = ''; if (err) this.toast(err, 'bad'); else sfx.level(); draw(); };
+      m.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => { b.onclick = () => { pick = b.dataset.s as Pick; armed = ''; if (tab && bookOf(pick) !== tab) { tab = bookOf(pick); top = 0; } sfx.pick(); draw(); }; });
+      m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab!; top = 0; armed = ''; if (tab && bookOf(pick) !== tab) pick = tab === '獨特' ? s.uniq?.on?.id ?? UNIQUE_IDS[0] : SKILL_IDS.find((i) => SKILLS[i].group === tab)!; draw(); }; });
+      on('sklearn', () => done(learn(s, pick as SkillId)));
+      on('sktrial', () => { done(accept(s, pick as UniqueId)); this.save(); });
+      on('skgain', () => { const id = awaken(s); done(null); if (id) this.toast(`領悟了獨特技能「${UNIQUES[id].name}」！`, 'good'); this.save(); });
+      on('skdrop', () => { if (armed !== 'drop') { armed = 'drop'; return draw(); } armed = ''; abandon(s); draw(); });
+      on('sktalent', () => { this.closeSkills(); this.openTalent(); });
+      on('skjob', () => { this.closeSkills(); this.openJob(); });
+      on('skdone', () => this.closeSkills());
+      on('skreset', () => { if (armed !== 'reset') { armed = 'reset'; return draw(); } armed = ''; s.skills = {}; g.p.hp = Math.min(g.p.hp, R.maxHp(s)); draw(); });
     };
     draw();
   }
@@ -1169,8 +1219,9 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (story) $('goal').innerHTML += `<div class="quests"><small>村長的任務</small><div class="${storyReady(g.s) ? 'ok' : ''}">${story.name}<br>${storyReady(g.s) ? '回河谷村回報 ✓' : storyText(g.s, story)}</div></div>`;
     const pts = skillPoints(g.s);
     $('skillbtn').hidden = this.open || !!g.buildTool;
-    $('skillbtn').textContent = pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
-    $('skillbtn').classList.toggle('main', pts > 0);
+    const gain = uniqueReady(g.s);
+    $('skillbtn').textContent = gain ? '👑 技能（K）：可領悟' : pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
+    $('skillbtn').classList.toggle('main', gain || pts > 0);
     $('talentbtn').hidden = this.open || !!g.buildTool || !!g.s.talent.has || !!rule;
     const ups = g.powers.list.reduce((a, id) => a + pointsOf(g.s, id), 0);
     $('jobbtn').hidden = this.open || !!g.buildTool || p.level < JOB_LV || (!!g.s.job && !ups);
@@ -1191,7 +1242,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (touch.on && this.open) $('winbar').innerHTML = bar('生命', p.hp, mhp, '#b8443a') + bar('食物', p.food, 100, '#b57f35') + woundChips(g.s);
     $('aim').textContent = hint(`◎ 瞄準：${PART_NAME[g.part]}（H）`); $('aim').hidden = this.open || !!g.buildTool; $('aim').classList.toggle('on', g.part !== 'body');
     this.minimap();
-    this.alerts = { skill: pts > 0, talent: !g.s.talent.has && !rule, job: p.level >= JOB_LV && (!g.s.job || ups > 0), plot: ready, prize: prize > 0 && !rule };
+    this.alerts = { skill: pts > 0 || uniqueReady(g.s), talent: !g.s.talent.has && !rule, job: p.level >= JOB_LV && (!g.s.job || ups > 0), plot: ready, prize: prize > 0 && !rule };
     if (touch.on && $('goal').innerHTML !== hint($('goal').innerHTML)) $('goal').innerHTML = hint($('goal').innerHTML);
     padFrame(g, Object.values(this.alerts).some(Boolean));
   }
@@ -1246,9 +1297,44 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const st = this.g.storm, storm = st ? `<div class="alarm" ${st.on ? '' : 'style="background:#22455cdd"'}>🌩️ ${st.on ? `暴風雨中・還有 ${span(st.left)}` : `暴風雨 ${span(st.left)}後來襲`}</div>` : '';
     return `${warn}${wx}${storm}${rift}${hap}${fest}${dream}<div class="news"><span class="${d <= 0 ? 'soon' : ''}">屍潮：${d <= 0 ? '今晚 21:00' : `${d} 天後`}</span>・<span>行動商人：${EV.traderHere(s.time) ? '在避難所' : k ? `${k} 天後` : '今天 9:00'}</span>・<span>旅行商人：${EV.gamblerHere(s.time) ? '在避難所' : v ? `${v} 天後` : '今天 9:00'}</span>${tripNews(s)}</div>`;
   }
-  private minimap() {
+  /** 新畫面的小地圖：羊皮紙底，方向與斜角鏡頭一致 */
+  private artMap(c: CanvasRenderingContext2D, dot: (x: number, z: number, r: number, col: string) => void, k: number) {
+    const g = this.g;
+    c.save(); c.fillStyle = '#b79a6b'; c.fillRect(0, 0, 150, 150); c.strokeStyle = '#6b4f2e'; c.lineWidth = 5; c.strokeRect(0, 0, 150, 150);
+    c.translate(75, 75); c.rotate(g.view.yaw); c.scale(0.86, 0.86); c.translate(-75, -75);
+    c.strokeStyle = '#7d623c'; c.lineWidth = 1.5; c.strokeRect(1, 1, 148, 148);
+    if (g.world.pond) dot(g.world.pond.x, g.world.pond.z, g.world.pond.r * k, '#5f7f86');
+    for (const n of g.world.nodes) if (n.t === 'tree' || n.t === 'rock' || n.t === 'iron') dot(n.x, n.z, 1.6, n.t === 'tree' ? '#5d6b3a' : n.t === 'iron' ? '#a8562a' : '#7d776a');
+    for (const b of g.s.builds) if (BUILDS[b.t].kind !== 'edge') { c.fillStyle = b.t === 'floor' ? '#8a6842' : '#4a3420'; c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k); }
+    c.fillStyle = '#3a2818'; for (const b of g.s.builds) if (BUILDS[b.t].kind === 'edge') c.fillRect(75 + b.x * 2 * k - 0.6, 75 + b.z * 2 * k - 0.6, b.dir ? 1.4 : 2 * k, b.dir ? 2 * k : 1.4);
+    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, '#d8782c');
+    for (const b of g.s.bags) if (bagHere(g.s, b)) dot(b.x, b.z, 3, '#a03a5a');
+    for (const e of g.enemies) if (e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isAnimal(e.t) ? '#7a4a22' : '#c01f1a');
+    if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#e0a040');
+    if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, '#2f7a3a');
+    c.font = '700 13px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round';
+    for (const n of g.npcs) { dot(n.x, n.z, 3.8, '#1f5a6a'); c.save(); c.translate(75 + n.x * k, 75 + n.z * k); c.rotate(-g.view.yaw); c.strokeStyle = '#d9c090'; c.strokeText(NPC_TAG[n.k][0], 0, -10); c.fillStyle = '#3a2410'; c.fillText(NPC_TAG[n.k][0], 0, -10); c.restore(); }
+    dot(g.p.x, g.p.z, 4.6, '#3a2818'); dot(g.p.x, g.p.z, 3.2, '#fff'); c.restore();
+    c.fillStyle = '#3a2410'; c.font = '700 12px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('北', 128, 22);
+  }
+  /** 其他地圖沿用原本的內容，整張轉成與鏡頭相同的方向；文字保持水平並留在框內 */
+  private turnMap(c: CanvasRenderingContext2D) {
+    const yaw = this.g.view.yaw, k = 0.8, s = Math.sin(yaw) * k, q = Math.cos(yaw) * k;
+    const flat = (draw: (t: string, x: number, y: number) => void) => (t: string, x: number, y: number) => {
+      const dx = x - 75, dy = y - 75, w = c.measureText(t).width, l = c.textAlign === 'left' ? 0 : c.textAlign === 'right' ? w : w / 2;
+      const px = Math.max(3 + l, Math.min(147 + l - w, 75 + dx * q - dy * s)), py = Math.max(8, Math.min(142, 75 + dx * s + dy * q));
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); draw.call(c, t, px, py); c.restore();
+    };
+    c.save(); c.fillStyle = '#14110e'; c.fillRect(0, 0, 150, 150); c.setTransform(q, s, -s, q, 75 - 75 * q + 75 * s, 75 - 75 * s - 75 * q);
+    c.fillText = flat(CanvasRenderingContext2D.prototype.fillText); c.strokeText = flat(CanvasRenderingContext2D.prototype.strokeText);
+    try { this.minimap(true); } finally { Reflect.deleteProperty(c, 'fillText'); Reflect.deleteProperty(c, 'strokeText'); c.restore();
+      c.fillStyle = '#e8d8b0'; c.font = '700 12px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('北', 135, 15); }
+  }
+  private minimap(turned = false) {
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
     const dot = (x: number, z: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(75 + x * k, 75 + z * k, r, 0, 7); c.fill(); };
+    if (g.view.art && g.p.zone === 'home') return this.artMap(c, dot, k);
+    if (g.view.art && !turned) return this.turnMap(c);
     c.fillStyle = g.def.ground[0]; c.fillRect(0, 0, 150, 150);
     const tint = worldOf(g.s); if (tint !== 'doom') { c.fillStyle = tint === 'tech' ? '#2f7f9a77' : '#6a45b077'; c.fillRect(0, 0, 150, 150); }
     if (g.world.sea) { c.fillStyle = '#2f6277'; for (const r of g.world.sea) c.fillRect(75 + (r.x - r.w / 2) * k, 75 + (r.z - r.d / 2) * k, r.w * k, r.d * k); }

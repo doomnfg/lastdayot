@@ -2,13 +2,40 @@ import { codeOf } from './keys.ts';
 import { hint, touch } from './touch.ts';
 import * as THREE from 'three';
 import * as T from '../../shared/td.ts';
-import type { Diff, Foe, Tower, TowerType } from '../../shared/td.ts';
+import type { Diff, Foe, MapId, Tower, TowerType } from '../../shared/td.ts';
 import { sfx } from './audio.ts';
-import { Actor, mesh, nodeGeo, tdBaseGeo, tdTowerGeo } from './models.ts';
+import { Actor, box, cyl, geo, ico, mesh, nodeGeo, tdBaseGeo, tdTowerGeo } from './models.ts';
 import type { View } from './view.ts';
 
 const CELL = 2;
 const wx = (x: number) => (x - (T.COLS - 1) / 2) * CELL, wz = (z: number) => (z - (T.ROWS - 1) / 2) * CELL;
+interface Look { out: string; a: string; b: string; road: string; pace?: string; boost?: string; sky: string; near: string[]; block: string }
+/** 各地圖的地面、道路與場外擺設；block 為不能蓋塔的格子上的東西 */
+const LOOKS: Record<MapId, Look> = {
+  meadow: { out: '#46583a', a: '#6b8050', b: '#647849', road: '#a08a62', sky: '#8fa39a', near: ['tree', 'tree', 'tree', 'tree', 'rock'], block: 'rock' },
+  snow: { out: '#b9c6cf', a: '#dfe8ec', b: '#d2dde4', road: '#93a4b0', pace: '#8fd6ee', sky: '#b8c8d4', near: ['snowtree', 'snowtree', 'icerock'], block: 'icerock' },
+  ruins: { out: '#4c4d4c', a: '#74746f', b: '#6b6c68', road: '#3f4144', sky: '#8a8d90', near: ['tower', 'rubble', 'tower', 'car'], block: 'house' },
+  desert: { out: '#b08b56', a: '#cfa96c', b: '#c69f62', road: '#6b6259', boost: '#9a6a3c', sky: '#d8b684', near: ['cactus', 'mesa', 'cactus', 'bone'], block: 'mesa' },
+  swamp: { out: '#2f3b2c', a: '#4d5c3a', b: '#465435', road: '#7a6a48', pace: '#4a3b26', sky: '#6d7c62', near: ['deadtree', 'deadtree', 'shroom'], block: 'pond' },
+  volcano: { out: '#2a2020', a: '#4a3b38', b: '#433533', road: '#7a6660', boost: '#b0492a', sky: '#7a4a3c', near: ['spire', 'lava', 'spire'], block: 'lava' },
+};
+const PROPS: Record<string, () => ReturnType<typeof box>[]> = {
+  snowtree: () => [cyl(0.16, 0.2, 0.7, [0, 0.35, 0], '#5b4636', 6), cyl(0, 1.15, 1.3, [0, 1.2, 0], '#5f8a86', 7), cyl(0, 0.9, 0.9, [0, 1.75, 0], '#eef6fa', 7), cyl(0, 0.6, 0.9, [0, 2.35, 0], '#ffffff', 7)],
+  icerock: () => [cyl(0, 0.55, 1.9, [0, 0.9, 0], '#a8e2f4', 5, [0, 0, 0.12]), cyl(0, 0.36, 1.2, [0.5, 0.55, 0.2], '#d2f3fc', 5, [0, 0, -0.3]), ico(0.6, [-0.35, 0.25, 0.25], '#c5d4dc', 0.7)],
+  tower: () => [box(2.4, 5.2, 2.4, [0, 2.6, 0], '#7d7a74'), box(1.5, 1.4, 1.3, [-0.4, 5.7, 0.4], '#6d6a65'), ...[1, 2.3, 3.6].flatMap((y) => [-0.65, 0, 0.65].map((x) => box(0.4, 0.7, 0.06, [x, y, 1.22], '#23282c')))],
+  house: () => [box(1.7, 1.5, 1.7, [0, 0.75, 0], '#857b6d'), box(0.8, 0.7, 1.3, [-0.4, 1.8, 0], '#756c60'), box(0.4, 0.5, 0.06, [-0.4, 0.85, 0.87], '#23282c'), box(0.4, 0.5, 0.06, [0.35, 0.85, 0.87], '#23282c'), box(0.5, 0.3, 0.4, [0.6, 0.15, 0.95], '#5f5a52', [0, 0.5, 0.3])],
+  rubble: () => [ico(0.7, [0, 0.2, 0], '#6a665f', 0.6), box(1.1, 0.3, 0.5, [0.5, 0.3, 0.3], '#857b6d', [0.3, 0.5, 0.4]), box(0.12, 1.3, 0.12, [-0.4, 0.8, 0], '#8a4a34', [0, 0, 0.4])],
+  car: () => [box(1.5, 0.55, 3, [0, 0.55, 0], '#6d3d33'), box(1.3, 0.5, 1.5, [0, 1.05, -0.1], '#2c3438')],
+  cactus: () => [cyl(0.26, 0.3, 2, [0, 1, 0], '#4f7d48', 7), cyl(0.15, 0.15, 0.7, [0.45, 1.3, 0], '#5a8a50', 6), cyl(0.15, 0.15, 0.6, [-0.42, 1, 0], '#5a8a50', 6), box(0.5, 0.2, 0.2, [0.25, 1, 0], '#4f7d48'), box(0.5, 0.2, 0.2, [-0.24, 0.75, 0], '#4f7d48')],
+  mesa: () => [cyl(0.75, 0.95, 0.8, [0, 0.4, 0], '#a8643c', 7), cyl(0.5, 0.7, 0.6, [0.05, 1.05, 0], '#c07f4c', 7)],
+  bone: () => [ico(0.35, [0, 0.3, 0], '#e8dfc8', 0.8), ...[0, 1, 2].map((i) => box(0.08, 0.7, 0.08, [0.5 + i * 0.3, 0.3, 0], '#e8dfc8', [0, 0, 0.35]))],
+  deadtree: () => [cyl(0.12, 0.26, 2.2, [0, 1.1, 0], '#3f3528', 6), box(0.1, 1.1, 0.1, [0.35, 2, 0], '#3f3528', [0, 0, -0.8]), box(0.09, 0.9, 0.09, [-0.3, 1.7, 0.1], '#3f3528', [0.2, 0, 0.9])],
+  shroom: () => [cyl(0.12, 0.16, 0.7, [0, 0.35, 0], '#d8ccb0', 6), cyl(0.1, 0.55, 0.35, [0, 0.8, 0], '#8fd05a', 8)],
+  pond: () => [cyl(1, 1, 0.06, [0, 0.03, 0], '#2f6b58', 10), cyl(0.2, 0.2, 0.03, [0.35, 0.08, 0.2], '#6fae4e', 7), cyl(0.15, 0.15, 0.03, [-0.4, 0.08, -0.25], '#7fbe5a', 7)],
+  spire: () => [cyl(0, 0.8, 2.6, [0, 1.3, 0], '#2f2726', 6), cyl(0, 0.45, 1.4, [0.65, 0.7, 0.3], '#3b302e', 5)],
+  lava: () => [cyl(1, 1.05, 0.05, [0, 0.03, 0], '#2a1a16', 9), cyl(0.84, 0.84, 0.06, [0, 0.05, 0], '#ff6a1e', 9), cyl(0.4, 0.4, 0.06, [0.15, 0.07, 0.1], '#ffc04a', 7)],
+};
+const prop = (id: string) => (id in PROPS ? geo(`tdp:${id}`, PROPS[id]) : nodeGeo(id as 'tree' | 'rock'));
 interface FoeView { actor: Actor; bar: THREE.Mesh; dir: number }
 
 /** 防衛戰畫面：自己的場景群組與介面，結束後還原原本的世界 */
@@ -31,6 +58,7 @@ export class TdGame {
   private ring: THREE.Mesh;
   private keep: { dark: boolean; lantern: boolean; near: number; far: number; lamps: number[] };
   private sig = '';
+  private sky = new THREE.Color();
   private ended = false;
   private barGeo = new THREE.PlaneGeometry(1, 0.13);
   private barMat = new THREE.MeshBasicMaterial({ color: '#e0503c' });
@@ -40,8 +68,8 @@ export class TdGame {
   private badMat = new THREE.MeshBasicMaterial({ color: '#f0675a', transparent: true, opacity: 0.45, depthWrite: false });
   private off = new AbortController();
 
-  constructor(view: View, diff: Diff, done: (s: T.TdState | null) => void) {
-    this.view = view; this.done = done; this.s = T.newTd(diff);
+  constructor(view: View, diff: Diff, map: MapId, done: (s: T.TdState | null) => void) {
+    this.view = view; this.done = done; this.s = T.newTd(diff, map);
     const fog = view.scene.fog as THREE.Fog, basic = (color: string) => new THREE.MeshBasicMaterial({ color });
     this.mats = { bolt: basic('#f0e0a8'), gun: basic('#ffd25a'), mortar: basic('#ff7a3a'), glue: basic('#e8e04a') };
     this.keep = { dark: view.dark, lantern: view.lantern, near: fog.near, far: fog.far, lamps: view.lamps.map((l) => l.intensity) };
@@ -78,23 +106,28 @@ export class TdGame {
     }, on);
   }
   private ground() {
-    const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
-      const m = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(g, m);
-      o.position.set(x, y, z); o.receiveShadow = true; this.group.add(o); this.owned.push(g, m);
+    const { diff, map } = this.s, l = LOOKS[map], d = T.MAPS[map], mats = new Map<string, THREE.Material>();
+    const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, bright = false) => {
+      let m = mats.get(color); if (!m) { m = bright ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }); mats.set(color, m); this.owned.push(m); }
+      const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = true; this.group.add(o); this.owned.push(g);
     };
-    const plane = (w: number, d: number) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
-    add(plane(160, 120), '#46583a', 0, -0.02, 0);
-    add(plane(T.COLS * CELL + 0.6, T.ROWS * CELL + 0.6), '#6b8050', 0, 0, 0);
-    const path = T.pathCells(this.s.diff), end = T.pointAt(this.s.diff, T.pathLength(this.s.diff));
-    for (let x = 0; x < T.COLS; x++) for (let z = 0; z < T.ROWS; z++) if (!path.has(`${x},${z}`) && (x + z) % 2) add(plane(CELL, CELL), '#647849', wx(x), 0.01, wz(z));
-    for (const c of path) { const [x, z] = c.split(',').map(Number); add(plane(CELL, CELL), '#a08a62', wx(x), 0.03, wz(z)); }
+    const plane = (w: number, h: number) => new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), tile = plane(CELL, CELL), has = (q: [number, number][] | undefined, x: number, z: number) => !!q?.some((c) => c[0] === x && c[1] === z);
+    add(plane(160, 120), l.out, 0, -0.02, 0);
+    add(plane(T.COLS * CELL + 0.6, T.ROWS * CELL + 0.6), l.a, 0, 0, 0);
+    const path = T.pathCells(diff, map), end = T.pointAt(diff, T.pathLength(diff, map), map), starts = T.pathsOf(diff, map).map((p) => p[0]);
+    for (let x = 0; x < T.COLS; x++) for (let z = 0; z < T.ROWS; z++) if (!path.has(`${x},${z}`) && (x + z) % 2) add(tile, l.b, wx(x), 0.01, wz(z));
+    for (const c of path) { const [x, z] = c.split(',').map(Number); add(tile, l.pace && has(d.pace?.cells, x, z) ? l.pace : l.road, wx(x), 0.03, wz(z)); }
+    for (const [x, z] of d.block ?? []) { const o = mesh(prop(l.block)); o.position.set(wx(x), 0, wz(z)); o.rotation.y = map === 'ruins' ? ((x + z) % 4) * Math.PI / 2 : x * 2.4 + z; this.group.add(o); }
+    // 加成地形：墊高的平台，邊框發亮，蓋塔時一眼就能分辨
+    if (d.boost) { const rim = plane(CELL * 0.98, CELL * 0.98), top = plane(CELL * 0.8, CELL * 0.8); for (const [x, z] of d.boost.cells) { add(rim, '#ffd36a', wx(x), 0.035, wz(z), true); add(top, l.boost!, wx(x), 0.05, wz(z)); } }
     const base = mesh(tdBaseGeo()); base.position.set(wx(end.x), 0, wz(end.z)); this.group.add(base);
-    for (let i = 0; i < 46; i++) { // 場外的樹
-      const o = mesh(nodeGeo(i % 5 ? 'tree' : 'rock')), side = i % 4, t = ((i * 0.618) % 1) * 2 - 1, far = 2.6 + (i * 1.7) % 5;
+    for (let i = 0; i < 46; i++) { // 場外的擺設
+      const o = mesh(prop(l.near[i % l.near.length])), side = i % 4, t = ((i * 0.618) % 1) * 2 - 1, far = 2.6 + (i * 1.7) % 5;
       const hw = T.COLS * CELL / 2 + far, hd = T.ROWS * CELL / 2 + far;
-      o.position.set(side < 2 ? t * hw : side === 2 ? -hw - 1 : hw, 0, side < 2 ? (side ? hd + 1 : -hd) : t * hd);
-      if (side !== 2 || Math.abs(o.position.z - wz(T.DIFFS[this.s.diff].path[0][1])) > 2) this.group.add(o); // 留出入口
+      o.position.set(side < 2 ? t * hw : side === 2 ? -hw - 1 : hw, 0, side < 2 ? (side ? hd + 1 : -hd) : t * hd); o.rotation.y = i * 1.9;
+      if (side < 2 || !starts.some(([x, z]) => (x < 0 ? side === 2 : side === 3) && Math.abs(o.position.z - wz(z)) <= 2.6)) this.group.add(o); // 留出入口
     }
+    this.sky.set(l.sky);
   }
   private cell(): [number, number] {
     const p = this.view.pick(this.mouse.x, this.mouse.y);
@@ -148,14 +181,14 @@ export class TdGame {
     const sig = [s.gold, s.hp, s.wave, can, Math.ceil(s.rest), this.tool, w?.id, w?.lv, this.speed].join();
     if (sig === this.sig) return;
     this.sig = sig;
-    const st = w && T.towerStats(w.t, w.lv), up = w && w.lv < T.MAX_LV ? T.towerStats(w.t, w.lv + 1) : null, f = (x: number) => Math.round(x * 10) / 10;
+    const st = w && T.statsAt(s.map, w), up = w && w.lv < T.MAX_LV ? T.statsAt(s.map, { ...w, lv: w.lv + 1 }) : null, tip = w && T.boosted(s.map, w.x, w.z) ? T.MAPS[s.map].boost!.tip : '', f = (x: number) => Math.round(x * 10) / 10;
     const msg = this.el.querySelector('.tdmsg')?.textContent ?? '';
     const keep = this.el.querySelector('.tdask');
-    this.el.innerHTML = hint(`<div class="tdtop"><b>防衛戰・${d.name}</b><span>🌊 第 ${s.wave}/${d.waves} 波</span><span class="${s.hp <= 6 ? 'no' : ''}">❤️ 基地 ${s.hp}/${T.BASE_HP}</span><span>💰 ${s.gold}</span>
+    this.el.innerHTML = hint(`<div class="tdtop"><b>${T.MAPS[s.map].icon} ${T.MAPS[s.map].name}・${d.name}</b><span>🌊 第 ${s.wave}/${d.waves} 波</span><span class="${s.hp <= 6 ? 'no' : ''}">❤️ 基地 ${s.hp}/${T.BASE_HP}</span><span>💰 ${s.gold}</span>
       <button data-t="speed">速度 ×${this.speed}（F）</button><button data-t="quit">離開（Esc）</button></div>
       <div class="tdnext">${can ? `<button class="main" data-t="wave">${s.wave ? `提前開始第 ${next} 波（獎金 ${10 + Math.round(s.rest)}）` : '開始第 1 波'}・空白鍵</button><small>${s.rest ? `${Math.ceil(s.rest)} 秒後自動開始・` : ''}下一波：${Object.entries(n).map(([t, k]) => `${T.FOES[t as T.FoeType].name} ×${k}`).join('、')}</small>` : `<small>${s.over ? '' : s.queue.length ? '敵人來襲…' : '最後一波！'}</small>`}</div>
       <div class="tdmsg" role="status"></div>
-      <div class="tdbar">${w && st ? `<div class="tdsel"><b>${st.icon} ${st.name} 等級 ${w.lv}</b><small>傷害 ${f(st.dmg)}${up ? ` → ${f(up.dmg)}` : ''}・每秒 ${f(1 / st.cd)} 次・射程 ${f(st.range)}${up ? ` → ${f(up.range)}` : ''}${st.slow ? `・減速 ${Math.round(st.slow * 100)}%` : ''}</small><button class="main" data-t="up" ${up && s.gold >= T.upgradeCost(w) ? '' : 'disabled'}>${up ? `升級 💰${T.upgradeCost(w)}（U）` : '已滿級'}</button><button data-t="sell">出售 💰${T.sellValue(w)}</button></div>`
+      <div class="tdbar">${w && st ? `<div class="tdsel"><b>${st.icon} ${st.name} 等級 ${w.lv}</b><small>傷害 ${f(st.dmg)}${up ? ` → ${f(up.dmg)}` : ''}・每秒 ${f(1 / st.cd)} 次・射程 ${f(st.range)}${up ? ` → ${f(up.range)}` : ''}${st.slow ? `・減速 ${Math.round(st.slow * 100)}%` : ''}${tip ? `・${tip}` : ''}</small><button class="main" data-t="up" ${up && s.gold >= T.upgradeCost(w) ? '' : 'disabled'}>${up ? `升級 💰${T.upgradeCost(w)}（U）` : '已滿級'}</button><button data-t="sell">出售 💰${T.sellValue(w)}</button></div>`
         : T.TOWER_IDS.map((t, i) => { const o = T.TOWERS[t]; return `<button data-t="tool:${t}" class="tdtool ${this.tool === t ? 'on' : ''} ${s.gold < o.cost ? 'poor' : ''}"><i>${i + 1}</i><b>${o.icon} ${o.name}</b><small>💰${o.cost}・${o.desc}</small></button>`; }).join('')}</div>`);
     this.el.querySelector('.tdmsg')!.textContent = msg;
     if (keep) this.el.append(keep);
@@ -187,7 +220,7 @@ export class TdGame {
     this.cursor.position.x = wx(x); this.cursor.position.z = wz(z);
     this.cursor.material = this.tool && T.canPlace(s, x, z) && s.gold >= T.TOWERS[this.tool].cost ? this.okMat : this.badMat;
     this.ring.visible = !!show && !this.ended;
-    if (show) { const r = T.towerStats(show.t, show.lv).range * CELL; this.ring.position.x = wx(show.x); this.ring.position.z = wz(show.z); this.ring.scale.set(r, 1, r); }
+    if (show) { const r = T.statsAt(s.map, show).range * CELL; this.ring.position.x = wx(show.x); this.ring.position.z = wz(show.z); this.ring.scale.set(r, 1, r); }
     this.camera(dt);
     this.draw();
     this.view.render();
@@ -219,18 +252,18 @@ export class TdGame {
       v.actor.root.scale.setScalar(f.t === 'brute' ? 1.5 : f.t === 'bloater' ? 1.1 : 0.9);
       this.group.add(v.actor.root, v.bar); this.foes.set(f.id, v);
     }
-    const p = T.pointAt(this.s.diff, f.d), r = v.actor.root, k = Math.max(0.02, f.hp / f.max), jit = ((f.id * 0.37) % 1 - 0.5) * 0.7;
+    const p = T.pointAt(this.s.diff, f.d, this.s.map, f.p), r = v.actor.root, k = Math.max(0.02, f.hp / f.max), jit = ((f.id * 0.37) % 1 - 0.5) * 0.7;
     r.position.set(wx(p.x) + p.dz * jit, 0, wz(p.z) + p.dx * jit);
     let turn = (Math.atan2(p.dx, p.dz) - r.rotation.y) % (Math.PI * 2);
     if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2;
     r.rotation.y += turn * Math.min(1, dt * 10);
-    v.actor.update(dt, dt ? T.FOES[f.t].speed * 1.8 * (1 - f.slow) : 0, { chase: true });
+    v.actor.update(dt, dt ? T.FOES[f.t].speed * 1.8 * (1 - f.slow) * T.paceAt(this.s.map, p.x, p.z) : 0, { chase: true });
     v.bar.visible = f.hp < f.max; v.bar.scale.x = k * (f.t === 'brute' ? 2 : 1.2);
     v.bar.position.set(r.position.x, f.t === 'brute' ? 3.3 : 2.2, r.position.z); v.bar.quaternion.copy(this.view.camera.quaternion);
   }
   private camera(dt: number) {
     const v = this.view, c = v.camera, t = 2 * Math.tan(THREE.MathUtils.degToRad(c.fov / 2)), D = Math.max((T.COLS * CELL + 3) / (t * c.aspect), 36);
-    v.follow(0, 0, dt, true); v.setTime(11 * 60);
+    v.follow(0, 0, dt, true); v.setTime(11 * 60); (v.scene.background as THREE.Color).copy(this.sky);
     c.position.set((Math.random() - 0.5) * v.shake * 0.4, D * 0.87, D * 0.5); c.lookAt(0, 0, 0.6);
   }
   dispose() {

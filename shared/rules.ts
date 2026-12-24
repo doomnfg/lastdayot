@@ -63,12 +63,12 @@ export function tickNeeds(s: SaveData, min: number) {
   p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
-  else if (p.food > 40 && p.water > 40 && !noRegen(s)) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen') + gemSum(s.equip, 'regen')), maxHp(s));
+  else if (p.food > 40 && p.water > 40 && !noRegen(s)) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen') + bonus(s, 'mend') + gemSum(s.equip, 'regen')), maxHp(s));
   tickWounds(s, min);
 }
 
 /** 使用後實際恢復的生命；醫療品受套裝加成 */
-export const healOf = (s: SaveData, id: string) => ruleOf(s)?.noHeal && item(id).cat === '醫療' ? 0 : Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal + extra(s, 'heal') : 1));
+export const healOf = (s: SaveData, id: string) => ruleOf(s)?.noHeal && item(id).cat === '醫療' ? 0 : Math.round((item(id).use?.hp ?? 0) * (item(id).cat === '醫療' ? 1 + setBonus(s.equip).heal + bonus(s, 'medic') + extra(s, 'heal') : 1));
 export function useItem(s: SaveData, i: number): string | null {
   if (ruleOf(s)?.noHeal && item(s.inv[i]?.id ?? 'wood').cat === '醫療') return '本週規則：醫療品無效';
   const st = s.inv[i];

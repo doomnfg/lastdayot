@@ -4,6 +4,7 @@ import type { Fx, RFoe, RogueDiff, RogueState, SkillId } from '../../shared/rogu
 import { ENEMIES } from '../../shared/zones.ts';
 import type { EnemyType } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
+import { floorMat } from './art.ts';
 import { codeOf } from './keys.ts';
 import { Actor, mesh, nodeGeo } from './models.ts';
 import { buzz } from './pad.ts';
@@ -66,7 +67,7 @@ export class RogueGame {
     document.body.append(this.el); this.bind(); this.choices(); this.hud();
   }
   private ground() {
-    const add = (g: THREE.BufferGeometry, color: string, y: number) => { g.rotateX(-Math.PI / 2); const m = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(g, m); o.position.y = y; o.receiveShadow = true; this.group.add(o); this.owned.push(g, m); };
+    const add = (g: THREE.BufferGeometry, color: string, y: number) => { g.rotateX(-Math.PI / 2); const m = floorMat(color), o = new THREE.Mesh(g, m); o.position.y = y; o.receiveShadow = true; this.group.add(o); this.owned.push(g, m); };
     add(new THREE.CircleGeometry(80, 40), '#2a2533', -0.04); add(new THREE.CircleGeometry(R.R_ARENA, 64), '#514a5c', 0);
     add(new THREE.RingGeometry(R.R_ARENA - 0.25, R.R_ARENA + 0.15, 72), '#b0456a', 0.02);
     for (const r of [6, 12, 18]) add(new THREE.RingGeometry(r - 0.06, r + 0.06, 56), '#5f566b', 0.01);

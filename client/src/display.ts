@@ -1,3 +1,4 @@
+import { setArt, wantArt } from './art.ts';
 import { RES_NAME, RESOLUTIONS } from '../../shared/screen.ts';
 import { $, modal } from './ui.ts';
 import type { QualityMode, View } from './view.ts';
@@ -13,6 +14,7 @@ export function displayMenu(view: View, back: () => void, cls = '') {
     <h3>3D 解析度</h3><div class="opts">${RESOLUTIONS.map((r) => `<button data-res="${r}">${RES_NAME[r]}</button>`).join('')}</div>
     <p>數字愈大愈清晰，愈小愈順暢。你的視窗原生約 ${nat}p，選更高會讓邊緣更平滑；文字與介面永遠保持清晰。</p>
     <h3>畫質（陰影與燈光）</h3><div class="opts">${QUALITY.map(([k, n, t]) => `<button data-q="${k}">${n}<small>${t}</small></button>`).join('')}</div>
+    <h3>畫面風格</h3><div class="opts"><button data-look="old">原本<small>正面視角、明亮色塊</small></button><button data-look="new">新畫面<small>45 度視角、材質與暗色光影</small></button></div><p>換到下一張地圖或重新載入存檔後生效。</p>
     <p id="dpnow"></p><div class="row"><button class="main" id="dpok">返回</button><button id="dpfull"></button></div></div>`, cls);
   const draw = () => {
     m.querySelectorAll<HTMLElement>('[data-res]').forEach((b) => b.classList.toggle('on', b.dataset.res === String(view.res)));
@@ -23,6 +25,8 @@ export function displayMenu(view: View, back: () => void, cls = '') {
   };
   m.querySelectorAll<HTMLElement>('[data-res]').forEach((b) => { b.onclick = () => { view.setRes(RESOLUTIONS.find((r) => String(r) === b.dataset.res)!); draw(); }; });
   m.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => { b.onclick = () => { view.setMode(b.dataset.q as QualityMode); draw(); }; });
+  const look = () => m.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', (b.dataset.look === 'new') === wantArt()));
+  m.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => { b.onclick = () => { setArt(b.dataset.look === 'new'); look(); }; }); look();
   $('dpfull').hidden = !document.fullscreenEnabled;
   $('dpfull').onclick = async () => {
     try {

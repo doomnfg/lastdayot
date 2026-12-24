@@ -36,8 +36,14 @@ export class Keys extends Set<string> {
   run = false;
   /** 觸控搖桿的方向；沒有推動時為 null */
   axis: [number, number] | null = null;
+  /** 鏡頭的水平旋轉角；方向鍵以畫面為準 */
+  yaw = 0;
   /** 目前的移動方向：搖桿優先，其次是方向鍵 */
   move(): [number, number] {
+    const [x, z] = this.raw(), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    return this.yaw ? [x * c + z * s, z * c - x * s] : [x, z];
+  }
+  private raw(): [number, number] {
     if (this.axis) return [...this.axis];
     const on = (a: string, b: string) => Number(this.has(a) || this.has(b));
     return [on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp')];

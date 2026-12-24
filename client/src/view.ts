@@ -5,6 +5,7 @@ import type { Resolution } from '../../shared/screen.ts';
 import { SITE_LOOK } from '../../shared/sites.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
+import { ART, contacts, floorMat, paint, wantArt } from './art.ts';
 import { hourOf } from '../../shared/rules.ts';
 import type { House, World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
@@ -45,6 +46,10 @@ export class View {
   /** 每次換區清空的物件 */
   world = new THREE.Group();
   zoom = 1;
+  /** 使用新畫面 */
+  art = false;
+  /** 鏡頭的水平旋轉角；特殊關卡隱藏地圖時恢復正面 */
+  get yaw() { return this.art && this.world.visible ? Math.PI / 4 : 0; }
   shake = 0;
   lamps: THREE.PointLight[] = [];
   torch = new THREE.PointLight('#ffc27a', 0, 13, 1.4);
@@ -169,6 +174,7 @@ export class View {
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.world.clear();
+    this.art = wantArt(); this.artLook();
     this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
@@ -189,7 +195,7 @@ export class View {
     const attr = new THREE.BufferAttribute(col, 3); g.setAttribute('color', attr);
     this.groundCol = this.dark ? null : { base: col.slice(), attr }; this.paintGround(this.season);
     g.computeVertexNormals();
-    const gm = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const gm = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground');
     const ground = new THREE.Mesh(g, gm);
     ground.receiveShadow = true;
     this.world.add(ground);
@@ -219,14 +225,15 @@ export class View {
     }
 
     if (w.pond) {
-      const pg = new THREE.CircleGeometry(w.pond.r, 22).rotateX(-Math.PI / 2), pm = new THREE.MeshLambertMaterial({ color: '#3d7188' });
-      const sg = new THREE.CircleGeometry(w.pond.r + 0.8, 22).rotateX(-Math.PI / 2), sm = new THREE.MeshLambertMaterial({ color: '#8d7f5c' });
+      const pg = new THREE.CircleGeometry(w.pond.r, 22).rotateX(-Math.PI / 2), pm = floorMat('#3d7188');
+      const sg = new THREE.CircleGeometry(w.pond.r + 0.8, 22).rotateX(-Math.PI / 2), sm = floorMat('#8d7f5c');
       const pond = new THREE.Mesh(pg, pm), shore = new THREE.Mesh(sg, sm);
       pond.position.set(w.pond.x, 0.05, w.pond.z); shore.position.set(w.pond.x, 0.025, w.pond.z);
       pond.receiveShadow = shore.receiveShadow = true;
       this.world.add(shore, pond);
       this.owned.push(pg, pm, sg, sm);
     }
+    if (this.art && w.decor.length) { const o = contacts(w.decor); this.world.add(o); this.owned.push(o); }
     for (const p of w.decor) { const o = mesh(decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
     for (const p of w.stairs ?? []) { const o = mesh(theme ? stairGeo(p.k) : flightGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
     if (def.layout === 'cave' || theme) {
@@ -238,11 +245,11 @@ export class View {
       this.world.add(rocks); this.owned.push(rocks);
     } else if (def.layout === 'village') {
       const path = (x: number, z: number, ww: number, d: number, y: number) => {
-        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color: '#9a8560' }), o = new THREE.Mesh(bg, bm);
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat('#9a8560'), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       };
       path(0, 5, 4, 38, 0.02); path(0, -4.5, 30, 3, 0.025); path(0, 8.2, 30, 3, 0.03);
-      const pg = new THREE.CircleGeometry(5, 20).rotateX(-Math.PI / 2), pm = new THREE.MeshLambertMaterial({ color: '#a59272' }), plaza = new THREE.Mesh(pg, pm);
+      const pg = new THREE.CircleGeometry(5, 20).rotateX(-Math.PI / 2), pm = floorMat('#a59272'), plaza = new THREE.Mesh(pg, pm);
       plaza.position.y = 0.035; plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
       for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       for (const h of w.houses ?? []) this.drawHouse(h);
@@ -253,17 +260,17 @@ export class View {
       for (const p of w.stairs ?? []) { const o = nameTag('地下競技場', '#ff9a8a'); o.position.set(p.x, 2.2, p.z); this.world.add(o); }
     } else if (def.layout === 'pit') {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
-        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       };
       const mx = (RING.x0 + RING.x1) / 2, mz = (RING.z0 + RING.z1) / 2;
       slab(0, 0, 38, 38, '#5a5046', 0.02); slab(mx, mz, RING.x1 - RING.x0, RING.z1 - RING.z0, '#c2a26c', 0.03); slab(0, 12, 3, 14, '#7a1f2a', 0.03);
-      const g1 = new THREE.RingGeometry(3.4, 3.7, 40).rotateX(-Math.PI / 2), m1 = new THREE.MeshLambertMaterial({ color: '#8a3a2a' }), ring = new THREE.Mesh(g1, m1);
+      const g1 = new THREE.RingGeometry(3.4, 3.7, 40).rotateX(-Math.PI / 2), m1 = floorMat('#8a3a2a'), ring = new THREE.Mesh(g1, m1);
       ring.position.set(mx, 0.04, mz); this.world.add(ring); this.owned.push(g1, m1);
       for (const r of w.walls) { const o = mesh(Math.max(Math.abs(r.x), Math.abs(r.z)) > 18 ? siteWall(r.w, r.d, ['#6a5f54', '#8a3a2a', '#4a4138']) : cageWall(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
     } else if (w.lift) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
-        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       };
       const lab = def.layout === 'lab';
@@ -279,11 +286,11 @@ export class View {
       const o = mesh(liftGeo()); o.position.set(w.lift.x, 0, w.lift.z); this.world.add(o);
     } else if (def.layout === 'island') {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
-        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       };
       const disc = (r: number, color: string, y: number) => {
-        const bg = new THREE.CircleGeometry(r, 26).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        const bg = new THREE.CircleGeometry(r, 26).rotateX(-Math.PI / 2), bm = floorMat(color), o = new THREE.Mesh(bg, bm);
         o.position.y = y; o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       };
       disc(17.5, '#a3a868', 0.012); disc(15.5, '#8a9a56', 0.016);
@@ -294,14 +301,14 @@ export class View {
     } else if (w.lair) {
       const look = SITE_LOOK[def.layout as SiteId];
       for (const [x, z, ww, d, color, y] of look.slabs) {
-        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color }), o = new THREE.Mesh(bg, bm);
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       }
       const alt = look.alt, hull = (r: { x: number; z: number }) => !!alt && r.x >= alt.area[0] && r.z >= alt.area[1] && r.x <= alt.area[2] && r.z <= alt.area[3];
       for (const r of w.walls) { const o = mesh(siteWall(r.w, r.d, hull(r) ? alt!.wall : look.wall)); o.position.set(r.x, 0, r.z); this.world.add(o); }
     } else if (w.walls.length) {
       const slab = (x: number, z: number, ww: number, d: number, color: string, y: number) => {
-        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = new THREE.MeshLambertMaterial({ color });
+        const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat(color);
         const o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true;
         this.world.add(o); this.owned.push(bg, bm);
@@ -324,12 +331,26 @@ export class View {
     this.focus.x += (x - this.focus.x) * k; this.focus.z += (z - this.focus.z) * k;
     this.shake = Math.max(0, this.shake - dt * 2);
     const j = () => (Math.random() - 0.5) * this.shake * 0.5;
-    this.camera.position.set(this.focus.x + j(), 19 * this.zoom + j(), this.focus.z + 14.5 * this.zoom);
+    const yaw = this.yaw, back = 14.5 * this.zoom;
+    this.camera.position.set(this.focus.x + Math.sin(yaw) * back + j(), 19 * this.zoom + j(), this.focus.z + Math.cos(yaw) * back);
     this.camera.lookAt(this.focus.x, 0.6, this.focus.z);
     this.sun.target.position.copy(this.focus);
   }
+  /** 整體調色與四周壓暗用 CSS 疊加，不增加 3D 負擔 */
+  private artLook(on = this.art) { ART.value = on ? (this.quality < 2 ? 1 : 0.5) : 0; document.body.classList.toggle('art', on); document.body.classList.toggle('gloom', on && (this.dark || !!this.land)); }
   setTime(t: number) {
     this.sky(t);
+    // 塔防與噩夢試煉會隱藏地圖，這時切回原本畫面
+    const on = this.art && this.world.visible;
+    if (document.body.classList.contains('art') !== on) this.artLook(on);
+    if (on && !this.dark && !this.land) {
+      // 太陽壓低、環境光減弱，影子較長；身邊保留一圈暖光。夜晚本來就暗，環境光少減一些
+      const day = THREE.MathUtils.clamp(this.sun.intensity / 2, 0, 1);
+      this.sun.position.set(this.focus.x - 17, Math.min(this.sun.position.y, 21), this.focus.z + 5);
+      this.sun.intensity *= 1.12; this.amb.intensity *= 0.95 - 0.33 * day; this.sun.color.lerp(this.c2.set('#ffcf96'), 0.35 * day);
+      this.torch.intensity = Math.max(this.torch.intensity, 9);
+      (this.scene.background as THREE.Color).multiplyScalar(0.4); this.scene.fog!.color.multiplyScalar(0.4);
+    }
     this.torch.distance = this.lantern ? 22 : 13;
     if (this.lantern) this.torch.intensity *= 2;
   }
@@ -399,6 +420,7 @@ export class View {
   }
   private applyQuality() {
     const l = LEVELS[this.quality], sun = this.sun;
+    if (ART.value) ART.value = this.quality < 2 ? 1 : 0.5;
     if (sun.castShadow !== l.shadow > 0) sun.castShadow = l.shadow > 0;
     if (l.shadow && sun.shadow.mapSize.x !== l.shadow) { sun.shadow.mapSize.set(l.shadow, l.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     this.renderer.setPixelRatio(pixelRatio(this.res, innerWidth, innerHeight, devicePixelRatio, l));
@@ -427,9 +449,9 @@ interface RealmLook { ground: string[]; rock: string; lamp: string; sky: string;
 /** 四個異世界：雲海、黃沙、墓原、冰火交界 */
 const REALM_LOOKS: Record<RealmId, RealmLook> = {
   xian: { ground: ['#6f9a86', '#8fb59a'], rock: '#d8fff0', lamp: '#b8fff0', sky: '#a9cfd2', sun: '#fff4dc', sunI: 1.7, amb: 1.25, torch: 6 },
-  war: { ground: ['#8f6a42', '#a37c4e'], rock: '#ffcf96', lamp: '#ff9a48', sky: '#a8764a', sun: '#ffcf8a', sunI: 1.5, amb: 1, torch: 8 },
+  war: { ground: ['#8f6a42', '#a37c4e'], rock: '#f0dcc6', lamp: '#ff9a48', sky: '#a8764a', sun: '#ffcf8a', sunI: 1.5, amb: 1, torch: 8 },
   dead: { ground: ['#2c3038', '#383a46'], rock: '#b4a8dc', lamp: '#8fffc8', sky: '#14121f', sun: '#a8a0ff', sunI: 0.55, amb: 0.75, torch: 26 },
   ember: { ground: ['#4a2620', '#5e3024'], rock: '#ff9a7a', lamp: '#ff9a48', sky: '#2a1a22', sun: '#ffc8a0', sunI: 0.9, amb: 0.95, torch: 18, half: { ground: ['#7f9fb2', '#a4c0cf'], rock: '#bfe6ff' } },
 };
 const half2 = new THREE.Color();
-const gmTree = new THREE.MeshLambertMaterial({ vertexColors: true });
+const gmTree = paint(new THREE.MeshLambertMaterial({ vertexColors: true }));

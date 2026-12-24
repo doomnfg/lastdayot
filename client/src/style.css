@@ -65,10 +65,7 @@ button.danger { color: #ffb3a6; }
 #buildbar .tip { margin-top: 2px; color: var(--dim); }
 #buildbtn, #skillbtn, #autobtn, #codexbtn, #talentbtn, #jobbtn { position: absolute; left: 18px; bottom: 38px; pointer-events: auto; background: var(--bg); }
 #skillbtn { bottom: 82px; } #autobtn { bottom: 126px; } #codexbtn { bottom: 170px; } #talentbtn { bottom: 214px; background: var(--accent); color: #1c130a; } #codexbtn.main { background: var(--accent); color: #1c130a; } #autobtn.main { background: var(--accent); color: #1c130a; } #skillbtn.main { background: var(--accent); }
-.skills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .skills section { display: grid; gap: 8px; align-content: start; }
-.skills h3 { margin: 0; font-size: 15px; color: var(--accent); }
-.skill { text-align: left; padding: 9px 11px; display: grid; gap: 2px; } .skill.on { border-color: #8d6a43; background: #43372a; }
-.skill:disabled { opacity: .75; } .skill small { font-size: 13px; color: #cfc5b4; } .skill .next { color: #a9d18e; } .pips { color: var(--accent); letter-spacing: 2px; }
+.pips { color: var(--accent); letter-spacing: 2px; }
 .pts { color: var(--accent); font-size: 19px; }
 
 .slot { position: relative; width: 56px; height: 56px; background: var(--cell); border: 1px solid var(--line); border-radius: 5px; display: grid; place-items: center; font-size: 28px; line-height: 1; cursor: pointer; }
@@ -184,7 +181,7 @@ button.danger { color: #ffb3a6; }
   #mini { width: 90px; height: 90px; } #clock { top: 124px; left: 10px; transform: none; text-align: left; font-size: 13px; }
   .quests { display: none; }
   #goal { font-size: 13px; padding: 6px 8px; } #toasts { top: 200px; padding-right: 10px; } #hotbar { gap: 3px; bottom: 14px; } #hotbar .slot { width: 42px; height: 42px; font-size: 22px; } .held.gap { margin-right: 6px; }
-  .skills { grid-template-columns: 1fr 1fr; } #skillbtn { left: 10px; bottom: 118px; } #autobtn { left: 10px; bottom: 160px; } #codexbtn { left: 10px; bottom: 202px; } #talentbtn { left: 10px; bottom: 244px; } #buildbtn { left: 10px; bottom: 76px; } #prompt { bottom: 204px; white-space: nowrap; }
+  #skillbtn { left: 10px; bottom: 118px; } #autobtn { left: 10px; bottom: 160px; } #codexbtn { left: 10px; bottom: 202px; } #talentbtn { left: 10px; bottom: 244px; } #buildbtn { left: 10px; bottom: 76px; } #prompt { bottom: 204px; white-space: nowrap; }
   /* 窄視窗改為底部橫向捲動，避免遮住角色 */
   #buildbar { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; }
   #buildbar .groups { display: flex; gap: 12px; overflow-x: auto; } #buildbar .group { flex: none; }
@@ -537,3 +534,38 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
   .rgopts.six { grid-template-columns: 1fr 1fr; gap: 8px; } .rgopts.six button { padding: 12px 8px; } .rgtop { left: 12px; transform: none; width: calc(100vw - 104px); } .rgline { gap: 11px; font-size: 14px; } .rgkit { max-width: calc(100vw - 134px); }
 }
 @media (max-height: 500px) { .rgopts button, .rgopts.six button { padding: 7px 8px; gap: 1px; } .rgopts .ic { font-size: 24px; } .rgopts strong { font-size: 15px; } .rgopts span { font-size: 12px; } .rgcard p { display: none; } .rgcard h2 { font-size: 18px; } .rgagain { margin-top: 6px; } .rgboss { top: 88px; } .rgsay { top: 36%; } .rgtop small { display: none; } }
+
+/* 技能頁：左邊已學會、右邊全部技能，最右是分類技能書 */
+.skillbook { width: min(980px, 96vw); height: min(780px, 94vh); padding: 18px 20px; display: grid; grid-template: "head head head" auto "left list tabs" minmax(0, 1fr) "left info info" auto "note note note" auto / 290px minmax(0, 1fr) 74px; gap: 12px 14px; overflow: hidden; }
+.skillbook .red { --k: #b8453c; } .skillbook .green { --k: #6f9a3e; } .skillbook .blue { --k: #4a82b4; } .skillbook .purple { --k: #8a5bb0; } .skillbook .gold { --k: #c79a35; }
+.skillbook header { grid-area: head; display: flex; align-items: center; gap: 16px; } .skillbook header h2 { margin: 0; } .skillbook header button { margin-left: auto; }
+.skillbook h3 { margin: 0 0 8px; font-size: 15px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 8px; } .skillbook h3 small { color: var(--dim); font-weight: 400; } .skillbook h3 button { font-size: 13px; padding: 4px 9px; }
+.skleft { grid-area: left; display: grid; gap: 10px; align-content: start; overflow-y: auto; min-height: 0; scrollbar-width: thin; } .skleft section { border: 1px solid #7a5f3f; border-radius: 6px; padding: 10px; background: #0003; }
+.skact p { display: flex; gap: 10px; align-items: center; margin: 6px 0 0; } .skact p > b { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 23px; background: #17140f; border-radius: 5px; } .skact small { display: block; font-size: 13px; color: var(--dim); } .skact .none { color: var(--dim); font-size: 14px; } .skact em { font-style: normal; font-weight: 700; color: var(--g); }
+.skown > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .skown #skreset { width: 100%; margin-top: 10px; }
+.skcell, .skrow { position: relative; background: #17140f; border: 2px solid #3a342c; } .skcell { aspect-ratio: 1; padding: 0; font-size: 25px; background: radial-gradient(circle, color-mix(in srgb, var(--k) 60%, #17140f), #17140f 75%); }
+.skcell i, .skrow i { position: absolute; left: 5px; top: 1px; font-style: normal; font-size: 14px; font-weight: 700; color: #ffd9a0; text-shadow: 0 1px 2px #000; } .skcell.off, .skrow.off b { filter: grayscale(1); opacity: .45; } .skcell.sel, .skrow.sel { border-color: var(--accent); }
+.sklist { grid-area: list; overflow-y: auto; min-height: 0; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #5a5248 transparent; } .sklist h3 { margin: 14px 0 6px; justify-content: center; color: color-mix(in srgb, var(--k) 60%, #fff); } .sklist h3:first-child { margin-top: 0; } .sklist > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.skrow { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; padding: 8px; text-align: left; } .skrow b { width: 44px; height: 44px; display: grid; place-items: center; font-size: 24px; border-radius: 5px; background: color-mix(in srgb, var(--k) 45%, #17140f); } .skrow small { display: block; font-size: 12px; color: var(--dim); } .skrow { overflow: hidden; } .skrow u { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--k); } .skrow.lock { border-style: dashed; }
+.sklist .tree { align-items: start; } .tree > div { display: grid; } .tree em { justify-self: center; font-style: normal; font-size: 11px; line-height: 15px; color: var(--dim); } .skinfo .miss { color: #ff9a7a; } .skown .none { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 14px; }
+ .skrow.off span { color: var(--dim); } .skrow.sel { background: color-mix(in srgb, var(--k) 25%, #17140f); }
+.sktabs { grid-area: tabs; display: grid; gap: 6px; align-content: start; } .sktabs button { --k: #a9743a; padding: 7px 4px; display: grid; justify-items: center; gap: 1px; border: 1px solid #0006; border-left: 6px solid #0006; border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--k) 45%, #17140f); opacity: .75; } .sktabs button.red { --k: #b8453c; } .sktabs button.green { --k: #6f9a3e; } .sktabs button.blue { --k: #4a82b4; } .sktabs button.purple { --k: #8a5bb0; } .sktabs button.gold { --k: #c79a35; } .sktabs button.on { opacity: 1; background: var(--k); outline: 2px solid var(--accent); } .sktabs b { font-size: 21px; } .sktabs small { font-size: 12px; }
+.skinfo { grid-area: info; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--k); border-radius: 6px; background: #0003; min-height: 84px; } .skinfo .ic { font-size: 34px; } .skinfo div { flex: 1; min-width: 0; } .skinfo strong small { margin-left: 8px; color: var(--dim); font-weight: 400; } .skinfo p { margin: 2px 0 0; font-size: 14px; color: #cfc5b4; } .skinfo .next { color: #a9d18e; } .skinfo button { flex: none; }
+.sknote { grid-area: note; margin: 0; font-size: 13px; color: var(--dim); }
+@media (max-width: 700px) {
+  .skillbook { padding: 12px; grid-template: "head" auto "left" auto "tabs" auto "list" minmax(150px, 1fr) "info" auto / minmax(0, 1fr); gap: 9px; height: 94dvh; } .sknote { display: none; }
+  .skleft { grid-template-columns: 1fr 1fr; gap: 7px; } .skleft section { padding: 7px; } .skown { grid-column: 1 / 3; } .skown > div { grid-template-columns: repeat(6, 1fr); } .skown #skreset { margin-top: 7px; padding: 6px; } .skcell { font-size: 21px; } .skact h3 { font-size: 14px; margin: 0; } .skact h3 button { padding: 6px 7px; } .skact p > b { width: 30px; height: 30px; font-size: 18px; } .skact p { gap: 7px; font-size: 14px; } .skact small { font-size: 11px; }
+  .skleft { overflow: visible; } .skact small { display: none; } .skact p > b { width: 26px; height: 26px; } .skown > div { display: flex; overflow-x: auto; } .skown .skcell { flex: 0 0 44px; } .skown { position: relative; } .skown #skreset { position: absolute; right: 7px; top: 5px; width: auto; margin: 0; padding: 4px 9px; font-size: 12px; } .skown h3 { justify-content: flex-start; }
+  .sktabs { grid-template-columns: repeat(6, 1fr); } .sktabs button { border-left-width: 1px; border-radius: 6px; padding: 5px 2px; } .sktabs b { font-size: 17px; } .sklist > div { gap: 5px; } .skrow { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 3px; padding: 7px 3px; font-size: 13px; } .skrow b { width: 34px; height: 34px; font-size: 20px; } .skrow small { font-size: 11px; } .skinfo { padding: 8px; gap: 9px; } .skinfo .ic { font-size: 28px; } .skinfo p { font-size: 13px; }
+}
+@media (max-height: 500px) and (min-width: 701px) { .skillbook { padding: 8px 12px; gap: 6px 10px; height: 98dvh; max-height: 98dvh; grid-template-columns: 250px minmax(0, 1fr) 60px; } .skillbook header h2 { font-size: 18px; } .skillbook header button { padding: 4px 12px; } .sknote { display: none; } .skrow { grid-template-columns: 32px 1fr; padding: 5px; } .skrow b { width: 32px; height: 32px; font-size: 18px; } .sktabs { gap: 3px; } .sktabs button { padding: 2px; min-height: 0; height: 42px; } .sktabs small { display: none; } .sktabs b { font-size: 19px; } .skinfo { min-height: 0; padding: 5px 9px; } .skinfo .ic { font-size: 25px; } .skinfo p { font-size: 12px; margin: 0; } }
+
+/* 避難所新畫面：整體調色與四周壓暗 */
+.art #view { filter: saturate(.78) sepia(.14) contrast(1.07); }
+.art::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, #0000 42%, #0a06088c 82%, #070406d0 100%); }
+/* 洞穴與異世界本來就有自己的光線，四周少壓一些 */
+.art.gloom::before { opacity: .55; }
+/* 防衛戰選圖 */
+.tdmaps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; } .tdmaps button { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 6px; text-align: left; } .tdmaps button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tdmaps svg { width: 100%; border-radius: 4px; display: block; } .tdmaps small { color: var(--dim); line-height: 1.35; } .tdmaps em { position: absolute; right: 8px; top: 8px; padding: 1px 6px; border-radius: 4px; background: #b8741f; color: #fff; font: 700 11px/1.5 system-ui, sans-serif; }
+@media (max-width: 700px) { .tdmaps { grid-template-columns: repeat(2, 1fr); } .tdmaps small { font-size: 12px; } }

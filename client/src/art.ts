@@ -1,0 +1,110 @@
+import * as THREE from 'three';
+
+/** 新畫面風格：0 關閉、1 完整、0.5 精簡（低畫質時少算細節）。所有加上材質的 shader 共用 */
+export const ART = { value: 0 };
+const KEY = 'lastdawn:look';
+/** 新畫面預設開啟，玩家可在畫面設定換回原本 */
+export const wantArt = () => localStorage.getItem(KEY) !== 'old';
+export const setArt = (on: boolean) => localStorage.setItem(KEY, on ? 'new' : 'old');
+
+const NOISE = `
+uniform float uArt; varying vec3 vP; varying vec3 vN0; varying vec3 vW;
+float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ return uArt<.9?vn(p)*.8+.1:vn(p)*.55+vn(p*2.1+7.3)*.3+vn(p*4.3+1.7)*.15; }
+`;
+/** 依零件的顏色判斷是木頭、石材還是草葉，畫上木紋、石塊與筆觸；不需要貼圖檔 */
+const PAINT = `
+if(uArt>.1){
+  vec3 c=diffuseColor.rgb, a=abs(vN0); bool flat_=a.y>max(a.x,a.z);
+  float hi=max(c.r,max(c.g,c.b)), sat=(hi-min(c.r,min(c.g,c.b)))/max(hi,.001);
+  float wood=smoothstep(.45,.7,sat)*step(c.g*1.15,c.r)*step(c.b,c.g)*(1.-step(.55,c.r))*step(c.r*.33,c.g), leaf=step(c.r*1.08,c.g)*step(c.b,c.g)*smoothstep(.2,.45,sat), rock=1.-smoothstep(.12,.3,sat);
+  vec2 g=flat_?vP.xz:(a.x>a.z?vec2(vP.y,vP.z):vec2(vP.y,vP.x)), cell=floor(vW.xz*.5);
+  float s=h21(cell)*37.;
+  if(wood>.01){
+    float wob=fbm(vec2(g.x*1.3,g.y*3.)+s)*.35, line=vn(vec2(g.x*1.1+s,(g.y+wob*.25)*17.)), fine=vn(vec2(g.x*3.+s,g.y*55.));
+    float k=.62+line*.42+fine*.2+fbm(g*2.+s)*.22-.12;
+    if(flat_&&vP.y<.2){ float row=floor((g.y+1.)/.495), cut=abs(fract((vW.x+h21(vec2(row,cell.y))*6.)/2.6)-.5)*2.6; k*=mix(.38,1.,smoothstep(.015,.05,cut)); k*=.82+h21(vec2(row+cell.y*4.,floor((vW.x+h21(vec2(row,cell.y))*6.)/2.6+.5)))*.36; }
+    c=mix(c,c*k*vec3(.93,.86,.86)+vec3(.008,.004,.004),wood);
+  }
+  if(rock>.01){
+    vec2 q=flat_?vP.xz:(a.x>a.z?vP.zy:vP.xy); float row=floor(q.y/.42), off=h21(vec2(row,s))*.8; vec2 b=vec2(fract(q.x/.72+off)*.72,fract(q.y/.42)*.42);
+    float gap=smoothstep(.0,.05,min(min(b.x,.72-b.x),min(b.y,.42-b.y))+(vn(q*9.)-.5)*.03), tone=.78+h21(vec2(floor(q.x/.72+off),row+s))*.3;
+    c=mix(c,c*tone*(.7+fbm(q*5.)*.55)*mix(.55,1.,gap)*vec3(1.02,.99,.94),rock);
+  }
+  if(leaf>.01) c=mix(c,c*(.45+fbm(vW.xz*2.6+vW.y*3.1)*1.05)*vec3(1.05,.92,.8),leaf);
+  float mid=1.-max(max(wood,rock),leaf); c*=mix(1.,.72+fbm(g*7.+s)*.5,mid*.8);
+  if(!flat_) c*=mix(.42,1.,smoothstep(-.05,.95,vW.y));
+  diffuseColor.rgb=c;
+}`;
+const GROUND = `
+if(uArt>.1){
+  vec3 base=diffuseColor.rgb; vec2 p=vW.xz; float hi=max(base.r,max(base.g,base.b)), sat=(hi-min(base.r,min(base.g,base.b)))/max(hi,.001);
+  float big=fbm(p*.16+3.), mid=fbm(p*.7), fine=fbm(p*4.5), grit=uArt<.9?.5:vn(p*17.), blade=vn(vec2(p.x*9.+vn(p*2.)*3.,p.y*2.6));
+  float green=smoothstep(.0,.05,base.g-base.r)*step(base.b,base.g)*smoothstep(.25,.45,sat), mud=1.-smoothstep(.42,.62,big*.7+mid*.35);
+  float lum=dot(base,vec3(.3,.59,.11));
+  vec3 soil=vec3(.8,.56,.36)*lum*(.8+fine*.8), grass=mix(base,vec3(.62,.82,.31)*lum,.55)*(.42+fine*.7)*(.72+blade*.55);
+  vec3 bare=base*(.55+fine*.62)*(.8+mid*.4)*(1.-.18*smoothstep(.55,.75,big));
+  vec3 c=mix(bare,mix(grass,soil*.8,mud),green);
+  c*=.86+grit*.26; c*=1.-.42*smoothstep(.72,.8,vn(p*2.3+9.))*mix(.7,mud,green);
+  diffuseColor.rgb=c;
+}`;
+/** 室內地板與路面：灰色畫成石板、褐色畫成泥土路、藍色畫成水面 */
+const FLOOR = `
+if(uArt>.1){
+  vec3 c=diffuseColor.rgb; vec2 p=vW.xz; float hi=max(c.r,max(c.g,c.b)), sat=(hi-min(c.r,min(c.g,c.b)))/max(hi,.001);
+  float water=step(c.r*1.5,c.b)*step(c.r*1.3,c.g)*smoothstep(.45,.6,sat), tile=(1.-smoothstep(.3,.5,sat))*(1.-water);
+  float fine=fbm(p*4.), stain=fbm(p*.5+5.);
+  vec2 t=vec2(p.x/1.4+step(1.,mod(p.y/1.4,2.))*.5,p.y/1.4), f=fract(t); float gap=smoothstep(.0,.035,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+  c*=mix(1.,mix(.5,1.,gap)*(.84+h21(floor(t))*.28),tile); c*=(.62+fine*.5)*(.72+stain*.5);
+  if(water>.01){ float w=vn(p*vec2(.9,2.2)+fbm(p*.6)*3.); c=mix(c,diffuseColor.rgb*(.55+w*.5)+vec3(.05,.07,.07)*smoothstep(.78,.9,w),water); }
+  diffuseColor.rgb=c;
+}`;
+/** 角色：衣服與皮膚加上淡淡的筆觸，腳邊較暗 */
+const BODY = `
+if(uArt>.1){ vec2 g=abs(vN0.y)>.7?vP.xz:(abs(vN0.x)>.5?vP.zy:vP.xy); diffuseColor.rgb*=(.72+fbm(g*9.)*.5)*mix(.62,1.,smoothstep(-.1,1.1,vW.y)); }`;
+const CODE = { thing: PAINT, ground: GROUND, floor: FLOOR, body: BODY };
+/** 讓材質支援新畫面；關閉時完全維持原本的顏色 */
+export function paint<T extends THREE.Material>(m: T, kind: keyof typeof CODE = 'thing'): T {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uArt = ART;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CODE[kind]}`);
+  };
+  m.customProgramCacheKey = () => `art:${kind}`;
+  return m;
+}
+
+export const floorMat = (color: string) => paint(new THREE.MeshLambertMaterial({ color }), 'floor');
+
+let soft: THREE.MeshBasicMaterial | null = null;
+const blob = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+/** 物件腳下的柔和暗影，讓家具與牆貼著地面 */
+function shade() {
+  if (!soft) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x2 = c.getContext('2d')!, g = x2.createRadialGradient(32, 32, 6, 32, 32, 32); g.addColorStop(0, '#000c'); g.addColorStop(0.55, '#0007'); g.addColorStop(1, '#0000');
+    x2.fillStyle = g; x2.fillRect(0, 0, 64, 64);
+    soft = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  }
+  return soft;
+}
+/** 一次畫出許多擺設的暗影 */
+export function contacts(at: { x: number; z: number }[]): THREE.InstancedMesh {
+  const o = new THREE.InstancedMesh(blob, shade(), at.length), m = new THREE.Matrix4();
+  at.forEach((p, i) => o.setMatrixAt(i, m.makeScale(1.7, 1, 1.7).setPosition(p.x, 0.07, p.z))); o.renderOrder = 1; return o;
+}
+export function contact(w: number, d: number, x = 0, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(blob, shade()); m.scale.set(w, 1, d); m.position.set(x, 0.115, z); m.renderOrder = 1; return m;
+}
+
+const ghost = new THREE.MeshBasicMaterial({ color: '#d9843c', depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false });
+/** 角色被牆或樹擋住時顯示剪影：先畫剪影，再畫角色本身，才不會蓋到自己 */
+export function outline(root: THREE.Object3D) {
+  if (root.userData.ghosts) return;
+  const list: THREE.Mesh[] = []; root.userData.ghosts = list;
+  root.traverse((o) => { if (o instanceof THREE.Mesh) list.push(o); });
+  root.userData.ghosts = list.map((o) => { const g = new THREE.Mesh(o.geometry, ghost); g.renderOrder = 2; o.renderOrder = 3; g.onBeforeRender = () => { if (g.geometry !== o.geometry) g.geometry = o.geometry; }; o.add(g); return g; });
+}
+export const showOutline = (root: THREE.Object3D, on: boolean) => { for (const g of (root.userData.ghosts ?? []) as THREE.Mesh[]) g.visible = on; };

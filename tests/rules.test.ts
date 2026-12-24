@@ -12,7 +12,7 @@ import type { CraftOrder as R_Order } from '../shared/rules.ts';
 import { addOrder, craftRoom, advanceJob, buildAt, canBuild, collectJob, craft, demolish, die, gainXp, healSlot, hurtPlayer, maxHp as R_maxHp, placeBuild, repair, startJob, tickNeeds, useItem } from '../shared/rules.ts';
 import type { Building } from '../shared/save.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
-import { bonus, learn, skillPoints, SKILL_IDS, SKILLS } from '../shared/skills.ts';
+import { bonus, effect, learn, missing, skillPoints, SKILL_IDS, SKILLS } from '../shared/skills.ts';
 import { enterZone, generate, openBox, rollLoot } from '../shared/worldgen.ts';
 import { ENEMIES, LOOT, NODES, ZONE_IDS, ZONES } from '../shared/zones.ts';
 
@@ -190,10 +190,12 @@ describe('家具', () => {
 describe('技能', () => {
   it('升級給點、不可超支或超過上限，效果實際生效', () => {
     const s = rich(1); expect(learn(s, 'melee')).toMatch('不足');
-    s.player.level = 8; const hp = R_maxHp(s);
+    s.player.level = 13; const hp = R_maxHp(s);
+    for (let i = 0; i < 5; i++) expect(learn(s, 'vitality')).toBeNull();
+    expect(R_maxHp(s) - hp).toBe(60);
     for (let i = 0; i < 5; i++) expect(learn(s, 'vitality')).toBeNull();
     expect(learn(s, 'vitality')).toBe('已達最高級');
-    expect(R_maxHp(s) - hp).toBe(60);
+    expect(R_maxHp(s) - hp).toBe(100);
     expect(learn(s, 'thrift')).toBeNull(); expect(learn(s, 'stomach')).toBeNull(); expect(skillPoints(s)).toBe(0);
     addItem(s.inv, 'fiber', 3);
     expect(craft(s, recipeById.get('hand:rope')!, 0)).toBeNull(); expect(count(s.inv, 'fiber')).toBe(3);
@@ -203,7 +205,19 @@ describe('技能', () => {
   });
   it('任何技能滿級都不會讓數值失控', () => {
     const s = rich(99); for (const id of SKILL_IDS) { s.skills[id] = SKILLS[id].max; expect(SKILLS[id].desc(1)).not.toMatch('NaN'); }
-    for (const id of ['stomach', 'hands', 'stealth', 'care', 'thrift'] as const) expect(bonus(s, id)).toBeLessThanOrEqual(0.5);
+    for (const id of ['stomach', 'hands', 'stealth', 'care', 'thrift', 'runner', 'salvo'] as const) expect(bonus(s, id)).toBeLessThanOrEqual(0.5 + 1e-9);
+    expect(validateSave({ ...s, books: 999 })).toBeNull();
+  });
+  it('上限為 5 與 10 級，原本等級的效果不變，每一級都變強', () => {
+    for (const id of SKILL_IDS) for (let r = 1; r <= SKILLS[id].max; r++) expect(effect(id, r), id).toBeGreaterThan(effect(id, r - 1));
+    expect([SKILLS.melee.max, SKILLS.swift.max, effect('melee', 5), effect('swift', 3)]).toEqual([10, 5, 0.5, 0.12]); expect(effect('scavenge', 5)).toBeCloseTo(1);
+  });
+  it('進階技能要先滿足前置技能；前置關係不會循環', () => {
+    const s = rich(1); s.player.level = 40; expect(learn(s, 'execute')).toMatch('近戰專精 8 級、重擊 3 級');
+    for (let i = 0; i < 4; i++) learn(s, 'melee'); expect(learn(s, 'heavy')).toMatch('近戰專精 5 級'); learn(s, 'melee'); expect(missing(s, 'heavy')).toEqual([]);
+    for (let i = 0; i < 3; i++) { expect(learn(s, 'heavy')).toBeNull(); learn(s, 'melee'); } expect(learn(s, 'execute')).toBeNull(); expect(validateSave(s)).toBeNull();
+    const depth = (id: string, seen: string[] = []): number => { expect(seen).not.toContain(id); const n = SKILLS[id as 'melee'].need; return n ? 1 + Math.max(...Object.keys(n).map((k) => depth(k, [...seen, id]))) : 0; };
+    for (const id of SKILL_IDS) { expect(depth(id)).toBeLessThan(4); for (const [k, n] of Object.entries(SKILLS[id].need ?? {})) { expect(n).toBeLessThanOrEqual(SKILLS[k as 'melee'].max); expect(SKILLS[k as 'melee'].group).toBe(SKILLS[id].group); } }
   });
 });
 

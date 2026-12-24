@@ -18,7 +18,7 @@ import { weaponOf } from '../../shared/mods.ts';
 import { claimTd, TD_TRAVEL } from '../../shared/td.ts';
 import { claimRogue } from '../../shared/rogue.ts';
 import type { RGrade, RogueDiff } from '../../shared/rogue.ts';
-import type { Diff, Grade } from '../../shared/td.ts';
+import type { Diff, Grade, MapId } from '../../shared/td.ts';
 import { bonus } from '../../shared/skills.ts';
 import { Keys } from './keys.ts';
 import { touch } from './touch.ts';
@@ -86,6 +86,9 @@ import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.
 import * as INN from '../../shared/inn.ts';
 import { canPaint, paint, reachOf } from '../../shared/paint.ts';
 import type { Reach } from '../../shared/paint.ts';
+import { contact, outline, showOutline } from './art.ts';
+import { EXECUTE_AT } from '../../shared/skills.ts';
+import { has as knows, ready as uniqueReady, rise, U, UNIQUES } from '../../shared/unique.ts';
 import { Actor, bagGeo, MAT, boxGeo, buildGeo, cropGeo, mesh, lockGeo, nodeGeo, noteGeo, projGeo, slotGeo, clueGeo, markGeo, bobGeo, nameTag, gateGeo, tentGeo } from './models.ts';
 import { Drones } from './drone.ts';
 import { Nav } from './nav.ts';
@@ -194,6 +197,10 @@ export class Game {
   private gatherCd = 0;
   /** 體力、翻滾與驚險閃避後的反擊時間 */
   stamina = F.STAMINA;
+  /** 嗜血狂戰與疾風步剩餘秒數 */
+  private rage = 0; private gale = 0;
+  /** 已提示過達成的試煉 */
+  private trialTold = '';
   /** 奔跑中；gap 為放開方向鍵後經過的秒數 */
   running = false;
   private runGap = 0;
@@ -277,6 +284,7 @@ export class Game {
     this.view.shopLv = this.s.village.lv ?? {};
     this.view.buildZone(z, this.world);
     this.view.world.add(this.actor.root, this.ghost);
+    this.keys.yaw = this.view.yaw; outline(this.actor.root); showOutline(this.actor.root, this.view.art);
     this.scene = null;
     this.drones = new Drones(this.view.world);
     const gone = new Set(this.zone.gone), tip = tipBox(this.s, z, this.zone, this.world);
@@ -735,7 +743,7 @@ export class Game {
     return null;
   }
   /** 領取防衛戰獎勵，放不下的留在腳邊 */
-  tdClaim(diff: Diff, grade: Grade) { return this.trialPrize(claimTd(this.s, diff, grade)); }
+  tdClaim(diff: Diff, grade: Grade, map: MapId) { return this.trialPrize(claimTd(this.s, diff, grade, map)); }
   rogueClaim(diff: RogueDiff, grade: RGrade) { return this.trialPrize(claimRogue(this.s, diff, grade)); }
   /** 特殊關卡的獎勵已放進背包，放不下的留在腳邊 */
   private trialPrize(out: { reward: { xp: number }; left: Slot[] } | string): string | null {
@@ -820,6 +828,7 @@ export class Game {
     this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
   private drawBuild(b: Building) {
     const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c)), kind = BUILDS[b.t].kind;
+    if (this.view.art && b.t !== 'floor' && b.t !== 'rug') o.add(kind === 'edge' ? contact(3, 1.5, 1) : contact(2.5, 2.2));
     if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b));
     else {
       this.put(`d${b.id}`, o, b.x * 2 + 1, b.z * 2 + 1, -(b.rot ?? 0) * Math.PI / 2);
@@ -988,7 +997,7 @@ export class Game {
       sfx.error(); this.ui.toast(err === '背包已滿' ? `${this.p.zone === 'home' && benches(this.s).length ? '背包和工作台都滿了' : '背包已滿'}，製作排程已停止` : `${item(o.r.out).name}：${err}`, 'bad');
       if (err === '背包已滿') this.orders = []; else this.orders.shift();
     } else {
-      this.autoEquip(o.r.out); sfx.craft(); this.ui.toast(`完成：${item(o.r.out).name} ×${o.r.n}${held() > before ? '（背包已滿，放在工作台）' : ''}`, 'good'); this.xp(3 + o.r.lv * 2);
+      this.autoEquip(o.r.out); sfx.craft(); if (bonus(this.s, 'artisan')) this.xp(bonus(this.s, 'artisan')); this.ui.toast(`完成：${item(o.r.out).name} ×${o.r.n}${held() > before ? '（背包已滿，放在工作台）' : ''}`, 'good'); this.xp(3 + o.r.lv * 2);
       if (--o.n <= 0) this.orders.shift();
     }
     this.interruptCraft(); this.goals(); this.ui.dirty(); if (!err) this.ui.save();
@@ -1205,7 +1214,7 @@ export class Game {
     if (w.ammo) {
       if (!count(this.s.inv, w.ammo)) { sfx.error(); this.ui.toast(`沒有${item(w.ammo).name}`, 'bad'); return; }
       const i = this.s.inv.findLastIndex((x) => x?.id === w.ammo);
-      if (!(me.includes('thrift') && Math.random() < FX.thrift) && --this.s.inv[i]!.n <= 0) this.s.inv[i] = null;
+      if (!(me.includes('thrift') && Math.random() < FX.thrift) && !(Math.random() < bonus(this.s, 'salvo')) && --this.s.inv[i]!.n <= 0) this.s.inv[i] = null;
       this.aimT = 0.5;
       const n = w.pellets ?? 1, arrow = w.ammo === 'arrow', magic = w.legend === 'arcane', v = arrow || magic ? 24 : 42;
       for (let k = 0; k < n; k++) {
@@ -1321,7 +1330,13 @@ export class Game {
     }
     const stab = sneaky && e.mode === 'idle', crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly') + gemSum(this.s.equip, 'crit');
     if (e.t === 'ringmaster') dmg *= LB.MASKS[e.form].take;
-    const real = Math.round(dmg * (stab ? 3 * (1 + (me ? titleBonus(this.s, 'stab') : 0)) : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1) * (me ? this.titleHit(e) : 1) * (ruleOf(this.s)?.mine ?? 1));
+    if (me) {
+      if (part && !ranged && !stab && Math.random() < bonus(this.s, 'heavy')) { dmg *= 2; this.ui.float('重擊！', this.p.x, this.p.z, 'gain'); }
+      if (e.hp < e.max * EXECUTE_AT) dmg *= 1 + bonus(this.s, 'execute');
+      if (this.rage > 0) dmg *= 1 + U.frenzy;
+      if (isBig(e.t) && knows(this.s, 'giant')) dmg *= 1 + U.giant;
+    }
+    const real = Math.round(dmg * (stab ? 3 * (1 + (me ? titleBonus(this.s, 'stab') + bonus(this.s, 'assassin') : 0)) : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (me?.includes('judge') && isBig(e.t) ? 1 + LX.judge.elite : 1) * (me ? this.titleHit(e) : 1) * (ruleOf(this.s)?.mine ?? 1));
     if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
@@ -1382,9 +1397,10 @@ export class Game {
     if (hurtBy(this.s, 'frac')) { sfx.error(); this.ui.toast('骨折了，不能翻滾。用夾板治療', 'bad'); return; }
     if (ruleOf(this.s)?.noRoll) { sfx.error(); this.ui.toast('本週規則：不能翻滾', 'bad'); return; }
     if (this.rollMove || this.powers.dashing || this.p.hp <= 0) return;
-    if (this.stamina < F.ROLL_COST) { sfx.error(); this.ui.toast('體力不足', 'bad'); return; }
+    const cost = F.ROLL_COST * (1 - bonus(this.s, 'runner'));
+    if (this.stamina < cost) { sfx.error(); this.ui.toast('體力不足', 'bad'); return; }
     const d = this.heading();
-    this.stamina -= F.ROLL_COST; this.rest = F.REST; this.sneak = false; this.aimT = 0;
+    this.stamina -= cost; this.rest = F.REST; this.sneak = false; this.aimT = 0;
     this.rollMove = { ...d, t: F.ROLL_SEC, lucky: false }; sfx.swing(); this.interruptCraft();
     if (this.fish) this.endFish();
   }
@@ -1400,7 +1416,7 @@ export class Game {
     this.runGap = moving ? 0 : this.runGap + dt;
     if (this.sneak || this.auto.on || this.runGap > F.RUN.gap || k.has('Mouse') || k.has('Space')) { stop(); return; }
     if (!moving || this.rollMove || this.powers.dashing) return;
-    this.stamina = Math.max(0, this.stamina - F.RUN.cost * dt); this.rest = F.REST;
+    this.stamina = Math.max(0, this.stamina - F.RUN.cost * (1 - bonus(this.s, 'runner')) * dt); this.rest = F.REST;
     if (!this.stamina) { stop(); this.ui.toast('體力耗盡，改為步行'); }
   }
   private updateRoll(dt: number) {
@@ -1436,6 +1452,11 @@ export class Game {
     if (isBoss(e.t)) { sfx.level(); this.ui.toast(`${foeName(e.t)}倒下了！`, 'good'); }
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${foeName(e.t)}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
     if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
+    if (!byPet && !isAnimal(e.t)) {
+      if (knows(this.s, 'frenzy')) this.rage = U.frenzySec;
+      if (knows(this.s, 'gale')) this.gale = U.galeSec;
+      if (me && !isHuman(e.t) && Math.random() < bonus(this.s, 'fortune')) this.give('token', 1, e.x, e.z);
+    }
     if (me && this.p.hp > 0) this.p.hp = Math.min(R.maxHp(this.s), this.p.hp + boon(this.s, 'drain') + (ruleOf(this.s)?.leech ?? 0));
     if (this.s.loop && !isAnimal(e.t) && Math.random() < LOOP.token * this.s.loop) this.give('token', 1, e.x, e.z);
     if (me && Math.random() < boon(this.s, 'greed') + (isAnimal(e.t) ? 0 : titleBonus(this.s, 'token') + gemSum(this.s.equip, 'luck'))) this.give('token', 1, e.x, e.z);
@@ -1495,9 +1516,11 @@ export class Game {
     if (this.rollMove) {
       if (this.rollMove.lucky) return;
       this.rollMove.lucky = true; this.counter = F.PERFECT.sec; this.stamina = Math.min(F.STAMINA, this.stamina + F.PERFECT.back);
-      sfx.pick(); this.ui.float('驚險閃避！', this.p.x, this.p.z, 'gain'); return;
+      sfx.pick(); this.ui.float('驚險閃避！', this.p.x, this.p.z, 'gain');
+      if (knows(this.s, 'mirage')) for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < U.mirageR) e.stun = Math.max(e.stun, U.mirageSec);
+      return;
     }
-    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1) * (this.powers.roar > 0 ? 1 - ROAR.guard : 1) * (this.powers.bastion > 0 ? 1 - BASTION.guard : 1));
+    const shield = this.s.equip[LEFT]?.id, real = R.hurtPlayer(this.s, dmg * (R.isNight(this.s.time) ? 1.2 : 1) * (this.powers.roar > 0 ? 1 - ROAR.guard : 1) * (this.powers.bastion > 0 ? 1 - BASTION.guard : 1) * (knows(this.s, 'laststand') && this.p.hp < R.maxHp(this.s) * U.below ? 1 - U.guard : 1));
     if (!real) {
       sfx.mine(); this.ui.hit(this.whose(from)); this.ui.float('格擋', this.p.x, this.p.z, 'gain'); this.ui.dirty();
       if (shield && !this.s.equip[LEFT]) { sfx.break(); this.ui.toast(`${item(shield).name}損壞了`, 'bad'); }
@@ -1516,6 +1539,11 @@ export class Game {
   private kill() {
     if (this.duel) { this.duelOver ??= false; return; }
     if (this.paused || this.powers.revive()) return;
+    if (!this.s.arena && rise(this.s)) {
+      this.p.hp = Math.round(R.maxHp(this.s) * U.rise); sfx.level(); this.view.shake = 1; this.ui.toast('🔥 不死鳥之心：你從灰燼中重新站起！', 'good');
+      for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = 3;
+      this.ui.save(); return;
+    }
     if (useRevive(this.s, R.maxHp(this.s))) {
       sfx.level(); this.view.shake = 1; this.ui.toast('不屈的祝福讓你重新站了起來！', 'good');
       for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = 3;
@@ -1856,6 +1884,7 @@ export class Game {
         const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false, tierOf(this.s, this.p.zone)).find(Boolean);
         if (extra) addStack(slots, extra);
       }
+      if (fresh && knows(this.s, 'greedeye') && Math.random() < U.eye) this.give('token', U.eyeN);
       if (fresh && Math.random() < EV.catChance(this.s)) { const [id, n] = EV.catTreat(Math.random); this.give(id, n); sfx.pick(); this.ui.toast(`🐈 阿咪叼來了 ${item(id).name} ×${n}`, 'good'); }
       if (t.o.t === 'stash' && this.s.village.tip) this.s.village.tip.open = true;
       if (t.o.id === this.scene?.box?.id) this.finishEvent(t.o.t === 'airdrop' ? '搶到空投補給！' : '搶下掠奪者的物資！');
@@ -1959,7 +1988,7 @@ export class Game {
       if (def.tool === 'axe') sfx.chop(); else sfx.mine();
       this.noise(5);
     } else sfx.pick();
-    this.gatherCd = (def.tool ? 0.55 : 0.3) * (1 - R.gripOf(this.s.equip));
+    this.gatherCd = (def.tool ? 0.55 : 0.3) * (1 - R.gripOf(this.s.equip)) / (1 + bonus(this.s, 'deft'));
     this.actor.attack();
     const left = (this.nodeHp.get(n.id) ?? def.hp) - power;
     this.nodeHp.set(n.id, left);
@@ -1969,6 +1998,7 @@ export class Game {
     const o = this.objs.get(`n${n.id}`);
     if (o) o.rotation.z = (Math.random() - 0.5) * 0.12;
     if (left <= 0) {
+      if (def.tool && knows(this.s, 'salvager') && Math.random() < U.salvage) this.give('parts', 1, n.x, n.z);
       this.zone.gone.push(n.id);
       this.world.nodes.splice(this.world.nodes.indexOf(n), 1);
       this.drop(`n${n.id}`); this.rebuild();
@@ -2182,7 +2212,7 @@ export class Game {
     this.updateRun(dt, !!(mx || mz));
     if (this.powers.dashing || this.rollMove) mx = mz = 0;
     if (mx || mz) {
-      speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
+      speed = (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (1 + bonus(this.s, 'swift') + (this.gale > 0 ? U.gale : 0) + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0)) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
       const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
@@ -2235,6 +2265,8 @@ export class Game {
     this.moves.update(dt);
     this.fireworks.update(this.view.world, p.zone === 'home' && R.isNight(this.s.time) && !this.s.horde.wave && (festOf(this.s) === FESTS.newyear || festOf(this.s) === FESTS.lunar), p.x, p.z, dt);
     if (this.paused) return;
+    this.rage = Math.max(0, this.rage - dt); this.gale = Math.max(0, this.gale - dt);
+    const on = this.s.uniq?.on?.id; if (on && this.trialTold !== on && uniqueReady(this.s)) { this.trialTold = on; sfx.level(); this.ui.toast(`「${UNIQUES[on].name}」的試煉完成，到技能頁（K）領悟`, 'good'); }
     this.updateShots(dt);
     if (this.paused) return;
     this.pet?.update(dt);

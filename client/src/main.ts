@@ -359,12 +359,12 @@ async function endRaid(player: number, week: number, run: string) {
 }
 // ---------- 特殊地圖：防衛戰 ----------
 let td: TdGame | RogueGame | null = null;
-function startTd(diff: TD.Diff, travel = true) {
+function startTd(diff: TD.Diff, map: TD.MapId, travel = true) {
   const g = game!;
   if (travel) { const err = g.tdTravel(); if (err) { ui.toast(err, 'bad'); return; } }
   g.paused = true; $('hud').hidden = true; $('floats').innerHTML = '';
   view.season = 0; view.setWeather('clear', 0, true);
-  td = new TdGame(view, diff, (s) => (s ? tdResult(s) : endTd()));
+  td = new TdGame(view, diff, map, (s) => (s ? tdResult(s) : endTd()));
   if (import.meta.env.DEV) Object.assign(window, { __td: td });
 }
 function endTd() { td?.dispose(); td = null; closeModal(); $('hud').hidden = false; game!.paused = false; ui.dirty(); }
@@ -404,15 +404,15 @@ function rogueResult(s: RG.RogueState) {
 }
 function tdResult(s: TD.TdState) {
   const g = game!, r = TD.scoreTd(s), d = TD.DIFFS[s.diff], record = TD.recordTd(g.s, s.diff, r.total), claimed = TD.tdClaimed(g.s, s.diff);
-  const prize = r.grade === 'F' ? null : TD.TD_REWARDS[s.diff][r.grade];
+  const featured = s.map === TD.featuredMap(dayOf(g.s.time)), prize = r.grade === 'F' ? null : TD.rewardOf(s.diff, r.grade, featured);
   ui.save();
-  modal(`<div class="card tdresult"><h2>${s.over === 'won' ? '守住了！' : '基地淪陷'}・${d.name}</h2><div class="grade g${r.grade}">${r.grade === 'F' ? '未達標' : r.grade}</div><p class="total">${r.total} 分${record ? '<span class="now">新紀錄</span>' : `（最佳 ${g.s.td.best[s.diff] ?? 0}）`}</p>
+  modal(`<div class="card tdresult"><h2>${s.over === 'won' ? '守住了！' : '基地淪陷'}・${TD.MAPS[s.map].name}・${d.name}</h2><div class="grade g${r.grade}">${r.grade === 'F' ? '未達標' : r.grade}</div><p class="total">${r.total} 分${record ? '<span class="now">新紀錄</span>' : `（最佳 ${g.s.td.best[s.diff] ?? 0}）`}</p>
     <ul><li>守住波數 ${TD.cleared(s)}/${d.waves}<b>${r.waves}/60</b></li><li>基地血量 ${s.hp}/${TD.BASE_HP}<b>${r.base}/30</b></li><li>提前開戰 ${s.early} 次<b>${r.speed}/10</b></li></ul>
-    <p>${!prize ? '30 分以上才有獎勵，再試一次吧。' : claimed ? '今天已領過這個難度的獎勵，明天可以再領。' : `獎勵：${prize.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}、經驗 ${prize.xp}`}</p>
+    <p>${!prize ? '30 分以上才有獎勵，再試一次吧。' : claimed ? '今天已領過這個難度的獎勵，明天可以再領。' : `獎勵：${prize.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}、經驗 ${prize.xp}${featured ? '（今日推薦地圖，代幣多一半）' : ''}`}</p>
     <p class="err" role="alert"></p><div class="row">${prize && !claimed ? '<button class="main" id="tdclaim">領獎並返回</button><button id="tdagain">不領獎，再挑戰一次</button>' : '<button class="main" id="tdagain">再挑戰一次</button><button id="tdback">返回</button>'}</div></div>`);
   const on = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
-  on('tdclaim', () => { const err = g.tdClaim(s.diff, r.grade); if (err) document.querySelector('.err')!.textContent = err; else { endTd(); ui.toast(`獲得防衛戰 ${r.grade} 級獎勵`, 'good'); } });
-  on('tdagain', () => { endTd(); startTd(s.diff, false); });
+  on('tdclaim', () => { const err = g.tdClaim(s.diff, r.grade, s.map); if (err) document.querySelector('.err')!.textContent = err; else { endTd(); ui.toast(`獲得防衛戰 ${r.grade} 級獎勵`, 'good'); } });
+  on('tdagain', () => { endTd(); startTd(s.diff, s.map, false); });
   on('tdback', endTd);
 }
 function menu() {

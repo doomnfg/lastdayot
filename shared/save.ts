@@ -27,6 +27,8 @@ import { validRaid } from './raid.ts';
 import { validRush } from './rush.ts';
 import { validDeals } from './market.ts';
 import { validRogue } from './rogue.ts';
+import { validUnique } from './unique.ts';
+import type { UniqueState } from './unique.ts';
 import type { RogueRecord } from './rogue.ts';
 import type { Deal } from './market.ts';
 import type { RaidGot } from './raid.ts';
@@ -151,6 +153,8 @@ export interface SaveData {
   arena?: true;
   /** 首領連戰；只存在於臨時角色 */
   rush?: true;
+  /** 獨特技能與進行中的試煉 */
+  uniq?: UniqueState;
   /** 噩夢試煉的最佳分數與領獎日 */
   rogue?: RogueRecord;
   /** 市集進行中的交易；物品或代幣已經扣下 */
@@ -355,6 +359,7 @@ export function validateSave(d: unknown): string | null {
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
   if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 500 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
   if (d.arena !== undefined || d.rush !== undefined) return '挑戰角色不能存檔';
+  if (d.uniq !== undefined && !validUnique(d.uniq)) return '獨特技能資料錯誤';
   if (d.rogue !== undefined && !validRogue(d.rogue)) return '噩夢試煉紀錄錯誤';
   if (d.deals !== undefined && !validDeals(d.deals)) return '市集交易錯誤';
   if (d.rushed !== undefined && !validRush(d.rushed)) return '首領連戰錯誤';

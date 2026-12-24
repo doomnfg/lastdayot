@@ -6,6 +6,7 @@ import { COLORS } from '../../shared/look.ts';
 import type { Gear, Outfit } from '../../shared/look.ts';
 import { PAINT } from '../../shared/paint.ts';
 import * as THREE from 'three';
+import { ART, paint } from './art.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildType } from '../../shared/recipes.ts';
 import type { BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
@@ -15,9 +16,9 @@ import type { Decor, Stair } from '../../shared/worldgen.ts';
 
 type V3 = [number, number, number];
 type Part = { g: THREE.BufferGeometry; at: V3; c: string; rot?: V3 };
-const box = (w: number, h: number, d: number, at: V3, c: string, rot?: V3): Part => ({ g: new THREE.BoxGeometry(w, h, d), at, c, rot });
-const cyl = (r1: number, r2: number, h: number, at: V3, c: string, seg = 7, rot?: V3): Part => ({ g: new THREE.CylinderGeometry(r1, r2, h, seg), at, c, rot });
-const ico = (r: number, at: V3, c: string, squash = 1, rot?: V3): Part => ({ g: new THREE.IcosahedronGeometry(r, 0).scale(1, squash, 1), at, c, rot });
+export const box = (w: number, h: number, d: number, at: V3, c: string, rot?: V3): Part => ({ g: new THREE.BoxGeometry(w, h, d), at, c, rot });
+export const cyl = (r1: number, r2: number, h: number, at: V3, c: string, seg = 7, rot?: V3): Part => ({ g: new THREE.CylinderGeometry(r1, r2, h, seg), at, c, rot });
+export const ico = (r: number, at: V3, c: string, squash = 1, rot?: V3): Part => ({ g: new THREE.IcosahedronGeometry(r, 0).scale(1, squash, 1), at, c, rot });
 
 /** 將多個零件合併成帶頂點色的單一幾何，減少 draw call */
 function merge(parts: Part[]): THREE.BufferGeometry {
@@ -39,12 +40,12 @@ function merge(parts: Part[]): THREE.BufferGeometry {
   return out;
 }
 const cache = new Map<string, THREE.BufferGeometry>();
-const geo = (key: string, make: () => Part[]) => {
+export const geo = (key: string, make: () => Part[]) => {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = merge(make())));
   return g;
 };
-export const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const MAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }));
 export function mesh(g: THREE.BufferGeometry, mat: THREE.Material = MAT) {
   const m = new THREE.Mesh(g, mat);
   m.castShadow = m.receiveShadow = true;
@@ -190,7 +191,17 @@ function painted(t: BuildType, parts: Part[], c?: number): Part[] {
   if (c === undefined || !map) return parts;
   return parts.map((p) => (map[p.c] ? { ...p, c: `#${new THREE.Color(COLORS[c][1]).multiplyScalar(map[p.c]).getHexString()}` } : p));
 }
-export const buildGeo = (t: BuildType, tier = 0, lv = 0, c?: number) => geo(`d:${t}:${tier}:${lv}:${c ?? ''}`, () => [...painted(t, buildParts(t, tier), c), ...storageTrim(t, lv)]);
+/** 新畫面的木牆、木門與較豐富的工作台；沒有列出的沿用原本造型 */
+function artParts(t: BuildType, tier: number): Part[] | null {
+  const dark = '#5f432a', mid = '#8a653f';
+  if (t === 'wall' && !tier) return [...[0, 1, 2, 3, 4, 5].map((i) => box(0.31, 1.5, 0.12, [0.17 + i * 0.333, 0.8, 0], i % 2 ? mid : '#7d5a38')), ...[0, 2].map((x) => box(0.24, 1.95, 0.26, [x, 0.97, 0], dark)), box(2.1, 0.17, 0.26, [1, 1.62, 0], dark), box(2, 0.14, 0.2, [1, 0.16, 0], dark), box(2.1, 0.13, 0.17, [1, 0.88, 0], dark, [0, 0, 0.56]), ...[0, 2].map((x) => box(0.32, 0.08, 0.34, [x, 1.96, 0], '#a08058'))];
+  if (t === 'wall') return [box(2.04, 1.7, 0.3, [1, 0.85, 0], '#85847e'), box(2.12, 0.16, 0.42, [1, 1.75, 0], '#6b6a68'), ...[0, 2].map((x) => box(0.36, 1.95, 0.4, [x, 0.97, 0], '#75746f'))];
+  if (t === 'door' && !tier) return [...[0, 1, 2, 3, 4].map((i) => box(0.34, 1.55, 0.13, [0.25 + i * 0.35, 0.8, 0], i % 2 ? '#7a5636' : '#6c4b2e')), box(1.7, 0.11, 0.19, [0.95, 0.4, 0], '#3c3c40'), box(1.7, 0.11, 0.19, [0.95, 1.25, 0], '#3c3c40'), ico(0.09, [1.62, 0.85, 0.14], '#b89a4a')];
+  if (t === 'workbench') return [box(1.75, 0.14, 1, [0, 0.85, 0], '#8f6a42'), ...[-0.7, 0.7].flatMap((x) => [-0.36, 0.36].map((z) => box(0.16, 0.8, 0.16, [x, 0.4, z], dark))), box(1.5, 0.08, 0.8, [0, 0.25, 0], '#6f4f31'), box(0.5, 0.05, 0.08, [-0.45, 0.96, 0.2], '#7a7a7c', [0, 0.5, 0]), box(0.12, 0.13, 0.26, [-0.2, 0.99, 0.08], '#6a6a6c', [0, 0.5, 0]), box(0.42, 0.03, 0.32, [0.1, 0.94, -0.2], '#cdbb94', [0, -0.3, 0]), cyl(0.09, 0.11, 0.2, [0.62, 1.02, -0.28], '#7d4a35', 8), cyl(0.045, 0.05, 0.16, [0.35, 1, 0.25], '#e8dcc0', 6), ico(0.05, [0.35, 1.12, 0.25], '#ffb84a'), box(0.3, 0.26, 0.3, [-0.4, 0.42, 0], '#6d7276'), box(0.4, 0.2, 0.3, [0.35, 0.39, 0.05], '#8a5f33')];
+  if (t === 'chest') return [box(1.3, 0.55, 0.85, [0, 0.3, 0], '#7d5836'), cyl(0.43, 0.43, 1.32, [0, 0.55, 0], '#8a633d', 10, [0, 0, Math.PI / 2]), ...[-0.5, 0, 0.5].map((x) => cyl(0.46, 0.46, 0.1, [x, 0.55, 0], '#55504a', 10, [0, 0, Math.PI / 2])), ...[-0.5, 0.5].map((x) => box(0.1, 0.56, 0.91, [x, 0.3, 0], '#55504a')), box(0.22, 0.26, 0.08, [0, 0.55, 0.46], '#b89a4a')];
+  return null;
+}
+export const buildGeo = (t: BuildType, tier = 0, lv = 0, c?: number) => geo(`d:${ART.value ? 1 : 0}:${t}:${tier}:${lv}:${c ?? ''}`, () => [...((ART.value && c === undefined && artParts(t, tier)) || painted(t, buildParts(t, tier), c)), ...storageTrim(t, lv)]);
 export const cropGeo = (ripe: boolean, id = 'garden:carrot') => geo(`crop:${ripe}:${ripe ? id : ''}`, () => Array.from({ length: 9 }, (_, i) => {
   const x = (i % 3 - 1) * 0.5, z = (Math.floor(i / 3) - 1) * 0.5, c = CROPS[id]?.color ?? '#e8862e';
   if (!ripe) return [cyl(0.12, 0.02, 0.2, [x, 0.35, z], '#7cba5a', 5)];
@@ -711,7 +722,7 @@ const bagGear = (id: string, c: string): Part[] => {
 };
 export class Actor {
   root = new THREE.Group();
-  mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'body');
   private parts: Record<string, THREE.Mesh> = {};
   private held: THREE.Mesh | null = null;
   private heldId = '';

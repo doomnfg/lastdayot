@@ -5,8 +5,8 @@ import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import * as T from '../shared/td.ts';
 
 /** 自動玩家：在覆蓋路線最多的格子蓋塔，錢夠就升級；mix 為蓋塔順序 */
-export function play(diff: T.Diff, mix: T.TowerType[], opt: { early?: boolean; max?: number } = {}) {
-  const s = T.newTd(diff), path = [...T.pathCells(diff)].map((c) => c.split(',').map(Number)), end = T.pathLength(diff);
+export function play(diff: T.Diff, mix: T.TowerType[], opt: { early?: boolean; max?: number; map?: T.MapId } = {}) {
+  const s = T.newTd(diff, opt.map), path = [...T.pathCells(diff, opt.map)].map((c) => c.split(',').map(Number)), end = T.pathLength(diff, opt.map);
   const spots: { x: number; z: number; v: number }[] = [];
   for (let x = 0; x < T.COLS; x++) for (let z = 0; z < T.ROWS; z++) if (T.canPlace(s, x, z)) spots.push({ x, z, v: path.filter((p) => Math.hypot(p[0] - x, p[1] - z) <= 2.5).length });
   spots.sort((a, b) => b.v - a.v);
@@ -54,5 +54,25 @@ describe('防衛戰', () => {
     expect(out.left).toHaveLength(5); expect(count(out.left, 'skill_book')).toBe(1); expect(T.claimTd(s, 'hard', 'S')).toMatch('今天'); expect(typeof T.claimTd(s, 'easy', 'C')).toBe('object'); expect(T.claimTd(s, 'normal', 'F')).toMatch('未達標');
     s.time += 1440; expect(typeof T.claimTd(s, 'hard', 'B')).toBe('object'); expect(T.recordTd(s, 'hard', 88)).toBe(true); expect(T.recordTd(s, 'hard', 60)).toBe(false); expect(validateSave(s)).toBeNull();
     const old = newSave() as Partial<ReturnType<typeof newSave>>; delete old.td; expect(validateSave(old)).toBeNull(); upgradeSave(old as ReturnType<typeof newSave>); expect(old.td).toEqual({ best: {}, day: {} });
+  });
+  it('每張地圖：路線相連且終點相同，障礙與加成格不在路上，合理布塔能過普通', () => {
+    for (const m of T.MAP_IDS) {
+      const d = T.MAPS[m], cells = T.pathCells('normal', m), ways = T.pathsOf('normal', m), ends = ways.map((w) => w.at(-1)!.join());
+      expect(new Set(ends).size).toBe(1);
+      for (const w of ways) w.slice(1).forEach((p, i) => expect(p[0] === w[i][0] || p[1] === w[i][1]).toBe(true));
+      for (const [x, z] of d.block ?? []) { expect(cells.has(`${x},${z}`), `${m} ${x},${z}`).toBe(false); expect(T.canPlace(T.newTd('normal', m), x, z)).toBe(false); }
+      for (const [x, z] of d.boost?.cells ?? []) expect(T.canPlace(T.newTd('normal', m), x, z), `${m} ${x},${z}`).toBe(true);
+      for (const [x, z] of d.pace?.cells ?? []) expect(cells.has(`${x},${z}`), `${m} ${x},${z}`).toBe(true);
+      if (m !== 'meadow') { expect(play('easy', MIX, { map: m }).s.over, m).toBe('won'); expect(play('easy', ['bolt'], { map: m, max: 0 }).s.over).toBe('lost'); }
+    }
+  });
+  it('特殊地形：高台射程、地熱傷害、冰面與泥濘改變速度，多入口輪流出現', () => {
+    expect(T.statsAt('desert', { t: 'bolt', lv: 1, x: 4, z: 3 }).range).toBeCloseTo(3.8); expect(T.statsAt('volcano', { t: 'bolt', lv: 1, x: 3, z: 3 }).dmg).toBeCloseTo(16.9); expect(T.statsAt('meadow', { t: 'bolt', lv: 1, x: 3, z: 3 }).dmg).toBe(13);
+    expect(T.paceAt('snow', 3, 4)).toBeGreaterThan(1); expect(T.paceAt('swamp', 5, 4)).toBeLessThan(1); expect(T.paceAt('swamp', 0, 2)).toBe(1);
+    const s = T.newTd('easy', 'ruins'); T.startWave(s); expect(new Set(s.queue.map((q) => q.p)).size).toBe(2);
+  });
+  it('推薦地圖每天輪替，代幣多一半', () => {
+    expect(new Set([1, 2, 3, 4, 5, 6].map(T.featuredMap)).size).toBe(6);
+    const s = newSave(), out = T.claimTd(s, 'normal', 'S', T.featuredMap(1)); if (typeof out === 'string') throw new Error(out); expect(out.reward.items[0]).toEqual(['token', 38]);
   });
 });
