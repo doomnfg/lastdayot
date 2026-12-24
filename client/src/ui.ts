@@ -1,4 +1,5 @@
 import { MINE } from '../../shared/zones.ts';
+import { CAMP_COST, campOf } from '../../shared/camp.ts';
 import { estateAct, estatePanel, estateReset, isEstate } from './estate.ts';
 import { plansPage } from './plans.ts';
 import { fixRail, floorOf, haul, RAIL_COST, railStock, railUp } from '../../shared/shaft.ts';
@@ -348,6 +349,7 @@ export class UI implements Hooks {
   toggleBuild() {
     if (this.g.s.visit) return this.toast('參觀時不能建造');
     if (this.g.buildTool) this.g.buildTool = null;
+    else if (this.g.campable) return this.g.pitch();
     else if (this.g.p.zone !== 'home') return this.toast('只能在避難所建造', 'bad');
     else { if (this.open) this.closePanel(); this.g.buildTool = 'floor'; }
     this.stale = true;
@@ -874,6 +876,7 @@ export class UI implements Hooks {
       const err = stayInn(g.s);
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { this.closePanel(); this.toast('你在旅店睡到了清晨 6 點，精神飽滿', 'good'); const d = sleepDream(g.s); if (d) { sfx.craft(); const at = g.panel ?? { x: g.p.x, z: g.p.z }; g.keys.clear(); this.openPanel({ title: `${d.icon} 夢：${d.name}`, html: `<div class="dream"><p>${d.text}</p><b>${d.effect}</b><small>持續到明天清晨 6 點</small></div>`, x: at.x, z: at.z }); } this.save(); }
     }
+    else if (act === 'unpitch') return g.unpitch();
     else if (act === 'job' || act === 'job5' || act === 'jobmax') {
       const b = g.panel?.build, r = recipeById.get(v)!;
       if (b) {
@@ -1215,7 +1218,8 @@ export class UI implements Hooks {
         head = `<div class="job">已裝滿 <b>${full}</b> 瓶・等待裝水 <b>${left}</b> 瓶・桶內存水 <b>${tank}/${R.RAIN_CAP}</b><div class="bar" style="--c:var(--water)"><i id="jobbar"></i><span id="jobtext"></span></div><div class="bottles">${row}</div><div class="row"><button class="${full || tank ? '' : 'main'}" data-act="rainin" ${own && room > 0 ? '' : 'disabled'}>放入空瓶（有 ${own}）</button><button class="${full ? 'main' : ''}" data-act="collect" ${full || (tank && count(g.s.inv, 'empty_bottle')) ? '' : 'disabled'}>取出水</button><button data-act="rainout" ${left ? '' : 'disabled'}>取回空瓶</button></div><p class="note">先放好空瓶，之後收集到的水會自動裝瓶，你離家時也會繼續。</p></div>`;
       }
       else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out || (b.t === 'furnace' && count(b.box ?? [], r.out)) ? '' : 'disabled'}>取出成品</button></div>`; }
-      return `<h2>${p!.title}</h2>${isNook(b.t) ? this.benchBox(b) : ''}${head}${this.poolNote()}<div class="scroll">${RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r)).join('')}</div>`;
+      const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">離開地圖後仍會繼續煮。這張地圖重生時，營火和還沒取出的食物會一起消失。</p>` : '';
+      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${this.poolNote()}<div class="scroll">${RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r)).join('')}</div>`;
     }
     // 兩處都列出全部配方；先排目前就能動手的，再依等級排列
     const bench = b || p?.bench, here = bench ? 'workbench' : 'hand';
@@ -1355,7 +1359,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const at = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : `⛏️ 自動採集（Q）${g.s.gather ? `：${g.s.gather.map((k) => GATHER[k].icon).join('')}` : ''}`;
     if ($('autobtn').dataset.t !== at) { $('autobtn').dataset.t = at; $('autobtn').innerHTML = `${at}<i data-set title="指定要採的素材（Y）">⚙️</i>`; }
     $('autobtn').classList.toggle('main', g.auto.on);
-    $('buildbtn').hidden = p.zone !== 'home' || !!g.buildTool || this.open;
+    const camp = g.campable, fire = camp && campOf(g.s); $('buildbtn').hidden = (p.zone !== 'home' && (!camp || !!fire)) || !!g.buildTool || this.open;
+    const bt = camp ? `🔥 架營火（B）：原木 ${CAMP_COST.wood}、石塊 ${CAMP_COST.stone}` : '🔨 建造與家具（B）'; if ($('buildbtn').textContent !== bt) $('buildbtn').textContent = bt;
     $('prompt').textContent = this.open || g.buildTool ? '' : hint(g.prompt());
     $('vignette').style.opacity = String(Math.max(0, 0.75 - p.hp / mhp * 1.9));
     this.bossbar();
@@ -1485,6 +1490,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.siege && g.siege.gate.hp > 0) { const r = g.siege.gate; c.fillStyle = '#e0b84a'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + r.z * k - 1, r.w * k, 2.5); }
     c.fillStyle = '#c9a06a';
     if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
+    const fire = campOf(g.s); if (fire) dot(fire.x * 2 + 1, fire.z * 2 + 1, 3.2, '#ff7a2a');
     for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' || b.t === 'gunrack' || b.t === 'modcase' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);

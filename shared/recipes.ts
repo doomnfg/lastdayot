@@ -150,6 +150,12 @@ export const RECIPES: Recipe[] = [
   r('campfire', 1, 'cooked_meat', 1, 20, { raw_meat: 1, wood: 1 }),
   r('campfire', 1, 'cooked_fish', 1, 20, { raw_fish: 1, wood: 1 }),
   { id: 'campfire:mackerel', at: 'campfire', lv: 1, out: 'cooked_fish', n: 1, time: 20, cost: { mackerel: 1, wood: 1 } },
+  // 沒有廚房時，水塘與海邊的魚也能直接烤，只是少了料理的加成
+  { id: 'campfire:crucian', at: 'campfire', lv: 1, out: 'cooked_fish', n: 1, time: 20, cost: { crucian: 1, wood: 1 } },
+  { id: 'campfire:carp', at: 'campfire', lv: 1, out: 'cooked_fish', n: 2, time: 30, cost: { carp: 1, wood: 1 } },
+  { id: 'campfire:trout', at: 'campfire', lv: 1, out: 'cooked_fish', n: 2, time: 30, cost: { trout: 1, wood: 1 } },
+  { id: 'campfire:catfish', at: 'campfire', lv: 1, out: 'cooked_fish', n: 2, time: 30, cost: { catfish: 1, wood: 1 } },
+  { id: 'campfire:saury', at: 'campfire', lv: 1, out: 'grilled_saury', n: 1, time: 20, cost: { saury: 1, wood: 1 } },
   r('campfire', 1, 'grilled_squid', 1, 20, { squid: 1, wood: 1 }),
   r('campfire', 1, 'water', 1, 15, { dirty_water: 1, wood: 1 }),
   r('campfire', 1, 'grilled_corn', 1, 20, { corn: 2, wood: 1 }),

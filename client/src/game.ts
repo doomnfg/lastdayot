@@ -43,6 +43,7 @@ import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
 import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, mineTo, openBox, openSpot, PIT_DOOR, PIT_GATE, PIT_STAIR, RING, SHAFT, rollLoot, rollPrize, salvage, seaAt, seaGap } from '../../shared/worldgen.ts';
 import type { Decor, Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
+import { campOf, canCamp, pitchCamp, strikeCamp } from '../../shared/camp.ts';
 import { ENEMIES, isAnimal, isMeek, isTimid, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, toolText, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
@@ -339,6 +340,7 @@ export class Game {
     for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(n.t === 'tree' && z === 'snowcamp' ? snowTree() : n.t === 'tree' && z === 'savanna' ? acacia() : nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
     for (const b of this.world.boxes) this.drawBox(b);
     if (z === 'home') for (const b of this.s.builds) this.drawBuild(b);
+    const fire = campOf(this.s); if (fire) this.drawBuild(fire);
     const killed = new Set(this.zone.killed);
     for (const e of this.world.enemies) if (!killed.has(e.id) && this.hallReady(e.id)) this.spawn(e.t, e.x, e.z, e.id);
     this.rebuild();
@@ -1015,6 +1017,34 @@ export class Game {
     const o = this.objs.get(`d${b.id}`)!;
     o.rotation.y = from; this.swings.push({ o, to: this.doorAngle(b) });
   }
+  /** 這裡能不能架營火；挑戰、防衛戰與參觀中不行 */
+  get campable() { const s = this.s; return canCamp(this.p.zone) && s.week === undefined && !s.rush && !s.arena && !s.visit && !this.siege; }
+  /** 在身前的空地架起營火 */
+  pitch() {
+    const bad = (t: string) => { sfx.error(); this.ui.toast(t, 'bad'); };
+    if (!this.campable) return bad('這裡不能生火');
+    if (this.indoors) return bad('室內不能生火，到外面的空地再架');
+    const w = this.world, { x: px, z: pz } = this.p, lim = this.def.half - 2;
+    const free = (x: number, z: number) => {
+      const q = resolve(this.cs, x, z, 0.75), far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - z) > d;
+      return Math.abs(x) < lim && Math.abs(z) < lim && Math.hypot(q.x - x, q.z - z) < 0.01 && !blocked(this.cs, px, pz, x, z, false) && w.nodes.every((o) => far(o, 1)) && w.boxes.every((o) => far(o, 1.5)) && this.enemies.every((o) => far(o, 1.2)) && this.npcs.every((o) => far(o, 1.3)) && !X.sheltered(this.p.zone, x, z);
+    };
+    for (let i = 0; i < 24; i++) {
+      const a = this.face + (i % 2 ? 1 : -1) * Math.ceil((i % 12) / 2) * 0.52, r = i < 12 ? 1.6 : 2.2, x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r;
+      if (!free(x, z)) continue;
+      const b = pitchCamp(this.s, x, z);
+      if (typeof b === 'string') return bad(b);
+      if (this.auto.on) this.auto.stop('自動採集已關閉');
+      this.drawBuild(b); this.rebuild(); sfx.build(); this.xp(4); this.ui.toast('營火架好了，按互動就能烤肉、烤魚和煮水', 'good'); this.ui.dirty(); this.ui.save(); return;
+    }
+    bad('附近沒有空地，換個地方再架');
+  }
+  /** 收起營火 */
+  unpitch() {
+    const b = campOf(this.s), err = strikeCamp(this.s);
+    if (err || !b) { sfx.error(); this.ui.toast(err ?? '', 'bad'); return; }
+    this.ui.closePanel(); this.drop(`d${b.id}`); this.target = null; this.rebuild(); sfx.break(); this.ui.save();
+  }
   private stride = { x: 0, z: 0 };
   /** 走近門自動打開，離開後自動關上 */
   private autoDoors() {
@@ -1073,6 +1103,7 @@ export class Game {
       const c = this.colliderOf(b);
       if (c) this.cs.push(c);
     }
+    const fire = campOf(this.s); if (fire) this.cs.push(this.colliderOf(fire)!);
     const lay = this.def.layout;
     this.nav = lay === 'hospital' || lay === 'ward' || lay === 'cave' || lay === 'maze' || lay === 'realm' || lay === 'island' || w.lift || w.lair || this.siege ? new Nav(this.def.half, this.cs) : null; this.navT = 0;
     this.siege?.renav(this.cs);
@@ -1082,8 +1113,9 @@ export class Game {
   private updateLamps() {
     if (this.p.zone !== 'home') {
       const far = (d: { x: number; z: number }) => Math.hypot(d.x - this.p.x, d.z - this.p.z);
-      const near = this.world.decor.filter((d) => d.t === 'torch' || d.t === 'light' || (d.t === 'heater' && SN.heated(this.s))).sort((a, b) => far(a) - far(b));
-      this.view.lamps.forEach((l, i) => { const d = near[i]; l.intensity = d?.t === 'heater' ? 30 : d && (this.view.dark || R.isNight(this.s.time)) ? 18 : 0; if (d) l.position.set(d.x, 1.9, d.z); });
+      const fire = campOf(this.s), decor: { t: string; x: number; z: number }[] = fire ? [...this.world.decor, { t: 'fire', x: fire.x * 2 + 1, z: fire.z * 2 + 1 }] : this.world.decor;
+      const near = decor.filter((d) => d.t === 'fire' || d.t === 'torch' || d.t === 'light' || (d.t === 'heater' && SN.heated(this.s))).sort((a, b) => far(a) - far(b));
+      this.view.lamps.forEach((l, i) => { const d = near[i]; l.intensity = d?.t === 'heater' ? 30 : d?.t === 'fire' ? 22 : d && (this.view.dark || R.isNight(this.s.time)) ? 18 : 0; if (d) l.position.set(d.x, 1.9, d.z); });
       return;
     }
     const power: Partial<Record<BuildType, number>> = { beacon: 20, altar: 10, compass: 10, soul_lamp: 14, sword_shrine: 7, dragon_egg: 9, campfire: 22, furnace: 9, kitchen: 7, lamp: 16 };
@@ -2044,6 +2076,7 @@ export class Game {
       if (b.t === 'floor' || BUILDS[b.t].kind === 'edge' || b.t === 'spikes' || BUILDS[b.t].decor) continue; // 門會自動開關
       test(Math.hypot(b.x * 2 + 1 - x, b.z * 2 + 1 - z) - 0.8, { k: 'build', o: b });
     }
+    const fire = campOf(this.s); if (fire) test(Math.hypot(fire.x * 2 + 1 - x, fire.z * 2 + 1 - z) - 0.8, { k: 'build', o: fire });
     const cl = this.clue;
     if (cl) test(Math.hypot(cl.x - x, cl.z - z) - 0.6, { k: 'clue', o: cl }, 1);
     // 防衛戰時大門擋著，靠近可以請村民放行
@@ -2296,7 +2329,7 @@ export class Game {
     const s = this.s, p = this.p, home = p.zone === 'home';
     const roof = this.indoors;
     W.tickWarm(s, min, {
-      fire: this.byHeater || home && s.builds.some((b) => FIRES.includes(b.t) && Math.hypot(b.x * 2 + 1 - p.x, b.z * 2 + 1 - p.z) < 4.5),
+      fire: this.byHeater || this.byCamp || home && s.builds.some((b) => FIRES.includes(b.t) && Math.hypot(b.x * 2 + 1 - p.x, b.z * 2 + 1 - p.z) < 4.5),
       roof, torch: this.lit,
     });
     const had = s.equip.slice(0, 3); X.tickExtreme(s, min, roof);
@@ -2320,6 +2353,7 @@ export class Game {
   private warned = -1;
   /** 頭上有屋頂：避難所鋪了地板的地方，或其他地圖的建築裡 */
   /** 站在燒著的暖爐旁 */
+  get byCamp() { const b = campOf(this.s); return !!b && Math.hypot(b.x * 2 + 1 - this.p.x, b.z * 2 + 1 - this.p.z) < 4.5; }
   get byHeater() { return this.p.zone === 'snowcamp' && SN.heated(this.s) && Math.hypot(this.p.x - SN.HEATER.x, this.p.z - SN.HEATER.z) < SN.HEAT_R; }
   get indoors() { const p = this.p; return p.zone === 'home' ? this.s.builds.some((b) => b.t === 'floor' && this.nearBuild(b, p.x, p.z, 0)) : X.sheltered(p.zone, p.x, p.z); }
   /** 地震：搖晃、敵人站不穩，避難所的建築受損並露出礦石 */
@@ -2543,6 +2577,7 @@ export class Game {
       this.nightLife(dt);
       for (const b of this.s.builds) if (b.job) { const was = b.job.out + (b.full ?? 0) * 100; R.advanceJob(b, this.s.time); const moved = R.stowJob(this.s, b); if (moved) this.goals(); if (moved || b.job.out + (b.full ?? 0) * 100 !== was) { if (b.t === 'garden') this.drawBuild(b); if (this.panel?.build === b) this.ui.dirty(); } }
     }
+    const fire = campOf(this.s); if (fire?.job) { const was = fire.job.out; R.advanceJob(fire, this.s.time); if (fire.job.out !== was) { if (this.panel?.build === fire) this.ui.dirty(); if (!fire.job.left) { sfx.craft(); this.ui.toast('營火上的東西煮好了', 'good'); } } }
     if (p.zone === 'home' && this.s.visit) { if ((this.lampT -= dt) <= 0) { this.lampT = 0.8; this.updateLamps(); } }
     else if (p.zone === 'home') {
       if ((this.robotT -= dt) <= 0) { this.robotT = 0.5; for (const b of runRanch(this.s)) if (this.panel?.build === b) this.ui.dirty(); for (const g of runRobots(this.s)) { this.drawBuild(g); this.ui.dirty(); } }

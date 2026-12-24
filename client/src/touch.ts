@@ -1,3 +1,4 @@
+import { campOf } from '../../shared/camp.ts';
 import { count } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
 import type { Game } from './game.ts';
@@ -159,7 +160,8 @@ export function padFrame(g: Game, news: boolean) {
   const id = g.toss.current, b = $('ptoss'), key = id ? `${id}:${count(g.s.inv, id)}` : '';
   b.hidden = !id;
   if (id && b.dataset.key !== key) { b.dataset.key = key; b.innerHTML = `${item(id).icon}<small>投擲 ${count(g.s.inv, id)}</small>`; }
-  $('phome').hidden = g.p.zone !== 'home';
+  const camp = g.campable; $('phome').hidden = g.p.zone !== 'home' && (!camp || !!campOf(g.s));
+  const icon = camp ? '🔥' : '🔨'; if ($('phome').textContent !== icon) { $('phome').textContent = icon; $('phome').setAttribute('aria-label', camp ? '架營火' : '建造'); }
   $('pfill').hidden = g.target?.k !== 'pond' || !!g.target.sea;
   $('pturn').hidden = !g.canTurn;
 }

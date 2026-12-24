@@ -20,6 +20,7 @@ import { validTier } from './tier.ts';
 import { EQUIP_ORDER, item, RIGHT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
+import { validCamp } from './camp.ts';
 import { ZONES } from './zones.ts';
 import type { ZoneId } from './zones.ts';
 import { validKennel, validPet } from './events.ts';
@@ -118,7 +119,7 @@ export interface Building {
   /** 農作機器人要種的作物；沒有就是胡蘿蔔 */
   crop?: string;
 }
-export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number }
+export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
 export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
 export interface SaveData {
   version: number;
@@ -340,7 +341,7 @@ export function validateSave(d: unknown): string | null {
   for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999))) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
   const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40)) && validTier(z.tier);
-  for (const [k, z] of Object.entries(d.zones)) if (!zone(k) || !area(z)) return 'zones 內容錯誤';
+  for (const [k, z] of Object.entries(d.zones)) if (!zone(k) || !area(z) || !validCamp(k, (z as { camp?: unknown }).camp)) return 'zones 內容錯誤';
   // 以下為後來新增的欄位，舊存檔可以沒有
   if (d.books !== undefined && !(Number.isInteger(d.books) && num(d.books, 0, 9999))) return 'books 錯誤';
   if (d.skills !== undefined) {
