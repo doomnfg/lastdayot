@@ -628,3 +628,6 @@ h2 .was { margin-left: 8px; font-size: 13px; opacity: .65; font-weight: 400; } .
 /* 回家捲軸傳送瞬間的白光 */
 #warpflash { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff8e0 0%, #d6c6ff 45%, #8f6cf0 100%); }
 body.orbit, body.orbit * { cursor: grabbing !important; }
+.clashes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.clash { padding: 12px 14px; background: var(--cell); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
+.clash h3 { margin: 0; } .clash ul { margin: 0; padding-left: 18px; color: var(--dim); flex: 1; }

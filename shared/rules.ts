@@ -297,7 +297,10 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
 }
 
 // ---- 建築 ----
-export const buildHp = (b: Pick<Building, 't' | 'tier'>) => BUILDS[b.t].hp * (b.tier ? 3 : 1);
+const TIER_HP = [1, 3, 6];
+export const buildHp = (b: Pick<Building, 't' | 'tier'>) => BUILDS[b.t].hp * TIER_HP[b.tier];
+/** 各級名稱、耐久倍率與升為鐵造的等級 */
+export const TIER_NAME = ['木', '石', '鐵'], STEEL_LV = 12;
 const same = (a: Building, t: BuildType, x: number, z: number, dir: 0 | 1) => {
   const k = BUILDS[t].kind;
   return BUILDS[a.t].kind === k && a.x === x && a.z === z && (k !== 'edge' || a.dir === dir);
@@ -344,16 +347,21 @@ export function moveBuild(s: SaveData, b: Building, x: number, z: number, dir: 0
   if (kind === 'furniture') { if (rot) b.rot = rot; else delete b.rot; }
   return null;
 }
+/** 建築的下一級；沒有時為 null */
+export function nextTier(b: Pick<Building, 't' | 'tier'>): { tier: 1 | 2; cost: Cost; lv: number } | null {
+  const d = BUILDS[b.t], cost = [d.upgrade, d.steel][b.tier];
+  return cost ? { tier: b.tier ? 2 : 1, cost, lv: b.tier ? STEEL_LV : 1 } : null;
+}
 export function upgradeBuild(s: SaveData, b: Building): string | null {
-  const cost = BUILDS[b.t].upgrade;
-  if (!cost) return '無法升級';
-  if (b.tier) return '已是最高等級';
-  if (!pay(s, cost)) return '材料不足';
-  b.tier = 1; b.hp = buildHp(b);
+  const next = nextTier(b);
+  if (!next) return b.tier ? '已是最高等級' : '無法升級';
+  if (s.player.level < next.lv) return `升級為${TIER_NAME[next.tier]}造需要等級 ${next.lv}`;
+  if (!pay(s, next.cost)) return '材料不足';
+  b.tier = next.tier; b.hp = buildHp(b);
   return null;
 }
-/** 修補一處的材料：木造用原木、石造用石塊 */
-export const fixCost = (b: Building): Cost => ({ [b.tier ? 'stone' : 'wood']: 2 });
+/** 修補一處的材料：木造用原木、石造用石塊、鐵造用鐵錠 */
+export const fixCost = (b: Building): Cost => (b.tier === 2 ? { iron_bar: 1 } : { [b.tier ? 'stone' : 'wood']: 2 });
 /** 受損的建築，損壞最嚴重的優先；list 為指定範圍 */
 export const damaged = (s: SaveData, list = s.builds) => list.filter((b) => b.hp < buildHp(b)).sort((a, b) => a.hp / buildHp(a) - b.hp / buildHp(b));
 /** 一次修好所有受損建築；材料不夠時先修最嚴重的 */

@@ -2116,7 +2116,7 @@ export class Game {
     if (t.k === 'boat') return this.p.zone === 'island' ? 'E 上船返航' : boatOf(this.s).fix.length < 3 ? 'E 修理漁船' : 'E 使用漁船';
     if (t.k === 'dig') return '按住 E 挖掘寶藏';
     if (t.k === 'note') return this.p.zone === 'festhall' ? `E 撿起${hallOf(this.s).part}` : 'E 查看紙條';
-    if (t.k === 'lock') return LB.inRoom(t.o, this.p.x, this.p.z) ? 'E 從內側開門' : `E ${{ card: count(this.s.inv, 'lab_card') ? '刷門禁卡開啟' : '需要研究所門禁卡：', code: '輸入密碼開啟', power: '檢查配電盤：', gears: `裝上${hallOf(this.s).part}：`, final: '門從另一側鎖著：' }[t.o.id]}${LB.LOCKS[t.o.id].name}`;
+    if (t.k === 'lock') return LB.inRoom(t.o, this.p.x, this.p.z) ? 'E 從內側開門' : `E ${{ card: count(this.s.inv, 'lab_card') ? '刷門禁卡開啟' : '需要研究所門禁卡：', arms: count(this.s.inv, 'keycard') ? '刷門禁卡開啟' : '需要門禁卡：', code: '輸入密碼開啟', power: '檢查配電盤：', gears: `裝上${hallOf(this.s).part}：`, final: '門從另一側鎖著：' }[t.o.id]}${LB.LOCKS[t.o.id].name}`;
     if (t.k === 'lift') return 'E 搭電梯（1F／B1／B2）';
     if (t.k === 'pond' && this.fish) return this.fish.t > 0 ? '等待魚咬鉤…' : '快按 E 收竿！';
     if (t.k === 'pond' && t.sea) return isRod(this.handItem?.id) ? `E 拋竿海釣${count(this.s.inv, 'bait') ? `（魚餌 ${count(this.s.inv, 'bait')}）` : ''}` : '拿釣竿可以海釣';
@@ -2412,7 +2412,7 @@ export class Game {
   /** 一次修好所有受損建築 */
   repairAll() {
     const { fixed, left } = R.repairAll(this.s);
-    if (!fixed.length) { sfx.error(); this.ui.toast(left ? '材料不足，木造需要原木、石造需要石塊' : '沒有受損的建築', left ? 'bad' : 'info'); return; }
+    if (!fixed.length) { sfx.error(); this.ui.toast(left ? '材料不足，木造需要原木、石造需要石塊、鐵造需要鐵錠' : '沒有受損的建築', left ? 'bad' : 'info'); return; }
     for (const b of fixed) this.drawBuild(b);
     sfx.build(); this.ui.toast(`修好 ${fixed.length} 處${left ? `，材料不足，還有 ${left} 處沒修` : ''}`, left ? 'info' : 'good');
     this.ui.dirty(); this.ui.save();
@@ -2450,13 +2450,13 @@ export class Game {
         this.drop(`d${b.id}`); sfx.break();
       } else {
         if (b.hp < R.buildHp(b)) {
-          const id = b.tier ? 'stone' : 'wood';
-          if (!pay(this.s, R.fixCost(b))) return fail(`修補需要 2 個${item(id).name}`);
+          const [id, n] = Object.entries(R.fixCost(b))[0];
+          if (!pay(this.s, R.fixCost(b))) return fail(`修補需要 ${n} 個${item(id).name}`);
           b.hp = R.buildHp(b); this.ui.toast('已修補', 'good');
         } else {
-          const store = R.nextStorage(b), err = store ? R.upgradeStorage(this.s, b) : R.upgradeBuild(this.s, b);
-          if (err) return fail(err === '材料不足' ? this.lacking(store?.cost ?? BUILDS[b.t].upgrade!) : err);
-          this.ui.toast(store ? `${BUILDS[b.t].name}升級完成` : '已升級為石造', 'good');
+          const store = R.nextStorage(b), cost = store?.cost ?? R.nextTier(b)?.cost, err = store ? R.upgradeStorage(this.s, b) : R.upgradeBuild(this.s, b);
+          if (err) return fail(err === '材料不足' ? this.lacking(cost!) : err);
+          this.ui.toast(store ? `${BUILDS[b.t].name}升級完成` : `已升級為${R.TIER_NAME[b.tier]}${b.t === 'door' ? '門' : b.t === 'wall' ? '牆' : '造'}`, 'good');
         }
         this.drawBuild(b); sfx.build();
       }

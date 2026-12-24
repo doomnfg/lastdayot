@@ -19,7 +19,10 @@ import { manualPage } from './manual.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
-import { api, clearPending, codes, raids, SaveSync, rush, weekly } from './net.ts';
+import { api, codes, net, prefetch, raids, revive, SaveSync, rush, settle, unreachable, upload, weekly } from './net.ts';
+import type { Clash } from './net.ts';
+import { brief, dropKeep, readKeep, readMe, writeMe } from './keep.ts';
+import type { Me } from './keep.ts';
 import { codesPage } from './codes.ts';
 import { raidPanel, raidResult } from './raid.ts';
 import { claimRaid, raidSave } from '../../shared/raid.ts';
@@ -103,20 +106,61 @@ function nickname(old: string, back?: () => void) {
 function eraseAccount(p: { id: number; name: string }) {
   modal('<div class="card"><h2>刪除帳號？</h2><p>帳號、所有存檔、備份與排行榜成績都會永久刪除，無法復原。</p><div class="row"><button class="danger" id="yes">永久刪除</button><button id="no">取消</button></div><p class="err" role="alert"></p></div>', 'title');
   $('no').onclick = () => void slots(p).catch(() => login());
-  $('yes').onclick = async () => { try { await api.erase(); for (let i = 1; i <= SAVE_SLOTS; i++) clearPending(p.id, i); signIn('帳號已刪除'); } catch (e) { document.querySelector('.err')!.textContent = msg(e); } };
+  $('yes').onclick = async () => { try { await api.erase(); for (let i = 1; i <= SAVE_SLOTS; i++) dropKeep(p.id, i); writeMe(null); signIn('帳號已刪除'); } catch (e) { document.querySelector('.err')!.textContent = msg(e); } };
 }
 /** 依 Server 的登入方式決定第一個畫面 */
 async function boot() {
   const why = new URLSearchParams(location.search).get('login');
   if (why) history.replaceState(null, '', '/');
   let s: Session;
-  try { s = await api.session(); } catch { return login(); }
+  const me = readMe(), can = !!me && localSlots(me).length > 0;
+  let left = false;
+  // 網路很慢時不用乾等
+  const slow = can ? setTimeout(() => { modal('<div class="card"><h2>連線中…</h2><p>網路比較慢，可以先用這台裝置上的存檔遊玩。</p><button class="main" id="gooff">離線遊玩</button></div>', 'title'); $('gooff').onclick = () => { left = true; away(me!); }; }, 2500) : 0;
+  try { s = await api.session(); } catch (e) {
+    clearTimeout(slow); if (left) return;
+    if (can && unreachable(e)) return away(me!);
+    google = !!me?.google; login(); const el = document.querySelector('.err'); if (el) el.textContent = msg(e); return;
+  }
+  clearTimeout(slow); if (left) return;
   google = s.mode === 'google'; admin = google ? s.me?.admin === 1 : ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (!google) return login();
   SaveSync.gap = 30_000;
   if (!s.me) return signIn(why === 'full' ? '玩家名額已滿，暫時無法建立新帳號' : why ? 'Google 登入沒有完成，請再試一次' : '');
   if (!s.me.name) return nickname('');
-  try { await slots(s.me as { id: number; name: string }); } catch (e) { signIn(msg(e)); }
+  try { await slots(s.me as { id: number; name: string }); } catch (e) { if (can && me!.id === s.me.id && unreachable(e)) away(me!); else signIn(msg(e)); }
+}
+// ---------- 離線遊玩 ----------
+const localSlots = (p: { id: number }) => Array.from({ length: SAVE_SLOTS }, (_, i) => ({ slot: i + 1, k: readKeep(p.id, i + 1) })).filter((x) => x.k);
+const progress = (d: SaveData) => `第 ${dayOf(d.time)} 天 ${clock(d.time)}・等級 ${d.player.level}`;
+const when = (t: number) => (t ? new Date(t).toLocaleString('zh-TW') : '時間不明');
+/** 連不上 Server：列出這台裝置上的存檔 */
+function away(p: Me) {
+  google = p.google; if (google) SaveSync.gap = 30_000;
+  const back = () => away(p), m = modal(`<div class="card"><h2>📴 離線遊玩</h2><p>目前連不上網路。可以用這台裝置上的存檔繼續玩，恢復連線後會自動上傳。</p><div class="stack" id="slots"></div><p class="note">排行榜、每週挑戰、首領連戰、世界首領、玩家市集與參觀朋友需要連線。上傳之前請不要清除瀏覽器資料。</p><p class="err" role="alert"></p><div class="row"><button id="online">重新連線</button></div><button class="teachbtn" id="manual" type="button">📖 新手教學</button><p class="foot"><span>${VERSION}</span> <button id="screen">系統設定</button> <button id="notes">版本說明</button></p></div>`, 'title');
+  $('screen').onclick = () => settingsMenu(view, back); $('notes').onclick = () => releaseNotes(back, 'title'); $('manual').onclick = () => manualPage(back, 'title');
+  const again = () => { if (m.contains(here)) void boot(); }, here = $('slots');
+  $('online').onclick = () => { ($('online') as HTMLButtonElement).disabled = true; again(); };
+  addEventListener('online', again, { once: true });
+  for (const { slot, k } of localSlots(p)) {
+    const row = document.createElement('div'), info = document.createElement('div'), sm = document.createElement('small'), b = document.createElement('button');
+    row.className = 'saveslot'; info.textContent = progress(k!.data); sm.textContent = `欄位 ${slot}・${ZONES[k!.data.player.zone].name}・${when(k!.at)}${k!.dirty ? '・尚未上傳' : ''}`;
+    b.className = 'main'; b.textContent = '繼續';
+    b.onclick = async () => { b.disabled = true; unlockAudio(); try { await start(p.id, slot, false); } catch (e) { m.querySelector('.err')!.textContent = msg(e); } b.disabled = false; };
+    info.append(sm); row.append(info, b); here.append(row);
+  }
+}
+/** 兩邊的進度不同：並排顯示，由玩家選；沒選的那份留在備份 */
+function clashPage(p: number, slot: number, c: Clash): Promise<void> {
+  return new Promise((done) => {
+    const card = (id: string, name: string, d: SaveData, t: number) => `<div class="clash"><h3>${name}</h3><b>第 ${dayOf(d.time)} 天 ${clock(d.time)}</b><ul><li>等級 ${d.player.level}</li><li>${ZONES[d.player.zone].name}</li><li>擊殺 ${d.stats.kills}</li><li>存檔時間<br>${when(t)}</li></ul><button class="main" id="${id}">用這份</button></div>`;
+    const m = modal(`<div class="card wide"><h2>兩邊的進度不一樣</h2><p>這台裝置有還沒上傳的進度，但同一份存檔已經在其他地方玩過了。請選要繼續的那一份，另一份會放進「備份」，之後可以還原。</p><div class="clashes">${card('ckeep', '📱 這台裝置', c.keep.data, c.keep.at)}${card('cserver', '☁️ 其他裝置', c.server.data, c.server.updatedAt ?? 0)}</div><p class="err" role="alert"></p></div>`, 'title');
+    const pick = (w: 'device' | 'server') => async () => {
+      const l = m.querySelectorAll('button'); l.forEach((b) => { b.disabled = true; });
+      try { await settle(p, slot, c, w); done(); } catch (e) { m.querySelector('.err')!.textContent = `${msg(e)}，請再試一次`; l.forEach((b) => { b.disabled = false; }); }
+    };
+    $('ckeep').onclick = pick('device'); $('cserver').onclick = pick('server');
+  });
 }
 function login(typed?: string) {
   if (google) return signIn();
@@ -140,7 +184,10 @@ function login(typed?: string) {
   };
 }
 async function slots(p: { id: number; name: string }) {
-  const list = await api.list(p.id);
+  let list = await api.list(p.id);
+  writeMe({ id: p.id, name: p.name, google });
+  if (await upload(p.id, list)) list = await api.list(p.id);
+  void prefetch(p.id, list);
   const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   const again = () => void slots(p).catch(() => login());
   $('screen').onclick = () => settingsMenu(view, again); $('notes').onclick = () => releaseNotes(again, 'title'); $('manual').onclick = () => manualPage(again, 'title');
@@ -148,7 +195,7 @@ async function slots(p: { id: number; name: string }) {
   if (admin) $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login()));
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
   const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
-  $('back').onclick = async () => { try { if (google) await api.logout(); login(); } catch (e) { fail(e); } };
+  $('back').onclick = async () => { try { if (google) await api.logout(); for (const { slot, k } of localSlots(p)) if (!k!.dirty) dropKeep(p.id, slot); writeMe(null); login(); } catch (e) { fail(e); } };
   if (google) { $('rename').onclick = () => nickname(p.name, () => void slots(p).catch(() => login())); $('erase').onclick = () => eraseAccount(p); }
   const btn = (text: string, fn: () => Promise<void> | void, cls = '') => {
     const b = document.createElement('button');
@@ -164,9 +211,17 @@ async function slots(p: { id: number; name: string }) {
     if (s) {
       const sm = document.createElement('small');
       sm.textContent = `${ZONES[s.zone as ZoneId].name}・擊殺 ${s.kills}・${new Date(s.updatedAt).toLocaleString('zh-TW')}`;
+      const k = readKeep(p.id, i); if (k?.dirty && !brief(k)) sm.append(document.createElement('br'), '⚠️ 這台裝置有不同的進度，開啟時可以選擇');
       info.append(sm);
       acts.append(btn('繼續', () => start(p.id, i, false), 'main'), btn('備份', () => backups(p, i)), btn('刪除', () => confirmDelete(p, i), 'danger'));
-    } else acts.append(btn('新遊戲', () => newGame(p, i), 'main'));
+    } else {
+      const k = readKeep(p.id, i);
+      if (k?.dirty) {
+        const sm = document.createElement('small'); sm.textContent = `Server 上的存檔已刪除，這台裝置還有：${progress(k.data)}`; info.append(sm);
+        acts.append(btn('恢復', async () => { await revive(p.id, i, k); await slots(p); }));
+      } else if (k) dropKeep(p.id, i);
+      acts.append(btn('新遊戲', () => newGame(p, i), 'main'));
+    }
     row.append(info, acts);
     $('slots').append(row);
   }
@@ -231,7 +286,11 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   if (plot) data.plot = newPlot(plot);
   if (look) data.look = look;
   if (fresh) data.guide = 0;
-  if (fresh) await sy.create(data); else ({ data, note } = await sy.load());
+  if (fresh) await sy.create(data); else {
+    const r = await sy.load();
+    if (r.clash) { await clashPage(player, slot, r.clash); return start(player, slot, false); }
+    ({ data, note } = r);
+  }
   sync = sy;
   use(new Game(data, view, ui)); ui.casino.refund();
   ui.onTd = startTd;
@@ -254,8 +313,10 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
     g.keys.clear(); g.paused = true;
     void homesPage(g, player, () => ui.save(), () => trialLock(g), (v) => visitHome(g, player, v), () => { closeModal(); g.paused = false; });
   };
+  let cut = net.off;
   sy.onStatus = (s, m) => {
     ui.sync(s);
+    if (s === 'offline') cut = true; else if (s === 'saved' && cut) { cut = false; ui.toast('已恢復連線，進度上傳完成', 'good'); }
     if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
     if (s === 'expired') {
       game!.paused = true;
@@ -264,7 +325,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
     }
     if (s === 'conflict') {
       game!.paused = true;
-      modal(`<div class="card"><h2>這份存檔已在別處更新</h2><p>可能是另一個分頁或裝置正在使用同一份存檔。為避免覆蓋進度，這裡已停止存檔。</p><button class="main" id="reload">重新載入</button></div>`);
+      modal(`<div class="card"><h2>這份存檔已在別處更新</h2><p>可能是另一個分頁或裝置正在使用同一份存檔。為避免覆蓋進度，這裡已停止存檔。重新開啟這份存檔時，可以選要用哪一份。</p><button class="main" id="reload">重新載入</button></div>`);
       $('reload').onclick = () => location.reload();
     }
   };
@@ -480,6 +541,7 @@ function menu() {
   $('bs').hidden = !!real; $('bs').onclick = () => { closeMenu(); ui.onRush(); };
   $('rd').hidden = !!real; $('rd').onclick = () => { closeMenu(); ui.onRaid(); };
   $('diff').onclick = diffMenu;
+  if (net.off || !navigator.onLine) for (const id of ['bs', 'mk', 'hm', 'rd', 'rank', ...(real ? [] : ['wk'])]) { const b = $(id) as HTMLButtonElement; b.disabled = true; b.append('（需要連線）'); }
   $('resume').onclick = closeMenu;
   $('quit').onclick = () => {
     // 等 Server 確認後離開；連不上時進度仍留在瀏覽器暫存
@@ -642,6 +704,10 @@ $('view').addEventListener('wheel', (e) => { zoom(view.zoom + Math.sign(e.deltaY
 const zoom = (z: number) => { view.zoom = Math.max(0.65, Math.min(1.35, z)); };
 initTouch($('view'), { game: () => game, busy: () => !!td || !game || game.paused || ui.open, command, more: sheet, zoom: (r) => zoom(view.zoom * r), orbit: (dx, dy) => view.turn(-dx * 0.008, dy * 0.006), settled: () => view.keepTurn(), changed: () => { game?.keys.clear(); if (game) ui.dirty(); } });
 $('winx').onclick = () => ui.closePanel();
+addEventListener('online', () => sync?.retry());
+if (import.meta.env.PROD) {
+  if (!/Firefox/.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => false); // 請瀏覽器不要自動清掉；Firefox 會跳出詢問，略過
+}
 addEventListener('pagehide', () => { if (game && sync) sync.stash(mine().s); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && sync) sync.save(mine().s, true); });
 

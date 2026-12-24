@@ -156,7 +156,9 @@ npm run typecheck
 
 - 存在 `data/game.db`（SQLite）。備份時先關閉 Server，再複製整個 `data` 資料夾。
 - 每 30 秒及重要動作後自動存檔；每 5 分鐘留一份備份，最多 5 份，可在存檔選單還原。
-- 連不上 Server 時，進度會暫存在瀏覽器，恢復後自動上傳。
+- 連不上 Server 時，進度會存在裝置上，恢復後自動上傳。
+- **離線遊玩**：`client/sw.js` 把遊戲檔案存在裝置上，檔案清單與版本由 `vite.config.ts` 在建置時填入，開發模式不註冊，要測離線請用 `npm run build` 後的正式版。瀏覽器只在 https 或 localhost 允許離線開啟。
+- 裝置上的存檔在 `client/src/keep.ts`，上傳、合併與衝突判斷在 `client/src/net.ts`。兩邊進度分岔時由玩家選，沒選的那份進備份；未上傳的進度不到 1 分鐘時直接採用 Server 版本。
 
 環境變數：`PORT`（預設 8787）、`HOST`（預設 127.0.0.1）、`DB_FILE`。
 

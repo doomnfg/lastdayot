@@ -10,7 +10,7 @@ export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t =
 /** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
 export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
 export type NodeType = 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe';
+export type BoxType = 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -105,9 +105,9 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     enemies: { soldier: 11, runner: 4, bloater: 2, stalker: 3, screamer: 1 }, layout: 'bunker',
   },
   base_b2: {
-    name: '軍事基地 B2', danger: 5, desc: '地下實驗室，零號實驗體被關在最深處。', half: 32, map: [87, 43], up: 'base',
+    name: '軍事基地 B2', danger: 5, desc: '地下實驗室，零號實驗體被關在最深處。東側的特種軍械庫要再刷一張門禁卡，裡面有稀有武器與改造零件。', half: 32, map: [87, 43], up: 'base',
     travel: { minutes: 2, food: 0, water: 0 }, ground: ['#434a50', '#495259'],
-    nodes: {}, boxes: { cabinet: 4, medcab: 5, armory: 2, military: 4, skillchest: 1 },
+    nodes: {}, boxes: { cabinet: 4, medcab: 5, armory: 2, military: 4, skillchest: 1, gunrack: 2, modcase: 1 },
     enemies: { soldier: 8, crawler: 5, stalker: 4, breaker: 2, titan: 1 }, layout: 'lab',
   },
   subway: {
@@ -295,6 +295,9 @@ export const isBig = (t: EnemyType) => !!ENEMIES[t].tier;
 export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId }
 /** table: [物品, 權重, 最少, 最多] */
 export const LOOT: Record<BoxType, LootTable> = {
+  // B2 軍械庫：武器架每個必有一把好武器，配件箱只放改造零件
+  gunrack: { name: '特種武器架', rolls: [1, 1], table: [['rifle', 8, 1, 1], ['smg', 8, 1, 1], ['shotgun', 7, 1, 1], ['silver_blade', 5, 1, 1], ['titan_sword', 4, 1, 1], ['meteor_sword', 1, 1, 1], ['meteor_bow', 1, 1, 1], ['dragon_shotgun', 1, 1, 1], ['frost_smg', 1, 1, 1], ['judge_rifle', 1, 1, 1]] },
+  modcase: { name: '改造零件箱', rolls: [3, 4], table: [['scope', 8, 1, 1], ['silencer', 8, 1, 1], ['ext_mag', 8, 1, 1], ['whetstone', 8, 1, 1], ['parts', 7, 3, 6], ['blueprint', 4, 1, 2], ['titan_bar', 3, 1, 3]] },
   vault: { name: '礦工寶庫', rolls: [4, 5], always: 'token', table: [['token', 10, 12, 26], ['silver_bar', 8, 2, 5], ['titan_bar', 6, 1, 3], ['meteor_ore', 4, 1, 4], ['dynamite', 8, 2, 4], ['skill_book', 3, 1, 1], ['blueprint', 4, 1, 2], ['topaz2', 2, 1, 1], ['ruby2', 2, 1, 1], ['sapphire2', 2, 1, 1]] },
   minecart: { name: '礦車', rolls: [3, 4], table: [['iron_ore', 9, 3, 7], ['copper_ore', 10, 3, 7], ['silver_ore', 5, 1, 3], ['charcoal', 7, 2, 5], ['gunpowder', 6, 2, 4], ['token', 6, 3, 8], ['parts', 5, 1, 3], ['grenade', 3, 1, 2], ['iron_bar', 4, 1, 3], ['topaz1', 1, 1, 1], ['ruby1', 1, 1, 1]] },
   crate: { name: '木箱', rolls: [2, 4], table: [['molotov', 2, 1, 1], ['token', 6, 1, 4], ['cloth', 10, 1, 3], ['rope', 8, 1, 3], ['canned', 8, 1, 2], ['water', 8, 1, 2], ['scrap', 9, 1, 3], ['tape', 5, 1, 2], ['bandage', 6, 1, 2], ['seeds', 5, 1, 2], ['empty_bottle', 5, 1, 2], ['nails', 5, 3, 8]] },
@@ -327,6 +330,8 @@ export const LOOT: Record<BoxType, LootTable> = {
 
 /** 拆解空箱得到的材料：[物品, 最少, 最多] */
 export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
+  gunrack: [['iron_bar', 3, 5], ['parts', 1, 2]],
+  modcase: [['scrap', 3, 6], ['parts', 1, 2]],
   vault: [['iron_bar', 2, 4], ['plank', 2, 4]],
   minecart: [['scrap', 4, 7], ['iron_bar', 1, 2]],
   crate: [['wood', 2, 4], ['nails', 2, 5]],

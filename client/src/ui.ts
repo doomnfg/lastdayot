@@ -606,7 +606,7 @@ export class UI implements Hooks {
   closeSkills() { this.skillsOpen = false; closeModal(); this.g.paused = false; this.stale = true; this.save(); }
   /** 電梯樓層選單 */
   openLift() {
-    const g = this.g, here = g.p.zone, NOTE: Record<string, string> = { base: '營區與主樓', base_b1: '兵營、醫務室與軍械庫', base_b2: '地下實驗室' };
+    const g = this.g, here = g.p.zone, NOTE: Record<string, string> = { base: '營區與主樓', base_b1: '兵營、醫務室與軍械庫', base_b2: '地下實驗室與特種軍械庫' };
     this.mapOpen = true; g.paused = true;
     const open = b2Open(g.s), card = count(g.s.inv, 'keycard');
     const m = modal(`<div class="card lift"><h2>電梯</h2><div class="stack">${LIFT_FLOORS.map((z) => {
@@ -751,7 +751,7 @@ export class UI implements Hooks {
   }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
-    const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['離線：進度暫存於瀏覽器', 'var(--bad)'], conflict: ['存檔衝突', 'var(--bad)'], expired: ['需要重新登入', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
+    const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['📴 離線・進度存在裝置', 'var(--accent)'], conflict: ['存檔衝突', 'var(--bad)'], expired: ['需要重新登入', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
     $('sync').textContent = t; $('sync').style.color = c;
   }
 
@@ -1279,7 +1279,7 @@ export class UI implements Hooks {
     el.hidden = !t;
     if (!t) return;
     const btn = (id: string, icon: string, name: string, locked = false) => `<button data-b="${id}" class="${id === t ? 'on' : ''} ${locked ? 'locked' : ''}"><b>${icon}</b>${name}</button>`;
-    const note = t === 'upgrade' ? '點選建築：受損時修補，完好時升級（木造變石造、儲物箱擴充容量）' : t === 'demolish' ? '點選建築拆除，退回一半材料' : t === 'paint' ? '選顏色，再點選家具、牆、門或地板換色（免費）'
+    const note = t === 'upgrade' ? '點選建築：受損時修補，完好時升級（儲物箱擴充容量、地板鋪成石造）。牆與門有三級：木 → 石 → 鐵' + `<br>石造：牆 ${this.cost(BUILDS.wall.upgrade!)}　門 ${this.cost(BUILDS.door.upgrade!)}<br>鐵造${g.p.level < R.STEEL_LV ? `<span class="no">（等級 ${R.STEEL_LV} 解鎖）</span>` : ''}：牆 ${this.cost(BUILDS.wall.steel!)}　門 ${this.cost(BUILDS.door.steel!)}` : t === 'demolish' ? '點選建築拆除，退回一半材料' : t === 'paint' ? '選顏色，再點選家具、牆、門或地板換色（免費）'
       : t === 'move' ? (g.moving ? `正在移動：${BUILDS[g.moving.t].icon} ${BUILDS[g.moving.t].name}。選擇新位置` : '點選牆、門、床、家具或設施，再點新位置（免費，箱內物品與進度會保留）')
       : `${BUILDS[t].desc}${g.p.level < BUILDS[t].lv ? `<span class="no">（等級 ${BUILDS[t].lv} 解鎖）</span>` : ''}<br>需要：${this.cost(R.buildCost(g.s, t))}`;
 const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class="group"><h3>${k}</h3><div class="list">${(Object.keys(BUILDS) as BuildType[]).filter((b) => BUILDS[b].group === k).map((b) => btn(b, BUILDS[b].icon, BUILDS[b].name, g.p.level < BUILDS[b].lv)).join('')}</div></div>`).join('');
@@ -1485,7 +1485,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.siege && g.siege.gate.hp > 0) { const r = g.siege.gate; c.fillStyle = '#e0b84a'; c.fillRect(75 + (r.x - r.w / 2) * k, 75 + r.z * k - 1, r.w * k, 2.5); }
     c.fillStyle = '#c9a06a';
     if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
-    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
+    for (const b of g.world.boxes) dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' || b.t === 'gunrack' || b.t === 'modcase' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3) continue; // 隱身中的潛伏者

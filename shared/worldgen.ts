@@ -57,7 +57,7 @@ export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { gunrack: [1.7, 0.6], modcase: [1.3, 0.8], vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -165,10 +165,14 @@ function base(w: World, used: { x: number; z: number; r: number }[], floor: 'bas
     for (const x of [8, 12, 16, 20]) deco('tube', s * x, -27.4);
     deco('console', s * 14, -21); deco('desk', s * 14, -9); deco('light', s * 16, 4); deco('light', s * 16, 28); deco('light', s * 28, 28); deco('light', s * 18, 4); deco('light', s * 6.6, 16);
   }
+  // 特種軍械庫：東側庫房北端隔出一間，門禁卡門朝南
+  wall(19.1, 12, 3.8, 0.4); wall(26.4, 12, 5.6, 0.4); deco('light', 21, 11.4); deco('desk', 23, 7.6);
+  w.locks = [{ id: 'arms', x: 22.3, z: 12, w: 2.6, d: 0.36, room: [17, 3, 29.2, 12] }];
   deco('tube', -4, 27.6); deco('tube', 4, 27.6); deco('console', 0, 27.9);
   boxes([['cabinet', -28.5, -20, 1], ['cabinet', -28.5, -25, 1], ['cabinet', 28.5, -20, 3], ['cabinet', 28.5, -25, 3],
     ['medcab', -20, -15.45, 0], ['medcab', -14, -15.45, 0], ['medcab', 20, -15.45, 0], ['medcab', 14, -15.45, 0], ['medcab', 28.6, -9, 3],
-    ['armory', -28.5, 14, 1], ['armory', -28.5, 19, 1], ['military', 28.4, 10, 3], ['military', 28.4, 15, 3], ['military', -23, 28.4, 2], ['military', -22, 3.9, 0], ['skillchest', 23, 28.3, 2]]);
+    ['armory', -28.5, 14, 1], ['armory', -28.5, 19, 1], ['military', 28.4, 19, 3], ['military', 28.4, 15, 3], ['military', -23, 28.4, 2], ['military', -22, 3.9, 0], ['skillchest', 23, 28.3, 2],
+    ['gunrack', 21.5, 3.7, 0], ['gunrack', 25, 3.7, 0], ['modcase', 28.4, 8, 3]]);
 }
 
 /** 村莊：固定佈局，木牆圍住，南側是大門 */
@@ -357,6 +361,7 @@ export function generate(zone: ZoneId, seed: number, fest: FestId = 'xmas'): Wor
         const up = def.layout === 'ward', glass = t === 'mirror', x = glass ? MIRRORS.x0 + R() * MIRRORS.size : (R() * 2 - 1) * (up ? WARD.x - 1 : h - 5), z = glass ? MIRRORS.z0 + R() * MIRRORS.size : up ? -8 + (R() * 2 - 1) * 19 : (R() * 2 - 1) * (h - 5);
         if (def.layout === 'snowcamp' && inCamp(x, z)) continue; // 圍牆裡是安全的
         if (hall && (z < -4.5 || beltAt(w.belts, x, z))) continue; // 首領廳與輸送帶上不放敵人
+        if (sealed(w, x, z)) continue;
         const clear = w.boxes.every((b) => Math.hypot(b.x - x, b.z - z) > 3)
           && w.walls.every((q) => Math.abs(q.x - x) > q.w / 2 + 1 || Math.abs(q.z - z) > q.d / 2 + 1)
           && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1) && seaGap(w, x, z) > 0.9
@@ -395,12 +400,14 @@ export function rollLoot(t: BoxType, seed: number, always = true, tier = NORMAL)
 }
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
+/** 上鎖的軍械庫裡；敵人與事件不會出現在這裡，免得被關住 */
+const sealed = (w: World, x: number, z: number) => (w.locks ?? []).some((l) => l.id === 'arms' && x > l.room[0] - 1 && x < l.room[2] && z > l.room[1] && z < l.room[3] + 1);
 /** 找一塊空地：離入口、資源、箱子與牆都有距離；同一種子結果相同 */
 export function openSpot(z: ZoneId, w: World, seed: number, clear: number): { x: number; z: number } | null {
   const R = rng(seed >>> 0), h = ZONES[z].half - 7, start = arrival(z);
   for (let k = 0; k < 600; k++) {
     const x = (R() * 2 - 1) * h, y = (R() * 2 - 1) * h, far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - y) > d;
-    if (far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && seaGap(w, x, y) > 1.5 && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.stairs || far(STAIRS, 5)) && (!w.lair || far(w.lair, 9))
+    if (!sealed(w, x, y) && far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && seaGap(w, x, y) > 1.5 && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.stairs || far(STAIRS, 5)) && (!w.lair || far(w.lair, 9))
       && [...w.walls, ...(w.seal ? [w.seal] : [])].every((q) => Math.abs(q.x - x) > q.w / 2 + clear || Math.abs(q.z - y) > q.d / 2 + clear)) return { x, z: y };
   }
   return null;

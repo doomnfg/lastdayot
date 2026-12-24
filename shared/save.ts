@@ -97,7 +97,8 @@ export interface Building {
   id: number; t: BuildType; x: number; z: number;
   /** 牆與門所在的格邊：0 = 北側、1 = 西側 */
   dir: 0 | 1;
-  tier: 0 | 1; hp: number; open?: boolean;
+  /** 0 木造、1 石造、2 鐵造（牆與門） */
+  tier: 0 | 1 | 2; hp: number; open?: boolean;
   /** 家具朝向，單位為 90 度 */
   rot?: number;
   /** 配色，COLORS 的索引；沒有就是原色 */
@@ -318,7 +319,7 @@ export function validateSave(d: unknown): string | null {
   if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
   for (const b of d.builds) {
     if (!obj(b) || typeof b.t !== 'string' || !Object.hasOwn(BUILDS, b.t) || !Number.isInteger(b.id) || !Number.isInteger(b.x) || !Number.isInteger(b.z)
-      || (b.dir !== 0 && b.dir !== 1) || (b.tier !== 0 && b.tier !== 1) || !num(b.hp, 0)) return 'builds 內容錯誤';
+      || (b.dir !== 0 && b.dir !== 1) || (b.tier !== 0 && b.tier !== 1 && !(b.tier === 2 && BUILDS[b.t as BuildType].steel)) || !num(b.hp, 0)) return 'builds 內容錯誤';
     if (b.rot !== undefined && !(Number.isInteger(b.rot) && num(b.rot, 0, 3))) return '家具朝向錯誤';
     if (!validPaint(b.t as BuildType, b.c)) return '建築配色錯誤';
     const def = BUILDS[b.t as BuildType];

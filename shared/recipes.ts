@@ -221,6 +221,8 @@ export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
   | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg';
 export interface BuildDef {
+  /** 升為第三級（鐵造）的材料；只有牆與門 */
+  steel?: Cost;
   name: string; icon: string; kind: 'floor' | 'edge' | 'furniture';
   group: '結構' | '設施' | '家具';
   /** 儲存格數 */
@@ -239,8 +241,8 @@ export interface BuildDef {
 }
 export const BUILDS: Record<BuildType, BuildDef> = {
   floor: { name: '地板', icon: '🟫', kind: 'floor', group: '結構', cost: { wood: 3 }, lv: 1, hp: 100, upgrade: { brick: 3 }, solid: false, desc: '牆與門必須緊鄰地板。' },
-  wall: { name: '牆壁', icon: '🧱', kind: 'edge', group: '結構', cost: { wood: 5 }, lv: 1, hp: 120, upgrade: { brick: 5 }, solid: true, desc: '擋住喪屍，但會被打壞。' },
-  door: { name: '門', icon: '🚪', kind: 'edge', group: '結構', cost: { wood: 7 }, lv: 1, hp: 100, upgrade: { brick: 4, iron_bar: 1 }, solid: true, desc: '走近自動打開，離開自動關上。' },
+  wall: { name: '牆壁', icon: '🧱', kind: 'edge', group: '結構', cost: { wood: 5 }, lv: 1, hp: 120, upgrade: { brick: 5 }, steel: { iron_bar: 4, scrap: 3 }, solid: true, desc: '擋住喪屍，但會被打壞。' },
+  door: { name: '門', icon: '🚪', kind: 'edge', group: '結構', cost: { wood: 7 }, lv: 1, hp: 100, upgrade: { brick: 4, iron_bar: 1 }, steel: { iron_bar: 5, parts: 1 }, solid: true, desc: '走近自動打開，離開自動關上。' },
   workbench: { name: '工作台', icon: '🛠️', kind: 'furniture', group: '設施', slots: 1, cost: { wood: 10, stone: 4 }, lv: 1, hp: 150, solid: true, desc: '解鎖進階製作。有 1 格儲存空間，背包滿時成品會放在這裡。' },
   campfire: { name: '營火', icon: '🔥', kind: 'furniture', group: '設施', cost: { wood: 4, stone: 5 }, lv: 1, hp: 80, solid: true, desc: '烤肉、煮沸髒水、夜間照明。' },
   chest: { name: '儲物箱', icon: '📦', kind: 'furniture', group: '家具', slots: 20, storage: [

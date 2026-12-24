@@ -15,7 +15,7 @@ export function planMap(list: PlanItem[]): string {
   const draw = (p: PlanItem) => {
     const [, x, z, dir, tier, , c] = p, d = BUILDS[planType(p)], tint = COLORS[c]?.[1];
     if (d.kind === 'floor') return `<rect x="${x}" y="${z}" width="1" height="1" fill="${tint ?? (tier ? '#77736b' : '#7d5f3c')}"/>`;
-    if (d.kind === 'edge') return `<rect x="${dir ? x - 0.09 : x}" y="${dir ? z : z - 0.09}" width="${dir ? 0.18 : 1}" height="${dir ? 1 : 0.18}" fill="${planType(p) === 'door' ? '#e0b84a' : tint ?? (tier ? '#c9c4b8' : '#c08d54')}"/>`;
+    if (d.kind === 'edge') return `<rect x="${dir ? x - 0.09 : x}" y="${dir ? z : z - 0.09}" width="${dir ? 0.18 : 1}" height="${dir ? 1 : 0.18}" fill="${planType(p) === 'door' ? '#e0b84a' : tint ?? ['#c08d54', '#c9c4b8', '#5d84a6'][tier]}"/>`;
     return `<rect x="${x + 0.2}" y="${z + 0.2}" width=".6" height=".6" rx=".12" fill="${tint ?? '#e9dcc0'}"/>`;
   };
   const rank = { floor: 0, furniture: 1, edge: 2 };

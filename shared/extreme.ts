@@ -39,8 +39,8 @@ export function runQuake(s: SaveData, roll = Math.random): Quake | null {
   let hurt = 0;
   for (const b of s.builds) {
     if (b.t === 'floor') continue;
-    // 金屬或石造的耐震，木造的損失較多；地震不會直接震垮建築
-    const max = buildHp(b), lose = max * (b.tier ? 0.12 : 0.3) * (0.7 + roll() * 0.6);
+    // 越高級越耐震，木造的損失最多；地震不會直接震垮建築
+    const max = buildHp(b), lose = max * [0.3, 0.12, 0.06][b.tier] * (0.7 + roll() * 0.6);
     const hp = Math.max(1, Math.round(b.hp - lose)); if (hp < b.hp) { b.hp = hp; hurt++; }
   }
   const ore = 8 + Math.floor(roll() * 9);
