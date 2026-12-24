@@ -77,7 +77,7 @@ describe('出海', () => {
   });
   it('走完整趟：每個事件的兩種選擇都不會壞掉，存檔隨時有效', () => {
     const seen = new Set<string>(); let land = 0, sunk = 0;
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 1200; i++) {
       const s = ready(); giveItem(s, 'rope', 9); giveItem(s, 'bait', 9); s.boat!.hull = i % 3 ? 100 : 30;
       expect(B.setSail(s, i % 2 ? 'out' : 'back')).toBeNull(); const way = s.boat!.trip!.way;
       for (let k = 0; ; k++) {
@@ -88,7 +88,7 @@ describe('出海', () => {
         break;
       }
     }
-    expect(seen.size).toBe(14); expect(land).toBeGreaterThan(250); expect(sunk).toBeGreaterThan(5);
+    expect(seen.size).toBe(14); expect(land).toBeGreaterThan(750); expect(sunk).toBeGreaterThan(5);
   });
   it('頂著暴風雨返航必定遇到風暴', () => { const s = ready(); s.boat!.storm = s.time - 10; expect(B.stormOn(s)).toBe(true); B.setSail(s, 'back'); expect(s.boat!.trip!.ev[0]).toBe('storm'); });
   it('孤島是戶外地圖，敵人、箱子與資源都在陸地上', () => {

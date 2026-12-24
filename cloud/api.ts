@@ -1,10 +1,12 @@
 import { SAVE_SLOTS, validateSave } from '../shared/save.ts';
 import { cleanName } from '../shared/name.ts';
-import { weekOf } from '../shared/weekly.ts';
-import type { Board, Rank } from '../shared/weekly.ts';
+import { boardOf, contestAll, contestSet, weekOf } from '../shared/weekly.ts';
+import type { Contest, Rank } from '../shared/weekly.ts';
 import { RANK_FILL, RANK_READ, rankings, TOP } from '../shared/rank.ts';
 import type { RankRow, Ranks } from '../shared/rank.ts';
 import { CODE_ADD, CODE_FIND, CODE_LIST, codeKey, codeRow, parseCode, WRONG } from '../shared/code.ts';
+import * as M from '../shared/market.ts';
+import type { LotRow, MineRow, TakenRow } from '../shared/market.ts';
 import { RAID_ADD, RAID_MAX, RAID_READ, RAID_RUN, raidDay, raidStatus, validRaidRun } from '../shared/raid.ts';
 import type { RaidRow } from '../shared/raid.ts';
 import { begin, finish, logout, whoami } from './auth.ts';
@@ -42,17 +44,17 @@ async function route(c: Ctx): Promise<Response> {
   if (path === '/api/me') return account(c, me);
   const adm = /^\/api\/admin\/codes(?:\/(\d+))?$/.exec(path);
   if (adm) return codes(c, me, adm[1]);
-  const own = /^\/api\/players\/(\d+)\/(raid|code)$/.exec(path);
+  const own = /^\/api\/players\/(\d+)\/(raid|code|market)$/.exec(path);
   if (own) {
     if (Number(own[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
-    return own[2] === 'raid' ? raid(c, me) : code(c);
+    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : code(c);
   }
 
-  const hit = /^\/api\/players\/(\d+)\/(saves|weekly)(?:\/(\d+)(?:\/(backups|restore))?)?$/.exec(path);
+  const hit = /^\/api\/players\/(\d+)\/(saves|weekly|rush)(?:\/(\d+)(?:\/(backups|restore))?)?$/.exec(path);
   if (!hit) throw new Fail(404, '沒有這個頁面');
   // 只能存取自己的資料；不透露別的玩家是否存在
   if (Number(hit[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
-  if (hit[2] === 'weekly') { if (hit[3]) throw new Fail(404, '沒有這個頁面'); return weekly(c, me); }
+  if (hit[2] === 'weekly' || hit[2] === 'rush') { if (hit[3]) throw new Fail(404, '沒有這個頁面'); return weekly(c, me, hit[2]); }
   if (!hit[3]) { if (m !== 'GET') throw new Fail(405, '不支援的操作'); return list(c, me.id); }
   return save(c, me.id, int(Number(hit[3]), 1, SAVE_SLOTS, '存檔欄位'), hit[4]);
 }
@@ -63,9 +65,10 @@ async function ranks(c: Ctx): Promise<Ranks> {
   const db = c.env.DB, old = ranksMemo.get(db);
   if (old && c.now - old.at < RANKS_KEEP) return old;
   const week = weekOf(c.now);
-  const [all, top, hits] = await Promise.all([db.prepare(RANK_READ).all<RankRow>(), db.prepare(`SELECT coalesce(p.name, '無名倖存者') AS name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at LIMIT ${TOP}`).bind(week).all<Rank>(), db.prepare(RAID_READ).bind(week - 2, week).all<RaidRow>()]);
+  const top = async (t: Contest) => (await db.prepare(`${contestAll(t)} LIMIT ${TOP}`).bind(week).all<Rank & { id: number }>()).results.map(({ name, depth, seconds }) => ({ name, depth, seconds }));
+  const [all, runs, rush, hits] = await Promise.all([db.prepare(RANK_READ).all<RankRow>(), top('weekly'), top('rush'), db.prepare(RAID_READ).bind(week - 2, week).all<RaidRow>()]);
   const { hp, total, rows } = raidStatus(hits.results, 0, week, 0);
-  const out = { at: c.now, boards: rankings(all.results), weekly: top.results, raid: { hp, total, rows } };
+  const out = { at: c.now, boards: rankings(all.results), weekly: runs, rush, raid: { hp, total, rows } };
   ranksMemo.set(db, out);
   return out;
 }
@@ -82,7 +85,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
     return json({ id: me.id, name });
   }
   if (c.req.method === 'DELETE') {
-    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
+    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'market WHERE seller', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
   throw new Fail(405, '不支援的操作');
@@ -179,6 +182,31 @@ async function raid(c: Ctx, me: Me): Promise<Response> {
   const { results } = await db.prepare(RAID_READ).bind(cur - 2, cur).all<RaidRow>();
   return json(raidStatus(results, me.id, cur, day));
 }
+/** 玩家市集：讀取清單，或送出一筆交易 */
+async function market(c: Ctx, me: Me): Promise<Response> {
+  const db = c.env.DB, day = raidDay(c.now);
+  if (c.req.method === 'GET') {
+    const [lots, mine, n] = await Promise.all([db.prepare(M.M_LIST).bind(M.lateBefore(c.now)).all<LotRow>(), db.prepare(M.M_MINE).bind(me.id).all<MineRow>(), db.prepare(M.M_COUNT).bind(me.id, day).first<{ posts: number; buys: number; open: number }>()]);
+    return json(M.marketOf(lots.results, mine.results, n!, me.id, c.now));
+  }
+  if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
+  const d = M.parseDeal(await body(c.req));
+  if (typeof d === 'string') throw new Fail(400, d);
+  let ok = false, gain: ReturnType<typeof M.gainOf> | null = null;
+  if (d.op === 'post') {
+    await db.batch([db.prepare(M.M_SWEEP).bind(M.sweepBefore(c.now)), db.prepare(M.M_ADD).bind(d.run, me.id, d.item, d.n, d.price, c.now, day)]);
+    ok = !!await db.prepare(M.M_ADDED).bind(d.run, me.id).first();
+  } else if (d.op === 'buy') {
+    await db.prepare(M.M_BUY).bind(me.id, d.run, day, d.id, M.lateBefore(c.now), d.price, d.item, d.n).run();
+    ok = !!await db.prepare(M.M_BOUGHT).bind(d.id, me.id, d.run).first();
+  } else {
+    await db.prepare(M.M_TAKE).bind(d.run, d.id, me.id).run();
+    const r = await db.prepare(M.M_TAKEN).bind(d.id, me.id, d.run).first<TakenRow>();
+    if (r) { ok = true; gain = M.gainOf(r); }
+  }
+  if (!ok) throw new Fail(409, M.M_WHY[d.op]);
+  return json({ gain });
+}
 type Code = Parameters<typeof codeRow>[0];
 /** 查詢站方自訂的密語 */
 async function code(c: Ctx): Promise<Response> {
@@ -204,19 +232,14 @@ async function codes(c: Ctx, me: Me, key?: string): Promise<Response> {
   return json((await db.prepare(CODE_LIST).all<Code>()).results.map(codeRow), m === 'POST' ? 201 : 200);
 }
 
-async function weekly(c: Ctx, me: Me): Promise<Response> {
-  const cur = weekOf(c.now);
-  if (c.req.method === 'GET') return json(await board(c, me, cur));
+/** 每週挑戰與首領連戰的成績 */
+async function weekly(c: Ctx, me: Me, t: Contest): Promise<Response> {
+  const cur = weekOf(c.now), board = async (week: number) => boardOf(week, (await c.env.DB.prepare(contestAll(t)).bind(week).all<Rank & { id: number }>()).results, me.id);
+  if (c.req.method === 'GET') return json(await board(cur));
   if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
-  const b = await body(c.req), week = int(b.week, 0, 1e6, '週次'), depth = int(b.depth, 1, 999, '樓層'), sec = int(b.seconds, 0, 864000, '時間');
+  const b = await body(c.req), week = int(b.week, 0, 1e6, '週次'), depth = int(b.depth, 1, 999, '成績'), sec = int(b.seconds, 0, 864000, '時間');
   // 跨週時打完的那一場仍算在開始的那一週
   if (week !== cur && week !== cur - 1) throw new Fail(400, '這一週的挑戰已經結束');
-  await c.env.DB.prepare(`INSERT INTO weekly VALUES (?, ?, ?, ?, ?) ON CONFLICT (week, player_id) DO UPDATE SET depth = excluded.depth, seconds = excluded.seconds, at = excluded.at
-    WHERE excluded.depth > weekly.depth OR (excluded.depth = weekly.depth AND excluded.seconds < weekly.seconds)`).bind(week, me.id, depth, sec, c.now).run();
-  return json(await board(c, me, week));
-}
-async function board(c: Ctx, me: Me, week: number): Promise<Board> {
-  const { results } = await c.env.DB.prepare(`SELECT p.id, coalesce(p.name, '無名倖存者') AS name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at`).bind(week).all<Rank & { id: number }>();
-  const row = ({ name, depth, seconds }: Rank) => ({ name, depth, seconds }), i = results.findIndex((r) => r.id === me.id);
-  return { week, rows: results.slice(0, 10).map(row), me: i < 0 ? null : { ...row(results[i]), rank: i + 1 } };
+  await c.env.DB.prepare(contestSet(t)).bind(week, me.id, depth, sec, c.now).run();
+  return json(await board(week));
 }

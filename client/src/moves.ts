@@ -36,7 +36,7 @@ export class Moves {
   /** 首領決定是否出招；出招時回傳 true */
   start(e: Enemy, dist: number): boolean {
     if (e.moveCd > 0) return false;
-    const can = usable(e.t, dist, e.hp / e.max, e.hurt.noArm, e.hurt.noLeg);
+    const can = usable(e.t, dist, e.hp / e.max, e.hurt.noArm, e.hurt.noLeg, e.form);
     if (!can.length) return false;
     const m = can[Math.floor(Math.random() * can.length)];
     e.mode = 'windup'; e.skill = 'move'; e.timer = m.wind; e.moveCd = m.wind + m.cd * (e.hp < e.max / 2 ? 0.7 : 1);

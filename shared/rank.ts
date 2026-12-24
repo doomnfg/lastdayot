@@ -5,7 +5,7 @@ import type { Rank } from './weekly.ts';
 export interface RankRow { player: number; name: string; time: number; level: number; kills: number; maze: number; ach: number; loop: number; diff: string | null }
 export type BoardId = 'score' | 'days' | 'level' | 'kills' | 'maze' | 'ach';
 export interface RankLine { name: string; v: number; /** 補充說明 */ sub: string }
-export interface Ranks { at: number; boards: Record<BoardId, RankLine[]>; weekly: Rank[]; /** 本週世界首領 */ raid: { hp: number; total: number; rows: RaidLine[] } }
+export interface Ranks { at: number; boards: Record<BoardId, RankLine[]>; weekly: Rank[]; /** 本週首領連戰 */ rush: Rank[]; /** 本週世界首領 */ raid: { hp: number; total: number; rows: RaidLine[] } }
 export const BOARDS: Record<BoardId, { icon: string; name: string; unit: string; note: string }> = {
   score: { icon: '👑', name: '綜合生存', unit: '分', note: '天數×20＋等級×50＋擊殺×2＋迷宮層數×40＋成就×30＋輪迴×1000，再依難度加權（輕鬆 0.8、普通 1、硬核 1.3）' },
   days: { icon: '📅', name: '存活天數', unit: '天', note: '目前這一輪存活的天數' },

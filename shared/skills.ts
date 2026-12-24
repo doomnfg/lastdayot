@@ -1,3 +1,4 @@
+import { mealBonus } from './meal.ts';
 import { dreamBonus } from './dream.ts';
 import { worldBonus } from './world.ts';
 import type { SaveData } from './save.ts';
@@ -34,7 +35,7 @@ export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 export const isSkill = (id: string): id is SkillId => Object.hasOwn(SKILLS, id);
 export const rank = (s: SaveData, id: SkillId) => s.skills[id] ?? 0;
 /** 天賦、祝福、職業進階與稱號的加成 */
-export const extra = (s: SaveData, stat: string) => talentBonus(s, stat) + boonBonus(s, stat) + branchBonus(s, stat) + bondBonus(s, stat) + afterBonus(s, stat) + loopBonus(s, stat) + festBonus(s, stat) + worldBonus(s, stat) + titleBonus(s, stat) + realmBonus(s, stat) + dreamBonus(s, stat);
+export const extra = (s: SaveData, stat: string) => talentBonus(s, stat) + boonBonus(s, stat) + branchBonus(s, stat) + bondBonus(s, stat) + afterBonus(s, stat) + loopBonus(s, stat) + festBonus(s, stat) + worldBonus(s, stat) + titleBonus(s, stat) + realmBonus(s, stat) + dreamBonus(s, stat) + mealBonus(s, stat);
 /** 技能、天賦與祝福的總加成；都沒有為 0 */
 export const bonus = (s: SaveData, id: SkillId) => PER[id] * rank(s, id) + extra(s, id);
 export const skillPoints = (s: SaveData) => s.player.level - 1 + s.books - Object.values(s.skills).reduce((a, b) => a + b, 0);

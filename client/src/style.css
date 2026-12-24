@@ -490,3 +490,27 @@ body:has(#window:not([hidden])) #guide { left: 12px; right: auto; bottom: 12px; 
 @media (orientation: portrait) and (max-width: 420px) { .touch #acts .toss { bottom: calc(var(--b) + 126px + var(--up)); } }
 /* 視窗上方空間有限，傷勢只留圖示 */
 #winbar .wound { flex: none; width: 30px; height: 26px; margin: 0; padding: 0; justify-content: center; } #winbar .wound small, #winbar .wound b { display: none; }
+.crops { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; } .crops .on { outline: 2px solid var(--good); }
+.recipe small.good, .panel p .good { color: var(--good); }
+
+/* 研究所的密碼鎖與配電盤 */
+.dials { display: flex; justify-content: center; gap: 14px; margin: 12px 0; } .dials div { display: grid; gap: 6px; justify-items: center; } .dials b { font-size: 34px; line-height: 1.1; min-width: 56px; text-align: center; background: var(--cell); border: 1px solid var(--line); padding: 6px 0; } .dials button { min-width: 56px; min-height: 40px; }
+.lamps { display: grid; grid-template-columns: repeat(3, 68px); justify-content: center; gap: 8px; margin: 12px 0; } .lamps button { height: 68px; background: #1b2226; border: 2px solid var(--line); } .lamps button.on { background: #ffd24a; border-color: #fff2c0; box-shadow: 0 0 14px #ffd24a88; }
+
+/* 玩家市集 */
+.market .lots { display: grid; gap: 6px; max-height: 46vh; overflow-y: auto; } .market .lot { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 10px; padding: 6px 10px; background: var(--cell); } .market .lot.sold { border-left: 4px solid var(--accent); }
+.market .ic { font-style: normal; font-size: 22px; width: 32px; height: 32px; display: grid; place-items: center; } .market .ic svg { width: 32px; height: 32px; } .market .info { display: grid; min-width: 0; } .market .info small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .market em { font-style: normal; font-weight: 700; }
+.market .filter { display: flex; gap: 8px; margin: 8px 0; } .market .filter input { flex: 1; min-width: 0; }
+.market .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 34vh; overflow-y: auto; } .market .goods button { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; } .market .goods button.on { outline: 2px solid var(--accent); } .market .goods span { font-size: 13px; }
+.market .sellform { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 10px; margin: 8px 0; background: var(--cell); } .market .sellform b { flex-basis: 100%; } .market .sellform label { display: grid; gap: 4px; font-size: 13px; } .market .sellform input { width: 130px; } .market .sellform small { flex-basis: 100%; order: 9; color: var(--dim); }
+@media (max-width: 520px) { .market .lot { grid-template-columns: 30px 1fr auto; } .market .lot button { grid-column: 1 / -1; } }
+.market .filter select { min-height: 44px; padding: 0 10px; color: inherit; background: #14120f; border: 1px solid var(--line, #4a443c); border-radius: 6px; font: inherit; font-size: 14px; }
+.market .filter option { color: #eee; background: #14120f; }
+/* 小螢幕的世界地圖：地點太多會互相蓋住，改成格狀清單 */
+@media (max-width: 620px), (max-height: 500px) {
+  .map, .touch .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; height: auto; padding: 8px; }
+  .map svg { display: none; }
+  .map button, .touch .map button { position: relative; left: auto !important; top: auto !important; transform: none; min-height: 46px; padding: 5px 4px; font-size: 14px; }
+  .touch .map button small { font-size: 11px; letter-spacing: 0; }
+  .map .evt { top: -6px; right: -2px; }
+}

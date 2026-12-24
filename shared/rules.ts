@@ -1,6 +1,7 @@
 import { titleBonus } from './title.ts';
 import { curable, cure, noRegen, tickWounds } from './wounds.ts';
 import { ruleOf } from './weekly.ts';
+import { eatMeal, mealWorth } from './meal.ts';
 import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove, roomFor, wear } from './inventory.ts';
 import type { Cost } from './recipes.ts';
 import type { Slot } from './inventory.ts';
@@ -74,12 +75,12 @@ export function useItem(s: SaveData, i: number): string | null {
   const u = st && item(st.id).use;
   if (!st || !u) return '這個物品不能使用';
   const p = s.player, mhp = maxHp(s);
-  const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90);
+  const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90) || mealWorth(s, st.id);
   if (!useful) return '現在不需要';
   if (u.hp && u.hp < 0 && p.hp + u.hp <= 0) return '你太虛弱了，這會要你的命';
   p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + healOf(s, st.id), mhp);
   if (HOT_FOOD[st.id]) p.warm = clamp(warmOf(s) + HOT_FOOD[st.id]);
-  cure(s, wounds); s.books += u.points ?? 0;
+  eatMeal(s, st.id); cure(s, wounds); s.books += u.points ?? 0;
   if (--st.n <= 0) s.inv[i] = null;
   if (u.returns) giveItem(s, u.returns);
   return null;
@@ -222,7 +223,7 @@ export function advanceJob(b: Building, now: number) {
   }
   const j = b.job;
   if (!j?.left) return;
-  const k = progress(j, j.left, recipeById.get(j.r)!.time, paceOf(b.t), now);
+  const k = progress(j, j.left, recipeById.get(j.r)!.time, paceOf(b.t, j.r), now);
   j.left -= k; j.out += k;
 }
 /** 完成了幾份（最多 max），並把起點移到最後一份完成的時間；集雨器與菜圃的速度隨天氣、季節改變 */
@@ -233,7 +234,7 @@ function progress(j: { start: number }, max: number, time: number, pace: Pace, n
 }
 /** 目前這份的進度（0–1），以及這份與全部還要幾分鐘 */
 export function jobProgress(b: Building, now: number): { f: number; next: number; all: number } {
-  const j = b.job!, len = j.r === 'rain' ? RAIN_TIME : recipeById.get(j.r)!.time, pace = paceOf(b.t);
+  const j = b.job!, len = j.r === 'rain' ? RAIN_TIME : recipeById.get(j.r)!.time, pace = paceOf(b.t, j.r);
   let end = j.start;
   for (let i = 0; i < j.left; i++) end = finishAt(end, len, pace);
   return { f: Math.max(0, Math.min(1, workDone(j.start, now, pace) / len)), next: finishAt(j.start, len, pace) - now, all: end - now };

@@ -6,6 +6,7 @@ import { cleanName } from '../shared/name.ts';
 import type { SaveData } from '../shared/save.ts';
 import { weekOf } from '../shared/weekly.ts';
 import { codeKey, parseCode, WRONG } from '../shared/code.ts';
+import { M_WHY, parseDeal } from '../shared/market.ts';
 import { RAID_MAX, raidDay } from '../shared/raid.ts';
 import type { Store } from './db.ts';
 
@@ -82,19 +83,19 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
     });
   }, { prefix: '/api/players/:id/saves' });
 
-  app.register(async (r) => {
+  for (const kind of ['weekly', 'rush'] as const) app.register(async (r) => {
     r.addHook('preHandler', async (req, rep) => { if (!store.hasPlayer((req.params as P).id)) return rep.code(404).send({ error: '找不到玩家' }); });
-    r.get<{ Params: P }>('/', { schema: { params } }, (req) => store.board(req.params.id, weekOf(now())));
+    r.get<{ Params: P }>('/', { schema: { params } }, (req) => store.board(req.params.id, weekOf(now()), kind));
     r.post<{ Params: P; Body: { week: number; depth: number; seconds: number } }>('/', {
       schema: { params, body: { type: 'object', required: ['week', 'depth', 'seconds'], properties: { week: { type: 'integer' }, depth: { type: 'integer', minimum: 1, maximum: 999 }, seconds: { type: 'integer', minimum: 0, maximum: 604800 } } } },
     }, (req, rep) => {
       const { week, depth, seconds } = req.body, cur = weekOf(now());
       // 跨週時打完的那一場仍算在開始的那一週
       if (week !== cur && week !== cur - 1) return rep.code(400).send({ error: '這一週的挑戰已經結束' });
-      store.score(req.params.id, week, depth, seconds);
-      return store.board(req.params.id, week);
+      store.score(req.params.id, week, depth, seconds, kind);
+      return store.board(req.params.id, week, kind);
     });
-  }, { prefix: '/api/players/:id/weekly' });
+  }, { prefix: `/api/players/:id/${kind}` });
 
   app.register(async (r) => {
     r.addHook('preHandler', async (req, rep) => { if (!store.hasPlayer((req.params as P).id)) return rep.code(404).send({ error: '找不到玩家' }); });
@@ -105,6 +106,13 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
       const { week, dmg, run } = req.body, cur = weekOf(now()), day = raidDay(now());
       if (week !== cur && week !== cur - 1) return rep.code(400).send({ error: '這一週的首領已經離開' });
       return store.hit(req.params.id, week, dmg, day, run) ? store.raid(req.params.id, cur, day) : rep.code(409).send({ error: '今天的挑戰次數已用完' });
+    });
+    r.get<{ Params: P }>('/market', { schema: { params } }, (req) => store.market(req.params.id, raidDay(now())));
+    r.post<{ Params: P; Body: Record<string, unknown> }>('/market', { schema: { params, body: { type: 'object' } } }, (req, rep) => {
+      const d = parseDeal(req.body);
+      if (typeof d === 'string') return rep.code(400).send({ error: d });
+      const out = store.deal(req.params.id, raidDay(now()), d);
+      return out.ok ? { gain: out.gain ?? null } : rep.code(409).send({ error: M_WHY[d.op] });
     });
     r.post<{ Params: P; Body: { text: string } }>('/code', { schema: { params, body: { type: 'object', required: ['text'], properties: { text: { type: 'string', maxLength: 80 } } } } }, (req, rep) => {
       const c = store.code(codeKey(req.body.text));

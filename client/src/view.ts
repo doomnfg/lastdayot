@@ -99,21 +99,26 @@ export class View {
   season = 0;
   /** 天氣轉換的程度，避免突然變化 */
   private haze = { near: 42, far: 78, dim: 1 };
+  /** 極端天氣的染色：酸雨偏綠、沙塵暴偏黃、寒流偏藍 */
+  private stain = { c: new THREE.Color('#fff'), k: 0 };
   private rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b4cfe2', transparent: true, opacity: 0.5 }));
   private snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: '#ffffff', size: 0.22, transparent: true, opacity: 0.9 }));
   private drops = Array.from({ length: 320 }, () => ({ x: Math.random() * 48, y: Math.random() * 15, z: Math.random() * 44 }));
   /** 雨雪跟著鏡頭移動，超出範圍的從另一側補回 */
   setWeather(w: Weather, dt: number, snap = false) {
-    const [near, far, dim] = w === 'fog' ? [19, 39, 0.8] : w === 'rain' ? [34, 66, 0.62] : w === 'snow' ? [30, 60, 0.85] : [42, 78, 1], k = snap ? 1 : 1 - Math.exp(-dt * 1.2), h = this.haze;
+    const [near, far, dim] = w === 'fog' ? [19, 39, 0.8] : w === 'sand' ? [13, 31, 0.78] : w === 'rain' ? [34, 66, 0.62] : w === 'acid' ? [28, 58, 0.62] : w === 'freeze' ? [24, 50, 0.78] : w === 'snow' ? [30, 60, 0.85] : [42, 78, 1], k = snap ? 1 : 1 - Math.exp(-dt * 1.2), h = this.haze;
     h.near += (near - h.near) * k; h.far += (far - h.far) * k; h.dim += (dim - h.dim) * k;
+    const st = STAINS[w]; if (st) this.stain.c.set(st); this.stain.k += ((st ? 0.6 : 0) - this.stain.k) * k;
     this.drift(dt);
     const fog = this.scene.fog as THREE.Fog; fog.near = h.near * this.zoom; fog.far = h.far * this.zoom;
-    this.rain.visible = w === 'rain'; this.snow.visible = w === 'snow';
-    if (w !== 'rain' && w !== 'snow') return;
-    const wet = w === 'rain', step = wet ? 2 : 1, attr = (wet ? this.rain : this.snow).geometry.attributes.position as THREE.BufferAttribute, wrap = (v: number, c: number, n: number) => c - n / 2 + (((v - c) % n) + n) % n;
+    const wet = w === 'rain' || w === 'acid', dust = w === 'sand';
+    this.rain.visible = wet; this.snow.visible = w === 'snow' || w === 'freeze' || dust;
+    if (!this.rain.visible && !this.snow.visible) return;
+    (this.rain.material as THREE.LineBasicMaterial).color.set(w === 'acid' ? '#a8e05a' : '#b4cfe2'); (this.snow.material as THREE.PointsMaterial).color.set(dust ? '#d8b070' : '#ffffff');
+    const step = wet ? 2 : 1, attr = (wet ? this.rain : this.snow).geometry.attributes.position as THREE.BufferAttribute, wrap = (v: number, c: number, n: number) => c - n / 2 + (((v - c) % n) + n) % n;
     this.drops.forEach((d, i) => {
-      d.y -= dt * (wet ? 24 : 2.6); if (d.y < 0) d.y += 15;
-      if (!wet) d.x += Math.sin(d.y + i) * dt * 0.8;
+      d.y -= dt * (wet ? 24 : dust ? 1.2 : w === 'freeze' ? 5 : 2.6); if (d.y < 0) d.y += 15;
+      if (dust) d.x += dt * (15 + i % 7); else if (!wet) d.x += Math.sin(d.y + i) * dt * 0.8 + (w === 'freeze' ? dt * 7 : 0);
       const x = wrap(d.x, this.focus.x, 48), z = wrap(d.z, this.focus.z, 44);
       attr.setXYZ(i * step, x, d.y, z); if (wet) attr.setXYZ(i * 2 + 1, x + 0.06, d.y + 0.8, z);
     });
@@ -166,7 +171,7 @@ export class View {
     this.world.clear();
     this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' ? MAZE_LOOKS[w.theme ?? 0] : null);
-    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', pit: '#ffe0a0' } as Record<string, string>;
+    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
@@ -347,6 +352,7 @@ export class View {
     this.c1.set(a[3]).lerp(this.c2.set(b[3]), k).multiplyScalar(this.haze.dim);
     const tone = this.tone.w === 'doom' ? null : TONES[this.tone.w];
     if (tone) this.c1.lerp(this.c2.set(tone.sky).multiplyScalar(Math.max(this.c1.r, this.c1.g, this.c1.b) * 1.1), 0.7 * this.tone.depth);
+    if (this.stain.k > 0.01) this.c1.lerp(this.c2.copy(this.stain.c).multiplyScalar(0.25 + this.haze.dim * Math.min(1, this.sun.intensity / 3)), this.stain.k);
     (this.scene.background as THREE.Color).copy(this.c1); this.scene.fog!.color.copy(this.c1);
     this.sun.color.set(a[4]).lerp(this.c2.set(b[4]), k); if (tone) this.sun.color.lerp(this.c2.set(tone.sun), 0.4 * this.tone.depth);
     const ang = ((h - 6) / 14) * Math.PI, day = h > 5.5 && h < 20.2;
@@ -406,6 +412,7 @@ export class View {
   }
 }
 const MOTES = 140;
+const STAINS: Partial<Record<Weather, string>> = { acid: '#7f9a4a', sand: '#c99a58', freeze: '#a8cfe8' };
 const TONES: Record<'tech' | 'magic', { sky: string; sun: string; ground: string; mote: string }> = {
   tech: { sky: '#7fd0e8', sun: '#c8f0ff', ground: '#3f7484', mote: '#8ff0ff' }, magic: { sky: '#b48ae8', sun: '#f0c8ff', ground: '#6a4fa6', mote: '#ffd8ff' },
 };

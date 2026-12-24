@@ -8,7 +8,8 @@ import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
 import { ZONES } from './zones.ts';
 import type { ZoneId } from './zones.ts';
-import type { Horde, Pet } from './events.ts';
+import { validKennel, validPet } from './events.ts';
+import type { Horde, Pet, PetKind } from './events.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
@@ -23,6 +24,9 @@ import { validFest } from './festival.ts';
 import type { FestState } from './festival.ts';
 import { validWeekly } from './weekly.ts';
 import { validRaid } from './raid.ts';
+import { validRush } from './rush.ts';
+import { validDeals } from './market.ts';
+import type { Deal } from './market.ts';
 import type { RaidGot } from './raid.ts';
 import { validLook } from './look.ts';
 import { validPaint } from './paint.ts';
@@ -48,6 +52,9 @@ import type { RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { validDream } from './dream.ts';
+import { validMeal } from './meal.ts';
+import type { MealState } from './meal.ts';
+import { isCrop } from './crops.ts';
 import { validWounds } from './wounds.ts';
 import type { WoundId } from './wounds.ts';
 import { validTrip } from './trips.ts';
@@ -81,6 +88,8 @@ export interface Building {
   full?: number;
   /** 農作機器人上次執行的遊戲時間 */
   last?: number;
+  /** 農作機器人要種的作物；沒有就是胡蘿蔔 */
+  crop?: string;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number }
 export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
@@ -102,6 +111,10 @@ export interface SaveData {
   pet?: Pet;
   /** 已餵食流浪狗的次數 */
   tame: number;
+  /** 其他動物的餵食次數 */
+  tames?: Partial<Record<PetKind, number>>;
+  /** 在避難所休息的其他寵物 */
+  kennel?: Pet[];
   horde: Horde;
   quests: Quests;
   /** 住在避難所的倖存者 */
@@ -134,6 +147,12 @@ export interface SaveData {
   codes?: number[];
   /** 世界首領的分身挑戰；只存在於臨時角色 */
   arena?: true;
+  /** 首領連戰；只存在於臨時角色 */
+  rush?: true;
+  /** 市集進行中的交易；物品或代幣已經扣下 */
+  deals?: Deal[];
+  /** 首領連戰本週已領取的獎勵階段 */
+  rushed?: { week: number; tier: number };
   /** 世界首領獎勵的領取記錄 */
   raid?: RaidGot;
   /** 新手引導進行到第幾步；沒有或完成後不存在 */
@@ -144,6 +163,10 @@ export interface SaveData {
   sets?: (Loadout | null)[];
   /** 旅店的夢帶來的增益 */
   dream?: { id: number; until: number };
+  /** 上次檢查地震的時間 */
+  quake?: number;
+  /** 料理的限時加成 */
+  meal?: MealState;
   /** 傷勢與自然痊癒的時間 */
   wounds?: Partial<Record<WoundId, number>>;
   /** 漁船與航程 */
@@ -256,6 +279,7 @@ export function validateSave(d: unknown): string | null {
     if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, up?.mul)) return '儲物箱內容錯誤';
     if (b.full !== undefined && !(b.t === 'rain' && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
     if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
+    if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (b.job !== undefined) {
       const j = b.job;
       if (!obj(j) || typeof j.r !== 'string' || !(recipeById.has(j.r) || j.r === 'rain') || !num(j.left, 0) || !num(j.start, 0) || !num(j.out, 0)) return '設施工作錯誤';
@@ -279,10 +303,9 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.tame !== undefined && !num(d.tame, 0)) return 'tame 錯誤';
   if (d.pet !== undefined) {
-    const t = d.pet;
-    if (!obj(t) || !num(t.hp, 0, 1000) || !num(t.food, 0, 100) || !num(t.level, 1, 99) || !num(t.xp, 0) || !num(t.downUntil, 0)
-      || (t.mode !== 'follow' && t.mode !== 'home') || !slots(t.pack, 12)) return 'pet 錯誤';
+    if (!validPet(d.pet, (x) => slots(x, 12))) return 'pet 錯誤';
   }
+  if (!validKennel(d.kennel, d.tames, d.pet, (x) => slots(x, 12))) return '寵物資料錯誤';
   if (d.horde !== undefined) {
     const h = d.horde;
     if (!obj(h) || !num(h.next, 0) || !num(h.n, 0) || !num(h.wave, 0, 10) || !num(h.left, 0, 100) || !num(h.side, 0, 3)) return 'horde 錯誤';
@@ -313,6 +336,8 @@ export function validateSave(d: unknown): string | null {
   if (d.sets !== undefined && !validSets(d.sets)) return '裝備預設組錯誤';
   if (d.pit !== undefined && !validPit(d.pit)) return '競技場紀錄錯誤';
   if (d.dream !== undefined && !validDream(d.dream)) return '夢境錯誤';
+  if (d.quake !== undefined && !num(d.quake, 0)) return '地震紀錄錯誤';
+  if (d.meal !== undefined && !validMeal(d.meal)) return '料理效果錯誤';
   if (d.wounds !== undefined && !validWounds(d.wounds)) return '傷勢錯誤';
   if (d.boat !== undefined && !validBoat(d.boat, (x) => validSlot(x, 1))) return '漁船錯誤';
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
@@ -325,7 +350,9 @@ export function validateSave(d: unknown): string | null {
   if (d.loop !== undefined && (!num(d.loop, 0, 10) || !Number.isInteger(d.loop))) return '輪迴錯誤';
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
   if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 500 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
-  if (d.arena !== undefined) return '挑戰角色不能存檔';
+  if (d.arena !== undefined || d.rush !== undefined) return '挑戰角色不能存檔';
+  if (d.deals !== undefined && !validDeals(d.deals)) return '市集交易錯誤';
+  if (d.rushed !== undefined && !validRush(d.rushed)) return '首領連戰錯誤';
   if (d.raid !== undefined && !validRaid(d.raid)) return '世界首領記錄錯誤';
   if (d.guide !== undefined && !(Number.isInteger(d.guide) && num(d.guide, 0, 30))) return '新手引導錯誤';
   if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';

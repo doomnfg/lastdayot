@@ -46,9 +46,9 @@ export function tickWounds(s: SaveData, min: number) {
 /** 各種敵人造成的傷勢與機率；沒列出的用 COMMON */
 const COMMON: [WoundId, number] = ['bleed', 0.07];
 const ODDS: Partial<Record<EnemyType, [WoundId, number]>> = {
-  butcher: ['bleed', 0.25], raider: ['bleed', 0.12], raven: ['bleed', 0.16], swordling: ['bleed', 0.13], ghoul: ['bleed', 0.1], finner: ['bleed', 0.1], runner: ['bleed', 0.09], crawler: ['bleed', 0.09], pirate: ['bleed', 0.14], captain: ['bleed', 0.22],
+  butcher: ['bleed', 0.25], raider: ['bleed', 0.12], raven: ['bleed', 0.16], swordling: ['bleed', 0.13], ghoul: ['bleed', 0.1], finner: ['bleed', 0.1], runner: ['bleed', 0.09], crawler: ['bleed', 0.09], pirate: ['bleed', 0.14], captain: ['bleed', 0.22], jester: ['bleed', 0.1], mirror: ['bleed', 0.14], ringmaster: ['bleed', 0.2],
   brute: ['frac', 0.2], breaker: ['frac', 0.18], boss: ['frac', 0.16], titan: ['frac', 0.16], warden: ['frac', 0.16], golem: ['frac', 0.18], cavalry: ['frac', 0.14], raidlord: ['frac', 0.12], crab: ['frac', 0.13], wargod: ['frac', 0.15], boar: ['frac', 0.08], krampus: ['frac', 0.14], nian: ['frac', 0.14], eden: ['frac', 0.14],
-  nurse: ['poison', 0.12], bloater: ['poison', 0.2], jelly: ['poison', 0.2], rat: ['poison', 0.05], talisman: ['poison', 0.1], wraith: ['poison', 0.08], lich: ['poison', 0.14], kraken: ['poison', 0.14], drowned: ['poison', 0.12], mora: ['poison', 0.12],
+  nurse: ['poison', 0.12], bloater: ['poison', 0.2], jelly: ['poison', 0.2], rat: ['poison', 0.05], talisman: ['poison', 0.1], wraith: ['poison', 0.08], lich: ['poison', 0.14], kraken: ['poison', 0.14], mutant: ['poison', 0.14], chimera: ['poison', 0.2], drowned: ['poison', 0.12], mora: ['poison', 0.12],
 };
 /** 新手期不會骨折或中毒，流血機率減半 */
 export const GREEN_LV = 3;
@@ -56,6 +56,7 @@ export const oddsOf = (t: EnemyType): readonly [WoundId, number] => ODDS[t] ?? C
 /** 被打中後是否受傷；防護愈高機率愈低。回傳新增加的傷勢 */
 export function inflict(s: SaveData, [k, p]: readonly [WoundId, number], guard: number, roll = Math.random()): WoundId | null {
   const green = s.player.level < GREEN_LV;
+  if (k === 'poison' && s.equip[1]?.id === 'hazmat') return null;
   if (has(s, k) || (green && k !== 'bleed') || roll >= p * (1 - guard * 0.6) * (green ? 0.5 : 1)) return null;
   (s.wounds ??= {})[k] = Math.round(s.time) + WOUNDS[k].min;
   return k;

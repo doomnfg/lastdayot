@@ -8,9 +8,11 @@ import type { SaveData } from './save.ts';
 import { pay, snapshot } from './stock.ts';
 import { bonus } from './skills.ts';
 import { irand, rng } from './worldgen.ts';
-import type { EnemyType } from './zones.ts';
+import type { EnemyType, ZoneId } from './zones.ts';
 
 // ---------- 寵物 ----------
+export type PetKind = 'dog' | 'cat' | 'hawk' | 'bear';
+export type PetGear = 'pet_vest' | 'pet_plate';
 export interface Pet {
   hp: number; food: number; level: number; xp: number;
   /** follow：跟隨玩家；home：留守避難所 */
@@ -18,44 +20,103 @@ export interface Pet {
   /** 重傷休養到這個遊戲時間 */
   downUntil: number;
   pack: Slot[];
+  /** 種類；沒有記錄時為狗 */
+  kind?: PetKind;
+  gear?: PetGear;
 }
-export const PET_NAME = '來福';
+type Feed = [ItemId, number, number];
+export interface PetDef {
+  name: string; icon: string; /** 還沒馴服時的稱呼 */ wild: string; zone: ZoneId; /** 在地圖上的位置；狗在水塘邊 */ at: { x: number; z: number }; need: number; lv: number;
+  /** 吃的東西：[物品, 飽足, 回血] */ foods: Feed[]; eats: string; hp: number; dmg: number; speed: number; trait: string;
+}
+const MEAT: Feed[] = [['raw_meat', 30, 15], ['cooked_meat', 45, 30], ['jerky', 35, 20], ['canned', 35, 20]];
+const FISH: Feed[] = [['raw_fish', 30, 15], ['mackerel', 30, 15], ['squid', 30, 15], ['cooked_fish', 45, 30]];
+export const PETS: Record<PetKind, PetDef> = {
+  dog: { name: '來福', icon: '🐕', wild: '流浪狗', zone: 'forest', at: { x: 0, z: 0 }, need: 3, lv: 1, foods: MEAT, eats: '肉或罐頭', hp: 1, dmg: 1, speed: 5.6, trait: '均衡可靠，擅長看家與撲咬' },
+  cat: { name: '阿咪', icon: '🐈', wild: '流浪貓', zone: 'mall', at: { x: -7, z: 16 }, need: 3, lv: 8, foods: FISH, eats: '魚或魷魚', hp: 0.7, dmg: 0.6, speed: 6, trait: '開新箱子時，有機率叼來一件稀有物資' },
+  hawk: { name: '小灰', icon: '🦅', wild: '受傷的老鷹', zone: 'gas', at: { x: -20, z: 12 }, need: 3, lv: 10, foods: [...MEAT.slice(0, 3), ...FISH.slice(0, 2)], eats: '肉或生魚', hp: 0.6, dmg: 0.9, speed: 8, trait: '偵查：小地圖顯示所有敵人，飛行不受障礙阻擋' },
+  bear: { name: '大福', icon: '🐻', wild: '落單的小熊', zone: 'quarry', at: { x: 18, z: 18 }, need: 5, lv: 14, foods: [...FISH, ...MEAT.slice(0, 2), ['berries', 8, 3]], eats: '魚、肉或莓果', hp: 2.6, dmg: 1.4, speed: 4.9, trait: '坦克：生命很高，會把附近敵人的注意力引到自己身上' },
+};
+export const PET_KINDS = Object.keys(PETS) as PetKind[];
+export const isPet = (x: unknown): x is PetKind => typeof x === 'string' && Object.hasOwn(PETS, x);
+export const petDef = (p: Pick<Pet, 'kind'>) => PETS[p.kind ?? 'dog'];
+export const PET_GEAR: Record<PetGear, { cut: number }> = { pet_vest: { cut: 0.25 }, pet_plate: { cut: 0.45 } };
+export const isGear = (x: unknown): x is PetGear => typeof x === 'string' && Object.hasOwn(PET_GEAR, x);
+export const PET_NAME = PETS.dog.name;
 export const PET_PACK = 6;
-export const TAME_NEED = 3;
-/** 狗吃的東西：[物品, 飽足, 回血] */
-export const PET_FOOD: [ItemId, number, number][] = [['raw_meat', 30, 15], ['cooked_meat', 45, 30], ['jerky', 35, 20], ['canned', 35, 20]];
-export const petMaxHp = (p: Pet) => 70 + p.level * 10;
-export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (1 + bonus(s, 'beast')));
+export const TAME_NEED = PETS.dog.need;
+export const petMaxHp = (p: Pick<Pet, 'level' | 'kind'>) => Math.round((70 + p.level * 10) * petDef(p).hp);
+export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (1 + bonus(s, 'beast')));
 export const petXpNeed = (p: Pet) => 40 * p.level;
 export const PET_MAX_LEVEL = 10;
+/** 跟在身邊、沒有休養也沒有餓壞的寵物是不是這一種 */
+export const petWith = (s: SaveData, k: PetKind) => !!s.pet && (s.pet.kind ?? 'dog') === k && s.pet.mode === 'follow' && s.pet.food > 0 && s.time >= s.pet.downUntil;
+/** 所有養過的寵物，正在使用的排最前面 */
+export const allPets = (s: SaveData): Pet[] => [...(s.pet ? [s.pet] : []), ...(s.kennel ?? [])];
+export const ownsPet = (s: SaveData, k: PetKind) => allPets(s).some((p) => (p.kind ?? 'dog') === k);
+export const tamed = (s: SaveData, k: PetKind) => (k === 'dog' ? s.tame : s.tames?.[k] ?? 0);
+/** 這張地圖上還沒馴服的動物 */
+export const strayAt = (s: SaveData, z: ZoneId) => PET_KINDS.find((k) => PETS[k].zone === z && !ownsPet(s, k)) ?? null;
 
-const petFoodIn = (s: SaveData) => PET_FOOD.find(([id]) => count(s.inv, id) > 0);
-/** 餵食流浪狗；回傳錯誤，或 null 表示成功（s.pet 出現即代表馴服） */
-export function feedStray(s: SaveData): string | null {
-  if (s.pet) return '你已經有寵物了';
-  const f = petFoodIn(s);
-  if (!f) return '需要肉或罐頭';
+const petFoodIn = (s: SaveData, k: PetKind) => PETS[k].foods.find(([id]) => count(s.inv, id) > 0);
+/** 餵食野外的動物；回傳錯誤，或 null 表示成功（餵夠次數就會加入） */
+export function feedStray(s: SaveData, k: PetKind = 'dog'): string | null {
+  const d = PETS[k];
+  if (ownsPet(s, k)) return `你已經有${d.name}了`;
+  if (s.player.level < d.lv) return `${d.wild}還不信任你（需要等級 ${d.lv}）`;
+  const f = petFoodIn(s, k);
+  if (!f) return `需要${d.eats}`;
   payCost(s.inv, { [f[0]]: 1 });
-  s.tame++;
-  if (s.tame >= TAME_NEED) s.pet = { hp: 80, food: 80, level: 1, xp: 0, mode: 'follow', downUntil: 0, pack: Array(PET_PACK).fill(null) };
+  const n = tamed(s, k) + 1;
+  if (k === 'dog') s.tame = n; else s.tames = { ...s.tames, [k]: n };
+  if (n >= d.need) {
+    const p: Pet = { hp: 1, food: 80, level: 1, xp: 0, mode: 'follow', downUntil: 0, pack: Array(PET_PACK).fill(null), ...(k === 'dog' ? {} : { kind: k }) };
+    p.hp = petMaxHp(p);
+    if (s.pet) (s.kennel ??= []).push(p); else s.pet = p;
+  }
+  return null;
+}
+/** 換另一隻寵物出來；換下的回避難所休息 */
+export function switchPet(s: SaveData, k: PetKind): string | null {
+  const i = (s.kennel ?? []).findIndex((p) => (p.kind ?? 'dog') === k);
+  if (i < 0) return '沒有這隻寵物';
+  const next = s.kennel!.splice(i, 1)[0];
+  if (s.pet) s.kennel!.push(s.pet);
+  next.mode = 'follow'; s.pet = next;
+  return null;
+}
+/** 穿上寵物護甲，換下的放回背包 */
+export function dressPet(s: SaveData, g: PetGear): string | null {
+  const p = s.pet;
+  if (!p) return '沒有寵物';
+  if (p.gear === g) return '已經穿著了';
+  if (!count(s.inv, g)) return `背包裡沒有${item(g).name}`;
+  payCost(s.inv, { [g]: 1 });
+  const old = p.gear; p.gear = g;
+  if (old && giveItem(s, old)) { p.gear = old; giveItem(s, g); return '背包已滿'; }
   return null;
 }
 export function feedPet(s: SaveData): string | null {
   const p = s.pet;
   if (!p) return '沒有寵物';
-  if (p.food >= 95 && p.hp >= petMaxHp(p)) return `${PET_NAME}吃飽了`;
-  const f = petFoodIn(s);
-  if (!f) return '需要肉或罐頭';
+  const d = petDef(p);
+  if (p.food >= 95 && p.hp >= petMaxHp(p)) return `${d.name}吃飽了`;
+  const f = petFoodIn(s, p.kind ?? 'dog');
+  if (!f) return `需要${d.eats}`;
   payCost(s.inv, { [f[0]]: 1 });
   p.food = Math.min(100, p.food + f[1]); p.hp = Math.min(petMaxHp(p), p.hp + f[2]);
   return null;
 }
 export function tickPet(s: SaveData, min: number) {
+  // 在家休息的不會餓，慢慢養傷
+  for (const q of s.kennel ?? []) q.hp = Math.min(petMaxHp(q), q.hp + min * 0.1);
   const p = s.pet;
   if (!p) return;
   p.food = Math.max(0, p.food - min * 100 / 2880);
   if (p.food > 0) p.hp = Math.min(petMaxHp(p), p.hp + min * 0.06);
 }
+/** 護甲減少後的傷害 */
+export const petGuard = (p: Pet, dmg: number) => Math.max(1, Math.round(dmg * (1 - (p.gear ? PET_GEAR[p.gear].cut : 0))));
 /** 受傷；倒下時回傳 true，之後回避難所休養 */
 export function hurtPet(s: SaveData, dmg: number): boolean {
   const p = s.pet;
@@ -72,6 +133,27 @@ export function petXp(p: Pet, n: number): boolean {
   p.xp -= petXpNeed(p); p.level++; p.hp = petMaxHp(p);
   return true;
 }
+/** 貓叼來稀有物資的機率與內容 */
+export const catChance = (s: SaveData) => (petWith(s, 'cat') ? 0.1 + 0.015 * s.pet!.level : 0);
+const TREATS: [ItemId, number, number, number][] = [['token', 6, 3, 8], ['parts', 5, 1, 2], ['blueprint', 3, 1, 1], ['medkit', 4, 1, 1], ['adrenaline', 2, 1, 1], ['skill_book', 1, 1, 1], ['ruby1', 1, 1, 1], ['sapphire1', 1, 1, 1], ['emerald1', 1, 1, 1]];
+export function catTreat(R: () => number): [ItemId, number] {
+  let k = R() * TREATS.reduce((a, x) => a + x[1], 0);
+  const [id, , lo, hi] = TREATS.find((x) => (k -= x[1]) < 0) ?? TREATS[0];
+  return [id, irand(R, lo, hi)];
+}
+const whole = (x: unknown, lo: number, hi: number) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
+export const validPet = (x: unknown, slots: (v: unknown) => boolean): boolean => {
+  const t = x as Pet;
+  return typeof t === 'object' && t !== null && whole(t.hp, 0, 1000) && whole(t.food, 0, 100) && whole(t.level, 1, 99) && whole(t.xp, 0, 1e9) && whole(t.downUntil, 0, 1e12)
+    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && (t.gear === undefined || isGear(t.gear));
+};
+export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v: unknown) => boolean): boolean => {
+  if (tames !== undefined && !(typeof tames === 'object' && tames !== null && Object.entries(tames).every(([a, n]) => isPet(a) && Number.isInteger(n) && whole(n, 0, 99)))) return false;
+  if (k === undefined) return true;
+  if (!Array.isArray(k) || k.length > 3 || !k.every((p) => validPet(p, slots))) return false;
+  const kinds = [...(pet ? [pet as Pet] : []), ...(k as Pet[])].map((p) => p.kind ?? 'dog');
+  return new Set(kinds).size === kinds.length;
+};
 
 // ---------- 屍潮 ----------
 export interface Horde { next: number; n: number; wave: number; left: number; side: number }

@@ -113,6 +113,11 @@ npm run typecheck
 - **傷勢**：種類、各敵人的機率與治療品在 `shared/wounds.ts`。
 - **派遣**：地點、時數、風險與戰利品在 `shared/trips.ts`，結果在出發時由種子決定；面板在 `client/src/sea.ts`。
 - **出海與外海孤島**：修船、航程事件與寶藏在 `shared/boat.ts`，島的佈局在 `shared/isle.ts`；`ZoneDef.isle` 代表有 `up` 但屬於戶外，只能搭船進出。
+- **作物與料理**：季節加成在 `shared/crops.ts`，料理的限時加成在 `shared/meal.ts`。
+- **極端天氣**：發生時間在 `shared/weather.ts`（`extremeOf`），影響、室內範圍與地震在 `shared/extreme.ts`。
+- **遊樂園與研究所**：佈局在 `shared/sites.ts`；門鎖、紙條、配電盤、面具與變異在 `shared/lab.ts`。
+- **首領連戰**：首領順序、強度與獎勵在 `shared/rush.ts`，成績存在 `rush` 資料表；挑戰用獨立存檔，不會寫回。
+- **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。
 - **酒館德州撲克**：和三位電腦對手打無限注德州撲克，每天可入座 3 次。牌型比較在 `shared/cards.ts`，下注流程、邊池與電腦判斷在 `shared/poker.ts`；桌上籌碼記在存檔的 `poker`，沒有正常離桌時下次載入會退回。

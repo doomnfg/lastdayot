@@ -21,7 +21,7 @@ export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
 export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string }
 
-const holdings = (s: SaveData): Slot[] => [...s.inv, ...s.equip, ...s.builds.flatMap((b) => b.box ?? []), ...s.bags.flatMap((b) => b.items), ...(s.pet?.pack ?? [])];
+const holdings = (s: SaveData): Slot[] => [...s.inv, ...s.equip, ...s.builds.flatMap((b) => b.box ?? []), ...s.bags.flatMap((b) => b.items), ...(s.pet?.pack ?? []), ...(s.kennel ?? []).flatMap((p) => p.pack)];
 /** 舊存檔依現有物品與製作紀錄補上圖鑑 */
 export const newCodex = (s?: SaveData): Codex => ({ kills: {}, tally: {}, got: [], items: s ? [...new Set([...holdings(s).flatMap((x) => (x ? [x.id] : [])), ...Object.keys(s.stats.crafted).filter(isItem)])] : [] });
 export const count1 = (s: SaveData, k: Tally, n = 1) => { s.codex.tally[k] = (s.codex.tally[k] ?? 0) + n; };
@@ -40,7 +40,7 @@ export function discover(s: SaveData) {
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
 export const STUDY: Record<EnemyType, number> = { walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
-  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2 };
+  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2 };
 export const TIPS: Record<EnemyType, string> = {
   walker: '動作慢，背後潛行可以一擊解決。', runner: '速度比你快，別想逃，先引到門口再打。', bloater: '遠遠吐酸液，貼近打或躲到牆後。', brute: '攻擊前會舉手，看準時機後退。',
   nurse: '成群出沒，走廊裡一次引一隻。', crawler: '血少但很快，連射武器最有效。', boss: '生命剩三分之二與三分之一時會召喚爬行者。',
@@ -50,6 +50,8 @@ export const TIPS: Record<EnemyType, string> = {
   inmate: '附近有同伴一起追擊時會愈跑愈快，分批引開再打。', warden: '會衝撞，也會吹哨召來囚犯，帶足彈藥並善用柱子。',
   finner: '成群從岸邊撲上來，退到舷梯或倉庫門口，一次面對一隻。', crab: '甲殼擋下正面一半的傷害，繞到背後或趁牠暈眩時打。', jelly: '在遠處噴毒液，躲到貨櫃後面再靠近，血很少。', kraken: '潛入船底後會從你腳下浮出，看到圓圈就離開；打斷手臂就不能橫掃。半血後連放兩道巨浪，各翻一次。',
   pirate: '成群守在沉船邊，用誘餌鬧鐘引開再逐一背刺最省力。', captain: '拔刀衝刺走直線，火砲齊射落在你周圍，看到圓圈就離開；半血後會喚起兩圈巨浪，各翻一次。',
+  jester: '跳得快又愛成群，在鬼屋的轉角一次引一隻。', mirror: '長得和你一樣。受重傷時會打破鏡子，從你背後再出現，馬上轉身。', ringmaster: '笑臉丟東西，怒臉衝過來但比較怕痛，哭臉會換位置而且很耐打。看準怒臉時全力輸出。',
+  mutant: '生命低於一半就會變異：回血、變大也變快。用高傷害武器一口氣打倒最安全。', chimera: '酸液噴吐打前方扇形，繞到側面；半血後放出兩圈脈衝，各翻一次。穿防護衣就不會中毒。',
   raider: '動作快又會成群包夾，退到轉角逐一解決。', gunner: '會在遠處開槍，躲到樹或牆後面再繞近；身上常有彈藥。', raidlord: '耐打的老大，先清掉周圍的手下。',
   eden: '科技世界的主線首領。雷射走直線，看到標示就橫移；半血後連放兩圈電磁脈衝，各翻一次。', mora: '魔法世界的主線首領。影步會落在你腳下，看到圓圈馬上離開；打斷手臂就不能再放星屑。',
   krampus: '聖誕節限定，在松樹林出沒。雪橇衝撞走直線，往旁邊閃；打斷腿就衝不了。', chrono: '新年限定。倒數時會連放三圈光環，數著節奏逐一翻過去。', nian: '農曆新年限定。衝撞前會低頭，繞到側面打腿；半血後會震天吼。',
@@ -84,6 +86,8 @@ export const ACHS: Ach[] = [
   { id: 'warden', group: '戰鬥', icon: '🔒', name: '越獄', desc: '擊倒監獄的典獄長', n: 1, val: (s) => killsOf(s, 'warden'), token: 35, item: ['skill_book', 1], title: '越獄者' },
   { id: 'kraken', group: '戰鬥', icon: '🐙', name: '風平浪靜', desc: '擊倒漁港貨輪上的深海巨妖', n: 1, val: (s) => killsOf(s, 'kraken'), token: 35, item: ['skill_book', 1], title: '獵海人' },
   { id: 'captain', group: '戰鬥', icon: '🏴‍☠️', name: '新任船長', desc: '擊倒外海孤島的幽靈船長', n: 1, val: (s) => killsOf(s, 'captain'), token: 40, item: ['skill_book', 1], title: '新任船長' },
+  { id: 'ringmaster', group: '戰鬥', icon: '🎪', name: '謝幕', desc: '擊倒遊樂園的面具團長', n: 1, val: (s) => killsOf(s, 'ringmaster'), token: 40, item: ['skill_book', 1], title: '新任團長' },
+  { id: 'chimera', group: '戰鬥', icon: '🧪', name: '感染的源頭', desc: '擊倒研究所核心的奇美拉', n: 1, val: (s) => killsOf(s, 'chimera'), token: 45, item: ['skill_book', 1], title: '終結源頭的人' },
   { id: 'lure', group: '戰鬥', icon: '⏰', name: '調虎離山', desc: '用誘餌鬧鐘引開 30 隻敵人', n: 30, val: (s) => s.codex.tally.lure ?? 0, token: 20, item: ['decoy', 5] },
   { id: 'pit1', group: '戰鬥', icon: '🥊', name: '擂台新人', desc: '在地下競技場擊敗 3 位選手', n: 3, val: (s) => s.pit?.best ?? 0, token: 12 },
   { id: 'pit2', group: '戰鬥', icon: '👑', name: '地下拳王', desc: '擊敗衛冕者無名，成為競技場冠軍', n: FIGHTERS.length, val: (s) => s.pit?.best ?? 0, token: 60, item: ['skill_book', 1], title: '地下拳王' },

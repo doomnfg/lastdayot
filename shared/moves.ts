@@ -5,7 +5,7 @@ export type Shape = 'slam' | 'line' | 'cone' | 'rain' | 'ring' | 'fan' | 'blink'
 export interface Move {
   k: Shape; name: string; /** 出招距離 */ min?: number; max: number; /** 預警秒數 */ wind: number; cd: number; /** 傷害倍率 */ dmg: number;
   /** 範圍半徑、長度或數量 */ r: number; n?: number;
-  /** 手臂或腿被打斷後就不能再用 */ lose?: 'arm' | 'leg'; /** 生命低於一半才會使用 */ rage?: true;
+  /** 手臂或腿被打斷後就不能再用 */ lose?: 'arm' | 'leg'; /** 生命低於一半才會使用 */ rage?: true; /** 團長戴著這張面具時才會使用 */ mask?: number;
 }
 export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   boss: [{ k: 'slam', name: '地裂拳', max: 5, wind: 1, cd: 6, dmg: 1.3, r: 4, lose: 'arm' }],
@@ -19,6 +19,15 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   captain: [
     { k: 'line', name: '拔刀衝刺', max: 11, wind: 0.85, cd: 5, dmg: 1.3, r: 11, lose: 'leg' }, { k: 'rain', name: '火砲齊射', min: 2, max: 14, wind: 1.05, cd: 6, dmg: 0.9, r: 2.1, n: 6 },
     { k: 'cone', name: '彎刀橫掃', max: 5.5, wind: 0.85, cd: 5, dmg: 1.2, r: 5.5, lose: 'arm' }, { k: 'ring', name: '怒濤', max: 12, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },
+  ],
+  ringmaster: [
+    { k: 'fan', name: '飛牌', min: 1.5, max: 13, wind: 0.75, cd: 4.5, dmg: 0.7, r: 13, n: 7, lose: 'arm', mask: 0 }, { k: 'rain', name: '煙火秀', min: 2, max: 14, wind: 1, cd: 5, dmg: 0.9, r: 2.1, n: 6, mask: 0 },
+    { k: 'line', name: '長鞭突進', max: 11, wind: 0.8, cd: 4, dmg: 1.4, r: 11, lose: 'leg', mask: 1 }, { k: 'slam', name: '砸場', max: 5, wind: 0.85, cd: 4, dmg: 1.4, r: 4.4, lose: 'arm', mask: 1 },
+    { k: 'blink', name: '大變活人', max: 14, wind: 0.85, cd: 5, dmg: 1.2, r: 3, mask: 2 }, { k: 'ring', name: '悲鳴', max: 12, wind: 0.9, cd: 5.5, dmg: 1, r: 13, n: 2, mask: 2 },
+  ],
+  chimera: [
+    { k: 'cone', name: '酸液噴吐', max: 8, wind: 0.95, cd: 5, dmg: 1.2, r: 8 }, { k: 'line', name: '撲擊', min: 3, max: 11, wind: 0.8, cd: 5, dmg: 1.4, r: 11, lose: 'leg' },
+    { k: 'slam', name: '巨爪', max: 5, wind: 0.85, cd: 5, dmg: 1.4, r: 4.5, lose: 'arm' }, { k: 'rain', name: '孢子爆發', min: 2, max: 14, wind: 0.95, cd: 6, dmg: 0.9, r: 2.1, n: 7, rage: true }, { k: 'ring', name: '感染脈衝', max: 12, wind: 0.9, cd: 6, dmg: 1, r: 13, n: 2, rage: true },
   ],
   zero: [
     { k: 'slam', name: '零距離', max: 5.5, wind: 0.9, cd: 5, dmg: 1.4, r: 4.6, lose: 'arm' },
@@ -70,8 +79,8 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
   ],
 };
 /** 目前能用的招式 */
-export const usable = (t: EnemyType, dist: number, hp: number, noArm: boolean, noLeg: boolean) =>
-  (MOVES[t] ?? []).filter((m) => dist >= (m.min ?? 0) && dist <= m.max && (!m.rage || hp <= 0.5) && !(m.lose === 'arm' && noArm) && !(m.lose === 'leg' && noLeg));
+export const usable = (t: EnemyType, dist: number, hp: number, noArm: boolean, noLeg: boolean, mask = -1) =>
+  (MOVES[t] ?? []).filter((m) => dist >= (m.min ?? 0) && dist <= m.max && (!m.rage || hp <= 0.5) && (m.mask === undefined || m.mask === mask) && !(m.lose === 'arm' && noArm) && !(m.lose === 'leg' && noLeg));
 
 export interface Area { k: 'circle' | 'cone' | 'line'; x: number; z: number; a: number; r: number }
 /** 扇形半角與直線半寬 */

@@ -115,3 +115,33 @@ describe('正式站世界首領與密語管理', () => {
     now += 2000; expect((await find('週年快樂')).code).toBe(404); const l = (await req('GET', '/api/admin/codes', a.sid)).body; expect(l).toHaveLength(1); expect((await req('DELETE', `/api/admin/codes/${l[0].key}`, a.sid)).body).toEqual([]);
   });
 });
+describe('正式站玩家市集', () => {
+  it('掛單、購買、收款都能重送而不重複；不能買自己的，也不能重複賣出', async () => {
+    const a = await player(), b = await player('g2', '小華'), deal = (p: typeof a, d: object) => req('POST', `/api/players/${p.id}/market`, p.sid, d), read = (p: typeof a) => req('GET', `/api/players/${p.id}/market`, p.sid);
+    const run = (c: string) => c.repeat(24), post = { op: 'post', run: run('a'), item: 'iron_bar', n: 20, price: 20 };
+    for (let i = 0; i < 2; i++) expect((await deal(a, post)).code).toBe(200);
+    expect((await deal(a, { ...post, run: run('b'), price: 9999 })).code).toBe(400); expect((await deal(a, { ...post, run: run('b'), item: 'token' })).code).toBe(400);
+    const lot = (await read(b)).body.lots; expect(lot).toMatchObject([{ item: 'iron_bar', n: 20, price: 20, own: false }]); expect(lot[0]).not.toHaveProperty('seller'); expect((await read(a)).body).toMatchObject({ posts: 7, mine: [{ state: 'open' }] });
+    const buy = { op: 'buy', run: run('c'), id: lot[0].id, item: 'iron_bar', n: 20, price: 20 };
+    expect((await deal(a, buy)).code).toBe(409); expect((await deal(b, { ...buy, price: 19 })).code).toBe(409);
+    for (let i = 0; i < 2; i++) expect((await deal(b, buy)).code).toBe(200);
+    expect((await deal(b, { ...buy, run: run('d') })).code).toBe(409); expect((await read(b)).body).toMatchObject({ lots: [], buys: 19 }); expect((await read(a)).body.mine[0].state).toBe('sold');
+    const take = { op: 'take', run: run('e'), id: lot[0].id };
+    expect((await deal(b, take)).code).toBe(409); for (let i = 0; i < 2; i++) expect((await deal(a, take)).body).toEqual({ gain: ['token', 19] }); expect((await deal(a, { ...take, run: run('f') })).code).toBe(409);
+  });
+  it('架上最多 8 筆、每天最多掛 10 筆；到期後買不到但能收回', async () => {
+    const a = await player(), b = await player('g2', '小華'), deal = (p: typeof a, d: object) => req('POST', `/api/players/${p.id}/market`, p.sid, d), read = (p: typeof a) => req('GET', `/api/players/${p.id}/market`, p.sid);
+    const post = (i: number) => deal(a, { op: 'post', run: `${i}`.padStart(24, '0'), item: 'wood', n: 50, price: 5 });
+    for (let i = 0; i < 8; i++) expect((await post(i)).code).toBe(200);
+    expect((await post(8)).code).toBe(409);
+    const mine = (await read(a)).body.mine; for (let i = 0; i < 3; i++) expect((await deal(a, { op: 'take', run: `f${i}`.padStart(24, 'f'), id: mine[i].id })).body).toEqual({ gain: ['wood', 50] });
+    expect((await post(8)).code).toBe(200); expect((await post(9)).code).toBe(200); expect((await post(10)).code).toBe(409);
+    now += 4 * 864e5; const late = (await read(a)).body; expect(late.lots).toEqual([]); expect(late.mine[0].state).toBe('late');
+    expect((await deal(b, { op: 'buy', run: 'c'.repeat(24), id: late.mine[0].id, item: 'wood', n: 50, price: 5 })).code).toBe(409); expect((await deal(a, { op: 'take', run: 'd'.repeat(24), id: late.mine[0].id })).body).toEqual({ gain: ['wood', 50] });
+  });
+  it('刪除帳號會一併移除掛單與連戰紀錄', async () => {
+    const a = await player(); await req('POST', `/api/players/${a.id}/market`, a.sid, { op: 'post', run: 'a'.repeat(24), item: 'wood', n: 50, price: 5 }); expect((await req('POST', `/api/players/${a.id}/rush`, a.sid, { week: weekOf(now), depth: 3, seconds: 60 })).code).toBe(200);
+    expect((await req('DELETE', '/api/me', a.sid)).code).toBe(204);
+    for (const t of ['market', 'rush']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(0);
+  });
+});

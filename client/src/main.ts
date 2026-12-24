@@ -1,3 +1,6 @@
+import { claimRush, rushSave } from '../../shared/rush.ts';
+import { rushPanel, rushResult } from './rush.ts';
+import { marketPage } from './market.ts';
 import { codeOf } from './keys.ts';
 import { initTouch, touch } from './touch.ts';
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
@@ -11,7 +14,7 @@ import { soundMenu } from './sound.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
-import { api, clearPending, codes, raids, SaveSync, weekly } from './net.ts';
+import { api, clearPending, codes, raids, SaveSync, rush, weekly } from './net.ts';
 import { codesPage } from './codes.ts';
 import { raidPanel, raidResult } from './raid.ts';
 import { claimRaid, raidSave } from '../../shared/raid.ts';
@@ -20,7 +23,7 @@ import { besideRanks, rankBox } from './rank.ts';
 import { codeKey, codeLock, GIFTS, redeem } from '../../shared/code.ts';
 import type { Gift } from '../../shared/code.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
-import { claimTiers, trialSave, weekRule } from '../../shared/weekly.ts';
+import { claimTiers, trialSave, rushRule, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
 import { nextLoop } from '../../shared/loop.ts';
@@ -221,6 +224,13 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   ui.onLoop = async () => { const next = nextLoop(game!.s); await sy.replace(game!.s, next); game!.leave(); use(new Game(next, view, ui)); closeModal(); ui.closePlot(); ui.toast(`輪迴 ${next.loop} 開始了。這一次，你記得更多。`, 'good'); ui.openPlot(); };
   ui.onWeekly = () => void openWeekly(player);
   ui.onRaid = () => void openRaid(player);
+  ui.onRush = () => void openRush(player);
+  ui.onMarket = () => {
+    const g = game!;
+    if (g.s.week !== undefined) return;
+    g.keys.clear(); g.paused = true;
+    void marketPage(g, player, () => ui.save(), () => { closeModal(); g.paused = false; });
+  };
   sy.onStatus = (s, m) => {
     ui.sync(s);
     if (s === 'error') ui.toast(`存檔失敗：${m}`, 'bad');
@@ -278,6 +288,35 @@ async function endWeekly(player: number, week: number) {
     const g = real!;
     t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false;
     if (board) for (const [id, n] of claimTiers(g.s, week, depth)) g.give(id, n);
+    ui.save();
+  });
+}
+// ---------- 首領連戰 ----------
+async function openRush(player: number) {
+  const g = game!;
+  if (g.s.week !== undefined) return;
+  g.keys.clear(); g.paused = true;
+  const close = () => { closeModal(); g.paused = false; };
+  let board: Board;
+  modal('<div class="card"><p>讀取排行榜…</p></div>');
+  try { board = await rush.board(player); } catch (e) { close(); ui.toast(`無法讀取首領連戰：${msg(e)}`, 'bad'); return; }
+  rushPanel(g.s, board, trialLock(g), () => {
+    sync?.save(g.s); real = g; closeModal();
+    const t = new Game(rushSave(board.week), view, ui);
+    t.trial.end = () => void endRush(player, board.week);
+    use(t); t.startRush(); ui.toast(`本週規則：${rushRule(board.week).text}`);
+  }, close);
+}
+async function endRush(player: number, week: number) {
+  const t = game!, kills = t.rush!.i, sec = Math.round(t.trial.at);
+  t.paused = true; menuOpen = false;
+  modal('<div class="card"><p>送出成績…</p></div>');
+  let board: Board | null = null, err = '', prize: [ItemId, number][] = [];
+  try { board = kills ? await rush.score(player, week, kills, sec) : await rush.board(player); prize = claimRush({ rushed: real!.s.rushed }, week, kills); } catch (e) { err = `成績送出失敗：${msg(e)}`; }
+  rushResult(kills, sec, board, prize, err, () => void endRush(player, week), () => {
+    const g = real!;
+    t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false;
+    if (board) for (const [id, n] of claimRush(g.s, week, kills)) g.give(id, n);
     ui.save();
   });
 }
@@ -342,7 +381,7 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="mk">🏪 玩家市集</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
   $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
@@ -354,6 +393,8 @@ function menu() {
   $('diff').hidden = !!real; $('quit').hidden = !!real;
   $('wk').textContent = real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
   $('wk').onclick = () => { if (real) game!.trial.end(); else { closeMenu(); ui.onWeekly(); } };
+  $('mk').hidden = !!real; $('mk').onclick = () => { closeMenu(); ui.onMarket(); };
+  $('bs').hidden = !!real; $('bs').onclick = () => { closeMenu(); ui.onRush(); };
   $('rd').hidden = !!real; $('rd').onclick = () => { closeMenu(); ui.onRaid(); };
   $('diff').onclick = diffMenu;
   $('resume').onclick = closeMenu;

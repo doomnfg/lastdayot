@@ -1,0 +1,26 @@
+import type { SaveData } from './save.ts';
+
+/** 料理的限時加成：同時只有一種，再吃別的會換掉，吃一樣的重新計時 */
+export interface Meal { /** skills.ts 的加成名稱；cozy 為體溫流失減少的比例 */ stat: string; v: number; min: number; text: string }
+const LONG = 480, FEAST = 960;
+export const MEALS: Record<string, Meal> = {
+  grilled_corn: { stat: 'swift', v: 0.1, min: LONG, text: '移動速度 +10%' },
+  baked_potato: { stat: 'cozy', v: 0.6, min: LONG, text: '體溫流失減少 60%' },
+  tomato_stew: { stat: 'melee', v: 0.15, min: LONG, text: '近戰傷害 +15%' },
+  corn_soup: { stat: 'stomach', v: 0.3, min: FEAST, text: '食物與水分消耗 −30%' },
+  herb_tea: { stat: 'regen', v: 1.5, min: LONG, text: '自然恢復速度 +150%' },
+  herb_steak: { stat: 'ranged', v: 0.15, min: LONG, text: '弓與槍械傷害 +15%' },
+  farm_feast: { stat: 'guard', v: 0.2, min: FEAST, text: '受到的傷害 −20%' },
+  veggie_soup: { stat: 'harvest', v: 0.15, min: LONG, text: '採集時多 15% 機率獲得雙倍資源' },
+  stew: { stat: 'melee', v: 0.08, min: LONG, text: '近戰傷害 +8%' },
+  seafood_soup: { stat: 'cozy', v: 0.5, min: LONG, text: '體溫流失減少 50%' },
+  steamed_grouper: { stat: 'regen', v: 1, min: LONG, text: '自然恢復速度 +100%' },
+  sashimi: { stat: 'ranged', v: 0.2, min: FEAST, text: '弓與槍械傷害 +20%' },
+};
+export interface MealState { id: string; until: number }
+export const mealNow = (s: SaveData): (Meal & MealState) | null => (s.meal && s.time < s.meal.until && MEALS[s.meal.id] ? { ...MEALS[s.meal.id], ...s.meal } : null);
+export const mealBonus = (s: SaveData, stat: string) => { const m = mealNow(s); return m?.stat === stat ? m.v : 0; };
+/** 吃下去有沒有意義：沒有相同加成，或剩不到一小時 */
+export const mealWorth = (s: SaveData, id: string) => { const m = mealNow(s); return !!MEALS[id] && (m?.id !== id || m.until - s.time < 60); };
+export function eatMeal(s: SaveData, id: string) { if (MEALS[id]) s.meal = { id, until: Math.round(s.time) + MEALS[id].min }; }
+export const validMeal = (x: unknown) => { const m = x as MealState; return typeof m === 'object' && m !== null && typeof m.id === 'string' && Object.hasOwn(MEALS, m.id) && Number.isFinite(m.until) && m.until >= 0; };

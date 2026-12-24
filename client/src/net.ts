@@ -2,6 +2,8 @@ import { upgradeSave, validateSave } from '../../shared/save.ts';
 import type { Board } from '../../shared/weekly.ts';
 import type { Ranks } from '../../shared/rank.ts';
 import type { CodeRow, Gift } from '../../shared/code.ts';
+import type { Deal, Market } from '../../shared/market.ts';
+import type { ItemId } from '../../shared/items.ts';
 import type { RaidStatus } from '../../shared/raid.ts';
 import type { SaveData } from '../../shared/save.ts';
 
@@ -50,11 +52,17 @@ export const api = {
 
 /** 登入頁的排行榜，不必登入 */
 export const ranks = () => call<Ranks>('GET', '/api/ranks');
-export const weekly = {
-  board: (p: number) => call<Board>('GET', `/api/players/${p}/weekly`),
-  score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/weekly`, { week, depth, seconds }),
-};
+const contest = (t: 'weekly' | 'rush') => ({
+  board: (p: number) => call<Board>('GET', `/api/players/${p}/${t}`),
+  score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/${t}`, { week, depth, seconds }),
+});
+export const weekly = contest('weekly'), rush = contest('rush');
 
+export const newRun = newWriter;
+export const market = {
+  read: (p: number) => call<Market>('GET', `/api/players/${p}/market`),
+  deal: (p: number, d: Deal) => call<{ gain: [ItemId, number] | null }>('POST', `/api/players/${p}/market`, d),
+};
 export const raids = {
   status: (p: number) => call<RaidStatus>('GET', `/api/players/${p}/raid`),
   hit: (p: number, week: number, dmg: number, run: string) => call<RaidStatus>('POST', `/api/players/${p}/raid`, { week, dmg, run }),

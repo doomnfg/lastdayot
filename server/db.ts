@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SaveData } from '../shared/save.ts';
-import type { Board, Rank } from '../shared/weekly.ts';
+import * as M from '../shared/market.ts';
+import type { Deal, LotRow, Market, MineRow, TakenRow } from '../shared/market.ts';
+import type { ItemId } from '../shared/items.ts';
+import { boardOf, contestAll, contestSet, contestTable } from '../shared/weekly.ts';
+import type { Board, Contest, Rank } from '../shared/weekly.ts';
 import { RANK_FILL, RANK_READ, RANK_TABLE, rankings, TOP } from '../shared/rank.ts';
 import type { RankRow, Ranks } from '../shared/rank.ts';
 import { CODE_ADD, CODE_FIND, CODE_LIST, CODE_TABLE, codeRow } from '../shared/code.ts';
@@ -29,13 +33,16 @@ export interface Store {
   backups(player: number, slot: number): { id: number; createdAt: number; level: number; time: number }[];
   restore(player: number, slot: number, backup: number, writer: string): number | null;
   /** 記錄每週挑戰成績；只留下最佳 */
-  score(player: number, week: number, depth: number, seconds: number): void;
-  board(player: number, week: number): Board;
+  score(player: number, week: number, depth: number, seconds: number, t?: Contest): void;
+  board(player: number, week: number, t?: Contest): Board;
   /** 登入頁的排行榜 */
   ranks(week: number): Ranks;
   /** 世界首領：記錄一場的傷害；當天場數用完時回傳 false */
   hit(player: number, week: number, dmg: number, day: number, run: string): boolean;
   raid(player: number, week: number, day: number): RaidStatus;
+  /** 玩家市集；day 為台灣日期編號。交易成功時 ok 為 true，gain 為收回掛單的所得 */
+  market(player: number, day: number): Market;
+  deal(player: number, day: number, d: Deal): { ok: boolean; gain?: [ItemId, number] };
   /** 管理頁自訂的密語 */
   codes(): CodeRow[];
   code(key: number): CodeRow | null;
@@ -62,7 +69,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
-    ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
+    ${contestTable('rush')}; ${M.MARKET_TABLE}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
     ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {
@@ -84,13 +91,10 @@ export function openStore(file: string, now: () => number = Date.now): Store {
   const rank = db.prepare(`${RANK_FILL} WHERE player_id = ? AND slot = ?`), rankAll = db.prepare(RANK_READ);
   const x = { hit: db.prepare(RAID_ADD), run: db.prepare(RAID_RUN), raid: db.prepare(RAID_READ), codes: db.prepare(CODE_LIST), code: db.prepare(CODE_FIND), add: db.prepare(CODE_ADD), del: db.prepare('DELETE FROM codes WHERE key = ?') };
   const raid = (p: number, week: number, day: number) => raidStatus(x.raid.all(week - 2, week) as unknown as RaidRow[], p, week, day);
+  const mk = Object.fromEntries((['M_ADD', 'M_ADDED', 'M_BUY', 'M_BOUGHT', 'M_TAKE', 'M_TAKEN', 'M_LIST', 'M_MINE', 'M_COUNT', 'M_SWEEP'] as const).map((k) => [k, db.prepare(M[k])])) as Record<'M_ADD' | 'M_ADDED' | 'M_BUY' | 'M_BOUGHT' | 'M_TAKE' | 'M_TAKEN' | 'M_LIST' | 'M_MINE' | 'M_COUNT' | 'M_SWEEP', ReturnType<typeof db.prepare>>;
   type Code = Parameters<typeof codeRow>[0];
-  const w = {
-    set: db.prepare(`INSERT INTO weekly VALUES (?, ?, ?, ?, ?) ON CONFLICT (week, player_id) DO UPDATE SET depth = excluded.depth, seconds = excluded.seconds, at = excluded.at
-      WHERE excluded.depth > weekly.depth OR (excluded.depth = weekly.depth AND excluded.seconds < weekly.seconds)`),
-    // 同層同時間時先達成的在前
-    all: db.prepare('SELECT w.player_id AS id, p.name, w.depth, w.seconds FROM weekly w JOIN players p ON p.id = w.player_id WHERE w.week = ? ORDER BY w.depth DESC, w.seconds, w.at'),
-  };
+  const contest = (t: Contest) => ({ set: db.prepare(contestSet(t)), all: db.prepare(contestAll(t)) }), w = { weekly: contest('weekly'), rush: contest('rush') };
+  const best = (t: Contest, week: number) => w[t].all.all(week) as unknown as (Rank & { id: number })[], tops = (t: Contest, week: number) => best(t, week).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds }));
   type Raw = { slot: number; rev: number; writer: string; updated_at: number; data: string };
   const tx = <T>(fn: () => T): T => {
     db.exec('BEGIN IMMEDIATE');
@@ -139,15 +143,19 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       q.upd.run(writer, now(), b.data, p, s); rank.run(p, s);
       return r.rev + 1;
     }),
-    score: (p, week, depth, seconds) => { w.set.run(week, p, depth, seconds, now()); },
-    board(p, week) {
-      const all = w.all.all(week) as { id: number; name: string; depth: number; seconds: number }[], i = all.findIndex((r) => r.id === p);
-      const row = ({ name, depth, seconds }: typeof all[number]) => ({ name, depth, seconds });
-      return { week, rows: all.slice(0, 10).map(row), me: i < 0 ? null : { ...row(all[i]), rank: i + 1 } };
-    },
-    ranks: (week) => ({ at: now(), boards: rankings(rankAll.all() as unknown as RankRow[]), weekly: (w.all.all(week) as unknown as Rank[]).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds })), raid: (({ hp, total, rows }) => ({ hp, total, rows }))(raid(0, week, 0)) }),
+    score: (p, week, depth, seconds, t = 'weekly') => { w[t].set.run(week, p, depth, seconds, now()); },
+    board: (p, week, t = 'weekly') => boardOf(week, best(t, week), p),
+    ranks: (week) => ({ at: now(), boards: rankings(rankAll.all() as unknown as RankRow[]), weekly: tops('weekly', week), rush: tops('rush', week), raid: (({ hp, total, rows }) => ({ hp, total, rows }))(raid(0, week, 0)) }),
     hit: (p, week, dmg, day, run) => x.hit.run(week, p, dmg, day, run).changes === 1 || !!x.run.get(week, p, run),
     raid,
+    market: (p, day) => M.marketOf(mk.M_LIST.all(M.lateBefore(now())) as unknown as LotRow[], mk.M_MINE.all(p) as unknown as MineRow[], mk.M_COUNT.get(p, day) as { posts: number; buys: number; open: number }, p, now()),
+    deal: (p, day, d) => tx(() => {
+      if (d.op === 'post') { mk.M_SWEEP.run(M.sweepBefore(now())); if (!mk.M_ADDED.get(d.run, p)) mk.M_ADD.run(d.run, p, d.item, d.n, d.price, now(), day); return { ok: !!mk.M_ADDED.get(d.run, p) }; }
+      if (d.op === 'buy') { mk.M_BUY.run(p, d.run, day, d.id, M.lateBefore(now()), d.price, d.item, d.n); return { ok: !!mk.M_BOUGHT.get(d.id, p, d.run) }; }
+      mk.M_TAKE.run(d.run, d.id, p);
+      const r = mk.M_TAKEN.get(d.id, p, d.run) as TakenRow | undefined;
+      return r ? { ok: true, gain: M.gainOf(r) } : { ok: false };
+    }),
     codes: () => (x.codes.all() as Code[]).map(codeRow),
     code: (key) => { const r = x.code.get(key, now()) as Code | undefined; return r ? codeRow(r) : null; },
     addCode: (c) => x.add.run(c.key, c.text, c.name, JSON.stringify(c.items), c.expires, now()).changes === 1,
