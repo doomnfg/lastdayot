@@ -60,6 +60,7 @@ export const sfx = {
   splash: () => { noise(0.22, 0.22, 1400); tone('sine', 420, 160, 0.16, 0.08); },
   bow: () => { noise(0.1, 0.15, 2500); tone('triangle', 300, 120, 0.12, 0.12); },
   snort: () => { noise(0.18, 0.25, 700); tone('sawtooth', 130, 75, 0.22, 0.12); },
+  howl: () => { tone('triangle', 330, 620, 0.35, 0.1); tone('triangle', 620, 400, 0.8, 0.1, 0.33); },
   roar: () => { tone('sawtooth', 120, 45, 1.1, 0.2); noise(0.7, 0.35, 500); },
   scream: () => { tone('sawtooth', 700, 1500, 0.9, 0.14); tone('square', 930, 1750, 0.8, 0.05, 0.05); noise(0.6, 0.15, 5000); },
   lift: () => { tone('sine', 880, 880, 0.25, 0.12); tone('sawtooth', 70, 95, 1, 0.1, 0.2); tone('sine', 660, 660, 0.3, 0.1, 1.1); },

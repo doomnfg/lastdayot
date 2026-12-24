@@ -57,7 +57,7 @@ export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { gunrack: [1.7, 0.6], modcase: [1.3, 0.8], vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { hiderack: [1.8, 0.7], gunrack: [1.7, 0.6], modcase: [1.3, 0.8], vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 醫院：中央走廊，兩側各三間；入口在南，東側有緊急出口 */
@@ -357,8 +357,11 @@ export function generate(zone: ZoneId, seed: number, fest: FestId = 'xmas'): Wor
       if (t === 'brute') { w.enemies.push({ id: `${t}${i}`, t, x: 6.5, z: -11 }); continue; }
       if (w.lair && isBoss(t)) { w.enemies.push({ id: `${t}${i}`, t, ...w.lair }); continue; }
       if (t === 'titan') { w.enemies.push({ id: `${t}${i}`, t, x: 0, z: 19 }); continue; }
+      // 草原：狼四隻一群，河馬守在水塘邊
+      const lead = zone === 'savanna' && t === 'wolf' && i % 4 ? w.enemies.find((e) => e.id === `wolf${i - i % 4}`) : undefined, bank = t === 'hippo' ? w.pond : undefined;
       for (let k = 0; k < 40; k++) {
-        const up = def.layout === 'ward', glass = t === 'mirror', x = glass ? MIRRORS.x0 + R() * MIRRORS.size : (R() * 2 - 1) * (up ? WARD.x - 1 : h - 5), z = glass ? MIRRORS.z0 + R() * MIRRORS.size : up ? -8 + (R() * 2 - 1) * 19 : (R() * 2 - 1) * (h - 5);
+        const near = lead ?? bank, spin = near ? R() * 6.28 : 0, off = lead ? 1.6 + R() * 3 : bank ? bank.r + 1.8 + R() * 2.5 : 0;
+        const up = def.layout === 'ward', glass = t === 'mirror', x = near ? near.x + Math.sin(spin) * off : glass ? MIRRORS.x0 + R() * MIRRORS.size : (R() * 2 - 1) * (up ? WARD.x - 1 : h - 5), z = near ? near.z + Math.cos(spin) * off : glass ? MIRRORS.z0 + R() * MIRRORS.size : up ? -8 + (R() * 2 - 1) * 19 : (R() * 2 - 1) * (h - 5);
         if (def.layout === 'snowcamp' && inCamp(x, z)) continue; // 圍牆裡是安全的
         if (hall && (z < -4.5 || beltAt(w.belts, x, z))) continue; // 首領廳與輸送帶上不放敵人
         if (sealed(w, x, z)) continue;

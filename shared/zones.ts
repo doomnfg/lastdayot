@@ -1,16 +1,22 @@
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
-export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | 'abyss' | SiteId;
-export type EnemyType = 'frostbit' | 'icefang' | 'snowbeast' | 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar'
+export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | 'abyss' | 'savanna' | SiteId;
+export type EnemyType = 'frostbit' | 'icefang' | 'snowbeast' | 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar' | 'rabbit' | 'sika' | 'wolf' | 'leopard' | 'hippo'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
   | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
-/** 動物：不主動獵殺玩家，也不受喪屍騷動影響 */
-export const isAnimal = (t: EnemyType) => t === 'deer' || t === 'boar';
+/** 看到人就跑的獵物 */
+export const isTimid = (t: EnemyType) => t === 'deer' || t === 'sika' || t === 'rabbit';
+/** 猛獸：發現玩家就會主動攻擊，同伴與自動採集會把牠們當成敵人 */
+export const isBeast = (t: EnemyType) => t === 'wolf' || t === 'leopard' || t === 'hippo';
+/** 溫馴的動物：不主動獵殺玩家 */
+export const isMeek = (t: EnemyType) => isTimid(t) || t === 'boar';
+/** 所有動物，含猛獸；不受喪屍騷動影響，也不算喪屍 */
+export const isAnimal = (t: EnemyType) => isMeek(t) || isBeast(t);
 export type NodeType = 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase';
+export type BoxType = 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase' | 'hiderack';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -38,6 +44,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 50, food: 4, water: 5 }, ground: ['#4c6138', '#5a7040'],
     nodes: { tree: 75, rock: 8, bush: 12, grass: 26, branch: 14, pebble: 10 }, boxes: { crate: 5 },
     enemies: { walker: 9, runner: 1, deer: 5, boar: 3 }, pond: true,
+  },
+  savanna: {
+    name: '猛獸草原', danger: 3, desc: '開闊的草原，沒有喪屍，全是動物。花鹿、兔子與山豬是生皮和肉的好來源；狼群、花豹與河馬會主動攻擊。獵人留下的晾皮架上有現成的皮革。', half: 44, map: [87, 88],
+    travel: { minutes: 80, food: 6, water: 8 }, ground: ['#8f8246', '#a39457'],
+    nodes: { tree: 20, rock: 9, bush: 9, grass: 48, branch: 10, pebble: 8 }, boxes: { hiderack: 4, crate: 3 },
+    enemies: { rabbit: 8, sika: 7, boar: 5, wolf: 8, leopard: 3, hippo: 2 }, pond: true,
   },
   quarry: {
     name: '採石場', danger: 2, desc: '石材與鐵礦的主要來源，奔跑者在此出沒。', half: 40, map: [70, 28],
@@ -129,7 +141,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     enemies: { inmate: 15, walker: 5, soldier: 3, breaker: 2, runner: 2, stalker: 2, screamer: 1, warden: 1 }, layout: 'prison',
   },
   snowcamp: {
-    name: '雪嶺營地', danger: 4, desc: '終年下雪的山嶺。圍牆裡的倖存者靠一座暖爐撐著，需要燃料與物資。冰洞深處有東西在吼叫。穿暖一點再來。', half: 40, map: [49, 88], lv: 9,
+    name: '雪嶺營地', danger: 4, desc: '終年下雪的山嶺。圍牆裡的倖存者靠一座暖爐撐著，需要燃料與物資。冰洞深處有東西在吼叫。穿暖一點再來。', half: 40, map: [51, 88], lv: 9,
     travel: { minutes: 100, food: 9, water: 7 }, ground: ['#cfdbe2', '#e2ebf0'],
     nodes: { tree: 34, rock: 9, iron: 5, branch: 8, pebble: 4 }, boxes: { crate: 7, cabinet: 6, medcab: 2, military: 3, skillchest: 1 },
     enemies: { frostbit: 15, icefang: 8, bloater: 2, stalker: 2, screamer: 1, snowbeast: 1 }, layout: 'snowcamp',
@@ -286,6 +298,11 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   mutant: { name: '變異喪屍', hp: 105, dmg: 16, speed: 2.5, sight: 11, range: 1.6, cd: 1.1, scale: 1.05, xp: 36, drops: [['token', 2, 5, 0.6], ['scrap', 1, 3, 0.4], ['painkiller', 1, 1, 0.2], ['parts', 1, 1, 0.25]], rare: 0.05 },
   chimera: { name: '原型體・奇美拉', hp: 1750, dmg: 36, speed: 2.9, sight: 14, range: 2.6, cd: 1.5, scale: 1.9, xp: 420, drops: [['mark_gene', 1, 1, 1], ['blueprint', 3, 5, 1], ['token', 36, 52, 1], ['parts', 7, 10, 1], ['medkit', 2, 3, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.6], ['hazmat', 1, 1, 0.5]], smash: 2.5, rare: 1, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
+  rabbit: { name: '兔子', hp: 12, dmg: 0, speed: 5.4, sight: 8, range: 0, cd: 1, scale: 1, xp: 5, drops: [['raw_meat', 1, 1, 1], ['hide', 1, 1, 0.8]] },
+  sika: { name: '花鹿', hp: 40, dmg: 0, speed: 5.1, sight: 10, range: 0, cd: 1, scale: 1, xp: 11, drops: [['raw_meat', 2, 4, 1], ['hide', 2, 3, 1], ['leather', 1, 1, 0.25]] },
+  wolf: { name: '狼', hp: 50, dmg: 10, speed: 4.5, sight: 12, range: 1.4, cd: 1, scale: 1, xp: 18, drops: [['hide', 1, 3, 1], ['raw_meat', 1, 2, 0.8], ['leather', 1, 1, 0.35]] },
+  leopard: { name: '花豹', hp: 95, dmg: 15, speed: 4.7, sight: 13, range: 1.5, cd: 0.95, scale: 1.05, xp: 40, drops: [['hide', 2, 4, 1], ['leather', 1, 3, 0.8], ['raw_meat', 2, 3, 1]] },
+  hippo: { name: '河馬', hp: 420, dmg: 26, speed: 3, sight: 7, range: 2.3, cd: 1.7, scale: 1.2, xp: 95, drops: [['hide', 6, 9, 1], ['leather', 3, 5, 1], ['raw_meat', 5, 8, 1]], tier: 'big' },
   deer: { name: '鹿', hp: 30, dmg: 0, speed: 5, sight: 9, range: 0, cd: 1, scale: 1, xp: 8, drops: [['raw_meat', 2, 3, 1], ['hide', 1, 2, 1]] },
 };
 
@@ -297,6 +314,7 @@ export interface LootTable { name: string; rolls: [number, number]; table: [Item
 export const LOOT: Record<BoxType, LootTable> = {
   // B2 軍械庫：武器架每個必有一把好武器，配件箱只放改造零件
   gunrack: { name: '特種武器架', rolls: [1, 1], table: [['rifle', 8, 1, 1], ['smg', 8, 1, 1], ['shotgun', 7, 1, 1], ['silver_blade', 5, 1, 1], ['titan_sword', 4, 1, 1], ['meteor_sword', 1, 1, 1], ['meteor_bow', 1, 1, 1], ['dragon_shotgun', 1, 1, 1], ['frost_smg', 1, 1, 1], ['judge_rifle', 1, 1, 1]] },
+  hiderack: { name: '晾皮架', rolls: [2, 3], always: 'leather', table: [['leather', 9, 2, 4], ['hide', 10, 3, 6], ['rope', 6, 2, 4], ['jerky', 5, 1, 3], ['whetstone', 2, 1, 1], ['leather_cap', 1, 1, 1], ['leather_vest', 1, 1, 1], ['leather_gloves', 1, 1, 1], ['boots', 1, 1, 1]] },
   modcase: { name: '改造零件箱', rolls: [3, 4], table: [['scope', 8, 1, 1], ['silencer', 8, 1, 1], ['ext_mag', 8, 1, 1], ['whetstone', 8, 1, 1], ['parts', 7, 3, 6], ['blueprint', 4, 1, 2], ['titan_bar', 3, 1, 3]] },
   vault: { name: '礦工寶庫', rolls: [4, 5], always: 'token', table: [['token', 10, 12, 26], ['silver_bar', 8, 2, 5], ['titan_bar', 6, 1, 3], ['meteor_ore', 4, 1, 4], ['dynamite', 8, 2, 4], ['skill_book', 3, 1, 1], ['blueprint', 4, 1, 2], ['topaz2', 2, 1, 1], ['ruby2', 2, 1, 1], ['sapphire2', 2, 1, 1]] },
   minecart: { name: '礦車', rolls: [3, 4], table: [['iron_ore', 9, 3, 7], ['copper_ore', 10, 3, 7], ['silver_ore', 5, 1, 3], ['charcoal', 7, 2, 5], ['gunpowder', 6, 2, 4], ['token', 6, 3, 8], ['parts', 5, 1, 3], ['grenade', 3, 1, 2], ['iron_bar', 4, 1, 3], ['topaz1', 1, 1, 1], ['ruby1', 1, 1, 1]] },
@@ -331,6 +349,7 @@ export const LOOT: Record<BoxType, LootTable> = {
 /** 拆解空箱得到的材料：[物品, 最少, 最多] */
 export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   gunrack: [['iron_bar', 3, 5], ['parts', 1, 2]],
+  hiderack: [['wood', 3, 5], ['rope', 1, 2]],
   modcase: [['scrap', 3, 6], ['parts', 1, 2]],
   vault: [['iron_bar', 2, 4], ['plank', 2, 4]],
   minecart: [['scrap', 4, 7], ['iron_bar', 1, 2]],

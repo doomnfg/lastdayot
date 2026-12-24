@@ -6,7 +6,7 @@ import { item, RIGHT } from '../../shared/items.ts';
 import { weaponOf } from '../../shared/mods.ts';
 import { healSlot, maxHp } from '../../shared/rules.ts';
 import { cureSlot, WOUNDS, woundsOf } from '../../shared/wounds.ts';
-import { ENEMIES, isAnimal, NODES } from '../../shared/zones.ts';
+import { ENEMIES, isMeek, NODES } from '../../shared/zones.ts';
 import type { GNode } from '../../shared/worldgen.ts';
 import type { Enemy, Game } from './game.ts';
 import { Nav } from './nav.ts';
@@ -110,7 +110,7 @@ export class Auto {
     for (const e of g.enemies) {
       if (this.ignore.has(e) || e.id === 'mercy') continue;
       const d = Math.hypot(e.x - x, e.z - z), angry = e.mode === 'chase' || e.mode === 'windup';
-      if (d >= bd || d > (angry ? CHASED : GUARD) || (!angry && isAnimal(e.t))) continue;
+      if (d >= bd || d > (angry ? CHASED : GUARD) || (!angry && isMeek(e.t))) continue;
       if (Math.max(Math.abs(e.x), Math.abs(e.z)) > this.limit + 1.5) continue;
       if (blocked(g.cs, x, z, e.x, e.z) && !(g.nav && angry)) continue; // 隔著牆的不理會
       best = e; bd = d;

@@ -7,7 +7,7 @@ import { BRANCHES } from '../../shared/branch.ts';
 import { maxHp } from '../../shared/rules.ts';
 import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
-import { isAnimal, isBig } from '../../shared/zones.ts';
+import { isMeek, isBig } from '../../shared/zones.ts';
 import type { Enemy, Game } from './game.ts';
 import { Actor, bombGeo, droneGeo, heldGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { blocked, resolve } from './physics.ts';
@@ -80,7 +80,7 @@ export class Powers {
     if (g.p.zone === 'village' && !g.siege && id !== 'aid' && id !== 'field' && id !== 'rescue') return no('村莊裡不能動武');
     const { x, z } = g.p, k = powerMul(g.s, id), near = (r: number) => g.enemies.filter((e) => Math.hypot(e.x - x, e.z - z) < r);
     // 附近有敵人才累積熟練度；急救要真的補到血才會走到最後，一律計入
-    const fight = id === 'aid' || near(14).some((e) => !isAnimal(e.t));
+    const fight = id === 'aid' || near(14).some((e) => !isMeek(e.t));
     if (id === 'aid') {
       const n = firstAid(g.s, k);
       if (n < 1) return no('生命已滿');
@@ -272,7 +272,7 @@ export class Powers {
   /** 飛劍：先繞著身邊，再各自追向敵人 */
   private fly(s: Placed, dt: number) {
     const g = this.g, p = g.p; s.cd -= dt;
-    const foes = s.cd > 0 ? [] : g.enemies.filter((e) => e.hp > 0 && e.id !== 'mercy' && !isAnimal(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SWORDS.range).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), e = foes[s.i! % Math.max(1, foes.length)];
+    const foes = s.cd > 0 ? [] : g.enemies.filter((e) => e.hp > 0 && e.id !== 'mercy' && !isMeek(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SWORDS.range).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), e = foes[s.i! % Math.max(1, foes.length)];
     if (!e) { const a = s.i! * 6.28 / SWORDS.n + s.t * 3; s.x = p.x + Math.sin(a) * 1.3; s.z = p.z + Math.cos(a) * 1.3; s.o.rotation.y = a + 1.57; } else {
       const a = aimAt(s.x, s.z, e), d = Math.hypot(e.x - s.x, e.z - s.z), go = Math.min(d, 20 * dt);
       s.x += Math.sin(a) * go; s.z += Math.cos(a) * go; s.o.rotation.y = a;
@@ -302,7 +302,7 @@ export class Powers {
       this.siphon -= dt; this.tick -= dt;
       if (this.tick <= 0) {
         this.tick = SIPHON.tick; const dmg = this.hit('siphon');
-        const near = g.enemies.filter((e) => e.id !== 'mercy' && !isAnimal(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SIPHON.r && !blocked(g.cs, p.x, p.z, e.x, e.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, SIPHON.max);
+        const near = g.enemies.filter((e) => e.id !== 'mercy' && !isMeek(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SIPHON.r && !blocked(g.cs, p.x, p.z, e.x, e.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, SIPHON.max);
         for (const e of near) { this.bolt(e.x, e.z, p.x, p.z, '#ff5a7a'); g.damage(e, dmg, false, false, []); if (p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + dmg * SIPHON.heal); }
       }
     }

@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { SaveData, ZoneState } from './save.ts';
-import { ENEMIES, isAnimal, isBoss, ZONES } from './zones.ts';
+import { ENEMIES, isMeek, isBoss, ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 /** 關卡難易度：出發前選擇，記在該區域的狀態裡，直到區域重生前不能更換 */
@@ -40,7 +40,7 @@ export const HARSH: Record<number, { foe: Harsh; boss: Harsh }> = {
 /** 比走路快、比奔跑慢，跑得掉但走不掉 */
 export const TOP_SPEED = 5.2;
 /** 建議等級；沒列出的以地圖的開放等級為準 */
-const ADVISE: Partial<Record<ZoneId, number>> = { quarry: 2, hospital: 5, hospital_2f: 7, mine: 5, mine_b2: 8, mine_b3: 11, gas: 7, cave: 10, base: 12, base_b1: 13, base_b2: 14, island: 14 };
+const ADVISE: Partial<Record<ZoneId, number>> = { quarry: 2, savanna: 5, hospital: 5, hospital_2f: 7, mine: 5, mine_b2: 8, mine_b3: 11, gas: 7, cave: 10, base: 12, base_b1: 13, base_b2: 14, island: 14 };
 export const adviseLv = (z: ZoneId) => ADVISE[z] ?? ZONES[z].lv ?? 1;
 /** 低於建議等級時，每差一級敵人的生命與傷害提高的比例與上限 */
 export const UNDER = { each: 0.06, max: 0.6 };
@@ -48,7 +48,7 @@ export const underLv = (level: number, z: ZoneId) => (hasTier(rootOf(z)) && z !=
 /** 敵人在這張地圖的生命、傷害、移動與攻擊間隔倍率；經驗依實際生命計算。迷宮與異世界依樓層和傳送門等級另外計算 */
 export function toughen(s: SaveData, z: ZoneId, t: EnemyType, id = ''): { hp: number; dmg: number; fast: number; cd: number } {
   const none = { hp: 1, dmg: 1, fast: 1, cd: 1 };
-  if (s.week !== undefined || !hasTier(rootOf(z)) || z === 'realm' || isAnimal(t) || id === 'plotboss' || id === 'festboss') return none;
+  if (s.week !== undefined || !hasTier(rootOf(z)) || z === 'realm' || isMeek(t) || id === 'plotboss' || id === 'festboss') return none;
   const h = HARSH[ZONES[z].danger], under = 1 + underLv(s.player.level, z), v = ENEMIES[t].speed;
   if (!h || tierOf(s, z) < NORMAL) return { ...none, hp: under, dmg: under };
   const q = isBoss(t) ? h.boss : h.foe;

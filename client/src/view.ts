@@ -1,4 +1,4 @@
-import { snowTree } from './models.ts';
+import { snowTree, acacia } from './models.ts';
 import type { WorldId } from '../../shared/world.ts';
 import { landmarkGeo } from './models.ts';
 import { parseRes, pixelRatio, tooSlow } from '../../shared/screen.ts';
@@ -221,7 +221,7 @@ export class View {
     this.owned.push(g, gm);
 
     // 邊界外的裝飾樹林，讓地圖邊緣清楚可辨
-    const trees = new THREE.InstancedMesh(zone === 'snowcamp' ? snowTree() : nodeGeo(zone === 'quarry' || zone === 'gas' || def.layout === 'cave' ? 'rock' : 'tree'), gmTree, 260);
+    const trees = new THREE.InstancedMesh(zone === 'snowcamp' ? snowTree() : zone === 'savanna' ? acacia() : nodeGeo(zone === 'quarry' || zone === 'gas' || def.layout === 'cave' ? 'rock' : 'tree'), gmTree, 260);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 260; i++) {
       const side = i % 4, t = (((i * 0.618034) % 1) * 2 - 1) * (def.half + 14), d = def.half + 3 + ((i * 7.31) % 12);

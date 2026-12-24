@@ -5,7 +5,7 @@ import type { Worker } from '../../shared/crew.ts';
 import { CREW_NAMES } from '../../shared/crew.ts';
 import { away, injured } from '../../shared/trips.ts';
 import type { Building } from '../../shared/save.ts';
-import { ENEMIES, isAnimal } from '../../shared/zones.ts';
+import { ENEMIES, isMeek } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Enemy, Game } from './game.ts';
 import { Actor, mesh, turretGeo } from './models.ts';
@@ -18,7 +18,7 @@ export function foeNear(g: Game, x: number, z: number, range: number): Enemy | n
   let best: Enemy | null = null, bd = range;
   for (const e of g.enemies) {
     const d = Math.hypot(e.x - x, e.z - z);
-    if (d < bd && e.id !== 'mercy' && !isAnimal(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
+    if (d < bd && e.id !== 'mercy' && !isMeek(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
   }
   return best;
 }

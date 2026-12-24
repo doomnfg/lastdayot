@@ -10,7 +10,7 @@ import { initTouch, touch } from './touch.ts';
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
 import { clock, dayOf, maxHp } from '../../shared/rules.ts';
 import { generate } from '../../shared/worldgen.ts';
-import { isAnimal, ZONES } from '../../shared/zones.ts';
+import { isMeek, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { sfx, unlockAudio } from './audio.ts';
 import { Music } from './music.ts';
@@ -356,7 +356,7 @@ function visitHome(g: Game, player: number, v: HomeView) {
 /** 挑戰期間暫停的本人角色；存檔一律以它為準 */
 let real: Game | null = null;
 const mine = () => real ?? game!;
-const trialLock = (g: Game) => (g.p.zone !== 'home' ? '回到避難所才能開始挑戰' : EV.hordeTonight(g.s) ? '屍潮將至，現在不能離開' : g.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t)) ? '附近有敵人，現在不能離開' : null);
+const trialLock = (g: Game) => (g.p.zone !== 'home' ? '回到避難所才能開始挑戰' : EV.hordeTonight(g.s) ? '屍潮將至，現在不能離開' : g.enemies.some((e) => e.mode !== 'idle' && !isMeek(e.t)) ? '附近有敵人，現在不能離開' : null);
 async function openWeekly(player: number) {
   const g = game!;
   if (g.s.week !== undefined) return;

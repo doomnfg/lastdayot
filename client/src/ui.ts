@@ -91,7 +91,7 @@ import { CROPS, cropRate, isCrop, seasonText } from '../../shared/crops.ts';
 import { mealNow, MEALS } from '../../shared/meal.ts';
 import { JACKPOT, MACHINES, RARE, spin } from '../../shared/slots.ts';
 import type { Prize, Spin } from '../../shared/slots.ts';
-import { ENEMIES, isAnimal, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
+import { ENEMIES, isAnimal, isMeek, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { NodeType, ZoneId } from '../../shared/zones.ts';
 import { adviseLv, HARSH, hasTier, NORMAL, tierLocked, tierLv, TIERS, underLv } from '../../shared/tier.ts';
 import { difficultyOf } from '../../shared/difficulty.ts';
@@ -377,7 +377,7 @@ export class UI implements Hooks {
     $('bs').hidden = g.s.week !== undefined; $('bs').onclick = () => { this.closeMap(); this.onRush(); };
     let pick: ZoneId | null = null, diff: Diff | null = null, arena: TD.MapId = TD.featuredMap(R.dayOf(g.s.time)), floor = 1, tier = NORMAL;
     const special = document.createElement('button');
-    special.className = 'special'; special.style.cssText = 'left:50%;top:88%';
+    special.className = 'special'; special.style.cssText = 'left:12.5%;top:61%';
     special.innerHTML = '防衛戰<small>特殊地圖・塔防</small>';
     m.querySelector('.map')!.append(special);
     special.onclick = () => {
@@ -1432,7 +1432,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     c.fillStyle = '#3a2818'; for (const b of g.s.builds) if (BUILDS[b.t].kind === 'edge') c.fillRect(75 + b.x * 2 * k - 0.6, 75 + b.z * 2 * k - 0.6, b.dir ? 1.4 : 2 * k, b.dir ? 2 * k : 1.4);
     for (const b of g.world.boxes) dot(b.x, b.z, 2.2, '#d8782c');
     for (const b of g.s.bags) if (bagHere(g.s, b)) dot(b.x, b.z, 3, '#a03a5a');
-    for (const e of g.enemies) if (e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isAnimal(e.t) ? '#7a4a22' : '#c01f1a');
+    for (const e of g.enemies) if (e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isMeek(e.t) ? '#7a4a22' : '#c01f1a');
     if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#e0a040');
     if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, '#2f7a3a');
     c.font = '700 13px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round';
@@ -1489,7 +1489,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3) continue; // 隱身中的潛伏者
-      if (isAnimal(e.t) ? d < 18 : g.siege || (inRealm(g.s) && g.roomLeft <= 4) || EV.petWith(g.s, 'hawk') || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isAnimal(e.t) ? '#c98a4a' : '#ff4a38');
+      if (isAnimal(e.t) ? d < 18 : g.siege || (inRealm(g.s) && g.roomLeft <= 4) || EV.petWith(g.s, 'hawk') || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isMeek(e.t) ? '#c98a4a' : '#ff4a38');
     }
     for (const e of [g.boss?.e, g.festBoss]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(foeName(e.t), x, y); c.fillText(foeName(e.t), x, y); }
     if (g.scene && eventNow(g.s)) { c.strokeStyle = '#ff9a48'; c.lineWidth = 2; c.beginPath(); c.arc(75 + g.scene.x * k, 75 + g.scene.z * k, 8, 0, 7); c.stroke(); }

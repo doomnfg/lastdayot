@@ -40,7 +40,7 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { frostbit: 40, icefang: 25, snowbeast: 2, overlord: 2, miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10,
+export const STUDY: Record<EnemyType, number> = { frostbit: 40, icefang: 25, snowbeast: 2, overlord: 2, miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10, rabbit: 20, sika: 15, wolf: 25, leopard: 8, hippo: 5,
   jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2 };
 export const TIPS: Record<EnemyType, string> = {
   frostbit: '被抓到會失溫。穿暖一點，或把牠引到燒著的暖爐附近再打。', icefang: '先繞圈再撲上來。背靠牆，等牠撲空立刻反擊。', snowbeast: '冰錐會落在腳下，看到圓圈就離開；撞過來時往旁邊翻滾。生命過半後會吐寒氣，別站在正面。',
@@ -64,6 +64,8 @@ export const TIPS: Record<EnemyType, string> = {
   zero: '地上出現紅色範圍就翻滾離開；打斷手臂後不會再砸地。半血後的光環要迎著翻過去。', siren: '尖嘯只打前方，繞到側面；回聲會連放兩圈，看準時機各翻一次。', raven: '掠襲前會標出直線，往旁邊閃；打斷腿就不能再衝，打斷手臂就不能擲飛羽。',
   jiangshi: '只會直線跳過來，繞著牠打就好。', swordling: '動作快、血少，看準他出手的瞬間翻滾再反擊。', talisman: '在遠處丟符，優先處理，或躲到岩塊後面逼他靠近。', fallen: '縮地會落在你腳下，看到圓圈就離開；打斷手臂就不能再放飛劍。', terracotta: '耐打但慢，弓手不在時再處理。', archer: '箭可以被岩塊擋住，繞近後很脆弱。', cavalry: '低頭後直線衝撞，引牠撞上岩塊就會暈眩。', wargod: '衝陣走直線，橫掃打前方；半血後戰鼓連響兩次，各翻一次。', skeleton: '單隻不強，退到轉角讓牠們排成一列。', ghoul: '跑得比你快，用霰彈槍或範圍技能一次清掉。', wraith: '會在遠處丟出怨火，躲到墓碑後面再靠近。', lich: '生命剩三分之二與三分之一時會召喚骷髏，先清小怪再打他。', frostling: '出手不快，邊退邊打就能無傷。', cinder: '成群撲上來，先往狹窄處退。', golem: '衝撞力道很大，但轉身慢，繞到背後打。', pyro: '火焰吐息打前方扇形，貼到側面最安全。兩條龍都打倒才算贏。', cryo: '寒冰吐息走直線，橫移就能躲開；半血後會放霜環。先集中打倒其中一條。',
   deer: '聽到聲音就跑，潛行靠近或用弓。', boar: '受傷會反擊，先瞄準再出手。',
+  rabbit: '跑得最快，一箭就倒。潛行靠近，或等牠停下來再射。', sika: '耳朵很靈，潛行從背後接近；生皮比一般的鹿多。', wolf: '成群行動，驚動一隻就會全部撲上來。退到岩石旁邊，別讓牠們包圍。',
+  leopard: '偷襲的第一擊特別痛。壓低身體後會直線撲過來，往旁邊翻滾再反擊。', hippo: '守在水塘邊，靠太近就會衝撞。皮厚血多，引牠撞上樹或岩石就會暈眩。',
 };
 export const killsOf = (s: SaveData, t: EnemyType) => s.codex.kills[t] ?? 0;
 export const studied = (s: SaveData, t: EnemyType) => killsOf(s, t) >= STUDY[t];

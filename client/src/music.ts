@@ -19,7 +19,7 @@ export function moodOf(s: Scene): Mood {
   if (s.horde) return 'danger';
   if (s.dark) return 'deep';
   if (s.night) return 'night';
-  return s.zone === 'home' ? 'home' : s.zone === 'village' ? 'village' : s.zone === 'forest' || s.zone === 'quarry' ? 'wild' : 'ruin';
+  return s.zone === 'home' ? 'home' : s.zone === 'village' ? 'village' : s.zone === 'forest' || s.zone === 'savanna' || s.zone === 'quarry' ? 'wild' : 'ruin';
 }
 /** 各種環境音的音量 */
 export const ambienceOf = (s: Scene) => ({ rain: s.rain && !s.dark ? 0.16 : 0, wind: s.dark ? 0 : s.snow ? 0.13 : 0.045, hum: s.dark ? 0.1 : 0, cricket: s.night && !s.dark && !s.rain && !s.snow });

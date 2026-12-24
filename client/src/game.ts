@@ -3,7 +3,7 @@ import { THANK_NOTE } from '../../shared/homes.ts';
 import { newRun } from './net.ts';
 import { Allies } from './ally.ts';
 import { swarmAt } from '../../shared/maze.ts';
-import { snowTree } from './models.ts';
+import { snowTree, acacia } from './models.ts';
 import { KEEPER, stolen } from '../../shared/peddler.ts';
 import * as SN from '../../shared/snow.ts';
 import { depthOf, DROP, ECHO, foeName, nowWorld, setWorld, worldOf, WORLDS } from '../../shared/world.ts';
@@ -43,7 +43,7 @@ import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
 import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, mineTo, openBox, openSpot, PIT_DOOR, PIT_GATE, PIT_STAIR, RING, SHAFT, rollLoot, rollPrize, salvage, seaAt, seaGap } from '../../shared/worldgen.ts';
 import type { Decor, Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
-import { ENEMIES, isAnimal, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, toolText, ZONES } from '../../shared/zones.ts';
+import { ENEMIES, isAnimal, isMeek, isTimid, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, toolText, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
@@ -140,7 +140,7 @@ export interface Enemy {
   form: number; maskT: number; fast: number;
 }
 /** 會低頭衝撞的敵人 */
-const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'foreman', 'crab', 'cavalry', 'golem', 'overlord'];
+const CHARGERS: EnemyType[] = ['breaker', 'titan', 'butcher', 'warden', 'foreman', 'crab', 'cavalry', 'golem', 'overlord', 'hippo', 'leopard'];
 /** 遠距離攻擊的異世界敵人：投射物外型、速度與飛行秒數 */
 const CASTERS: Partial<Record<EnemyType, [string, number, number]>> = { talisman: ['paper', 11, 1], archer: ['arrow', 17, 0.8], wraith: ['wisp', 9, 1.1], jelly: ['spit', 8.5, 1.2] };
 /** 異世界敵人手上的武器 */
@@ -336,7 +336,7 @@ export class Game {
     this.stage();
     this.world.boxes = this.world.boxes.filter((b) => !boxGone(this.zone, b.id));
     this.world.nodes = this.world.nodes.filter((n) => !gone.has(n.id) && !(z === 'home' && this.s.builds.some((b) => this.nearBuild(b, n.x, n.z, 0.5))));
-    for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(n.t === 'tree' && z === 'snowcamp' ? snowTree() : nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
+    for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(n.t === 'tree' && z === 'snowcamp' ? snowTree() : n.t === 'tree' && z === 'savanna' ? acacia() : nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
     for (const b of this.world.boxes) this.drawBox(b);
     if (z === 'home') for (const b of this.s.builds) this.drawBuild(b);
     const killed = new Set(this.zone.killed);
@@ -1022,7 +1022,7 @@ export class Game {
     const go = this.moving2 ? this.stride : null, friends = this.pet ? [this.pet] : [];
     let foes: Enemy[] | null = null;
     for (const b of this.s.builds) if (b.t === 'door') {
-      foes ??= this.enemies.filter((e) => !isAnimal(e.t));
+      foes ??= this.enemies.filter((e) => !isMeek(e.t));
       if (doorWants(b, this.p, go, friends, foes, !!b.open && this.doorBusy(b)) !== !!b.open) this.toggleDoor(b);
     }
   }
@@ -1484,10 +1484,11 @@ export class Game {
   }
   private alert(e: Enemy) {
     if (e.mode === 'chase' || e.mode === 'windup' || e.mode === 'charge' || e.mode === 'flee') return;
-    e.mode = e.t === 'deer' ? 'flee' : 'chase';
+    e.mode = isTimid(e.t) ? 'flee' : 'chase';
     e.timer = 4; e.lost = 0;
     if (e.t === 'mannequin') { e.seen = 1; this.ui.float('！', e.x, e.z, 'crit'); }
-    if (e.t === 'boar') sfx.snort(); else if (isBoss(e.t)) sfx.roar(); else if (e.t !== 'deer' && e.t !== 'stalker' && !isHuman(e.t)) sfx.groan();
+    if (e.t === 'wolf') { sfx.howl(); for (const o of this.enemies) if (o.t === 'wolf' && Math.hypot(o.x - e.x, o.z - e.z) < 10) this.alert(o); } // 狼群一起行動
+    else if (e.t === 'boar' || e.t === 'hippo' || e.t === 'leopard') sfx.snort(); else if (isBoss(e.t)) sfx.roar(); else if (!isTimid(e.t) && e.t !== 'stalker' && !isHuman(e.t)) sfx.groan();
   }
   shoot(x: number, z: number, a: number, v: number, life: number, dmg: number, mine: boolean, kind: string, sneak = this.sneak, me?: string[]): Shot {
     if (mine && kind !== 'arrow') this.shaft.spark(x, z); // 槍火會點燃瓦斯
@@ -1506,7 +1507,7 @@ export class Game {
   }
   /** 傳說武器命中時的連帶效果；連帶傷害不會再觸發效果 */
   private legendHit(e: Enemy, real: number, me: string[]) {
-    const near = (r: number) => this.enemies.filter((o) => o !== e && o.hp > 0 && !isAnimal(o.t) && Math.hypot(o.x - e.x, o.z - e.z) < r).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z));
+    const near = (r: number) => this.enemies.filter((o) => o !== e && o.hp > 0 && !isMeek(o.t) && Math.hypot(o.x - e.x, o.z - e.z) < r).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z));
     if (me.includes('chain')) {
       let from: { x: number; z: number } = e;
       for (const o of near(LX.chain.r).slice(0, LX.chain.n)) { this.powers.bolt(from.x, from.z, o.x, o.z); from = { x: o.x, z: o.z }; this.damage(o, real * LX.chain.dmg, false, false, []); }
@@ -1522,7 +1523,7 @@ export class Game {
   }
   /** 武器附魔的命中效果；附帶傷害不會再觸發效果 */
   private enchantHit(e: Enemy, real: number, tag: string) {
-    const near = (r: number) => this.enemies.filter((o) => o !== e && o.hp > 0 && !isAnimal(o.t) && Math.hypot(o.x - e.x, o.z - e.z) < r).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z));
+    const near = (r: number) => this.enemies.filter((o) => o !== e && o.hp > 0 && !isMeek(o.t) && Math.hypot(o.x - e.x, o.z - e.z) < r).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z));
     const fx = this.moves.fx, color = enchantColor(tag), cold = enchantOn(tag, 'frost'), arcs = enchantOn(tag, 'thunder');
     this.powers.wave(color, 0.9, e.x, e.z); fx.spark(e.x, e.z, color, 7);
     if (Math.random() < enchantOn(tag, 'flame')) {
@@ -1836,7 +1837,7 @@ export class Game {
     else if (e.stun > 0) { if (e.skill === 'move') { e.skill = ''; e.mode = 'chase'; } /* 暈眩中不行動 */ }
     else if (e.mode === 'idle') {
       // 動物靠聲音警覺，潛行時幾乎要貼近才會發現
-      let see = def.sight * (this.sneak ? (isAnimal(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
+      let see = def.sight * (this.sneak ? (isMeek(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
       if ((Math.sin(e.dir) * dx + Math.cos(e.dir) * dz) / dist < 0.1) see *= 0.5; // 背後不易察覺
       if (!lostYou && dist < see && !blocked(this.cs, e.x, e.z, p.x, p.z)) this.alert(e);
       else if (e.timer <= 0) {
@@ -1871,7 +1872,7 @@ export class Game {
         else if (e.t === 'gunner') { this.shoot(e.x + Math.sin(dir) * 0.6, e.z + Math.cos(dir) * 0.6, dir + (Math.random() - 0.5) * 0.12, 20, 0.7, def.dmg, false, 'bullet').wound = ['bleed', 0.1]; sfx.shot(); }
         else if (CASTERS[e.t]) { const [k, v, life] = CASTERS[e.t]!; this.shoot(e.x + Math.sin(dir) * 0.6, e.z + Math.cos(dir) * 0.6, dir + (Math.random() - 0.5) * 0.1, v, life, def.dmg, false, k).wound = oddsOf(e.t); if (k === 'arrow') sfx.bow(); else sfx.swing(); }
         else if (e.t === 'bloater') this.shoot(e.x, e.z, dir, 9, 1.2, def.dmg, false, 'spit').wound = oddsOf(e.t);
-        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = (e.t === 'stalker' || e.t === 'mannequin') && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n, e); }
+        else if (dist < def.range + 0.45 && !blocked(this.cs, e.x, e.z, p.x, p.z)) { const n = (e.t === 'stalker' || e.t === 'mannequin' || e.t === 'leopard') && !e.struck ? def.dmg * 1.8 : def.dmg; e.struck = true; if (onPet) pet.hurt(Math.round(n)); else this.hurt(n, e); }
       }
     } else {
       const wall = !goal && !!blocked(this.cs, e.x, e.z, p.x, p.z);
@@ -1882,7 +1883,7 @@ export class Game {
       if (e.lost > 3) { e.mode = 'idle'; e.timer = 1; e.tx = e.x; e.tz = e.z; }
       if (e.t === 'ringmaster') this.maskTick(e, dt);
       if (!goal && !wall && !onPet && this.moves.start(e, dist)) dir = e.dir;
-      else if (!goal && !wall && CHARGERS.includes(e.t) && !e.hurt.noLeg && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float('衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
+      else if (!goal && !wall && CHARGERS.includes(e.t) && !e.hurt.noLeg && e.skillCd <= 0 && dist > 3 && dist < 9) { e.mode = 'windup'; e.skill = 'charge'; e.timer = 0.75; this.ui.float(e.t === 'leopard' ? '撲擊！' : '衝撞！', e.x, e.z, 'crit'); sfx.snort(); }
       else if (e.t === 'clown' && !e.hurt.noArm && !wall && e.skillCd <= 0 && dist > 2.5 && dist < 12) { e.mode = 'windup'; e.skill = 'bomb'; e.timer = 0.6; this.ui.float('嘻嘻嘻！', e.x, e.z, 'crit'); sfx.groan(); }
       else if (e.t === 'screamer' && e.skillCd <= 0 && e.screams < 2 && dist < 12 && (goal || !wall)) { e.mode = 'windup'; e.skill = 'scream'; e.timer = 1.5; this.ui.float('吸氣…', e.x, e.z, 'crit'); }
       else if (dist < range && !wall) { if (e.cd <= 0) { e.mode = 'windup'; e.timer = isBoss(e.t) ? 0.65 : e.t === 'brute' ? 0.55 : 0.32; } }
@@ -2331,7 +2332,7 @@ export class Game {
   private sleep() {
     if (INN.tooEarly(this.s)) return this.ui.toast('18:00 之後才能睡覺', 'bad');
     if (EV.hordeTonight(this.s)) return this.ui.toast('今晚有屍潮，不能睡！', 'bad');
-    if (this.enemies.some((e) => e.mode !== 'idle' && !isAnimal(e.t))) return this.ui.toast('附近有敵人，無法入睡', 'bad');
+    if (this.enemies.some((e) => e.mode !== 'idle' && !isMeek(e.t))) return this.ui.toast('附近有敵人，無法入睡', 'bad');
     INN.sleepOver(this.s, 45, Math.max(W.warmOf(this.s), this.s.builds.some((b) => FIRES.includes(b.t)) ? 100 : 50));
     for (const e of [...this.enemies]) if (e.id.startsWith('night')) this.removeEnemy(e);
     this.ui.toast('你睡到了清晨 6 點', 'good'); this.ui.dirty(); this.ui.save();
