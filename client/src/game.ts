@@ -16,6 +16,8 @@ import { gearName } from '../../shared/forge.ts';
 import { buzz } from './pad.ts';
 import { weaponOf } from '../../shared/mods.ts';
 import { claimTd, TD_TRAVEL } from '../../shared/td.ts';
+import { claimRogue } from '../../shared/rogue.ts';
+import type { RGrade, RogueDiff } from '../../shared/rogue.ts';
 import type { Diff, Grade } from '../../shared/td.ts';
 import { bonus } from '../../shared/skills.ts';
 import { Keys } from './keys.ts';
@@ -733,8 +735,10 @@ export class Game {
     return null;
   }
   /** 領取防衛戰獎勵，放不下的留在腳邊 */
-  tdClaim(diff: Diff, grade: Grade): string | null {
-    const out = claimTd(this.s, diff, grade);
+  tdClaim(diff: Diff, grade: Grade) { return this.trialPrize(claimTd(this.s, diff, grade)); }
+  rogueClaim(diff: RogueDiff, grade: RGrade) { return this.trialPrize(claimRogue(this.s, diff, grade)); }
+  /** 特殊關卡的獎勵已放進背包，放不下的留在腳邊 */
+  private trialPrize(out: { reward: { xp: number }; left: Slot[] } | string): string | null {
     if (typeof out === 'string') return out;
     if (out.left.length) {
       const bag: Bag = { id: this.s.nextId++, zone: this.p.zone, x: this.p.x, z: this.p.z, items: out.left, corpse: false };

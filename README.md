@@ -117,6 +117,7 @@ npm run typecheck
 - **極端天氣**：發生時間在 `shared/weather.ts`（`extremeOf`），影響、室內範圍與地震在 `shared/extreme.ts`。
 - **遊樂園與研究所**：佈局在 `shared/sites.ts`；門鎖、紙條、配電盤、面具與變異在 `shared/lab.ts`。
 - **首領連戰**：首領順序、強度與獎勵在 `shared/rush.ts`，成績存在 `rush` 資料表；挑戰用獨立存檔，不會寫回。
+- **噩夢試煉（肉鴿）**：攻擊技、被動、敵人、首領、獎勵與每一步的推進都在 `shared/rogue.ts`（不含畫面，可直接模擬），畫面與操作在 `client/src/rogue.ts`。最佳分數與領獎日存在存檔的 `rogue`。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。

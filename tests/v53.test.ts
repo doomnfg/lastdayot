@@ -3,12 +3,15 @@ import { cropRate, CROPS } from '../shared/crops.ts';
 import * as EV from '../shared/events.ts';
 import { exposed, runQuake, sheltered, tickExtreme } from '../shared/extreme.ts';
 import { addItem, count } from '../shared/inventory.ts';
-import { isItem } from '../shared/items.ts';
+import { isItem, item } from '../shared/items.ts';
+import type { ItemDef } from '../shared/items.ts';
 import * as L from '../shared/lab.ts';
 import { checkLot, goodsOf, payout, priceRange, sellable, takePlain, worth } from '../shared/market.ts';
 import { eatMeal, mealBonus, MEALS, mealWorth } from '../shared/meal.ts';
 import { recipeById } from '../shared/recipes.ts';
 import { claimRush, RUSH_BOSSES, rushPower, rushSave } from '../shared/rush.ts';
+import { bonus } from '../shared/skills.ts';
+import { rushRule } from '../shared/weekly.ts';
 import { newSave, validateSave } from '../shared/save.ts';
 import type { ZoneState } from '../shared/save.ts';
 import { extremeOf, nextExtreme, quakeIn, weatherAt } from '../shared/weather.ts';
@@ -62,6 +65,17 @@ describe('首領連戰', () => {
     expect(rushPower(8).hp).toBeGreaterThan(rushPower(0).hp);
     const s = newSave(); expect(claimRush(s, 5, 0)).toEqual([]); expect(claimRush(s, 5, 3).length).toBeGreaterThan(0); expect(claimRush(s, 5, 3)).toEqual([]); expect(claimRush(s, 5, 9).length).toBeGreaterThan(0); expect(validateSave(s)).toBeNull();
     expect(validateSave(rushSave(5))).not.toBeNull();
+  });
+  it('每種規則的武器與彈藥都足以打完九隻，並留一半以上的餘裕', () => {
+    for (let week = 0; week < 6; week++) {
+      const s = rushSave(week), r = rushRule(week), all = [...s.inv, ...s.equip], arms = all.flatMap((x) => (x && item(x.id).weapon ? [item(x.id)] : []));
+      const hit = (d: ItemDef) => d.weapon!.dmg * (d.weapon!.pellets ?? 1) * (1 + bonus(s, d.weapon!.ammo ? 'ranged' : 'melee')) * (r.mine ?? 1);
+      const need = RUSH_BOSSES.reduce((a, t, i) => a + ENEMIES[t].hp * rushPower(i).hp * (r.hp ?? 1), 0), best = Math.max(...arms.map((d) => hit(d) * d.dur!));
+      const have = arms.reduce((a, d) => a + hit(d) * Math.min(d.dur!, d.weapon!.ammo ? count(all, d.weapon!.ammo) : Infinity), 0);
+      // 近戰不受彈藥限制，維修包才算進來
+      const fix = r.ban === 'melee' ? 0 : best * 0.6 * count(all, 'repair_kit');
+      expect((have + fix) / need, r.name).toBeGreaterThan(1.5);
+    }
   });
 });
 describe('研究所與遊樂園', () => {

@@ -32,6 +32,8 @@ import type { Session, Summary } from './net.ts';
 import { $, closeModal, modal, UI } from './ui.ts';
 import { View } from './view.ts';
 import { TdGame } from './td.ts';
+import { RogueGame } from './rogue.ts';
+import * as RG from '../../shared/rogue.ts';
 import { displayMenu } from './display.ts';
 import { installButton } from './install.ts';
 import { initTurn, turnButton, turnName, turnScreen } from './turn.ts';
@@ -225,6 +227,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   ui.onWeekly = () => void openWeekly(player);
   ui.onRaid = () => void openRaid(player);
   ui.onRush = () => void openRush(player);
+  ui.onRogue = openRogue;
   ui.onMarket = () => {
     const g = game!;
     if (g.s.week !== undefined) return;
@@ -355,7 +358,7 @@ async function endRaid(player: number, week: number, run: string) {
   });
 }
 // ---------- 特殊地圖：防衛戰 ----------
-let td: TdGame | null = null;
+let td: TdGame | RogueGame | null = null;
 function startTd(diff: TD.Diff, travel = true) {
   const g = game!;
   if (travel) { const err = g.tdTravel(); if (err) { ui.toast(err, 'bad'); return; } }
@@ -365,6 +368,40 @@ function startTd(diff: TD.Diff, travel = true) {
   if (import.meta.env.DEV) Object.assign(window, { __td: td });
 }
 function endTd() { td?.dispose(); td = null; closeModal(); $('hud').hidden = false; game!.paused = false; ui.dirty(); }
+// ---------- 噩夢試煉（肉鴿） ----------
+const prizeText = (p: { xp: number; items: [string, number][] }) => `${p.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}、經驗 ${p.xp}`;
+function openRogue() {
+  const g = game!; let diff: RG.RogueDiff = 'normal';
+  if (g.s.week !== undefined) return;
+  g.keys.clear(); g.paused = true;
+  const m = modal(`<div class="card wide rgopen"><h2>🎲 噩夢試煉</h2><p>從 1 級開始，先選一種基本攻擊技，攻擊會自動施放。撿起敵人掉落的經驗結晶升級，每升一級從三個強化中選一個，打倒 4 隻首領就通關，一場約 8 分鐘。</p>
+    <p class="note">用的是全新的臨時角色，不會動到你的裝備、物資與生命，外面的時間也會暫停。每種難度每天可領一次獎勵。</p><div class="diffs"></div><div class="rgprize"></div><div class="row"><button class="main" id="rggo">開始</button><button id="rgno">返回</button></div></div>`);
+  const show = () => {
+    m.querySelector('.diffs')!.innerHTML = RG.R_DIFF_IDS.map((d) => `<button data-rd="${d}" class="${d === diff ? 'on' : ''}">${RG.R_DIFFS[d].name}<small>${RG.R_DIFFS[d].tip}</small><small>最佳 ${g.s.rogue?.best[d] ?? 0} 分${RG.rogueClaimed(g.s, d) ? '・今天已領獎' : ''}</small></button>`).join('');
+    m.querySelector('.rgprize')!.innerHTML = (['S', 'A', 'B', 'C'] as const).map((x, i) => `<p><b class="g${x}">${x}</b> 打倒 ${4 - i} 隻：${prizeText(RG.R_REWARDS[diff][x])}</p>`).join('');
+    m.querySelectorAll<HTMLElement>('[data-rd]').forEach((b) => { b.onclick = () => { diff = b.dataset.rd as RG.RogueDiff; show(); }; });
+  };
+  show(); $('rggo').onclick = () => { closeModal(); startRogue(diff); }; $('rgno').onclick = () => { closeModal(); g.paused = false; };
+}
+function startRogue(diff: RG.RogueDiff) {
+  game!.paused = true; $('hud').hidden = true; $('floats').innerHTML = ''; focusView();
+  view.season = 0; view.setWeather('clear', 0, true);
+  td = new RogueGame(view, diff, (s) => (s ? rogueResult(s) : endTd()));
+  if (import.meta.env.DEV) Object.assign(window, { __td: td });
+}
+function rogueResult(s: RG.RogueState) {
+  const g = game!, grade = RG.gradeRogue(s), score = RG.scoreRogue(s), record = RG.recordRogue(g.s, s.diff, score), claimed = RG.rogueClaimed(g.s, s.diff), prize = grade === 'F' ? null : RG.R_REWARDS[s.diff][grade];
+  ui.save();
+  const build = [...RG.SKILL_IDS.filter((k) => s.skills[k]).map((k) => `${RG.SKILLS[k].icon} ${s.skills[k] === RG.R_MAX ? RG.SKILLS[k].evo : RG.SKILLS[k].name} ${s.skills[k]}`), ...RG.PERK_IDS.filter((k) => s.perks[k]).map((k) => `${RG.PERKS[k].icon} ${RG.PERKS[k].name} ${s.perks[k]}`)].join('、');
+  modal(`<div class="card tdresult"><h2>${s.over === 'won' ? '噩夢終結！' : '試煉結束'}・${RG.R_DIFFS[s.diff].name}</h2><div class="grade g${grade}">${grade === 'F' ? '未達標' : grade}</div><p class="total">${score} 分${record ? '<span class="now">新紀錄</span>' : `（最佳 ${g.s.rogue?.best[s.diff] ?? 0}）`}</p>
+    <ul><li>存活時間<b>${Math.floor(s.t / 60)} 分 ${Math.floor(s.t % 60)} 秒</b></li><li>打倒首領<b>${s.bosses} / ${RG.R_BOSSES.length}</b></li><li>擊殺<b>${s.kills}</b></li><li>等級<b>${s.lv}</b></li></ul><p class="note">${build}</p>
+    <p>${!prize ? '打倒第一隻首領才有獎勵，再試一次吧。' : claimed ? '今天已領過這個難度的獎勵，明天可以再領。' : `獎勵：${prizeText(prize)}`}</p>
+    <p class="err" role="alert"></p><div class="row">${prize && !claimed ? '<button class="main" id="tdclaim">領獎並返回</button><button id="tdagain">不領獎，再挑戰一次</button>' : '<button class="main" id="tdagain">再挑戰一次</button><button id="tdback">返回</button>'}</div></div>`);
+  const on = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+  on('tdclaim', () => { const err = g.rogueClaim(s.diff, grade); if (err) document.querySelector('.err')!.textContent = err; else { endTd(); ui.toast(`獲得噩夢試煉 ${grade} 級獎勵`, 'good'); } });
+  on('tdagain', () => { endTd(); startRogue(s.diff); });
+  on('tdback', endTd);
+}
 function tdResult(s: TD.TdState) {
   const g = game!, r = TD.scoreTd(s), d = TD.DIFFS[s.diff], record = TD.recordTd(g.s, s.diff, r.total), claimed = TD.tdClaimed(g.s, s.diff);
   const prize = r.grade === 'F' ? null : TD.TD_REWARDS[s.diff][r.grade];
@@ -381,7 +418,7 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="mk">🏪 玩家市集</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button id="mk">🏪 玩家市集</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu);
   $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
@@ -394,6 +431,7 @@ function menu() {
   $('wk').textContent = real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
   $('wk').onclick = () => { if (real) game!.trial.end(); else { closeMenu(); ui.onWeekly(); } };
   $('mk').hidden = !!real; $('mk').onclick = () => { closeMenu(); ui.onMarket(); };
+  $('rg').hidden = !!real; $('rg').onclick = () => { closeMenu(); ui.onRogue(); };
   $('bs').hidden = !!real; $('bs').onclick = () => { closeMenu(); ui.onRush(); };
   $('rd').hidden = !!real; $('rd').onclick = () => { closeMenu(); ui.onRaid(); };
   $('diff').onclick = diffMenu;
@@ -439,7 +477,7 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
@@ -452,6 +490,7 @@ function sheet() {
     if (c === 'rank') return ranksMenu(sheet);
     if (c === 'code') return codeMenu(sheet);
     if (c === 'raid') { closeMenu(); return ui.onRaid(); }
+    if (c === 'rogue') { closeMenu(); return ui.onRogue(); }
     if (c === 'Escape') return menu();
     closeMenu(); command(c);
   }; });

@@ -10,6 +10,8 @@ import type { EnemyType } from './zones.ts';
 export const RUSH_BOSSES: EnemyType[] = ['boss', 'clown', 'butcher', 'kraken', 'captain', 'warden', 'titan', 'ringmaster', 'chimera'];
 /** 首領之間的休息秒數與恢復的生命比例 */
 export const RUSH_REST = 5, RUSH_HEAL = 0.4;
+/** 維修包數量：九隻首領的總生命很高，要留給揮空與小怪的餘裕 */
+export const RUSH_KITS = 8;
 /** 愈後面的首領愈強 */
 export const rushPower = (i: number) => ({ hp: 0.75 + 0.07 * i, dmg: 0.8 + 0.05 * i });
 export function rushSave(week: number): SaveData {
@@ -18,6 +20,7 @@ export function rushSave(week: number): SaveData {
   for (const st of s.inv) if (st && ['ammo_9mm', 'shell', 'arrow'].includes(st.id)) st.n = 99;
   // 比迷宮挑戰多帶兩份彈藥
   for (const id of ['ammo_9mm', 'shell', 'arrow'] as const) if (s.inv.some((x) => x?.id === id)) for (let k = 0; k < 2; k++) { const i = s.inv.indexOf(null); if (i >= 0) s.inv[i] = { id, n: 99 }; }
+  for (const st of s.inv) if (st?.id === 'repair_kit') st.n = RUSH_KITS;
   Object.assign(s.player, { x: 0, z: 12 }); s.player.hp = maxHp(s);
   return s;
 }
