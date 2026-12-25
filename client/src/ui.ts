@@ -13,7 +13,7 @@ import { labCode, LOCKS, MASKS, noted, opened, powerStart, press } from '../../s
 import type { LockId } from '../../shared/lab.ts';
 import { foeName, recipeOpen, worldOf, WORLDS } from '../../shared/world.ts';
 import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, offhand, quickMove, stowMatches, slotOf, sortBag, sortSlots } from '../../shared/inventory.ts';
-import type { Ref, Slot } from '../../shared/inventory.ts';
+import type { Ref, Slot, Stack } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
 import { BUILDS, RECIPES, recipeById } from '../../shared/recipes.ts';
@@ -61,7 +61,8 @@ import type { UniqueId } from '../../shared/unique.ts';
 import type { SkillId } from '../../shared/skills.ts';
 import { acceptQuest, questHint, questName, questOf, questProg, questReady } from '../../shared/quests.ts';
 import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/crew.ts';
-import type { Job } from '../../shared/crew.ts';
+import type { Job, Worker } from '../../shared/crew.ts';
+import { CREW_SLOTS, crewArm, crewGuard, crewHp, gearOf, giveGear, picks, stripGear, takeGear } from '../../shared/crewgear.ts';
 import { stanceOf, STANCES } from '../../shared/stance.ts';
 import { MODS, modsFor, weaponOf } from '../../shared/mods.ts';
 import { bossOf, RAID_SEC } from '../../shared/raid.ts';
@@ -1026,9 +1027,14 @@ export class UI implements Hooks {
     } else if (act === 'crewjob') {
       const [id, job] = v.split(':'), w = g.s.crew.find((x) => x.id === Number(id));
       if (w) { w.job = job as Job; sfx.pick(); this.save(); }
+    } else if (act === 'gearpick') { this.gearAt = this.gearAt === v ? '' : v;
+    } else if (act === 'geargive' || act === 'geartake') {
+      const [id, at, from, k] = v.split(':').map(Number), w = g.s.crew.find((x) => x.id === id), err = !w ? '找不到這位倖存者' : act === 'geargive' ? giveGear(g.s, w, at, from, k) : takeGear(g.s, w, at);
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.pick(); this.gearAt = ''; this.save(); }
     } else if (act === 'crewout') {
       const id = Number(v), w = g.s.crew.find((x) => x.id === id);
       if (this.ask !== id) this.ask = id;
+      else if (w && stripGear(g.s, w)) { this.ask = 0; sfx.error(); this.toast('背包與儲物箱都滿了，無法收回他的裝備', 'bad'); }
       else if (w) { this.ask = 0; g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${CREW_NAMES[w.who]}離開了避難所`); this.save(); }
     } else if (act === 'recycle') {
       const box = g.panel?.slots;
@@ -1134,6 +1140,23 @@ export class UI implements Hooks {
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
     return `<div class="slot ${on ? 'sel' : ''} ${d?.weapon?.legend ? 'legend' : s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.h ? `<b class="gm">${'●'.repeat(s.g?.length ?? 0)}${'○'.repeat(s.h - (s.g?.length ?? 0))}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+  }
+  /** 正在挑選裝備的倖存者與部位 */
+  private gearAt = '';
+  /** 守衛的武器與防具；換了工作仍可收回 */
+  private gearRow(w: Worker) {
+    if (away(w) || (w.job !== 'guard' && !w.gear)) return '';
+    const s = this.g.s, g = gearOf(w), a = crewArm(w), u = this.g.defense.units.find((x) => x.w === w), at = this.gearAt.startsWith(`${w.id}:`) ? Number(this.gearAt.split(':')[1]) : -1;
+    const num = (n: number) => Math.round(n * 10) / 10, ammo = a?.ammo ? stores(s).reduce((n, x) => n + count(x.slots, a.ammo!), 0) : 0;
+    const cell = (i: number) => { const st = g[i], n = i === RIGHT ? '武器' : EQUIP_NAME[EQUIP_ORDER[i]]; return `<button class="cg ${at === i ? 'on' : ''}" data-act="gearpick" data-v="${w.id}:${i}" title="${st ? gearName(st) : n}" aria-label="${n}：${st ? gearName(st) : '未配發'}">${st ? `${item(st.id).icon}${st.u ? `<i>+${st.u}</i>` : ''}` : `<small>${n}</small>`}</button>`; };
+    const text = (st: Stack, i: number) => { if (i !== RIGHT) return `防護 ${armorVal(st)}`; const x = weaponOf(st)!; return `傷害 ${num(x.dmg)}${x.pellets ? `×${x.pellets}` : ''}・射程 ${num(x.range)}${x.ammo ? `・${item(x.ammo).name}` : ''}`; };
+    let list = '';
+    if (at >= 0) {
+      const l = picks(s, at), now = g[at], n = at === RIGHT ? '武器' : EQUIP_NAME[EQUIP_ORDER[at]];
+      list = `<div class="cglist">${now ? `<div><span>${item(now.id).icon} ${gearName(now)}<small>${text(now, at)}・使用中</small></span><button data-act="geartake" data-v="${w.id}:${at}">收回</button></div>` : ''}
+        ${l.slice(0, 30).map((p) => `<div><span>${item(p.st.id).icon} ${gearName(p.st)}<small>${text(p.st, at)}・${p.from ? '儲物箱' : '背包'}</small></span><button data-act="geargive" data-v="${w.id}:${at}:${p.from}:${p.i}">配發</button></div>`).join('') || `<p>背包與儲物箱裡沒有可以配發的${n}（已鎖定的不會列出）。</p>`}</div>`;
+    }
+    return `<div class="cgear"><div class="row">${CREW_SLOTS.map(cell).join('')}<span>${u ? (u.rest > 0 ? `倒地，${Math.ceil(u.rest)} 秒後恢復` : `血量 ${Math.ceil(u.hp)}/${crewHp(s)}`) : `血量 ${crewHp(s)}`}・減傷 ${Math.round(crewGuard(w) * 100)}%<br>${a ? `傷害 ${num(a.dmg)}${a.pellets > 1 ? `×${a.pellets}` : ''}・射程 ${num(a.range)}・每 ${num(a.cd)} 秒${a.ammo ? `・箱子裡有${item(a.ammo).name} ${ammo}` : ''}` : '使用自備的弓，不需要箭'}</span></div>${list}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -1347,7 +1370,7 @@ export class UI implements Hooks {
       const warn = [boxes ? '' : '需要儲物箱存放成果與食物', boxes && !food ? '箱子裡沒有倖存者能吃的食物' : '', g.s.crew.some((w) => w.job === 'cook') && !hasFire(g.s) ? '烹飪需要營火或廚房' : ''].filter(Boolean);
       const rows = g.s.crew.map((w) => `<div class="crew ${away(w) ? 'away' : ''}"><div class="row"><b>${CREW_NAMES[w.who]}${w.sp ? `<small class="sp">專長 ${JOBS[w.sp].icon}</small>` : ''}</b><span class="${w.food <= 0 || injured(g.s, w) ? 'no' : ''}">${tripState(g.s, w) ?? (w.food <= 0 ? '太餓，停止工作' : JOBS[w.job].desc)}</span></div>
         <div class="bar" style="--c:#b57f35"><i style="width:${w.food}%"></i><span>飽足 ${Math.ceil(w.food)}</span></div>
-        ${tripRow(g.s, w, this.tripFor === w.id)}
+        ${tripRow(g.s, w, this.tripFor === w.id)}${this.gearRow(w)}
         <div class="row" ${away(w) ? 'hidden' : ''}>${(Object.keys(JOBS) as Job[]).map((j) => `<button data-act="crewjob" data-v="${w.id}:${j}" class="${w.job === j ? 'on' : ''}">${JOBS[j].icon} ${JOBS[j].name}</button>`).join('')}<button data-act="crewout" data-v="${w.id}">${this.ask === w.id ? '確定請離？' : '請離'}</button></div></div>`).join('');
       return `<h2>${p.title} ${g.s.crew.length}/${CREW_MAX}</h2><p class="note">成果與食物都使用避難所的儲物箱，每人一天約吃掉 48 點飽足。</p>${warn.map((x) => `<p class="note bad">⚠ ${x}</p>`).join('')}<div class="scroll">${rows || '<p>目前沒有倖存者。</p>'}</div>`;
     }

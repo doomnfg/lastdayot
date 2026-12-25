@@ -1,0 +1,63 @@
+import type { Worker } from './crew.ts';
+import { armorVal } from './forge.ts';
+import type { Slot, Stack } from './inventory.ts';
+import { EQUIP_ORDER, HANDS, item, RIGHT } from './items.ts';
+import { weaponOf } from './mods.ts';
+import { guardOf } from './rules.ts';
+import type { SaveData } from './save.ts';
+import { stores } from './stock.ts';
+
+/** 守衛可以更換的部位：武器、頭、身、手、腳；格子編號與玩家的裝備欄相同 */
+export const CREW_SLOTS = [RIGHT, 0, 1, HANDS, 2];
+/** 守衛的耐打程度：血量、倒下後恢復的秒數、脫離戰鬥多久開始回血與每秒回復量 */
+export const TOUGH = { hp: 100, lv: 5, down: 20, calm: 6, regen: 3 };
+/** 出手間隔：比玩家慢一些；近戰與遠程各有下限，才不會幾秒就打光箱子裡的子彈 */
+const PACE = { mul: 1.35, near: 0.45, far: 0.4 }, REACH = 14;
+
+export const gearOf = (w: Worker): Slot[] => EQUIP_ORDER.map((_, i) => w.gear?.[i] ?? null);
+export function canWear(id: string, i: number): boolean {
+  const d = item(id);
+  return i === RIGHT ? !!d.weapon && (d.equip ?? 'right') === 'right' : CREW_SLOTS.includes(i) && d.equip === EQUIP_ORDER[i];
+}
+export const crewHp = (s: SaveData) => TOUGH.hp + s.player.level * TOUGH.lv;
+/** 防具減傷比例，算法與玩家相同 */
+export const crewGuard = (w: Worker) => guardOf(gearOf(w));
+export interface Arm { id: string; dmg: number; range: number; cd: number; ammo?: string; pellets: number; spread: number; /** 詞綴與附魔 */ marks: string[] }
+/** 手上武器的戰鬥數值；沒有配發武器時回傳 null，使用自備的弓 */
+export function crewArm(w: Worker): Arm | null {
+  const st = w.gear?.[RIGHT], x = st && weaponOf(st);
+  if (!st || !x) return null;
+  return { id: st.id, dmg: x.dmg * (w.sp === 'guard' ? 1.5 : 1), range: Math.min(REACH, x.range), cd: Math.max(x.ammo ? PACE.far : PACE.near, x.cd * PACE.mul), ammo: x.ammo, pellets: x.pellets ?? 1, spread: x.spread ?? 0, marks: [...(st.a ?? []), ...(st.e ? [`e:${st.e}`] : [])] };
+}
+
+/** 可以交給守衛的裝備：背包與儲物箱裡沒有鎖定的，好的排前面 */
+export interface Pick { /** 0 為背包，其後依序為儲物箱 */ from: number; i: number; st: Stack }
+const places = (s: SaveData): Slot[][] => [s.inv, ...stores(s).map((x) => x.slots)];
+const worth = (st: Stack, i: number) => { if (i !== RIGHT) return armorVal(st); const w = weaponOf(st)!; return w.dmg * (w.pellets ?? 1) / w.cd; };
+export const picks = (s: SaveData, i: number): Pick[] => places(s).flatMap((l, from) => l.flatMap((st, k) => (st && st.n === 1 && !st.k && canWear(st.id, i) ? [{ from, i: k, st }] : [])))
+  .sort((a, b) => worth(b.st, i) - worth(a.st, i));
+/** 換上裝備；換下來的放回同一格 */
+export function giveGear(s: SaveData, w: Worker, i: number, from: number, k: number): string | null {
+  const l = places(s)[from], st = l?.[k];
+  if (w.trip) return '出門中，回來才能換裝';
+  if (!st || st.n !== 1 || st.k || !canWear(st.id, i)) return '這件裝備不能使用';
+  const g = gearOf(w); l[k] = g[i]; g[i] = st; w.gear = g;
+  return null;
+}
+/** 收回裝備：先放背包，再放儲物箱 */
+export function takeGear(s: SaveData, w: Worker, i: number): string | null {
+  const g = gearOf(w), st = g[i];
+  if (!st) return null;
+  const l = places(s).find((x) => x.includes(null));
+  if (!l) return '背包與儲物箱都滿了';
+  l[l.indexOf(null)] = st; g[i] = null;
+  if (g.some(Boolean)) w.gear = g; else delete w.gear;
+  return null;
+}
+/** 請離前收回全部裝備 */
+export function stripGear(s: SaveData, w: Worker): string | null {
+  for (const i of CREW_SLOTS) { const err = takeGear(s, w, i); if (err) return err; }
+  return null;
+}
+export const validGear = (g: unknown, slot: (x: unknown) => boolean) => g === undefined
+  || Array.isArray(g) && g.length === EQUIP_ORDER.length && g.every((x, i) => x === null || slot(x) && x.n === 1 && canWear(x.id, i));

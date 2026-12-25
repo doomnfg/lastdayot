@@ -55,6 +55,7 @@ import type { War } from './war.ts';
 import type { Sign } from './sign.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
+import { validGear } from './crewgear.ts';
 import type { TdRecord } from './td.ts';
 import { validGene } from './gene.ts';
 import type { GeneState } from './gene.ts';
@@ -437,7 +438,7 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
   if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
-    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
+    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6

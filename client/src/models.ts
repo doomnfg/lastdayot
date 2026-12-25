@@ -17,6 +17,7 @@ import { armParts, ball, BUILDS_OF, CHEST, CLOTH, coatParts, crown, detail, fit,
 import type { Limb } from './body.ts';
 import { blankHead, foeParts, headParts, skinOf } from './face.ts';
 import type { Face } from '../../shared/face.ts';
+import { SKINS } from '../../shared/face.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildType } from '../../shared/recipes.ts';
 import type { BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
@@ -932,6 +933,12 @@ const CREW_LOOKS: Look[] = [
   { skin: '#b98760', shirt: '#4a6a8a', pants: '#4a4032', hair: '#8a8a86' }, { skin: '#d6a274', shirt: '#b07a2e', pants: '#3a4640', hair: '#1f1a18' },
 ];
 export const TRADER_LOOK: Look = { skin: '#c99870', shirt: '#7a5a2e', pants: '#3d4a3a', hair: '#5b4322' };
+/** 倖存者換上配發的裝備時，保留自己的長相、髮色與便服顏色；膚色取最接近的選項 */
+export function crewOutfit(who: number): { face: Face; color: { shirt: string; pants: string; hair: string } } {
+  const i = who % 4, k = CREW_LOOKS[i], c = new THREE.Color(k.skin), far = (h: string) => { const o = new THREE.Color(h); return (o.r - c.r) ** 2 + (o.g - c.g) ** 2 + (o.b - c.b) ** 2; };
+  const skin = SKINS.reduce((a, x, n) => (far(x[1]) < far(SKINS[a][1]) ? n : a), 0);
+  return { face: { ...NPC_FACE[`crew${i}`], skin }, color: { shirt: k.shirt, pants: k.pants, hair: k.hair ?? '#3a2a1c' } };
+}
 export const PLAYER_LOOK: Look = { skin: '#d9a97e', shirt: '#4f6b85', pants: '#4a4436', hair: '#4a2f1d' };
 
 /** 可動角色：四肢各自為 mesh，以程式動畫擺動 */
