@@ -1,3 +1,5 @@
+import type { ItemId } from './items.ts';
+import { validLearned } from './learn.ts';
 import { validGops, validGuild } from './guild.ts';
 import type { GuildMark, GuildOp } from './guild.ts';
 import { validModes } from './modes.ts';
@@ -206,6 +208,8 @@ export interface SaveData {
   rail?: Rail;
   /** 召喚祭壇的紀錄 */
   summon?: SummonLog;
+  /** 已學會的武器與防具設計圖，見 learn.ts */
+  learned?: ItemId[];
   /** 建築藍圖 */
   plans?: Plan[];
   /** 送出或領取中的禮物 */
@@ -451,6 +455,7 @@ export function validateSave(d: unknown): string | null {
   if (d.weekly !== undefined && !validWeekly(d.weekly)) return '每週挑戰錯誤';
   if (d.codes !== undefined && !(Array.isArray(d.codes) && d.codes.length <= 500 && d.codes.every((n) => Number.isInteger(n)))) return '密語錯誤';
   if (d.rail !== undefined && !validRail(d.rail)) return '礦車軌道錯誤';
+  if (!validLearned(d.learned)) return '設計圖錯誤';
   if (d.summon !== undefined && !validSummon(d.summon)) return '召喚紀錄錯誤';
   if (d.plans !== undefined && !validPlans(d.plans)) return '藍圖錯誤';
   if (d.posts !== undefined && !validPosts(d.posts)) return '禮物紀錄錯誤';

@@ -7,12 +7,13 @@ import { ITEMS, item } from '../../shared/items.ts';
 import type { ItemDef } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { SETS } from '../../shared/sets.ts';
-import { realmFor, REALMS } from '../../shared/realm.ts';
+import { BOSS_PLANS, bossHint, needPlan, PLAN_BOSSES, PLAN_IDS, planKnown, plansOf, realmHint } from '../../shared/learn.ts';
+import { REALM_IDS, realmFor, REALMS } from '../../shared/realm.ts';
 import { ENEMIES, isAnimal, ZONE_IDS, ZONES, isHuman } from '../../shared/zones.ts';
 import type { EnemyType } from '../../shared/zones.ts';
 
-export type CodexTab = 'ach' | 'title' | 'foe' | 'item' | 'set';
-const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', foe: '敵人', item: '物品', set: '套裝' };
+export type CodexTab = 'ach' | 'title' | 'foe' | 'item' | 'set' | 'plan';
+const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', foe: '敵人', item: '物品', set: '套裝', plan: '設計圖' };
 const FACE: Record<EnemyType, string> = { frostbit: '🥶', icefang: '🐺', snowbeast: '🏔️', overlord: '🌋', miner: '👷', foreman: '🌀', jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
   listener: '👂', conductor: '🚇', roc: '🦅', wyrm: '🦎', wendigo: '🦌', walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', finner: '🧜', crab: '🦀', jelly: '🪼', kraken: '🐙', pirate: '🏴‍☠️', captain: '⚓', jester: '🃏', mirror: '🪞', ringmaster: '🎪', mutant: '🧫', chimera: '🧪', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', eden: '🤖', mora: '🔮', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗', rabbit: '🐰', sika: '🫎', wolf: '🐺', leopard: '🐆', hippo: '🦛' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
@@ -68,10 +69,15 @@ function items(s: SaveData) {
   return `<p>身上出現過的物品會自動登錄：<b>${seen.size}</b> / ${ITEM_TOTAL}</p>${CATS.map((c) => { const list = all.filter(([, d]) => d.cat === c); return `<h3>${c} ${list.filter(([id]) => seen.has(id)).length}/${list.length}</h3><div class="dex">${list.map(([id, d]) => (seen.has(id) ? `<span title="${d.name}">${d.icon}<small>${d.name}</small></span>` : '<span class="unknown" title="尚未發現">❔<small>？？？</small></span>')).join('')}</div>`; }).join('')}`;
 }
 function sets(s: SaveData) {
-  return `<p>頭、身體、手、腳穿上同套 2 件或 4 件就有加成。</p><div class="achs">${Object.values(SETS).map((d) => { const on = d.parts.filter((id) => s.equip.some((e) => e?.id === id)); return `<div class="ach ${on.length >= 4 ? 'got' : ''}"><span class="ic">${item(d.parts[1]).icon}</span><div><b>${d.name}</b><small>${d.parts.map((id) => `<span class="${on.includes(id) ? 'ok' : ''}">${item(id).name}</span>`).join('、')}</small><small class="${on.length >= 2 ? 'ok' : ''}">2 件：${d.text[0]}</small><small class="${on.length >= 4 ? 'ok' : ''}">4 件：${d.text[1]}</small></div><span>${on.length}/4</span></div>`; }).join('')}</div>`;
+  return `<p>頭、身體、手、腳穿上同套 2 件或 4 件就有加成。</p><div class="achs">${Object.values(SETS).map((d) => { const on = d.parts.filter((id) => s.equip.some((e) => e?.id === id)); return `<div class="ach ${on.length >= 4 ? 'got' : ''}"><span class="ic">${item(d.parts[1]).icon}</span><div><b>${d.name}</b><small>${d.parts.map((id) => `<span class="${on.includes(id) ? 'ok' : ''}">${item(id).name}</span>`).join('、')}</small>${needPlan(d.parts[0]) ? `<small>設計圖 ${d.parts.filter((id) => planKnown(s, id)).length}/${d.parts.length}</small>` : ''}<small class="${on.length >= 2 ? 'ok' : ''}">2 件：${d.text[0]}</small><small class="${on.length >= 4 ? 'ok' : ''}">4 件：${d.text[1]}</small></div><span>${on.length}/4</span></div>`; }).join('')}</div>`;
+}
+/** 設計圖：依掉落的首領分組 */
+function plans(s: SaveData) {
+  const rows = [...PLAN_BOSSES.map((t) => [FACE[t], bossHint(t), BOSS_PLANS[t]!] as const), ...REALM_IDS.map((w) => [REALMS[w].icon, realmHint(w), plansOf(w)] as const)];
+  return `<p>特定的武器與防具要先學會設計圖才能製作。打倒對應的首領就會學會一張還沒有的，永久有效。已學會 ${PLAN_IDS.filter((id) => planKnown(s, id)).length}/${PLAN_IDS.length}。</p><div class="schems">${rows.map(([ic, from, ids]) => `<section class="${ids.length > 2 ? 'full' : ''}"><h3>${ic} ${from}</h3><div class="schem">${ids.map((id) => `<div class="${planKnown(s, id) ? '' : 'lack'}">${item(id).icon}<b>${item(id).name}</b><small class="${planKnown(s, id) ? 'ok' : ''}">${planKnown(s, id) ? '已學會' : '尚未取得'}</small></div>`).join('')}</div></section>`).join('')}</div>`;
 }
 export function codexHtml(s: SaveData, tab: CodexTab) {
-  const n = prizeCount(s), body = { ach, title: titles, foe: foes, item: items, set: sets }[tab](s), title = titleOf(s);
+  const n = prizeCount(s), body = { ach, title: titles, foe: foes, item: items, set: sets, plan: plans }[tab](s), title = titleOf(s);
   return `<div class="card wide codex"><h2>成就與圖鑑${title ? `<small>稱號「${title}」：${titleText(s.codex.title!)}</small>` : ''}</h2><div class="tabs">${(Object.keys(TABS) as CodexTab[]).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${TABS[k]}${k === 'ach' && n ? `（${n} 個可領獎）` : ''}</button>`).join('')}</div><div class="body">${body}</div><p class="err" role="alert"></p><button class="main" id="cxdone">關閉（J）</button></div>`;
 }
 export { claimAch, claimAll, claimRank, wearTitle };

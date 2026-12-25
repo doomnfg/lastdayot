@@ -918,6 +918,7 @@ export const PLAYER_LOOK: Look = { skin: '#d9a97e', shirt: '#4f6b85', pants: '#4
 /** 可動角色：四肢各自為 mesh，以程式動畫擺動 */
 /** 各裝備的預設顏色 */
 const GEAR_COLOR: Record<string, string> = {
+  jade_robe: '#8fe0c8', jade_wraps: '#6cc4aa', jade_boots: '#e8f4ee', war_armor: '#a8782e', war_gauntlets: '#8a5a30', war_boots: '#6a3a22', bone_armor: '#4a4458', bone_claws: '#ece8dc', bone_boots: '#4a4458', dragon_mail: '#c8482a', dragon_claws: '#c8482a', dragon_boots: '#3f7fb8',
   polar_hood: '#e4eef4', polar_coat: '#dfeaf1', polar_gloves: '#cfe0ea', polar_boots: '#c4d6e2',
   titan_helmet: '#4358b0', titan_vest: '#4358b0', titan_gloves: '#4358b0', titan_boots: '#35468f', meteor_helmet: '#3a3350', meteor_vest: '#3a3350', meteor_gloves: '#3a3350', meteor_boots: '#2e2840',
   santa_hat: '#c4282c', party_hat: '#232a48', tiger_hat: '#e8942e', bamboo_hat: '#c9ac68', rabbit_ears: '#ece8f4', jade_crown: '#8fe0c8', war_plume: '#8a5a30', bone_crown: '#ece8dc', dragon_horns: '#ff7a3a', pumpkin_head: '#e07a1e',
@@ -927,6 +928,8 @@ const GEAR_COLOR: Record<string, string> = {
   sandals: '#c2a35e', boots: '#5c3a20', steel_boots: '#4a4f55', medic_shoes: '#f0f0ea', sneakers: '#d8443a',
   small_bag: '#7a5c38', large_bag: '#5f6b3f', huge_bag: '#8a4a30', tactical_bag: '#3f4636', dimension_bag: '#5a3fa0',
 };
+/** 靴尖的護片 */
+const TOE: Record<string, string> = { steel_boots: '#c3c9ce', titan_boots: '#c3c9ce', meteor_boots: '#ff8a4a', jade_boots: '#e8c860', war_boots: '#e8c860', bone_boots: '#ece8dc', dragon_boots: '#ff8a3a' };
 const headGear = (id: string, c: string): Part[] => id === 'santa_hat' ? [box(0.45, 0.1, 0.45, [0, 0.42, 0], '#f2f0ea'), cyl(0.05, 0.22, 0.4, [0.05, 0.64, -0.02], c, 8, [0, 0, -0.25]), ico(0.075, [0.13, 0.85, -0.02], '#f2f0ea')]
   : id === 'party_hat' ? [cyl(0.36, 0.36, 0.04, [0, 0.43, 0], c, 12), cyl(0.23, 0.23, 0.38, [0, 0.62, 0], c, 10), cyl(0.24, 0.24, 0.07, [0, 0.49, 0], '#ffd76a', 10)]
   : id === 'tiger_hat' ? [box(0.46, 0.22, 0.46, [0, 0.47, 0], c), ...[-0.18, 0.18].map((x) => ico(0.09, [x, 0.62, 0], c)), box(0.2, 0.03, 0.02, [0, 0.52, 0.235], '#2a1a14'), box(0.03, 0.12, 0.02, [0, 0.5, 0.237], '#2a1a14'), box(0.46, 0.05, 0.47, [0, 0.37, 0], '#c4282c')]
@@ -950,6 +953,10 @@ const headGear = (id: string, c: string): Part[] => id === 'santa_hat' ? [box(0.
 const bodyGear = (id: string, c: string): Part[] => id === 'plate_vest' ? [box(0.5, 0.46, 0.4, [0, 0.03, 0], c), box(0.44, 0.03, 0.42, [0, 0.12, 0], '#5c6166'), box(0.44, 0.03, 0.42, [0, -0.06, 0], '#5c6166'), ...[-0.18, 0.18].map((x) => cyl(0.02, 0.02, 0.42, [x, 0.2, 0], '#d8d2bc', 5, [Math.PI / 2, 0, 0]))]
   : id === 'titan_vest' ? [box(0.6, 0.56, 0.38, [0, 0.01, 0], c), box(0.3, 0.3, 0.04, [0, 0.08, 0.2], '#8ea2ee'), ...[-0.36, 0.36].map((x) => box(0.2, 0.16, 0.34, [x, 0.26, 0], '#5b70d0')), box(0.62, 0.07, 0.4, [0, -0.2, 0], '#8ea2ee')]
   : id === 'meteor_vest' ? [box(0.64, 0.62, 0.42, [0, -0.01, 0], c), ico(0.12, [0, 0.1, 0.21], '#ff8a4a'), ...[-1, 1].flatMap((k) => [box(0.05, 0.4, 0.03, [k * 0.17, -0.04, 0.22], '#ff8a4a', [0, 0, k * 0.35]), box(0.26, 0.2, 0.4, [k * 0.38, 0.27, 0], c), cyl(0, 0.07, 0.24, [k * 0.44, 0.44, 0], '#ff8a4a', 5, [0, 0, -k * 0.4])]), box(0.66, 0.08, 0.44, [0, -0.26, 0], '#1d1826')]
+  : id === 'jade_robe' ? [box(0.62, 1, 0.38, [0, -0.19, 0], c), box(0.1, 0.96, 0.02, [0, -0.19, 0.195], '#ffffff'), box(0.65, 0.1, 0.41, [0, -0.2, 0], '#e8c860'), ico(0.05, [0, -0.2, 0.22], '#ffffff'), ...[-1, 1].map((k) => box(0.1, 0.7, 0.03, [k * 0.24, -0.36, 0.2], '#e8f8f2', [0, 0, k * 0.06]))]
+  : id === 'war_armor' ? [box(0.62, 0.6, 0.4, [0, 0, 0], c), ...[0.14, 0, -0.14].map((y) => box(0.64, 0.025, 0.42, [0, y, 0], '#e8c860')), ico(0.09, [0, 0.12, 0.2], '#e8c860'), ...[-1, 1].flatMap((k) => [box(0.24, 0.12, 0.4, [k * 0.38, 0.29, 0], '#b8322a', [0, 0, -k * 0.25]), box(0.2, 0.1, 0.36, [k * 0.41, 0.19, 0], c, [0, 0, -k * 0.25])]), box(0.62, 0.3, 0.4, [0, -0.42, 0], '#b8322a')]
+  : id === 'bone_armor' ? [box(0.6, 0.58, 0.37, [0, 0, 0], c), box(0.06, 0.52, 0.04, [0, 0, 0.2], '#ece8dc'), ...[0.16, 0.04, -0.08, -0.2].map((y, i) => box(0.46 - i * 0.05, 0.05, 0.04, [0, y, 0.2], '#ece8dc')), ico(0.06, [0, 0.24, 0.21], '#b48aff'), ...[-1, 1].flatMap((k) => [ico(0.13, [k * 0.37, 0.27, 0], '#ece8dc'), cyl(0, 0.05, 0.24, [k * 0.44, 0.42, 0], '#ece8dc', 5, [0, 0, -k * 0.5])])]
+  : id === 'dragon_mail' ? [box(0.62, 0.62, 0.4, [0, -0.01, 0], c), box(0.31, 0.63, 0.41, [0.156, -0.01, 0], '#3f8fd0'), ...[0.14, -0.02, -0.18].map((y) => box(0.63, 0.03, 0.42, [0, y, 0], '#f0d8a0')), ico(0.09, [0, 0.06, 0.21], '#ffd23a'), ...[-1, 1].flatMap((k) => [0, 1].map((i) => cyl(0, 0.08, 0.26, [k * (0.34 + i * 0.1), 0.38 - i * 0.12, 0], k < 0 ? '#ff8a3a' : '#7fd0ff', 5, [0, 0, -k * (0.5 + i * 0.5)])))]
   : id === 'swat_vest' ? [box(0.52, 0.5, 0.4, [0, 0.03, 0], c), ...[-0.15, 0, 0.15].map((x) => box(0.11, 0.14, 0.06, [x, -0.1, 0.22], '#1c2026')), box(0.24, 0.07, 0.02, [0, 0.15, 0.21], '#e8e6df')]
   : id === 'hazmat' ? [box(0.62, 0.86, 0.38, [0, -0.1, 0], c), box(0.08, 0.8, 0.02, [0, -0.1, 0.2], '#3a3a34'), box(0.64, 0.1, 0.4, [0, -0.26, 0], '#3a3a34'), cyl(0.12, 0.12, 0.02, [0.16, 0.12, 0.2], '#1c1c18', 3, [Math.PI / 2, 0, 0]), cyl(0.13, 0.13, 0.46, [0, 0.06, -0.3], '#8a9298', 8)]
   : id === 'leather_vest' ? [box(0.6, 0.6, 0.36, [0, 0, 0], c), box(0.1, 0.56, 0.02, [0, 0.02, 0.185], '#d8c9a4'), box(0.12, 0.1, 0.02, [0.18, -0.1, 0.19], '#4c2f1a')]
@@ -1200,7 +1207,7 @@ export class Actor {
     for (const n of ['armL', 'armR']) put(n, `${k.skin}:${shirt}:${w.hands && tint('hands')}`, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin), ...(w.hands ? [box(0.18, 0.2, 0.19, [0, -0.54, 0], tint('hands'))] : [])]);
     const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes';
     for (const n of ['legL', 'legR']) put(n, `${pants}:${w.feet}:${w.feet && tint('feet')}`, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], w.feet ? tint('feet') : '#2a2320'),
-      ...(w.feet ? [box(0.25, 0.04, 0.37, [0, -0.755, 0.04], w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814'), ...(low ? [] : [box(0.25, 0.24, 0.27, [0, -0.55, 0], tint('feet'))]), ...(w.feet === 'steel_boots' || w.feet === 'titan_boots' || w.feet === 'meteor_boots' ? [box(0.24, 0.1, 0.1, [0, -0.7, 0.18], w.feet === 'meteor_boots' ? '#ff8a4a' : '#c3c9ce')] : [])] : [])]);
+      ...(w.feet ? [box(0.25, 0.04, 0.37, [0, -0.755, 0.04], w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814'), ...(low ? [] : [box(0.25, 0.24, 0.27, [0, -0.55, 0], tint('feet'))]), ...(TOE[w.feet] ? [box(0.24, 0.1, 0.1, [0, -0.7, 0.18], TOE[w.feet])] : [])] : [])]);
   }
   /** glow：附魔武器外圍的光暈顏色 */
   hold(id: string, glow = '') {

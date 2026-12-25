@@ -1,3 +1,4 @@
+import { bossPlan } from '../../shared/learn.ts';
 import { allyBonus, allyThanks } from '../../shared/ally.ts';
 import { THANK_NOTE } from '../../shared/homes.ts';
 import { newRun } from './net.ts';
@@ -572,7 +573,8 @@ export class Game {
     if (p.gear) this.giveRare(2, p.gear);
     const at = this.world.exit!; this.world.stairs!.push({ k: 'portal', ...at }); this.put('exit', mesh(stairGeo('portal')), at.x, at.z);
     sfx.portal(); this.powers.wave('#c4b5ff', 6, at.x, at.z); this.ui.toast(`出口出現了！通關獎勵：${prizeText(p)}`, 'good');
-    this.keys.clear(); this.checkCodex(); this.goals(); this.ui.save(); if (p.job || p.again) this.ui.openWin(p);
+    if (p.plans.length) this.ui.toast(`學會設計圖：${p.plans.map((id) => item(id).name).join('、')}`, 'good');
+    this.keys.clear(); this.checkCodex(); this.goals(); this.ui.save(); if (p.job || p.again || p.plans.length) this.ui.openWin(p);
   }
   /** 搭電梯到同一座基地的其他樓層；回傳原因表示不能搭 */
   ride(z: ZoneId): string | null {
@@ -1977,6 +1979,8 @@ export class Game {
     for (const [id, lo, hi, p] of def.drops) if (Math.random() < p * T.drop) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
     if (isBoss(e.t) && Math.random() < T.prize * 2) { const [id, n] = rollPrize(Math.random); this.give(id, n, e.x, e.z); }
     this.xp(Math.round(def.xp * T.xp * Math.max(1, e.max / (def.hp * T.hp)))); this.goals();
+    const plan = bossPlan(this.s, e.t, Math.random);
+    if (plan) { sfx.secret(); this.ui.toast(`學會設計圖：${item(plan).name}，可以在工作台製作`, 'good'); this.ui.save(); }
     this.echo(e);
     if (inRealm(this.s)) this.realmKill(e);
     if (e.id === 'overlord0') this.overlordDown(e);

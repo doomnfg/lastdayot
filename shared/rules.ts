@@ -19,6 +19,7 @@ import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { fallRealm } from './realm.ts';
+import { planHint, planKnown } from './learn.ts';
 import { bonus, extra } from './skills.ts';
 import { benches, canPay, isNook, pay, snapshot, sources, stock } from './stock.ts';
 import { carryBag } from './bagup.ts';
@@ -151,6 +152,7 @@ export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string
 /** 完成手作／工作台製作；在避難所時，背包放不下的成品放進工作台 */
 export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | null {
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
+  if (!planKnown(s, r.out)) return `需要設計圖（${planHint(r.out)}掉落）`;
   if (!canPay(s, r.cost)) return '材料不足';
   const undo = snapshot(s), carry = carryBag(s, r.cost);
   if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
@@ -170,7 +172,7 @@ export const CRAFT_MAX = 20;
 export const orderSize = (q: CraftOrder[]) => q.reduce((a, o) => a + o.n, 0);
 /** 還能再排幾份：扣掉排程中要用的材料，並算入排程先做好的成品 */
 export function craftRoom(s: SaveData, q: CraftOrder[], r: Recipe): number {
-  if (s.player.level < r.lv) return 0;
+  if (s.player.level < r.lv || !planKnown(s, r.out)) return 0;
   let n = CRAFT_MAX - orderSize(q);
   for (const [id, need] of Object.entries(r.cost)) {
     const left = q.reduce((a, o) => a + o.n * ((o.r.out === id ? o.r.n : 0) - ((o.r.cost as Record<string, number>)[id] ?? 0)), stock(s, id));

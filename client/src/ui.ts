@@ -81,6 +81,7 @@ import type { GeneStat, GeneTier } from '../../shared/gene.ts';
 import { BANK_MAX, bankOf, dropTalent, FUSE, fuseLock, fuseTalent, swapTalent, useTalent, GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
 import type { Talent } from '../../shared/talent.ts';
 import { activeSets, setCount, setOf } from '../../shared/sets.ts';
+import { planHint, planKnown } from '../../shared/learn.ts';
 import { eventNow, EVENTS } from '../../shared/happen.ts';
 import { LEGENDS } from '../../shared/legend.ts';
 import { chapterOf, goalText, plotReady, PLOTS } from '../../shared/plot.ts';
@@ -1149,12 +1150,14 @@ export class UI implements Hooks {
   private recipe(r: Recipe, needBench = false) {
     const g = this.g, locked = g.p.level < r.lv, d = item(r.out), job = r.at !== 'hand' && r.at !== 'workbench';
     const room = job ? 0 : R.craftRoom(g.s, g.orders, r), b = g.panel?.build, more = job && !locked && b ? this.jobRoom(b, r) : 0;
+    const plan = !planKnown(g.s, r.out);
     const btn = locked ? `<button disabled>等級 ${r.lv}</button>`
+      : plan ? '<button disabled>需設計圖</button>'
       : needBench ? '<button disabled>需工作台</button>'
       : job ? `<span class="row">${([['job', r.at === 'garden' ? '播種' : r.at === 'furnace' ? '放入' : '煮 1 份', 1], ['job5', '×5', 5], ['jobmax', more > 1 ? `全部 ×${more}` : '全部', 2]] as const).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${more >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`
         : `<span class="row">${([['craft', '製作', 1], ['craft5', '×5', 5], ['craftmax', '最多', 2]] as const).slice(0, d.stack > 1 ? 3 : 1).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${room >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`;
     const lg = d.weapon?.legend;
-    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small>${this.recipeNote(r)}</div>${btn}</div>`;
+    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small>${plan ? `<small class="no">${item('blueprint').icon} 設計圖：打倒${planHint(r.out)}取得</small>` : ''}${this.recipeNote(r)}</div>${btn}</div>`;
   }
   /** 寵物狀態、護甲與其他寵物 */
   private petHead(pet: EV.Pet) {
