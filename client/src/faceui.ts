@@ -6,8 +6,9 @@ import { sfx } from './audio.ts';
 import { showDoll } from './doll.ts';
 import { modal } from './ui.ts';
 
-const TABS: { name: string; picks: Pick[]; slides: Slide[]; dye?: true; saved?: true }[] = [
+const TABS: { name: string; picks: Pick[]; slides: Slide[]; dye?: true; saved?: true; /** 預覽全身 */ full?: true }[] = [
   { name: '臉型', picks: ['shape', 'skin'], slides: ['wide', 'chin'] },
+  { name: '體型', picks: ['body'], slides: [], full: true },
   { name: '眼睛', picks: ['eyes', 'iris', 'brow'], slides: ['eyeSize', 'eyeGap', 'eyeY'] },
   { name: '鼻嘴', picks: ['nose', 'mouth'], slides: ['noseSize', 'mouthWide', 'mouthY'] },
   { name: '頭髮', picks: ['hair'], slides: [], dye: true },
@@ -26,7 +27,7 @@ export function facePanel(from: LookState, o: Opts) {
   const m = modal(`<div class="card wide facecard"><h2>${o.title ?? '捏臉'}</h2><div class="cols"><div class="dollbox"><div id="doll"></div><div class="row"><button type="button" id="fcrand">🎲 隨機</button><button type="button" id="fcreset">重設</button></div></div>
     <div class="faceedit"><div class="tabs" role="tablist">${TABS.map((t, i) => `<button type="button" role="tab" data-ftab="${i}">${t.name}</button>`).join('')}</div><div class="facelist" tabindex="0"></div></div></div>
     <p class="err" role="alert"></p><div class="row"><button class="main" id="fcok">${o.ok}</button><button id="fcback">返回</button><small class="note">免費，之後可在背包的「外觀」隨時修改</small></div></div>`, o.cls);
-  const q = <T extends HTMLElement>(s: string) => m.querySelector<T>(s)!, list = q('.facelist'), show = () => showDoll(q('#doll'), outfit(l), 'face');
+  const q = <T extends HTMLElement>(s: string) => m.querySelector<T>(s)!, list = q('.facelist'), show = () => showDoll(q('#doll'), outfit(l), TABS[tab].full ? 'body' : 'face');
   const draw = () => {
     const t = TABS[tab], at = list.scrollTop;
     m.querySelectorAll<HTMLElement>('[data-ftab]').forEach((b) => { const on = Number(b.dataset.ftab) === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
@@ -42,7 +43,7 @@ export function facePanel(from: LookState, o: Opts) {
     list.querySelectorAll<HTMLElement>('[data-hair]').forEach((b) => { b.onclick = () => { if (b.dataset.hair === 'x') delete l.dye.hair; else l.dye.hair = Number(b.dataset.hair); sfx.pick(); draw(); show(); }; });
     list.querySelectorAll<HTMLInputElement>('[data-s]').forEach((b) => { b.oninput = () => { f[b.dataset.s as Slide] = Number(b.value); show(); }; });
   };
-  m.querySelectorAll<HTMLElement>('[data-ftab]').forEach((b) => { b.onclick = () => { tab = Number(b.dataset.ftab); list.scrollTop = 0; draw(); }; });
+  m.querySelectorAll<HTMLElement>('[data-ftab]').forEach((b) => { b.onclick = () => { tab = Number(b.dataset.ftab); list.scrollTop = 0; draw(); show(); }; });
   const swap = (n: Face) => { for (const k of Object.keys(f)) delete f[k as Pick]; Object.assign(f, n); sfx.pick(); draw(); show(); };
   q('#fcrand').onclick = () => { l.dye.hair = Math.floor(Math.random() * COLORS.length); if (Math.random() < 0.4) delete l.dye.hair; swap(randomFace()); };
   q('#fcreset').onclick = () => { delete l.dye.hair; swap({}); };

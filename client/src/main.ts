@@ -1,7 +1,8 @@
 import { guildModal, syncGuild } from './guild.ts';
-import { claimMode, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
+import { cartLock, claimMode, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
 import type { ModeId } from '../../shared/modes.ts';
 import { modePanel, modeResult } from './modes.ts';
+import { openPhoto } from './photo.ts';
 import { flushPosts, homesPage, visitBar } from './homes.ts';
 import { addPlan } from './plans.ts';
 import { visitSave } from '../../shared/homes.ts';
@@ -32,6 +33,9 @@ import { brief, dropKeep, readKeep, readMe, writeMe } from './keep.ts';
 import type { Me } from './keep.ts';
 import { codesPage } from './codes.ts';
 import { bossPage } from './bosspage.ts';
+import { reportPage, reportsPage } from './report.ts';
+import { signPage } from './signpage.ts';
+import { canSign, greet } from '../../shared/sign.ts';
 import { outbox } from './bosslog.ts';
 import { count1 } from '../../shared/codex.ts';
 import { raidPanel, raidResult } from './raid.ts';
@@ -194,16 +198,19 @@ function login(typed?: string) {
     } catch (err) { const el = m.querySelector('.err'); if (el) el.textContent = msg(err); }
   };
 }
+/** 目前登入的暱稱，照片署名用 */
+let myName = '';
 async function slots(p: { id: number; name: string }) {
+  myName = p.name;
   let list = await api.list(p.id);
   writeMe({ id: p.id, name: p.name, google });
   if (await upload(p.id, list)) list = await api.list(p.id);
   void prefetch(p.id, list);
-  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button><button id="bosses">📊 首領分析</button>' : ''}</div><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button><button id="bosses">📊 首領分析</button><button id="bugs">📮 玩家回報</button>' : ''}</div><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   const again = () => void slots(p).catch(() => login());
   $('screen').onclick = () => settingsMenu(view, again); $('notes').onclick = () => releaseNotes(again, 'title'); $('manual').onclick = () => manualPage(again, 'title');
   besideRanks(m);
-  if (admin) { $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login())); $('bosses').onclick = () => void bossPage(() => void slots(p).catch(() => login())); }
+  if (admin) { $('bugs').onclick = () => void reportsPage(again); $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login())); $('bosses').onclick = () => void bossPage(() => void slots(p).catch(() => login())); }
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
   const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
   $('back').onclick = async () => { try { if (google) await api.logout(); for (const { slot, k } of localSlots(p)) if (!k!.dirty) dropKeep(p.id, slot); writeMe(null); login(); } catch (e) { fail(e); } };
@@ -343,10 +350,12 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   };
   closeModal();
   $('hud').hidden = false;
+  greet(game!.s, Date.now());
+  if (!fresh && (game!.s.sign!.away || canSign(game!.s, Date.now()))) { game!.paused = true; menuOpen = true; signPage(game!, () => ui.save(), closeMenu); }
   $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
   $('autobtn').onclick = (e) => { if (game!.paused) return; if ((e.target as HTMLElement).closest('[data-set]')) command('KeyY'); else game!.auto.toggle(); };
   $('track').onclick = (e) => { const act = (e.target as HTMLElement).closest<HTMLElement>('[data-trk]')?.dataset.trk; if (act && !game!.paused) ui.openTrack(act); };
-  $('goal').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openPlot(); } };
+  $('goal').onclick = (e) => { if (game!.paused) return; game!.keys.clear(); if ((e.target as HTMLElement).closest('.plothud') || game!.s.week !== undefined || game!.s.mode) ui.openPlot(); else ui.openGoals(); };
   $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
   $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openJob(); } };
   $('talentbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openTalent(); } };
@@ -448,16 +457,16 @@ function openMode(id: ModeId) {
   const g = game!, week = weekOf(Date.now());
   if (g.s.week !== undefined || real) return;
   g.keys.clear(); g.paused = true;
-  modePanel(id, g.s, week, trialLock(g), () => {
+  modePanel(id, g.s, week, (id === 'cart' ? cartLock(g.s) : null) ?? trialLock(g), () => {
     sync?.save(g.s); real = g; closeModal();
     const t = new Game(modeSave(id, week), view, ui); t.trial.end = () => endMode(id, week); use(t);
     ui.toast(MODES[id].tips[0]);
   }, () => { closeModal(); g.paused = false; });
 }
 function endMode(id: ModeId, week: number) {
-  const t = game!, g = real!, score = id === 'flame' ? t.flame.nights : t.express.score, sec = Math.round(t.trial.at), old = modeBest(g.s, id);
+  const t = game!, g = real!, score = id === 'flame' ? t.flame.nights : t[id].score, sec = Math.round(t.trial.at), old = modeBest(g.s, id);
   t.paused = true; menuOpen = false; ui.closePanel();
-  const why = t.p.hp <= 0 ? '你倒下了。' : id === 'flame' ? (t.flame.fuel <= 0 ? '營火熄滅了。' : '你決定在這裡結束。') : t.express.hp <= 0 ? '車頭被拆毀了。' : score > EXPRESS.stops ? '荒野的盡頭，太陽升起來了。' : '你決定在這裡下車。';
+  const why = t.p.hp <= 0 ? '你倒下了。' : id === 'cart' ? (t.cart.hp <= 0 ? '礦車撞散了。' : '你決定在這裡結束。') : id === 'flame' ? (t.flame.fuel <= 0 ? '營火熄滅了。' : '你決定在這裡結束。') : t.express.hp <= 0 ? '車頭被拆毀了。' : score > EXPRESS.stops ? '荒野的盡頭，太陽升起來了。' : '你決定在這裡下車。';
   // 先記下成績再顯示，關掉網頁也不會失去；背包放不下的會掉在避難所
   const prize = claimMode(g.s, week, id, score);
   if (score) count1(g.s, id, score);
@@ -562,13 +571,16 @@ function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
   modal(`<div class="card pause"><h2>暫停</h2><button class="main wide" id="resume">繼續遊戲</button><div class="pausecols"><div>
-    <section><h3>挑戰</h3><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rd">🐲 世界首領</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button></section>
-    <section><h3>說明與兌換</h3><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="code">🗝️ 輸入密語</button></section></div><div>
+    <section><h3>挑戰</h3><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rd">🐲 世界首領</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button><button data-md="cart">🛤️ 礦車追逐</button></section>
+    <section><h3>說明與兌換</h3><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="sign">🎁 每日簽到</button><button id="code">🗝️ 輸入密語</button><button id="war">📋 屍潮戰報</button><button id="bug">🐞 回報問題</button></section></div><div>
     <section><h3>玩家交流</h3><button id="gd">🏰 公會</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rank">🏅 排行榜</button></section>
-    <section><h3>設定</h3><button id="diff"></button><button id="mute"></button><button id="quality"></button><button id="padset">🎮 操作與字體</button></section><button id="quit">💾 存檔並回到標題</button></div></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+    <section><h3>設定</h3><button id="diff"></button><button id="mute"></button><button id="quality"></button><button id="padset">🎮 操作與字體</button><button id="shot">📷 拍照模式</button></section><button id="quit">💾 存檔並回到標題</button></div></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu); $('manual').onclick = () => manualPage(menu);
-  $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
+  $('padset').onclick = () => padMenu(menu, true); $('shot').onclick = () => { closeModal(); openPhoto(game!, myName, menu); }; $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
+  $('sign').hidden = !!real; $('sign').onclick = () => signPage(game!, () => ui.save(), menu); if (!real && canSign(game.s, Date.now())) $('sign').classList.add('main');
+  $('war').hidden = !!real || !game.s.war?.end; $('war').onclick = () => { closeMenu(); ui.openWar(); };
+  $('bug').onclick = () => reportPage(real ?? game!, sync!.player, VERSION, menu);
   $('mute').textContent = '🔊 聲音設定';
   $('mute').onclick = () => soundMenu(menu);
   $('quality').textContent = `🖥️ 畫面設定：${view.size.join(' × ')}`;
@@ -585,7 +597,7 @@ function menu() {
   $('bs').hidden = !!real; $('bs').onclick = () => { closeMenu(); ui.onRush(); };
   $('rd').hidden = !!real; $('rd').onclick = () => { closeMenu(); ui.onRaid(); };
   $('diff').onclick = diffMenu;
-  if (net.off || !navigator.onLine) for (const id of ['bs', 'gd', 'mk', 'hm', 'rd', 'rank', ...(real ? [] : ['wk'])]) { const b = $(id) as HTMLButtonElement; b.disabled = true; b.append('（需要連線）'); }
+  if (net.off || !navigator.onLine) for (const id of ['bug', 'bs', 'gd', 'mk', 'hm', 'rd', 'rank', ...(real ? [] : ['wk'])]) { const b = $(id) as HTMLButtonElement; b.disabled = true; b.append('（需要連線）'); }
   $('resume').onclick = closeMenu;
   $('quit').onclick = () => {
     // 等 Server 確認後離開；連不上時進度仍留在瀏覽器暫存

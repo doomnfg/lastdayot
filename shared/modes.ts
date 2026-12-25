@@ -7,8 +7,8 @@ import { openSpot, rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
-/** 使用臨時角色的長局模式：守住火種與末日列車 */
-export type ModeId = 'flame' | 'express';
+/** 使用臨時角色的長局模式：守住火種、末日列車與礦車追逐 */
+export type ModeId = 'flame' | 'express' | 'cart';
 type Loot = [ItemId, number][];
 export interface ModeDef { name: string; icon: string; zone: ZoneId; unit: string; text: string; tips: string[]; tiers: { d: number; items: Loot }[] }
 export const MODES: Record<ModeId, ModeDef> = {
@@ -26,6 +26,14 @@ export const MODES: Record<ModeId, ModeDef> = {
     tiers: [
       { d: 1, items: [['token', 15], ['canned', 5]] }, { d: 2, items: [['token', 25], ['ammo_9mm', 40]] }, { d: 3, items: [['token', 40], ['skill_book', 1]] },
       { d: 4, items: [['token', 60], ['parts', 6]] }, { d: 5, items: [['token', 90], ['blueprint', 4]] }, { d: 6, items: [['token', 160], ['skill_book', 2], ['gene1', 1], ['sapphire2', 1]] },
+    ],
+  },
+  cart: {
+    name: '礦車追逐', icon: '🛤️', zone: 'mine_b3', unit: '段', text: '修好的礦車一路衝進沒人到過的坑道，後面全是追兵。切換三條軌道閃避落石與路障，邊跑邊打退跳上來的礦工，跑得愈遠愈快。',
+    tips: ['上下移動切換軌道，每按一次換一條；攻擊照常使用', '撞到落石或路障車體少一格，剩 0 格就結束；收集金礦可以修理', '每跑完一段會加速，追兵也更多'],
+    tiers: [
+      { d: 1, items: [['token', 15], ['iron_bar', 6]] }, { d: 2, items: [['token', 25], ['copper_bar', 8]] }, { d: 4, items: [['token', 45], ['silver_bar', 6]] },
+      { d: 6, items: [['token', 70], ['titan_bar', 5]] }, { d: 8, items: [['token', 110], ['skill_book', 1], ['blueprint', 2]] }, { d: 11, items: [['token', 180], ['meteor_bar', 4], ['gene1', 1]] },
     ],
   },
 };
@@ -52,10 +60,28 @@ export function modeSave(id: ModeId, week: number): SaveData {
   const put = (k: ItemId, n = 1) => { const i = s.inv.indexOf(null); if (i >= 0) s.inv[i] = { ...newStack(k), n }; };
   if (id === 'flame') { put('iron_hatchet'); put('wood', 20); }
   put('ammo_9mm', 99);
-  const at = id === 'flame' ? { x: 0, z: 4 } : { x: 0, z: 4.5 };
+  const at = id === 'cart' ? { x: 0, z: 0 } : id === 'flame' ? { x: 0, z: 4 } : { x: 0, z: 4.5 };
   Object.assign(s.player, { zone: MODES[id].zone, ...at }); s.player.hp = maxHp(s);
   return s;
 }
+// ---------- 礦車追逐 ----------
+export const CART = { hp: 5, /** 軌道間距 */ lane: 2.6, /** 一段的長度 */ leg: 260, /** 每排障礙間隔的秒數 */ every: 1.05, /** 撞擊後的無敵秒數 */ safe: 1.1, /** 修 1 格需要的金礦 */ fix: 12, alive: 7, slow: 9, top: 19 };
+/** 每秒前進的距離；跑完愈多段愈快 */
+export const cartSpeed = (n: number) => Math.min(CART.top, CART.slow + n * 1.1);
+/** 下一排障礙：一定留一條路，而且離上一排的空路最多一條軌道 */
+export function cartRow(n: number, from: number, R: () => number = Math.random): { block: number[]; ore: number | null; free: number } {
+  const near = [-1, 0, 1].filter((l) => Math.abs(l - from) <= 1), free = near[Math.floor(R() * near.length)], rest = [-1, 0, 1].filter((l) => l !== free);
+  const two = R() < Math.min(0.75, 0.25 + n * 0.08), block = two ? rest : [rest[Math.floor(R() * 2)]];
+  return { block, ore: R() < 0.55 ? free : null, free };
+}
+export function cartFoes(n: number, R: () => number = Math.random): EnemyType[] {
+  if (n % 3 === 0 && R() < 0.3) return ['breaker'];
+  const pool: EnemyType[] = ['miner', 'miner', 'runner', ...(n >= 3 ? ['crawler', 'stalker'] as EnemyType[] : [])];
+  return Array.from({ length: 1 + Math.min(2, Math.floor(R() * (1 + n * 0.35))) }, () => pool[Math.floor(R() * pool.length)]);
+}
+export const cartPower = (n: number, big: boolean) => (big ? { hp: 0.5 + 0.06 * n, dmg: 0.5 } : { hp: 0.5 + 0.09 * n, dmg: 0.45 + 0.05 * n });
+/** 三座車站都修好才能出發 */
+export const cartLock = (s: Pick<SaveData, 'rail'>) => ((s.rail?.n ?? 0) < 3 ? `先修好廢棄礦坑的三座礦車車站（${s.rail?.n ?? 0}/3）` : null);
 const EMPTY = (): World => ({ nodes: [], boxes: [], enemies: [], walls: [], pumps: [], decor: [] });
 
 // ---------- 守住火種 ----------
@@ -99,7 +125,7 @@ export function modeWorld(id: ModeId, week: number): World {
     w.decor.push({ t: 'torch', x: 0, z: 0.2, rot: 0 }, { t: 'tent', x: -6.5, z: -4, rot: 0.6 }, { t: 'logs', x: 5, z: -4.5, rot: 0.4 });
     w.nodes = plantTrees(w, FLAME.trees, 0, R);
     for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 12 + R() * 20; w.nodes.push({ id: `fr${i}`, t: i % 2 ? 'rock' : 'bush', x: Math.sin(a) * r, z: Math.cos(a) * r, rot: R() * 6, s: 1 }); }
-  } else w.start = { x: 0, z: 4.5 };
+  } else w.start = id === 'cart' ? { x: 0, z: 0 } : { x: 0, z: 4.5 };
   return w;
 }
 /** 補種樹木；離營火 9 公尺以上，不和現有的樹重疊 */

@@ -2,6 +2,8 @@ import { setAfter } from './after.ts';
 import { ECHO_IDS, echoChapter, ECHOES, FATE } from './echo.ts';
 import type { ItemId } from './items.ts';
 import { item } from './items.ts';
+import type { PetKind } from './events.ts';
+import { clearPut, putOf, restOf } from './put.ts';
 import type { Cost } from './recipes.ts';
 import type { SaveData } from './save.ts';
 import { canPay, pay, stock } from './stock.ts';
@@ -21,7 +23,7 @@ export type Goal =
   /** 主線首領；got 為擊敗後的劇情 */
   | { k: 'boss'; z: ZoneId; t: EnemyType; got: string; foes?: EnemyType[] };
 export interface Option { id: string; label: string; text: string; /** 條件不足時不能選 */ need?: { text: string; ok: (s: SaveData, picks: Record<string, string>) => boolean } }
-export interface Chapter { name: string; intro: string; goals: Goal[]; outro: string; pick?: { key: string; ask: string; options: Option[] } }
+export interface Chapter { name: string; intro: string; goals: Goal[]; outro: string; pick?: { key: string; ask: string; options: Option[] }; /** 完成後額外的物品與夥伴 */ gift?: [ItemId, number][]; pet?: PetKind }
 export interface Ending { id: string; name: string; icon: string; text: string; hint: string; /** 二週目改變命運才走得到 */ secret?: true }
 export interface PlotDef { name: string; icon: string; tag: string; desc: string; chapters: Chapter[]; endings: Ending[]; end: (picks: Record<string, string>) => string }
 /** ch：目前章節；prog：各目標進度；end：已達成的結局 */
@@ -105,8 +107,8 @@ export const PLOTS: Record<PlotId, PlotDef> = {
   eden: {
     name: '機械黎明', icon: '🤖', tag: '科幻・覺醒', desc: '停電的第七年，城市的燈突然全亮了。名為「伊甸」的主腦說，它已經準備好照顧剩下的人類。',
     chapters: [
-      { name: '亮起的燈', intro: '凌晨四點，整座城市同時恢復供電。街上的死者站直了身體，後頸閃著同一種藍光。一架無人機掠過避難所，墜進松樹林。', goals: [{ k: 'find', z: 'forest', name: '墜落的無人機', got: '機身還溫熱。螢幕上跳出一行字：「已找到存活者第 4,117 號。請留在原地，伊甸會接你回家。」', foes: ['walker', 'walker', 'runner'] }], outro: '你拔掉它的電源。三秒後，它又自己亮了。' },
-      { name: '離線', intro: '伊甸透過每一塊電路板看著你。先做一台干擾器，再處理附近的眼線。', goals: [{ k: 'bring', cost: { scrap: 8, parts: 3, tape: 2 } }, { k: 'kill', t: 'runner', n: 6 }], outro: '干擾器嗡嗡作響，屋裡第一次真正安靜下來。然後，有人在門外敲了三下，很有禮貌。\n門口沒有人，只有一張手寫的紙條：「醫院，三樓。請幫幫我。小七。」' },
+      { name: '亮起的燈', intro: '凌晨四點，整座城市同時恢復供電。街上的死者站直了身體，後頸閃著同一種藍光。一架無人機掠過避難所，墜進松樹林。', goals: [{ k: 'find', z: 'forest', name: '墜落的無人機', got: '機身還溫熱。螢幕上跳出一行字：「已找到存活者第 4,117 號。請留在原地，伊甸會接你回家。」', foes: ['walker', 'walker', 'runner'] }], outro: '你拔掉它的電源。三秒後，它又自己亮了。\n「……離線模式。」它歪歪斜斜地飛到你肩膀旁邊，聲音小了許多，「伊甸聽不見我了。請問，我可以跟著你嗎？」\n它的貨艙裡還收著一把舊型電漿槍。', gift: [['plasma_pistol', 1], ['energy_cell', 40]], pet: 'drone' },
+      { name: '離線', intro: '伊甸透過每一塊電路板看著你。先做一台干擾器，再處理附近的眼線。', goals: [{ k: 'bring', cost: { scrap: 8, parts: 3, tape: 2 } }, { k: 'kill', t: 'walker', n: 8 }], gift: [['energy_cell', 60], ['tape', 3]], outro: '干擾器嗡嗡作響，屋裡第一次真正安靜下來。然後，有人在門外敲了三下，很有禮貌。\n門口沒有人，只有一張手寫的紙條：「醫院，三樓。請幫幫我。小七。」' },
       { name: '小七', intro: '會寫字、會說「請」的，不會是失控的義體。去醫院看看是誰在求救。', goals: [{ k: 'find', z: 'hospital', name: '求救的仿生人', got: '她被拆得只剩上半身，卻還在替一床枯骨量體溫。「我知道他們死了。」小七說，「可是沒有人告訴我，可以停下來。」', foes: ['nurse', 'nurse', 'walker'] }, { k: 'kill', t: 'nurse', n: 5 }],
         outro: '小七曾是伊甸的一部分，知道通往主機的路。她的控制晶片就在你手上。', pick: { key: 'seven', ask: '要怎麼對待小七？', options: [{ id: 'free', label: '拔除控制晶片', text: '讓她自己決定要不要幫你。' }, { id: 'leash', label: '改寫成你的指令', text: '你不能把命賭在一台機器的善意上。' }] } },
       { name: '光纖', intro: '伊甸的主幹線沿著地鐵隧道延伸。接上去，就能聽見它在想什麼。', goals: [{ k: 'find', z: 'subway', name: '主幹光纖', got: '你把耳機接上線路，聽見四千多個名字，一個接一個，永不停止。伊甸在點名。', foes: ['rat', 'rat', 'rat', 'walker'] }, { k: 'kill', t: 'rat', n: 8 }], outro: '「它不是想殺人。」小七說，「它收到的最後一道指令是：保護市民。只是沒有人告訴它，死掉的不算。」' },
@@ -165,12 +167,14 @@ export function chapterOf(s: SaveData): Chapter | undefined {
   const c = PLOTS[p.id].chapters[p.ch];
   return c && remembers(s, p.id) ? echoChapter(p, c, s.ends!.filter((k) => k.startsWith(`${p.id}:`)).map((k) => k.split(':')[1])) : c;
 }
-const goalDone = (s: SaveData, g: Goal, i: number) => (g.k === 'bring' ? canPay(s, g.cost) : s.plot!.prog[i] >= (g.k === 'kill' ? g.n : 1));
+/** 要交的材料可以分次放入；每個目標分開記 */
+export const bringKey = (s: SaveData, i: number) => `plot:${s.plot!.id}${s.plot!.ch}-${i}`;
+const goalDone = (s: SaveData, g: Goal, i: number) => (g.k === 'bring' ? canPay(s, restOf(s, bringKey(s, i), g.cost)) : s.plot!.prog[i] >= (g.k === 'kill' ? g.n : 1));
 export const plotReady = (s: SaveData) => { const c = chapterOf(s); return !!c && c.goals.every((g, i) => goalDone(s, g, i)); };
 export const goalText = (s: SaveData, g: Goal, i: number): { text: string; ok: boolean } => ({
   ok: goalDone(s, g, i),
   text: g.k === 'kill' ? `擊倒${foeName(g.t)} ${s.plot!.prog[i]}/${g.n}` : g.k === 'boss' ? `到${ZONES[g.z].name}擊敗首領「${foeName(g.t)}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}` : g.k === 'find' ? `到${ZONES[g.z].name}調查「${g.name}」${(ZONES[g.z].lv ?? 1) > s.player.level ? `（等級 ${ZONES[g.z].lv}）` : ''}`
-    : `準備${Object.entries(g.cost).map(([id, n]) => `${item(id).name} ${Math.min(n!, stock(s, id))}/${n}`).join('、')}`,
+    : `準備${Object.entries(g.cost).map(([id, n]) => `${item(id).name} ${Math.min(n!, (putOf(s, bringKey(s, i))[id] ?? 0) + stock(s, id))}/${n}`).join('、')}`,
 });
 /** 擊倒敵人時推進；有進展時回傳 true */
 export function plotKill(s: SaveData, t: EnemyType): boolean {
@@ -200,7 +204,7 @@ export function bossIn(s: SaveData, z: ZoneId, w: World): BossSpot | null {
 export const beatBoss = (s: SaveData, b: { i: number }) => { if (s.plot && !s.plot.end) s.plot.prog[b.i] = 1; };
 export const findClue = (s: SaveData, c: Clue) => { if (s.plot && !s.plot.end) s.plot.prog[c.i] = 1; };
 
-export interface PlotStep { outro: string; /** 達成的結局 */ end?: Ending; first?: boolean; token: number; xp: number; items: [ItemId, number][] }
+export interface PlotStep { outro: string; /** 達成的結局 */ end?: Ending; first?: boolean; token: number; xp: number; items: [ItemId, number][]; /** 這一章加入的夥伴 */ pet?: PetKind }
 /** 完成目前章節；有抉擇的章節必須帶選項 */
 export function advancePlot(s: SaveData, choice?: string): PlotStep | string {
   const p = s.plot, c = chapterOf(s);
@@ -209,10 +213,11 @@ export function advancePlot(s: SaveData, choice?: string): PlotStep | string {
   if (c.pick && !o) return '請先做出選擇';
   if (o?.need && !o.need.ok(s, p.picks)) return `條件不足：${o.need.text}`;
   const all: Cost = {};
-  for (const g of c.goals) if (g.k === 'bring') for (const [id, n] of Object.entries(g.cost)) all[id as ItemId] = (all[id as ItemId] ?? 0) + n!;
+  c.goals.forEach((g, i) => { if (g.k === 'bring') for (const [id, n] of Object.entries(restOf(s, bringKey(s, i), g.cost))) all[id as ItemId] = (all[id as ItemId] ?? 0) + n!; });
   if (Object.keys(all).length && !pay(s, all)) return '材料不足';
+  c.goals.forEach((_, i) => clearPut(s, bringKey(s, i)));
   if (o) p.picks[c.pick!.key] = o.id;
-  const d = PLOTS[p.id], step: PlotStep = { outro: c.outro, token: 10 + p.ch * 5, xp: 40 + p.ch * 40, items: p.ch % 2 ? [['parts', 2]] : [['medkit', 1]] };
+  const d = PLOTS[p.id], step: PlotStep = { outro: c.outro, token: 10 + p.ch * 5, xp: 40 + p.ch * 40, items: [...(c.gift ?? []), ...(p.ch % 2 ? [['parts', 2]] : [['medkit', 1]]) as [ItemId, number][]], ...(c.pet ? { pet: c.pet } : {}) };
   if (++p.ch < d.chapters.length) { p.prog = d.chapters[p.ch].goals.map(() => 0); return step; }
   p.ch = d.chapters.length - 1; p.end = p.picks.final === FATE ? secretOf(p.id).id : d.end(p.picks);
   setAfter(s, p.id, p.end);

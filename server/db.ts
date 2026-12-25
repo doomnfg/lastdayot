@@ -8,6 +8,7 @@ import * as M from '../shared/market.ts';
 import * as G from '../shared/ghost.ts';
 import * as L from '../shared/bosslog.ts';
 import * as H from '../shared/homes.ts';
+import { SOCIAL_TABLES } from '../shared/social.ts';
 import type { Deal, LotRow, Market, MineRow, TakenRow } from '../shared/market.ts';
 import type { ItemId } from '../shared/items.ts';
 import { boardOf, contestAll, contestSet, contestTable } from '../shared/weekly.ts';
@@ -87,7 +88,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
-    ${contestTable('rush')}; ${G.GHOST_TABLE}; ${L.LOG_TABLE}; ${L.LOG_INDEX}; ${GUILD_TABLES.join('; ')}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
+    ${contestTable('rush')}; ${G.GHOST_TABLE}; ${L.LOG_TABLE}; ${L.LOG_INDEX}; ${GUILD_TABLES.join('; ')}; ${SOCIAL_TABLES.join('; ')}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
     ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {

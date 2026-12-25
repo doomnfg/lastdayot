@@ -151,6 +151,12 @@ npm run typecheck
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **公會**：規則、資料表與兩邊 Server 共用的查詢都在 `shared/guild.ts`，畫面在 `client/src/guild.ts`，線上版資料表為 `cloud/migrations/0008_guild.sql`。倉庫、等級與任務進度由 `guild_log` 加總；進行中的操作記在存檔的 `gops`，以相同代號重送不會重複。
 - **守住火種、末日列車**：規則在 `shared/modes.ts`，畫面在 `client/src/flame.ts`、`express.ts`；使用臨時角色，結束後把獎勵寫回原存檔。
+- **礦車追逐**：規則在 `shared/modes.ts`（`CART`），畫面在 `client/src/cart.ts`。
+- **留言板、問題回報**：規則與共用 SQL 在 `shared/social.ts`，畫面在 `client/src/notes.ts`、`report.ts`；線上版部署前要先套用 `cloud/migrations/0009_social.sql`。
+- **地下室、電力、屍潮戰報**：規則在 `shared/cellar.ts`、`power.ts`、`war.ts`，畫面在 `client/src/` 的同名檔案。地下室位於避難所地圖 x 120 以右。
+- **分次放料、缺料追蹤、簽到**：`shared/put.ts`、`follow.ts`、`sign.ts`。
+- **動物造型**：`client/src/beast.ts`；人物體型在 `client/src/body.ts` 的 `BUILDS_OF`，選項在 `shared/face.ts` 且只能往後加。
+- **拍照模式**：`client/src/photo.ts`。
 - **地鐵隧道、偷蛋、護送**：規則在 `shared/tube.ts`、`nest.ts`、`escort.ts`，現場行為在 `client/src/` 的同名檔案，都實作 `extra.ts` 的 `Extra` 介面。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。

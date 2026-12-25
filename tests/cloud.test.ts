@@ -190,3 +190,23 @@ describe('正式站公會', () => {
     expect((await env.DB.prepare('SELECT count(*) n FROM guild_log WHERE player_id = ?').bind(a.id).first<{ n: number }>())!.n).toBe(0);
   });
 });
+
+describe('問題回報與留言板', () => {
+  it('回報每天限量，只有管理者能看與標示', async () => {
+    const a = await player(), run = (n: number) => String(n).padStart(16, 'a'), send = (n: number, text: unknown = '怪物卡在牆裡') => req('POST', `/api/players/${a.id}/report`, a.sid, { run: run(n), text, info: 'v1' });
+    expect((await send(0, '  ')).code).toBe(400); expect((await send(0, '字'.repeat(501))).code).toBe(400);
+    for (let i = 1; i <= 5; i++) expect((await send(i)).code).toBe(200);
+    expect((await send(5)).code).toBe(200); expect((await send(6)).code).toBe(409); expect((await req('GET', '/api/admin/reports', a.sid)).code).toBe(403); expect((await req('GET', '/api/admin/reports')).code).toBe(401);
+    await env.DB.prepare('UPDATE players SET admin = 1 WHERE id = ?').bind(a.id).run(); const l = (await req('GET', '/api/admin/reports', a.sid)).body; expect(l).toHaveLength(5); expect(l[0]).toMatchObject({ name: '小明', text: '怪物卡在牆裡', done: 0 });
+    expect((await req('POST', '/api/admin/reports', a.sid, { id: l[0].id, done: 1 })).body.at(-1)).toMatchObject({ id: l[0].id, done: 1 });
+  });
+  it('留言：只能留在開放的避難所，主人與作者能刪除，刪帳號一併清掉', async () => {
+    const a = await player('g1', '小明'), b = await player('g2', '小華'), c = await player('g3', '小美'), run = (n: number) => String(n).padStart(16, 'b');
+    const add = (p: typeof a, host: number, n: number, text = '蓋得真好') => req('POST', `/api/players/${p.id}/notes`, p.sid, { op: 'add', host, run: run(n), text });
+    expect((await add(b, a.id, 1)).code).toBe(404); await req('POST', a.url, a.sid, { writer: A, data: at(3) });
+    expect((await add(b, a.id, 1)).body).toMatchObject([{ name: '小華', text: '蓋得真好', mine: 1 }]); expect((await add(b, a.id, 1)).body).toHaveLength(1); expect((await add(b, a.id, 2, '<b>x</b>')).code).toBe(200); expect((await add(b, a.id, 3)).code).toBe(409); expect((await add(a, a.id, 4)).code).toBe(403); expect((await add(c, a.id, 5)).code).toBe(200);
+    const list = (await req('GET', `/api/players/${a.id}/notes?host=${a.id}`, a.sid)).body; expect(list).toHaveLength(3); const byB = list.find((n: { name: string }) => n.name === '小華').id, del = (p: typeof a, id: number) => req('POST', `/api/players/${p.id}/notes`, p.sid, { op: 'del', host: a.id, id });
+    expect((await del(c, byB)).body).toHaveLength(3); expect((await del(a, byB)).body).toHaveLength(2); expect((await req('GET', `/api/players/${b.id}/notes?host=${a.id}`, a.sid)).code).toBe(403);
+    await req('DELETE', '/api/me', c.sid); expect((await req('GET', `/api/players/${a.id}/notes?host=${a.id}`, a.sid)).body).toHaveLength(1);
+  });
+});

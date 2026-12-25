@@ -10,6 +10,8 @@ import { CODE_ADD, CODE_FIND, CODE_LIST, codeKey, codeRow, parseCode, WRONG } fr
 import * as M from '../shared/market.ts';
 import * as G from '../shared/ghost.ts';
 import * as L from '../shared/bosslog.ts';
+import { noteDo, noteList, reportAdd, reportList, reportMark } from '../shared/social.ts';
+import type { Out } from '../shared/social.ts';
 import * as H from '../shared/homes.ts';
 import type { LotRow, MineRow, TakenRow } from '../shared/market.ts';
 import { RAID_ADD, RAID_MAX, RAID_READ, RAID_RUN, raidDay, raidStatus, validRaidRun } from '../shared/raid.ts';
@@ -50,9 +52,11 @@ async function route(c: Ctx): Promise<Response> {
   const adm = /^\/api\/admin\/codes(?:\/(\d+))?$/.exec(path);
   if (adm) return codes(c, me, adm[1]);
   if (path === '/api/admin/bosslog') return bossRead(c, me);
-  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes|ghosts|bosslog|guild)$/.exec(path);
+  if (path === '/api/admin/reports') return reports(c, me);
+  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes|ghosts|bosslog|guild|report|notes)$/.exec(path);
   if (own) {
     if (Number(own[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
+    if (own[2] === 'report' || own[2] === 'notes') return social(c, me, own[2]);
     return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : own[2] === 'guild' ? guild(c, me) : own[2] === 'homes' ? homes(c, me) : own[2] === 'ghosts' ? ghosts(c, me) : own[2] === 'bosslog' ? bossAdd(c, me) : code(c);
   }
 
@@ -92,7 +96,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
   }
   if (c.req.method === 'DELETE') {
     await guildErase(query(c), me.id, guildNow(c));
-    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'ghosts WHERE player_id', 'bosslog WHERE player_id', 'market WHERE seller', 'likes WHERE host', 'likes WHERE guest', 'gifts WHERE host', 'gifts WHERE guest', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
+    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'ghosts WHERE player_id', 'bosslog WHERE player_id', 'reports WHERE player_id', 'notes WHERE host', 'notes WHERE guest', 'market WHERE seller', 'likes WHERE host', 'likes WHERE guest', 'gifts WHERE host', 'gifts WHERE guest', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
   throw new Fail(405, '不支援的操作');
@@ -285,6 +289,22 @@ async function codes(c: Ctx, me: Me, key?: string): Promise<Response> {
   return json((await db.prepare(CODE_LIST).all<Code>()).results.map(codeRow), m === 'POST' ? 201 : 200);
 }
 
+const settle = <T>(o: Out<T>): Response => { if (!o.ok) throw new Fail(o.code, o.why); return json(o.data); };
+/** 問題回報與留言板 */
+async function social(c: Ctx, me: Me, k: 'report' | 'notes'): Promise<Response> {
+  const m = c.req.method, day = raidDay(c.now);
+  if (k === 'notes' && m === 'GET') return settle(await noteList(query(c), me.id, Number(c.url.searchParams.get('host'))));
+  if (m !== 'POST') throw new Fail(405, '不支援的操作');
+  const b = await body(c.req);
+  return settle<unknown>(k === 'report' ? await reportAdd(query(c), me.id, b, c.now, day) : await noteDo(query(c), me.id, b, c.now, day));
+}
+/** 玩家回報：只有管理者能看 */
+async function reports(c: Ctx, me: Me): Promise<Response> {
+  if (me.admin !== 1) throw new Fail(403, '沒有管理權限');
+  if (c.req.method === 'POST') return settle(await reportMark(query(c), await body(c.req)));
+  if (c.req.method !== 'GET') throw new Fail(405, '不支援的操作');
+  return json(await reportList(query(c)));
+}
 /** 首領戰紀錄：玩家送出自己的，只有管理者能讀取全部 */
 async function bossAdd(c: Ctx, me: Me): Promise<Response> {
   if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');

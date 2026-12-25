@@ -43,6 +43,16 @@ import { validKennel, validPet } from './events.ts';
 import { validHatch } from './nest.ts';
 import type { Hatch } from './nest.ts';
 import type { Horde, Pet, PetKind } from './events.ts';
+import { validFollow, validKit } from './follow.ts';
+import type { Follow, Kit } from './follow.ts';
+import { validDep } from './put.ts';
+import type { Deposits } from './put.ts';
+import { validSign } from './sign.ts';
+import { CELLAR_END } from './cellar.ts';
+import { validPower } from './power.ts';
+import { validWar } from './war.ts';
+import type { War } from './war.ts';
+import type { Sign } from './sign.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
 import type { TdRecord } from './td.ts';
@@ -140,6 +150,8 @@ export interface Building {
   last?: number;
   /** 農作機器人要種的作物；沒有就是胡蘿蔔 */
   crop?: string;
+  /** 發電機剩餘的燃料（遊戲分鐘）；day 為全天運轉，見 power.ts */
+  fuel?: number; day?: boolean;
   /** 熔爐與組裝機自動製作的配方，見 line.ts */
   auto?: string;
   /** 孵化箱裡的蛋，見 nest.ts */
@@ -152,6 +164,12 @@ export interface SaveData {
   /** 萬界交易的今日紀錄 */ cross?: CrossLog;
   /** 找到過地窖的地圖 */ secrets?: ZoneId[];
   version: number;
+  /** 分次放入中的材料，見 put.ts */ dep?: Deposits;
+  /** 追蹤中的缺料與出門清單，見 follow.ts */ follow?: Follow[]; kit?: Kit;
+  /** 七日簽到與回歸禮 */ sign?: Sign;
+  /** 已領過獎勵的新手目標 */ got?: number[];
+  /** 最近一次屍潮的戰報，見 war.ts */ war?: War;
+  /** 警報器已經預告過的屍潮日 */ siren?: number; /** 預告的方向 */ from?: [number, number];
   /** 遊戲開始後經過的遊戲分鐘 */
   time: number;
   nextId: number;
@@ -295,7 +313,7 @@ export function newSave(): SaveData {
   return {
     version: SAVE_VERSION, time: 8 * 60, nextId: 1,
     player: { zone: 'home', x: 0, z: 3, hp: 100, food: 85, water: 80, xp: 0, level: 1 },
-    inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0,
+    inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0, got: [],
     skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), maze: newMaze(), talent: newTalent(), trade: { day: 0, used: [], total: 0 },
     stats: { kills: 0, deaths: 0, crafted: {}, built: {}, visited: { home: 1 } },
   };
@@ -360,7 +378,7 @@ export function validateSave(d: unknown): string | null {
   if (d.version !== SAVE_VERSION) return `不支援的存檔版本 ${String(d.version)}`;
   if (!num(d.time, 0) || !num(d.nextId, 1) || !num(d.goal, 0)) return '時間或流水號錯誤';
   const p = d.player;
-  if (!obj(p) || !zone(p.zone) || !num(p.x, -100, 100) || !num(p.z, -100, 100) || !num(p.hp, 0, 1000)
+  if (!obj(p) || !zone(p.zone) || !num(p.x, -100, p.zone === 'home' ? CELLAR_END : 100) || !num(p.z, -100, 100) || !num(p.hp, 0, 1000)
     || !num(p.food, 0, 300) || !num(p.water, 0, 300) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
@@ -379,6 +397,7 @@ export function validateSave(d: unknown): string | null {
     if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
     if (!validTag(b as { t: unknown })) return '儲物箱標籤錯誤';
     if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';
+    if (!validPower(b as { t: unknown })) return '發電機內容錯誤';
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (!validAuto(b as { t: unknown })) return '自動製作設定錯誤';
     if (!validHatch(b as { t: unknown })) return '孵化箱內容錯誤';
@@ -418,7 +437,7 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
   if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
-    && ['guard', 'gather', 'cook', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
+    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
@@ -472,6 +491,13 @@ export function validateSave(d: unknown): string | null {
   if (d.rushed !== undefined && !validRush(d.rushed)) return '首領連戰錯誤';
   if (d.raid !== undefined && !validRaid(d.raid)) return '世界首領記錄錯誤';
   if (d.gather !== undefined && !validGather(d.gather)) return '自動採集設定錯誤';
+  if (d.dep !== undefined && !validDep(d.dep)) return '分次放入紀錄錯誤';
+  if (d.follow !== undefined && !validFollow(d.follow)) return '缺料追蹤錯誤';
+  if (d.kit !== undefined && !validKit(d.kit)) return '出門清單錯誤';
+  if (d.sign !== undefined && !validSign(d.sign)) return '簽到紀錄錯誤';
+  if (d.war !== undefined && !validWar(d.war)) return '屍潮戰報錯誤';
+  if ((d.siren !== undefined && !num(d.siren, 0)) || (d.from !== undefined && !(Array.isArray(d.from) && d.from.length === 2 && num(d.from[0], 0) && num(d.from[1], 0, 3)))) return '警報器紀錄錯誤';
+  if (d.got !== undefined && !(Array.isArray(d.got) && d.got.length <= 60 && new Set(d.got).size === d.got.length && d.got.every((n) => Number.isInteger(n) && num(n, 0, 99)))) return '目標獎勵紀錄錯誤';
   if (d.guide !== undefined && !(Number.isInteger(d.guide) && num(d.guide, 0, 30))) return '新手引導錯誤';
   if (d.look !== undefined && !validLook(d.look)) return '外觀錯誤';
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';

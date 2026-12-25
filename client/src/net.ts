@@ -4,6 +4,7 @@ import { brief, dropKeep, markSent, readKeep, writeKeep } from './keep.ts';
 import type { Keep } from './keep.ts';
 import type { GhostRow, GhostRun, Trace } from '../../shared/ghost.ts';
 import type { BossRow, BossRun } from '../../shared/bosslog.ts';
+import type { NoteRow, ReportRow } from '../../shared/social.ts';
 import type { Board } from '../../shared/weekly.ts';
 import type { Ranks } from '../../shared/rank.ts';
 import type { CodeRow, Gift } from '../../shared/code.ts';
@@ -69,6 +70,14 @@ const contest = (t: 'weekly' | 'rush') => ({
 export const bosslog = {
   send: (p: number, list: BossRun[]) => call<{ ok: true }>('POST', `/api/players/${p}/bosslog`, { list }),
   all: () => call<BossRow[]>('GET', '/api/admin/bosslog'),
+};
+export const social = {
+  report: (p: number, run: string, text: string, info: string) => call<{ ok: true }>('POST', `/api/players/${p}/report`, { run, text, info }),
+  reports: () => call<ReportRow[]>('GET', '/api/admin/reports'),
+  mark: (id: number, done: 0 | 1) => call<ReportRow[]>('POST', '/api/admin/reports', { id, done }),
+  notes: (p: number, host: number) => call<NoteRow[]>('GET', `/api/players/${p}/notes?host=${host}`),
+  add: (p: number, host: number, run: string, text: string) => call<NoteRow[]>('POST', `/api/players/${p}/notes`, { op: 'add', host, run, text }),
+  del: (p: number, host: number, id: number) => call<NoteRow[]>('POST', `/api/players/${p}/notes`, { op: 'del', host, id }),
 };
 export const ghosts = {
   list: (p: number) => call<GhostRow[]>('GET', `/api/players/${p}/ghosts`),
@@ -174,7 +183,7 @@ export class SaveSync {
   private count = 0;
   private id = '';
   private since = 0;
-  private player: number;
+  readonly player: number;
   private slot: number;
   constructor(player: number, slot: number) { this.player = player; this.slot = slot; playing = true; }
 

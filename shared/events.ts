@@ -14,7 +14,7 @@ import { irand, rng } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 // ---------- 寵物 ----------
-export type PetKind = 'dog' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake';
+export type PetKind = 'dog' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake' | 'drone';
 export type PetGear = 'pet_vest' | 'pet_plate';
 export interface Pet {
   hp: number; food: number; level: number; xp: number;
@@ -34,7 +34,7 @@ export interface Pet {
 type Feed = [ItemId, number, number];
 export interface PetDef {
   name: string; icon: string; /** 還沒馴服時的稱呼 */ wild: string; zone: ZoneId; /** 在地圖上的位置；狗在水塘邊 */ at: { x: number; z: number }; need: number; lv: number;
-  /** 吃的東西：[物品, 飽足, 回血] */ foods: Feed[]; eats: string; hp: number; dmg: number; speed: number; trait: string; /** 只能從偷來的蛋孵出，不會在野外遇到 */ egg?: true;
+  /** 吃的東西：[物品, 飽足, 回血] */ foods: Feed[]; eats: string; hp: number; dmg: number; speed: number; trait: string; /** 只能從偷來的蛋孵出，不會在野外遇到 */ egg?: true; /** 不靠蛋取得時的來源 */ from?: string;
 }
 const MEAT: Feed[] = [['raw_meat', 30, 15], ['cooked_meat', 45, 30], ['jerky', 35, 20], ['canned', 35, 20]];
 const FISH: Feed[] = [['raw_fish', 30, 15], ['mackerel', 30, 15], ['squid', 30, 15], ['cooked_fish', 45, 30]];
@@ -45,10 +45,11 @@ export const PETS: Record<PetKind, PetDef> = {
   bear: { name: '大福', icon: '🐻', wild: '落單的小熊', zone: 'quarry', at: { x: 18, z: 18 }, need: 5, lv: 14, foods: [...FISH, ...MEAT.slice(0, 2), ['berries', 8, 3]], eats: '魚、肉或莓果', hp: 2.6, dmg: 1.4, speed: 4.9, trait: '坦克：生命很高，會把附近敵人的注意力引到自己身上' },
   griffin: { name: '疾風', icon: '🪽', wild: '獅鷲', zone: 'savanna', at: { x: 0, z: 0 }, need: 1, lv: 12, foods: [...MEAT, ...FISH], eats: '肉或魚', hp: 1.5, dmg: 1.5, speed: 8, trait: '順風：跟在身邊時移動速度 +12%，飛行不受障礙阻擋', egg: true },
   drake: { name: '小焰', icon: '🐲', wild: '幼龍', zone: 'quarry', at: { x: 0, z: 0 }, need: 1, lv: 16, foods: [...MEAT, ['charcoal', 25, 10]], eats: '肉或木炭', hp: 2, dmg: 1.8, speed: 5.6, trait: '龍息：攻擊會點燃敵人，持續造成傷害', egg: true },
+  drone: { name: '阿嗶', icon: '🛸', wild: '離線的無人機', zone: 'forest', at: { x: 0, z: 0 }, need: 1, lv: 1, foods: [['energy_cell', 25, 12], ['scrap', 15, 8], ['parts', 45, 30]], eats: '能源電池、廢鐵或零件', hp: 0.8, dmg: 0.9, speed: 7, trait: '電擊：攻擊會讓敵人短暫麻痺，飛行不受障礙阻擋', egg: true, from: '科技世界「機械黎明」第 1 章' },
 };
 /** 獅鷲的順風與幼龍的燃燒 */
-export const RARE_PET = { swift: 0.12, burn: 0.35, burnSec: 3 };
-export const KENNEL = 5;
+export const RARE_PET = { swift: 0.12, burn: 0.35, burnSec: 3, zap: 0.35 };
+export const KENNEL = 6;
 /** 孵出新寵物：第一隻直接跟著你，其他先在避難所休息 */
 export function adopt(s: SaveData, k: PetKind): boolean {
   if (ownsPet(s, k)) return false;

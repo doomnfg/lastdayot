@@ -1,3 +1,4 @@
+import { payRest } from './put.ts';
 import { MUT_IDS, MUTS } from './mutate.ts';
 import { cure, WOUND_IDS, woundsOf } from './wounds.ts';
 import { titleBonus } from './title.ts';
@@ -95,7 +96,7 @@ export function investLock(s: SaveData, id: ShopId): string | null {
 export function invest(s: SaveData, id: ShopId): { err?: string; up?: string; rep?: number } {
   const lv = shopLv(s, id), err = investLock(s, id);
   if (err) return { err };
-  if (!pay(s, INVEST[lv].cost)) return { err: '材料不足' };
+  if (!payRest(s, `shop:${id}`, INVEST[lv].cost)) return { err: '材料不足' };
   s.village.lv = { ...s.village.lv, [id]: lv + 1 };
   return { rep: INVEST[lv].rep, up: gainRep(s, INVEST[lv].rep) };
 }
@@ -337,7 +338,7 @@ export function buyIntel(s: SaveData, roll = Math.random()): string | null {
 }
 export const hordeWaves = (s: SaveData) => Array.from({ length: HORDE_WAVES }, (_, i) => hordeOf(s, i + 1));
 /** 今天在酒館等工作的幫手；已雇用或名額衝突時沒有 */
-export function hireling(s: SaveData): { who: number; sp: Exclude<Job, 'rest'> } | null {
+export function hireling(s: SaveData): { who: number; sp: Exclude<Job, 'rest' | 'mend'> } | null {
   if (usedToday(s, 'hire')) return null;
   const R = rng(villageDay(s) * 8111 + 5), sp = (['guard', 'gather', 'cook'] as const)[irand(R, 0, 2)], at = irand(R, 0, CREW_NAMES.length - 1);
   for (let k = 0; k < CREW_NAMES.length; k++) { const who = (at + k) % CREW_NAMES.length; if (!s.crew.some((w) => w.who === who)) return { who, sp }; }

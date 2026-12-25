@@ -1,5 +1,9 @@
 import { MINE } from '../../shared/zones.ts';
 import { CAMP_COST, campOf } from '../../shared/camp.ts';
+import { powerAct, powerPanel } from './power.ts';
+import { isPower } from '../../shared/power.ts';
+import { CELLAR_SIZE, cellarSize } from '../../shared/cellar.ts';
+import { warPage } from './war.ts';
 import { estateAct, estatePanel, estateReset, isEstate } from './estate.ts';
 import { plansPage } from './plans.ts';
 import { fixRail, floorOf, haul, RAIL_COST, railPut, railStock, railUp } from '../../shared/shaft.ts';
@@ -126,6 +130,12 @@ import { errandReady, heartsOf } from '../../shared/bond.ts';
 import { dayKey, festOf, giftReady } from '../../shared/festival.ts';
 import { festAct, festPanel } from './festival.ts';
 import { hallOf, hallOpen, zoneName } from '../../shared/festquest.ts';
+import { INVEST, shopLv } from '../../shared/village.ts';
+import { packKit, following, toggleFollow } from '../../shared/follow.ts';
+import { putIn, restOf } from '../../shared/put.ts';
+import { partsRow } from './parts.ts';
+import { kitAll, kitPage } from './kit.ts';
+import { goalsPage, nextStep } from './way.ts';
 import { trackFold, trackHtml, trackPick } from './tracker.ts';
 import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
@@ -246,7 +256,7 @@ export class UI implements Hooks {
       if (r && e.altKey) return this.lock(r);
       if (r) return e.shiftKey ? this.quick(r) : this.tap(r);
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
-      if (b) this.act(b.dataset.act!, b.dataset.v ?? '');
+      if (b) this.act(b.dataset.act!, b.dataset.v ?? '', b.dataset.part);
     });
     const box = (e: Event) => ((e.target as HTMLElement).id === 'bagfind' ? e.target as HTMLInputElement : null);
     w.addEventListener('compositionstart', () => { this.typing = true; });
@@ -366,11 +376,30 @@ export class UI implements Hooks {
   }
   /** 建築藍圖 */
   openPlans() { const g = this.g; g.keys.clear(); this.mapOpen = true; g.paused = true; plansPage(g, () => { this.closeMap(); this.renderBuildbar(); }); }
+  /** 把材料放進投資或升級；放滿後由玩家按按鈕完成 */
+  private putParts(key: string, only: string) {
+    const s = this.g.s, [k, id] = key.split(':'), b = k === 'box' ? s.builds.find((o) => o.id === Number(id)) : undefined;
+    const cost = k === 'shop' ? INVEST[shopLv(s, id as ShopId)]?.cost : b && R.nextStorage(b)?.cost;
+    if (cost && putIn(s, key, cost, only || undefined)) { sfx.build(); this.save(); } else { sfx.error(); this.toast('手邊沒有還缺的材料', 'bad'); }
+    this.sel = null; this.stale = true;
+  }
+  /** 照出門清單補貨 */
+  packUp() {
+    const s = this.g.s;
+    if (!s.kit) return kitPage(this);
+    const r = packKit(s, kitAll()); if (!r) return;
+    this.sel = null; this.stale = true; this.g.cleanBags(); this.save();
+    if (r.got || r.back) sfx.build(); else if (r.lack.length) sfx.error(); else sfx.pick();
+    this.toast(`${r.got || r.back ? `補了 ${r.got} 個，收回 ${r.back} 個` : r.lack.length ? '箱子裡沒有可以補的' : '清單上的物品都帶齊了'}${r.lack.length ? `；還缺${r.lack.slice(0, 4).map(([id, n]) => `${item(id).name} ${n}`).join('、')}${r.lack.length > 4 ? '等' : ''}` : ''}${r.full ? '。箱子放不下，有些留在背包' : ''}`, r.lack.length || r.full ? 'bad' : 'good');
+  }
+  openGoals() { const g = this.g; if (g.s.week !== undefined) return; g.keys.clear(); this.mapOpen = true; g.paused = true; goalsPage(g.s, () => this.closeMap(), () => { this.closeMap(); this.openPlot(); }); }
+  /** 最近一次屍潮的戰報 */
+  openWar() { const g = this.g; if (!g.s.war) return; if (this.open) this.closePanel(); g.keys.clear(); this.mapOpen = true; g.paused = true; warPage(g, () => this.closeMap()); }
   /** 礦車車站：修理、搭乘與運礦 */
   openStation() {
     const g = this.g, s = g.s, z = g.p.zone, k = floorOf(z), up = railUp(s, z), turn = (s.rail?.n ?? 0) < k;
     this.mapOpen = true; g.paused = true;
-    const m = modal(`<div class="card lift"><h2>礦車車站</h2>${up ? `<div class="stack">${MINE.map((f, i) => { const ok = railUp(s, f); return `<button data-rail="${f}" ${f === z || !ok ? 'disabled' : ''}><b>B${i + 1}</b><span>${f === z ? '目前樓層' : ok ? ZONES[f].name : '車站還沒修好'}</span></button>`; }).join('')}</div><div class="row"><button id="rlhaul">把礦石送回家</button><button id="rlauto" aria-pressed="${!!s.rail?.auto}">自動送礦：${s.rail?.auto ? '開' : '關'}</button></div><p class="note">礦石會放進避難所的儲物箱。開啟自動後，在有車站的樓層挖到的礦石會直接送回家。</p>` : `<p>鐵軌斷了，礦車也翻在一旁。修好後可以快速往返已修好的樓層，還能把礦石送回家。</p>${turn ? `<p>先修好 B${(s.rail?.n ?? 0) + 1} 的車站。</p>` : `${railArt(s, z)}<div class="parts">${railParts(s, z)}</div><p class="note">點材料就會放進去，有多少放多少，放過的會留著，下次再補。背包不夠時會用避難所儲物箱裡的。</p>`}`}<p class="err" role="alert"></p><div class="row">${up ? '' : `<button class="main" id="rlfix" ${turn || !Object.entries(RAIL_COST[k]).some(([id, n]) => railPut(s, z, id) < n && railStock(s, id)) ? 'disabled' : ''}>全部放入</button>`}<button id="stay">離開</button></div></div>`);
+    const m = modal(`<div class="card lift"><h2>礦車車站</h2>${up ? `<div class="stack">${MINE.map((f, i) => { const ok = railUp(s, f); return `<button data-rail="${f}" ${f === z || !ok ? 'disabled' : ''}><b>B${i + 1}</b><span>${f === z ? '目前樓層' : ok ? ZONES[f].name : '車站還沒修好'}</span></button>`; }).join('')}</div><div class="row"><button id="rlhaul">把礦石送回家</button><button id="rlauto" aria-pressed="${!!s.rail?.auto}">自動送礦：${s.rail?.auto ? '開' : '關'}</button>${(s.rail?.n ?? 0) >= 3 ? '<button class="main" id="rlrun">🛤️ 礦車追逐</button>' : ''}</div><p class="note">礦石會放進避難所的儲物箱。開啟自動後，在有車站的樓層挖到的礦石會直接送回家。</p>` : `<p>鐵軌斷了，礦車也翻在一旁。修好後可以快速往返已修好的樓層，還能把礦石送回家。</p>${turn ? `<p>先修好 B${(s.rail?.n ?? 0) + 1} 的車站。</p>` : `${railArt(s, z)}<div class="parts">${railParts(s, z)}</div><p class="note">點材料就會放進去，有多少放多少，放過的會留著，下次再補。背包不夠時會用避難所儲物箱裡的。</p>`}`}<p class="err" role="alert"></p><div class="row">${up ? '' : `<button class="main" id="rlfix" ${turn || !Object.entries(RAIL_COST[k]).some(([id, n]) => railPut(s, z, id) < n && railStock(s, id)) ? 'disabled' : ''}>全部放入</button>`}<button id="stay">離開</button></div></div>`);
     const err = m.querySelector<HTMLElement>('.err')!, on = (id: string, go: () => void) => { const b = m.querySelector<HTMLElement>(`#${id}`); if (b) b.onclick = go; };
     on('stay', () => this.closeMap());
     const place = (only?: string) => {
@@ -382,6 +411,7 @@ export class UI implements Hooks {
     on('rlfix', () => place());
     m.querySelectorAll<HTMLElement>('[data-part]').forEach((b) => { b.onclick = () => place(b.dataset.part); });
     on('rlhaul', () => { const n = haul(s); this.stale = true; if (n) { sfx.lift(); this.save(); } else sfx.error(); err.classList.toggle('good', !!n); err.textContent = n ? `送出 ${n} 個礦石` : '沒有礦石可送，或儲物箱已滿'; });
+    on('rlrun', () => { this.closeMap(); this.onMode('cart'); });
     on('rlauto', () => { s.rail!.auto = !s.rail!.auto; this.save(); this.openStation(); });
     m.querySelectorAll<HTMLElement>('[data-rail]').forEach((b) => { b.onclick = () => { const f = b.dataset.rail as ZoneId; closeModal(); sfx.lift(); this.mapOpen = false; this.fade(ZONES[f].name, 800, () => g.railTo(f)); }; });
   }
@@ -410,12 +440,13 @@ export class UI implements Hooks {
     const g = this.g, gate = g.s.realm?.now, here = inRealm(g.s) ? gate!.z : g.def.up ?? g.p.zone, zoneOf = (b: { zone: ZoneId }) => (b.zone === 'realm' ? gate?.z : ZONES[b.zone].up ?? b.zone);
     this.mapOpen = true; g.paused = true;
     const lines = MAP_IDS.filter((z) => z !== 'home').map((z) => `<line x1="${ZONES.home.map[0]}" y1="${ZONES.home.map[1]}" x2="${ZONES[z].map[0]}" y2="${ZONES[z].map[1]}" stroke="#d8cba0" stroke-opacity=".5" stroke-width=".5" stroke-dasharray="2 1.5"/>`).join('');
+    const toZone = nextStep(g.s)?.z;
     const clueAt = chapterOf(g.s)?.goals.flatMap((x, i) => ((x.k === 'find' || x.k === 'boss') && !g.s.plot!.prog[i] ? [x.z] : [])) ?? [];
     const spots = [...MAP_IDS, ...(hallOpen(g.s) || here === 'festhall' ? ['festhall' as ZoneId] : [])].map((z) => {
       const d = ZONES[z], body = g.s.bags.some((b) => zoneOf(b) === z && b.corpse), mail = g.s.quests.list.some((q) => { const m = questOf(q); return q.on && !q.done && !q.prog && m.k === 'mail' && m.z === z; });
-      return `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${z === 'festhall' ? `${festOf(g.s)?.icon ?? ''} ` : ''}${zoneName(g.s, z).replace(/ (1F|B1)$/, '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${gate?.z === z ? `<small style="color:${REALM_GRADES[gate.g].color}">🌀 ${gate.g} 級傳送門</small>` : ''}${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.escort?.z === z ? '<small class="mail">🛡️ 護送對象在此</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
+      return `<button data-z="${z}" class="${z === here ? 'on' : ''}${z === toZone && z !== here ? ' next' : ''}" style="left:${d.map[0]}%;top:${d.map[1]}%">${eventNow(g.s)?.z === z ? `<i class="evt" title="${EVENTS[eventNow(g.s)!.k].name}">${EVENTS[eventNow(g.s)!.k].icon}</i>` : ''}${z === 'festhall' ? `${festOf(g.s)?.icon ?? ''} ` : ''}${zoneName(g.s, z).replace(/ (1F|B1)$/, '')}<small>${z === here ? '目前位置' : d.danger ? `危險 ${'●'.repeat(d.danger)}${'○'.repeat(5 - d.danger)}` : z === 'home' ? '你的家' : g.p.level < (d.lv ?? 1) ? `等級 ${d.lv} 開放` : '安全'}</small>${gate?.z === z ? `<small style="color:${REALM_GRADES[gate.g].color}">🌀 ${gate.g} 級傳送門</small>` : ''}${body ? '<small class="corpse">有你的遺物</small>' : ''}${mail ? '<small class="mail">✉️ 送信地點</small>' : ''}${g.s.escort?.z === z ? '<small class="mail">🛡️ 護送對象在此</small>' : ''}${g.s.village.tip?.z === z && !g.s.village.tip.open ? '<small class="mail">📦 藏匿箱</small>' : ''}${clueAt.some((c) => c === z || ZONES[c].up === z) ? '<small class="mail">📖 主線線索</small>' : ''}${z === 'village' && raidNow(g.s) ? '<small class="corpse">🚨 遇襲中</small>' : ''}${z === 'village' && storyReady(g.s) ? '<small class="mail">📜 任務可回報</small>' : ''}</button>`;
     }).join('');
-    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button><button id="gd">🏰 公會</button><button id="mk">🏪 市集</button><button id="hm">🏘️ 參觀朋友</button><button id="rd">🐲 世界首領</button><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card wide"><h2>世界地圖</h2>${this.outlook()}<div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${spots}</div><p id="zinfo"></p><div class="row"><button class="main" id="go" disabled>出發</button><button id="wk">🏆 每週挑戰</button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button><button data-md="cart">🛤️ 礦車追逐</button><button id="gd">🏰 公會</button><button id="mk">🏪 市集</button><button id="hm">🏘️ 參觀朋友</button><button id="rd">🐲 世界首領</button><button id="stay">留在這裡</button></div></div>`);
     $('wk').hidden = g.s.week !== undefined; $('wk').onclick = () => { this.closeMap(); this.onWeekly(); };
     $('rd').hidden = g.s.week !== undefined; $('rd').onclick = () => { this.closeMap(); this.onRaid(); };
     m.querySelectorAll<HTMLElement>('[data-md]').forEach((b) => { b.hidden = g.s.week !== undefined; b.onclick = () => { this.closeMap(); this.onMode(b.dataset.md as ModeId); }; });
@@ -888,9 +919,9 @@ export class UI implements Hooks {
     const to = slotOf(st.id);
     if (to) this.move(r, { c: 'equip', i: EQUIP_ORDER.indexOf(to) });
   }
-  private act(act: string, v: string) {
+  private act(act: string, v: string, part = '') {
     this.lastTap = null;
-    if (estateAct(this.g, act, v)) return;
+    if (estateAct(this.g, act, v) || powerAct(this.g, act, v)) return;
     if (act === 'vsiege') { this.g.startSiege(Number(v)); this.stale = true; return; }
     if (act === 'escort') { const err = takeEscort(this.g.s, Number(v)); if (err) { sfx.error(); this.toast(err, 'bad'); return; } sfx.quest(); this.toast(`接下護送任務！到${ZONES[this.g.s.escort!.z].name}的入口和對方會合`, 'good'); this.dirty(); this.save(); return; }
     if (act === 'escdrop') { delete this.g.s.escort; sfx.drop(); this.toast('已放棄護送任務'); this.dirty(); this.save(); return; }
@@ -919,6 +950,10 @@ export class UI implements Hooks {
       this.stale = true; return;
     }
     if (act === 'depotbox') { const b = depotBoxes(this.g.s).find((o) => o.id === Number(v)); if (b && this.g.panel?.depot) { this.g.panel.build = b; this.g.panel.slots = b.box; this.sel = null; } this.stale = true; return; }
+    if (act === 'put') { this.putParts(v, part); return; }
+    if (act === 'follow') { const r = recipeById.get(v)!, on = toggleFollow(this.g.s, item(r.out).name, r.cost); sfx.pick(); this.toast(on ? `開始追蹤「${item(r.out).name}」的材料` : `已取消追蹤「${item(r.out).name}」`); this.save(); this.stale = true; return; }
+    if (act === 'kitgo') { this.packUp(); return; }
+    if (act === 'kitset') { kitPage(this); return; }
     if (act === 'setsave') {
       const i = Number(v);
       if (this.g.s.sets?.[i] && this.askSet !== i) { this.askSet = i; this.stale = true; return; }
@@ -1165,7 +1200,7 @@ export class UI implements Hooks {
       : job ? `<span class="row">${([['job', r.at === 'garden' ? '播種' : r.at === 'furnace' ? '放入' : '煮 1 份', 1], ['job5', '×5', 5], ['jobmax', more > 1 ? `全部 ×${more}` : '全部', 2]] as const).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${more >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`
         : `<span class="row">${([['craft', '製作', 1], ['craft5', '×5', 5], ['craftmax', '最多', 2]] as const).slice(0, d.stack > 1 ? 3 : 1).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${room >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`;
     const lg = d.weapon?.legend;
-    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small>${plan ? `<small class="no">${item('blueprint').icon} 設計圖：打倒${planHint(r.out)}取得</small>` : ''}${this.recipeNote(r)}</div>${btn}</div>`;
+    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}<button class="pin ${following(g.s, d.name) ? 'on' : ''}" data-act="follow" data-v="${r.id}" title="${following(g.s, d.name) ? '取消追蹤' : '把缺的材料釘在畫面上'}" aria-pressed="${following(g.s, d.name)}">📌</button>${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small>${plan ? `<small class="no">${item('blueprint').icon} 設計圖：打倒${planHint(r.out)}取得</small>` : ''}${this.recipeNote(r)}</div>${btn}</div>`;
   }
   /** 寵物狀態、護甲與其他寵物 */
   private petHead(pet: EV.Pet) {
@@ -1180,7 +1215,7 @@ export class UI implements Hooks {
   private petRest() {
     const g = this.g, home = g.p.zone === 'home';
     const rest = (g.s.kennel ?? []).map((p) => { const q = EV.petDef(p), k = p.kind ?? 'dog', wait = p.downUntil - g.s.time; return `<div class="recipe"><div class="ic">${q.icon}</div><div>${q.name}・等級 ${p.level}<small>${q.trait}</small>${wait > 0 ? `<small class="no">休養中，還要 ${Math.ceil(wait / 60)} 小時</small>` : ''}</div><button data-act="petswap" data-v="${k}" ${home ? '' : 'disabled'}>${home ? '換牠出門' : '回家才能換'}</button></div>`; }).join('');
-    const wild = EV.PET_KINDS.filter((k) => !EV.ownsPet(g.s, k)).map((k) => EV.PETS[k].egg ? `${EV.PETS[k].icon} ${EV.PETS[k].wild}：到${ZONES[EV.PETS[k].zone].name}的${nestIn(EV.PETS[k].zone)!.name}偷蛋，用孵化箱孵出` : `${EV.PETS[k].icon} ${EV.PETS[k].wild}：${ZONES[EV.PETS[k].zone].name}（${EV.PETS[k].eats}，等級 ${EV.PETS[k].lv}）`);
+    const wild = EV.PET_KINDS.filter((k) => !EV.ownsPet(g.s, k)).map((k) => EV.PETS[k].from ? `${EV.PETS[k].icon} ${EV.PETS[k].wild}：${EV.PETS[k].from}` : EV.PETS[k].egg ? `${EV.PETS[k].icon} ${EV.PETS[k].wild}：到${ZONES[EV.PETS[k].zone].name}的${nestIn(EV.PETS[k].zone)!.name}偷蛋，用孵化箱孵出` : `${EV.PETS[k].icon} ${EV.PETS[k].wild}：${ZONES[EV.PETS[k].zone].name}（${EV.PETS[k].eats}，等級 ${EV.PETS[k].lv}）`);
     return `${petEvo(g.s, g.s.pet!)}${petSkills(g.s.pet!)}${mountPanel(g.s)}${rest ? `<h3>在家休息的寵物</h3>${rest}` : ''}${wild.length ? `<p class="note">還能遇見：${wild.join('、')}</p>` : ''}`;
   }
   /** 儲物箱目前的容量與下一級升級 */
@@ -1189,7 +1224,7 @@ export class UI implements Hooks {
     if (BUILDS[b.t].endless) return `<div class="job">${b.box!.length} 格・單格數量無上限</div>`;
     if (!up) return `<div class="job">${now}（已是最高等級）</div>`;
     const locked = g.p.level < up.lv;
-    return `<div class="job upbox"><div>${now}<small>下一級：${up.slots} 格・單格上限 ×${up.mul}<br>${this.cost(up.cost)}</small></div><button data-act="boxup" ${!locked && canPay(g.s, up.cost) ? '' : 'disabled'}>${locked ? `等級 ${up.lv}` : '升級'}</button></div>`;
+    return `<div class="job upbox"><div>${now}<small>下一級：${up.slots} 格・單格上限 ×${up.mul}${locked ? `<br>${this.cost(up.cost)}` : '・材料可以分次放入'}</small></div><button data-act="boxup" ${!locked && canPay(g.s, restOf(g.s, `box:${b.id}`, up.cost)) ? '' : 'disabled'}>${locked ? `等級 ${up.lv}` : '升級'}</button></div>${locked ? '' : partsRow(g.s, `box:${b.id}`, up.cost)}`;
   }
   /** 製作排程與進度 */
   private orderHead() {
@@ -1283,6 +1318,8 @@ export class UI implements Hooks {
   private right() {
     const g = this.g, p = g.panel, b = p?.build;
     if (p?.html) return `<h2>${p.title}</h2>${p.html}`;
+    if (b && isPower(b.t)) return powerPanel(g, b);
+    if (b?.t === 'cellar') { const up = R.nextStorage(b); return `<h2>擴建地下室</h2>${up ? `<div class="job">目前 ${cellarSize(g.s)}×${cellarSize(g.s)} 格，擴建後 ${CELLAR_SIZE[(b.lv ?? 0) + 1]}×${CELLAR_SIZE[(b.lv ?? 0) + 1]} 格<p class="note">材料可以分次放入。</p></div>${this.storeHead(b)}` : '<p>地下室已經是最大了。</p>'}`; }
     if (b && isEstate(b.t)) return estatePanel(g, b, (c) => this.cost(c), (b.box ?? []).map((s, i) => this.slot(s, 'box', i)).join(''));
     if (p?.fest) return `<h2>${p.title}</h2>${festPanel(g.s)}`;
     if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
@@ -1363,7 +1400,7 @@ export class UI implements Hooks {
     return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() + this.bagHead() || '<p class="note">點左側的武器、防具或背包，可以在這裡改造、鑲寶石或強化。</p>' : ''}${this.poolNote()}<div class="tabs">${TABS.filter((t) => bench || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
-    return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
+    return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}${this.g.p.zone === 'home' ? '<button data-act="kitgo" title="照出門清單從箱子補齊，多的收回去">補貨</button><button data-act="kitset" class="mini" title="出門清單" aria-label="設定出門清單">⚙️</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
   }
   private slotHtml(i: number) {
     const g = this.g, m = MACHINES[i], have = stock(g.s, 'token'), last = this.lastSpin;
@@ -1467,6 +1504,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (vit.dataset.rows !== rows) { vit.dataset.rows = rows; document.body.style.setProperty('--vh', `${vit.offsetHeight}px`); }
     $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.sky()}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
+    const step = nextStep(g.s, g.clue && { x: g.clue.x - g.p.x, z: g.clue.z - g.p.z }); if (step) $('goal').innerHTML += `<div class="way">📍 ${step.text}</div>`;
     const ch = chapterOf(g.s), ready = plotReady(g.s);
     $('goal').innerHTML += `<div class="quests plothud"><small>${ch ? `主線・${PLOTS[g.s.plot!.id].name}` : '主線劇情'}（L）</small>${!ch ? g.s.plot ? '已結束・可選新主線' : '尚未選擇' : ready ? '<div class="ok">目標完成，按 L 推進劇情</div>' : `<div>${ch.name}</div>${ch.goals.map((x, i) => { const t = goalText(g.s, x, i); return `<div class="${t.ok ? 'ok' : ''}">${t.text}${t.ok ? ' ✓' : ''}</div>`; }).join('')}`}</div>`;
     const rule = ruleOf(g.s), busy = !!rule || !!g.s.mode; if (rule) $('goal').innerHTML = `<small>${g.rush ? `${g.rush.i >= RUSH_BOSSES.length ? '無限挑戰' : '首領連戰'}・已打倒 ${g.rush.i} 隻・${Math.floor(g.trial.sec / 60)}:${String(Math.floor(g.trial.sec % 60)).padStart(2, '0')}` : `每週挑戰・最深第 ${g.s.maze.best} 層`}</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`; if (rule && g.race?.rival) { const el = document.createElement('div'); el.className = 'rivalhud'; el.textContent = `👻 ${g.race.rival.name}：${g.race.text}`; $('goal').append(el); }
@@ -1599,6 +1637,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   private minimap(turned = false) {
     const g = this.g, c = $<HTMLCanvasElement>('mini').getContext('2d')!, h = g.def.half, k = 75 / h;
     const dot = (x: number, z: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(75 + x * k, 75 + z * k, r, 0, 7); c.fill(); };
+    if (g.cellar.below) return g.cellar.map(c);
     if (g.view.art && g.p.zone === 'home') return this.artMap(c, dot, k);
     if (g.view.yaw && !turned) return this.turnMap(c);
     c.fillStyle = g.def.ground[0]; c.fillRect(0, 0, 150, 150);

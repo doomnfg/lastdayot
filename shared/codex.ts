@@ -20,7 +20,7 @@ import { ENEMIES, MAP_IDS, isAnimal, isBoss, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 事件次數；沒有其他存檔欄位可推算的成就用 */
-export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'guild'] as const;
+export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'cart', 'guild'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
 export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number }
@@ -231,6 +231,7 @@ export const ACHS: Ach[] = [
   A('flame', '挑戰', 's', '🔥', '薪火相傳', '在守住火種累計撐過 10 夜', 10, tally('flame'), { line: 'flame', item: ['adrenaline', 2] }),
   A('flame2', '挑戰', 'g', '🌄', '長夜將盡', '在守住火種累計撐過 60 夜', 60, tally('flame'), { line: 'flame', item: ['gene1', 1] }),
   A('express', '挑戰', 's', '🚂', '準點發車', '在末日列車累計抵達 10 站', 10, tally('express'), { line: 'express', item: ['ammo_rifle', 40] }),
+  A('cart', '挑戰', 's', '🛤️', '礦坑飆車手', '在礦車追逐累計跑完 15 段', 15, tally('cart'), { item: ['silver_bar', 8] }),
   A('express2', '挑戰', 'g', '🎩', '終點站見', '在末日列車累計抵達 60 站', 60, tally('express'), { line: 'express', item: ['gene1', 1] }),
   A('jackpot', '挑戰', 'b', '🎰', '手氣正旺', '拉霸機開出大獎', 1, tally('jackpot'), { title: '幸運兒' }),
   A('fall', '挑戰', 'b', '🩹', '跌倒專家', '累計倒下 10 次', 10, (s) => s.stats.deaths, { item: ['medkit', 5], title: '打不死的', hide: true }),

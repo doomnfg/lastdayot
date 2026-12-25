@@ -1,6 +1,8 @@
 import { PLOT_WORLD, WORLD_IDS, WORLDS } from '../../shared/world.ts';
 import { item } from '../../shared/items.ts';
-import { chapterOf, goalText, plotReady, PLOT_IDS, PLOTS, remembers, startPlot } from '../../shared/plot.ts';
+import { partsRow } from './parts.ts';
+import { putIn } from '../../shared/put.ts';
+import { bringKey, chapterOf, goalText, plotReady, PLOT_IDS, PLOTS, remembers, startPlot } from '../../shared/plot.ts';
 import type { PlotId, PlotStep } from '../../shared/plot.ts';
 import { FATE } from '../../shared/echo.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -62,9 +64,15 @@ export function plotPanel(ui: UI, found?: string) {
       return;
     }
     const ready = plotReady(s);
-    const m = modal(`<div class="card wide"><h2>${d.icon} ${d.name}</h2><h3>第 ${p.ch + 1}／${d.chapters.length} 章　${c.name}</h3>${remembers(s, p.id) ? '<p class="fate">♾️ 似曾相識</p>' : ''}${found ? `<p class="story found">${found}</p>` : `<p class="story">${c.intro}</p>`}<ul class="plotgoals">${c.goals.map((x, i) => { const t = goalText(s, x, i); return `<li class="${t.ok ? 'ok' : ''}">${t.ok ? '✓' : '○'} ${t.text}</li>`; }).join('')}</ul>${!ready ? '' : c.pick
+    const m = modal(`<div class="card wide"><h2>${d.icon} ${d.name}</h2><h3>第 ${p.ch + 1}／${d.chapters.length} 章　${c.name}</h3>${remembers(s, p.id) ? '<p class="fate">♾️ 似曾相識</p>' : ''}${found ? `<p class="story found">${found}</p>` : `<p class="story">${c.intro}</p>`}${ready ? '' : c.goals.map((x, i) => (x.k === 'bring' ? partsRow(s, bringKey(s, i), x.cost) : '')).join('')}<ul class="plotgoals">${c.goals.map((x, i) => { const t = goalText(s, x, i); return `<li class="${t.ok ? 'ok' : ''}">${t.ok ? '✓' : '○'} ${t.text}</li>`; }).join('')}</ul>${!ready ? '' : c.pick
       ? `<p class="story">${c.outro}</p><h3>${c.pick.ask}</h3><div class="picks">${c.pick.options.map((o) => { const lack = o.need && !o.need.ok(s, p.picks); return `<button data-pick="${o.id}" class="${o.id === FATE || o.id === 'change' ? 'fate' : ''}" ${lack ? 'disabled' : ''}><b>${o.label}</b><small>${o.text}</small>${o.need ? `<small class="${lack ? 'lack' : ''}">需要：${o.need.text}</small>` : ''}</button>`; }).join('')}</div><p>選擇後無法更改。</p>` : ''}
       <p class="err" role="alert">${err}</p><div class="row">${ready && !c.pick ? '<button class="main" id="plgo">推進劇情</button>' : ''}<button id="plx" class="${ready ? '' : 'main'}">關閉</button></div></div>`);
+    m.querySelectorAll<HTMLElement>('[data-put]').forEach((b) => { b.onclick = () => {
+      const i = c.goals.findIndex((x, k) => x.k === 'bring' && bringKey(s, k) === b.dataset.put), t = c.goals[i];
+      if (t?.k !== 'bring') return;
+      if (putIn(s, b.dataset.put!, t.cost, b.dataset.part)) { sfx.build(); ui.dirty(); ui.save(); } else sfx.error();
+      chapter();
+    }; });
     const go = (x?: string) => { const r = g.plotNext(x); found = undefined; if (typeof r === 'string') { sfx.error(); chapter(r); } else done(r); };
     m.querySelectorAll<HTMLElement>('[data-pick]').forEach((b) => { b.onclick = () => go(b.dataset.pick); });
     if (ready && !c.pick) $('plgo').onclick = () => go();

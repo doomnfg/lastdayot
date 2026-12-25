@@ -1,3 +1,6 @@
+import { below, cellarLock } from './cellar.ts';
+import type { ZoneId } from './zones.ts';
+import { clearPut, payRest } from './put.ts';
 import { titleBonus } from './title.ts';
 import { curable, cure, noRegen, tickWounds } from './wounds.ts';
 import { ruleOf } from './weekly.ts';
@@ -8,6 +11,7 @@ import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove
 import type { Cost } from './recipes.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
+import type { ItemId } from './items.ts';
 import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType, Recipe } from './recipes.ts';
@@ -327,13 +331,14 @@ export const buildAt = (s: SaveData, t: BuildType, x: number, z: number, dir: 0 
 /** self：移動既有建築時傳入本身，不受等級限制，也不算占住原位 */
 export function canBuild(s: SaveData, t: BuildType, x: number, z: number, dir: 0 | 1, self?: Building): string | null {
   const def = BUILDS[t];
-  const edge = def.kind === 'edge' ? 1 : 0;
-  if (x < -BUILD_LIMIT || z < -BUILD_LIMIT || x >= BUILD_LIMIT + edge || z >= BUILD_LIMIT + edge) return '超出可建造範圍';
+  const edge = def.kind === 'edge' ? 1 : 0, deep = below(x);
+  if (deep) { const lock = cellarLock(s, t, x, z, edge, dir); if (lock) return lock; }
+  else if (x < -BUILD_LIMIT || z < -BUILD_LIMIT || x >= BUILD_LIMIT + edge || z >= BUILD_LIMIT + edge) return '超出可建造範圍';
   if (!self && s.player.level < def.lv) return `需要等級 ${def.lv}`;
   if (def.one && !self && s.builds.some((b) => b.t === t)) return `避難所只能有一座${def.name}`;
   const there = buildAt(s, t, x, z, dir);
   if (there && there !== self) return '這裡已有建築';
-  if (edge) {
+  if (edge && !deep) {
     const [ox, oz] = dir === 0 ? [x, z - 1] : [x - 1, z];
     if (!buildAt(s, 'floor', x, z, 0) && !buildAt(s, 'floor', ox, oz, 0)) return '必須緊鄰地板';
   }
@@ -395,7 +400,7 @@ export function upgradeStorage(s: SaveData, b: Building): string | null {
   const next = nextStorage(b);
   if (!next) return BUILDS[b.t].storage ? '已是最高等級' : '無法升級';
   if (s.player.level < next.lv) return `需要等級 ${next.lv}`;
-  if (!pay(s, next.cost)) return '材料不足';
+  if (!payRest(s, `box:${b.id}`, next.cost)) return '材料不足';
   b.lv = (b.lv ?? 0) + 1;
   while (b.box && b.box.length < next.slots) b.box.push(null);
   return null;
@@ -403,6 +408,7 @@ export function upgradeStorage(s: SaveData, b: Building): string | null {
 /** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
 export function demolish(s: SaveData, b: Building): string | null {
   if (b.herd?.length) return '畜欄裡還有動物';
+  if (b.t === 'cellar' && s.builds.some((o) => below(o.x))) return '請先清空地下室';
   if (b.egg) return '孵化箱裡還有蛋';
   if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : `請先清空${b.t === 'recycler' || b.t === 'pen' ? BUILDS[b.t].name : '儲物箱'}`;
   if (b.t !== 'rain' && b.job) return '請先取出成品';
@@ -416,6 +422,7 @@ export function demolish(s: SaveData, b: Building): string | null {
     if (need) return '請先拆除相連的牆或門';
   }
   s.builds.splice(s.builds.indexOf(b), 1);
+  for (const [id, n] of Object.entries(clearPut(s, `box:${b.id}`))) giveItem(s, id, n);
   for (const [id, n] of Object.entries(BUILDS[b.t].cost)) giveItem(s, id, BUILDS[b.t].fullRefund ? n : Math.floor(n / 2));
   for (const up of BUILDS[b.t].storage?.slice(0, b.lv ?? 0) ?? []) for (const [id, n] of Object.entries(up.cost)) giveItem(s, id, Math.floor(n / 2));
   return null;
@@ -438,38 +445,57 @@ export function die(s: SaveData) {
 }
 
 // ---- 新手目標 ----
-export const GOALS: { text: string; done: (s: SaveData) => boolean }[] = [
-  { text: '撿拾地上的樹枝與碎石，製作石斧（Tab）', done: (s) => !!s.stats.crafted.hatchet },
-  { text: '製作石鎬', done: (s) => !!s.stats.crafted.pickaxe },
-  { text: '製作木矛防身', done: (s) => !!s.stats.crafted.spear },
-  { text: '砍樹並建造工作台（B）', done: (s) => !!s.stats.built.workbench },
-  { text: '建造營火與儲物箱', done: (s) => !!s.stats.built.campfire && !!s.stats.built.chest },
-  { text: '鋪設地板，並用牆與門圍出小屋', done: (s) => (s.stats.built.floor ?? 0) >= 4 && (s.stats.built.wall ?? 0) >= 6 && !!s.stats.built.door },
-  { text: '走到地圖邊緣，前往松樹林', done: (s) => !!s.stats.visited.forest },
-  { text: '擊倒 5 隻喪屍', done: (s) => s.stats.kills >= 5 },
-  { text: '建造熔爐', done: (s) => !!s.stats.built.furnace },
-  { text: '前往採石場，煉出 5 個鐵錠', done: (s) => (s.stats.crafted.iron_bar ?? 0) >= 5 },
-  { text: '製作獵弓或釘棒', done: (s) => !!s.stats.crafted.bow || !!s.stats.crafted.nail_bat },
-  { text: '前往廢棄加油站搜刮物資', done: (s) => !!s.stats.visited.gas },
-  { text: '在松樹林水塘邊餵食流浪狗 3 次', done: (s) => !!s.pet },
-  { text: '與行動商人完成一次交易', done: (s) => s.trade.total > 0 },
-  { text: '在避難所守住一次屍潮', done: (s) => s.horde.n > 0 },
-  { text: '製作手槍', done: (s) => !!s.stats.crafted.pistol },
-  { text: '前往廢棄醫院搜刮醫療物資', done: (s) => !!s.stats.visited.hospital },
-  { text: '找到技能書寶箱並閱讀技能書', done: (s) => s.books > 0 },
-  { text: '製作並放置農作機器人', done: (s) => !!s.stats.built.robot },
-  { text: '探索怪物洞穴', done: (s) => !!s.stats.visited.cave },
-  { text: '替避難所的聯絡員完成一個每日任務', done: (s) => s.quests.total > 0 },
-  { text: '製作釣竿，在松樹林水塘釣到魚', done: (s) => !!s.stats.crafted.raw_fish },
-  { text: '從外地救回一位倖存者', done: (s) => s.crew.length > 0 },
-  { text: '前往河谷村，完成村長的第一個任務', done: (s) => s.village.story > 0 },
-  { text: '在河谷村守住一次防衛戰', done: (s) => !!s.village.best?.some(Boolean) },
-  { text: '在軍事基地找到門禁卡，搭電梯抵達 B2', done: (s) => !!s.stats.visited.base_b2 },
-  { text: '在無盡地下迷宮啟動第 3 層的傳送門', done: (s) => s.maze.gate >= 3 },
-  { text: '等級 3 後選擇一個職業（G）', done: (s) => !!s.job },
+/** 三個階段；gift 為完成獎勵，z 為要去的地圖 */
+export interface GoalDef { text: string; done: (s: SaveData) => boolean; gift: [ItemId, number][]; z?: ZoneId }
+export const GOAL_PARTS: [string, number][] = [['落腳', 0], ['站穩', 7], ['遠征', 16]];
+const g = (text: string, gift: [ItemId, number][], done: GoalDef['done'], z?: ZoneId): GoalDef => ({ text, gift, done, ...(z ? { z } : {}) });
+export const GOALS: GoalDef[] = [
+  g('撿拾地上的樹枝與碎石，製作石斧（Tab）', [['fiber', 6]], (s) => !!s.stats.crafted.hatchet),
+  g('製作石鎬', [['stone', 6], ['canned', 1]], (s) => !!s.stats.crafted.pickaxe),
+  g('製作木矛防身', [['bandage', 2], ['token', 5]], (s) => !!s.stats.crafted.spear),
+  g('砍樹並建造工作台（B）', [['wood', 15]], (s) => !!s.stats.built.workbench),
+  g('建造營火與儲物箱', [['raw_meat', 3], ['empty_bottle', 2]], (s) => !!s.stats.built.campfire && !!s.stats.built.chest),
+  g('鋪 2 格地板，圍上 3 面牆與一扇門', [['wood', 20], ['nails', 10]], (s) => (s.stats.built.floor ?? 0) >= 2 && (s.stats.built.wall ?? 0) >= 3 && !!s.stats.built.door),
+  g('走到地圖邊緣，前往松樹林', [['token', 10], ['water', 2]], (s) => !!s.stats.visited.forest, 'forest'),
+  g('擊倒 3 隻喪屍', [['token', 10], ['bandage', 2]], (s) => s.stats.kills >= 3, 'forest'),
+  g('建造熔爐', [['charcoal', 6]], (s) => !!s.stats.built.furnace),
+  g('前往採石場，煉出 3 個鐵錠', [['iron_bar', 3]], (s) => (s.stats.crafted.iron_bar ?? 0) >= 3 || stock(s, 'iron_bar') >= 10, 'quarry'),
+  g('製作獵弓或釘棒', [['arrow', 20], ['tape', 2]], (s) => !!s.stats.crafted.bow || !!s.stats.crafted.nail_bat),
+  g('前往廢棄加油站搜刮物資', [['parts', 2], ['token', 15]], (s) => !!s.stats.visited.gas, 'gas'),
+  g('在松樹林水塘邊餵食流浪狗 3 次', [['raw_meat', 5]], (s) => !!s.pet, 'forest'),
+  g('與行動商人完成一次交易', [['token', 15]], (s) => s.trade.total > 0),
+  g('在避難所守住一次屍潮', [['repair_kit', 1], ['medkit', 1], ['token', 20]], (s) => s.horde.n > 0),
+  g('製作手槍', [['ammo_9mm', 25]], (s) => !!s.stats.crafted.pistol),
+  g('前往廢棄醫院搜刮醫療物資', [['medkit', 2]], (s) => !!s.stats.visited.hospital, 'hospital'),
+  g('找到技能書寶箱並閱讀技能書', [['token', 25]], (s) => s.books > 0),
+  g('製作並放置農作機器人', [['seeds', 10]], (s) => !!s.stats.built.robot),
+  g('探索怪物洞穴', [['parts', 4]], (s) => !!s.stats.visited.cave, 'cave'),
+  g('替避難所的聯絡員完成一個每日任務', [['token', 25]], (s) => s.quests.total > 0),
+  g('製作釣竿，在松樹林水塘釣到魚', [['token', 20]], (s) => !!s.stats.crafted.raw_fish, 'forest'),
+  g('從外地救回一位倖存者', [['canned', 8]], (s) => s.crew.length > 0),
+  g('前往河谷村，完成村長的第一個任務', [['token', 30]], (s) => s.village.story > 0, 'village'),
+  g('在河谷村守住一次防衛戰', [['medkit', 2], ['token', 40]], (s) => !!s.village.best?.some(Boolean), 'village'),
+  g('在軍事基地找到門禁卡，搭電梯抵達 B2', [['ammo_rifle', 30], ['blueprint', 2]], (s) => !!s.stats.visited.base_b2, 'base'),
+  g('在無盡地下迷宮啟動第 3 層的傳送門', [['home_scroll', 1], ['token', 40]], (s) => s.maze.gate >= 3, 'maze'),
+  g('等級 3 後選擇一個職業（G）', [['skill_book', 1]], (s) => !!s.job),
 ];
-export function advanceGoal(s: SaveData): boolean {
-  let moved = false;
-  while (s.goal < GOALS.length && GOALS[s.goal].done(s)) { s.goal++; moved = true; }
-  return moved;
+/** 後面已經完成這麼多項時，視為跳過，不再擋住目前的目標 */
+const PASSED = 3;
+/** 目前該做的目標；全部完成時為 GOALS.length */
+export function goalNow(s: SaveData): number {
+  const ok = GOALS.map((x) => x.done(s)); let first = -1, after = ok.filter(Boolean).length;
+  for (let i = 0; i < ok.length; i++) {
+    if (ok[i]) { after--; continue; }
+    if (first < 0) first = i;
+    if (after < PASSED) return i;
+  }
+  return first < 0 ? GOALS.length : first;
+}
+/** 更新目標；回傳這次新完成的項目，每項只算一次。挑戰用的臨時角色不計 */
+export function advanceGoal(s: SaveData): number[] {
+  if (s.goal > GOALS.length) return [];
+  const old = s.got ??= GOALS.flatMap((x, i) => (i < s.goal || x.done(s) ? [i] : [])), fresh = GOALS.flatMap((x, i) => (!old.includes(i) && x.done(s) ? [i] : []));
+  old.push(...fresh);
+  s.goal = goalNow(s);
+  return fresh;
 }

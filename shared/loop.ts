@@ -31,6 +31,9 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.uniq?.got.length) d.uniq = { got: old.uniq.got };
   if (old.codes) d.codes = old.codes;
   if (old.diff) d.diff = old.diff;
+  if (old.got) d.got = old.got; else delete d.got;
+  if (old.sign) d.sign = old.sign;
+  if (old.kit) d.kit = old.kit;
   if (old.weekly) d.weekly = old.weekly;
   if (old.raid) d.raid = old.raid;
   if (old.fest) d.fest = old.fest;

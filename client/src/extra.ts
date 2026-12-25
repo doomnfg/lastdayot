@@ -17,6 +17,8 @@ export interface Extra {
   readonly hud?: string;
   /** 移動速度倍率 */
   readonly pace?: number;
+  /** 腳下的高度（站在車上） */
+  readonly stand?: number;
   /** 現在不能傳送或離開的原因 */
   readonly lock?: string | null;
   /** 這隻敵人該由玩法自己控制，不執行一般行為 */

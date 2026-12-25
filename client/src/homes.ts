@@ -8,7 +8,8 @@ import type { SaveData } from '../../shared/save.ts';
 import { sfx } from './audio.ts';
 import type { Game } from './game.ts';
 import { ApiError, homes, newRun } from './net.ts';
-import { modal } from './ui.ts';
+import { notesPage } from './notes.ts';
+import { closeModal, modal } from './ui.ts';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
@@ -39,6 +40,7 @@ export async function homesPage(g: Game, player: number, save: () => void, lock:
   const box = m.querySelector<HTMLElement>('.mbody')!, out = m.querySelector<HTMLElement>('.err')!, hide = m.querySelector<HTMLInputElement>('.hidebox input')!, live = () => box.isConnected;
   const say = (t: string, good = false) => { out.textContent = t; out.classList.toggle('good', good); };
   m.querySelector<HTMLElement>('#hmno')!.onclick = close;
+  const mine = el('button', '', '📝 我的留言板') as HTMLButtonElement; mine.onclick = () => void notesPage(player, player, '', () => void homesPage(g, player, save, lock, visit, close)); m.querySelector('#hmno')!.before(mine);
   hide.checked = !g.s.hide; hide.onchange = () => { if (hide.checked) delete g.s.hide; else g.s.hide = true; save(); say(hide.checked ? '已開放參觀' : '已關閉參觀，存檔後生效', true); };
   const draw = () => {
     if (!data) return;
@@ -90,6 +92,7 @@ export function visitBar(v: HomeView, player: number, me: Game, save: () => void
   const like = b(`${v.liked ? '👍' : '🤍'} ${v.likes}`, async () => { like.disabled = true; try { v.likes = (await homes.like(player, v.id)).likes; v.liked = true; like.textContent = `👍 ${v.likes}`; sfx.craft(); } catch (e) { like.disabled = false; me.ui.toast(why(e), 'bad'); } });
   like.disabled = v.liked;
   const gift = b(v.gifted ? '🎁 今天送過了' : '🎁 送禮', () => giftPage(v, player, me, save, () => { v.gifted = true; gift.disabled = true; gift.textContent = '🎁 今天送過了'; })); gift.disabled = v.gifted;
+  b('📝 留言板', () => { const now = (window as unknown as { __visit?: Game }).__visit; if (now) { now.keys.clear(); now.paused = true; } void notesPage(player, v.id, v.name, () => { closeModal(); if (now) now.paused = false; }); });
   const plan = b('📐 存成藍圖', () => { const e = keep(); if (e) { sfx.error(); me.ui.toast(e, 'bad'); return; } plan.disabled = true; sfx.craft(); me.ui.toast('已存進你的藍圖', 'good'); });
   b('離開', leave).className = 'main'; return bar;
 }

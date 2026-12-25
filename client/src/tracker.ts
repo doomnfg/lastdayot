@@ -5,6 +5,8 @@ import { festOf } from '../../shared/festival.ts';
 import { questNow } from '../../shared/festquest.ts';
 import { eventNow, EVENTS } from '../../shared/happen.ts';
 import { questName, questOf, questProg } from '../../shared/quests.ts';
+import { owned, whereFrom } from '../../shared/follow.ts';
+import { item } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { storyOf, storyReady, storyText } from '../../shared/village.ts';
 import { progress, ready, UNIQUES } from '../../shared/unique.ts';
@@ -28,6 +30,10 @@ export function tracks(s: SaveData): Track[] {
     out.push({ id: 'event', icon: EVENTS[ev.k].icon, name: EVENTS[ev.k].name, text: hp !== undefined ? `倖存者生命 ${Math.ceil(hp)}%${here ? '，快清掉喪屍' : ''}` : here ? '就在這張地圖' : `前往${ZONES[ev.z].name.replace(' 1F', '')}`, f: hp === undefined ? undefined : hp / 100 });
   }
   if (fq) out.push({ id: 'fest', icon: festOf(s)!.icon, name: fq.title, text: `${fq.text}${fq.max > 1 && !fq.hand ? ` ${fq.n}/${fq.max}` : ''}`, f: fq.max > 1 ? fq.n / fq.max : undefined, ok: fq.ok });
+  for (const f of s.follow ?? []) {
+    const c = Object.entries(f.cost), lack = c.filter(([id, n]) => owned(s, id) < n!);
+    out.push({ id: `f:${f.name}`, icon: '🧰', name: f.name, text: lack.length ? lack.slice(0, 3).map(([id, n]) => `${item(id).name} ${owned(s, id)}/${n}${whereFrom(id) ? `（${whereFrom(id)}）` : ''}`).join('、') + (lack.length > 3 ? '…' : '') : '材料齊了，回去製作', f: c.reduce((a, [id, n]) => a + Math.min(1, owned(s, id) / n!), 0) / c.length, ok: !lack.length });
+  }
   if (story) out.push({ id: 'story', icon: '🏘️', name: story.name, text: storyReady(s) ? '回河谷村回報' : storyText(s, story), ok: storyReady(s) });
   s.quests.list.forEach((q, i) => {
     if (!q.on || q.done) return;

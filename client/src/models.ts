@@ -11,7 +11,9 @@ import { HERD } from '../../shared/ranch.ts';
 import type { HerdId } from '../../shared/ranch.ts';
 import { ART, paint } from './art.ts';
 import { furnish } from './furnish.ts';
-import { armParts, CHEST, CLOTH, coatParts, crown, detail, fit, foreParts, greave, HEAD, hatParts, HIDE, HIP, METAL, NECK, packParts, shinParts, SHOULDER, thighParts, THIGH, torsoParts, UPPER, wounds } from './body.ts';
+import { beast as beastOf } from './beast.ts';
+import type { Piece } from './beast.ts';
+import { armParts, ball, BUILDS_OF, CHEST, CLOTH, coatParts, crown, detail, fit, foreParts, greave, HEAD, hatParts, HIDE, HIP, METAL, NECK, packParts, shinParts, reshape, SHOULDER, thighParts, THIGH, torsoParts, UPPER, wounds } from './body.ts';
 import type { Limb } from './body.ts';
 import { blankHead, foeParts, headParts, skinOf } from './face.ts';
 import type { Face } from '../../shared/face.ts';
@@ -54,7 +56,7 @@ function sheen(hex: string) {
   return (sat < 0.17 && b >= r - 0.02 && hi > 0.3 && hi < 0.87) || (r > 0.7 && g > r * 0.62 && g < r * 0.9 && b < r * 0.55) ? 4 : 0;
 }
 /** 將多個零件合併成帶頂點色的單一幾何，減少 draw call */
-function merge(parts: Part[], craft: boolean | 'body' = false): THREE.BufferGeometry {
+export function merge(parts: Part[], craft: boolean | 'body' = false): THREE.BufferGeometry {
   const list = parts.map((p, seed) => {
     if (p.whole) return p.g;
     const g = p.g.index ? p.g.toNonIndexed() : p.g.clone(), body = craft === 'body';
@@ -264,6 +266,11 @@ function buildParts(t: BuildType, tier: number): Part[] {
     case 'lamp': return [cyl(0.22, 0.26, 0.08, [0, 0.04, 0], '#4a3a2a', 8), cyl(0.035, 0.035, 1.4, [0, 0.72, 0], '#6d4b28', 5), cyl(0.17, 0.27, 0.36, [0, 1.5, 0], '#ffd98a', 8)];
     case 'belt': return [box(1.3, 0.08, 2, [0, 0.08, 0], '#2c2e32'), ...[-1, 1].flatMap((k) => [box(0.12, 0.2, 2, [k * 0.7, 0.12, 0], '#d9a72f'), ...[-0.7, 0, 0.7].map((z) => box(0.14, 0.05, 0.2, [k * 0.7, 0.235, z], '#6d5520'))]), ...[-0.94, 0.94].map((z) => cyl(0.07, 0.07, 1.3, [0, 0.09, z], '#8f979c', 8, [0, 0, Math.PI / 2]))];
     case 'assembler': return [box(1.7, 0.3, 1.5, [0, 0.15, 0], '#3c464d'), box(1.5, 0.62, 1.2, [0, 0.6, 0], '#4f7a8a'), box(1.56, 0.08, 1.26, [0, 0.94, 0], '#2f3a40'), box(0.9, 0.34, 0.05, [0, 0.62, 0.62], '#15191b'), box(0.7, 0.05, 0.02, [0, 0.7, 0.65], '#6fe08a'), box(0.42, 0.04, 0.02, [-0.14, 0.58, 0.65], '#58c8ff'), ...[-0.5, 0.5].map((x) => cyl(0.2, 0.2, 0.1, [x, 1.02, -0.1], '#c8ccd0', 10)), ...[-0.5, 0.5].flatMap((x) => [0, 1, 2, 3].map((i) => box(0.5, 0.08, 0.1, [x, 1.02, -0.1], '#a9b1b6', [0, i * Math.PI / 4, 0]))), box(0.14, 0.9, 0.14, [0, 1.3, -0.44], '#d9a72f'), box(0.14, 0.14, 0.7, [0, 1.7, -0.16], '#d9a72f'), box(0.1, 0.34, 0.1, [0, 1.5, 0.14], '#8f979c'), box(0.24, 0.08, 0.2, [0, 1.3, 0.14], '#2f3a40'), cyl(0.05, 0.05, 0.34, [0.66, 1.1, -0.46], '#8f979c', 6), ico(0.08, [0.66, 1.32, -0.46], '#ff9a3a')];
+    case 'generator': return [box(1.5, 0.16, 1.1, [0, 0.08, 0], '#2f363a'), box(1.2, 0.62, 0.82, [-0.08, 0.5, 0], '#c4752e'), box(1.26, 0.1, 0.88, [-0.08, 0.84, 0], '#8f5420'), cyl(0.3, 0.3, 0.3, [0.62, 0.5, 0], '#59636a', 12, [0, 0, Math.PI / 2]), cyl(0.07, 0.07, 0.62, [-0.5, 1.15, -0.24], '#4a4f52', 8), cyl(0.1, 0.07, 0.1, [-0.5, 1.48, -0.24], '#33383a', 8), box(0.44, 0.3, 0.04, [-0.12, 0.52, 0.42], '#1c2326'), box(0.12, 0.07, 0.03, [-0.24, 0.58, 0.445], '#6fe08a'), box(0.12, 0.07, 0.03, [0, 0.58, 0.445], '#ffd23a'), ...[0, 1, 2, 3].map((i) => box(0.05, 0.4, 0.86, [0.24 + i * 0.09, 0.5, 0], '#8f5420')), cyl(0.11, 0.11, 0.06, [0.2, 0.91, 0.16], '#d8d0bc', 10)];
+    case 'spotlight': return [cyl(0.5, 0.58, 0.12, [0, 0.06, 0], '#3c464d', 10), ...[0, 1, 2].map((i) => box(0.09, 1.7, 0.09, [Math.cos(i * 2.094) * 0.22, 0.9, Math.sin(i * 2.094) * 0.22], '#6d757c', [Math.sin(i * 2.094) * 0.2, 0, -Math.cos(i * 2.094) * 0.2])), box(0.7, 0.1, 0.3, [0, 1.76, 0], '#4a5157'), ...[-0.24, 0.24].flatMap((x) => [cyl(0.22, 0.16, 0.3, [x, 1.98, 0.02], '#4a5157', 12, [1.15, 0, 0]), cyl(0.19, 0.19, 0.03, [x, 1.91, 0.17], '#fff3c0', 12, [1.15, 0, 0])])];
+    case 'fence': return [box(1.86, 0.05, 1.86, [0, 0.03, 0], '#34393c'), ...[-0.84, 0.84].flatMap((x) => [-0.84, 0.84].flatMap((z) => [cyl(0.06, 0.07, 0.62, [x, 0.33, z], '#6d4b28', 6), cyl(0.09, 0.09, 0.1, [x, 0.6, z], '#d8e6ea', 8)])), ...[-0.6, -0.2, 0.2, 0.6].flatMap((k) => [box(1.7, 0.03, 0.03, [0, 0.13, k], '#c47a3a'), box(0.03, 0.03, 1.7, [k, 0.15, 0], '#c47a3a')]), ...[0.3, 0.5].flatMap((y) => [-0.84, 0.84].flatMap((k) => [box(1.68, 0.025, 0.025, [0, y, k], '#9ff0ff'), box(0.025, 0.025, 1.68, [k, y, 0], '#9ff0ff')]))];
+    case 'siren': return [cyl(0.42, 0.5, 0.12, [0, 0.06, 0], '#3c464d', 10), cyl(0.08, 0.1, 1.7, [0, 0.95, 0], '#8a959c', 8), ...[0, 1, 2, 3].map((i) => cyl(0.24, 0.07, 0.36, [Math.sin(i * 1.571) * 0.3, 1.62, Math.cos(i * 1.571) * 0.3], '#c8442e', 10, [Math.cos(i * 1.571) * 1.571, 0, -Math.sin(i * 1.571) * 1.571])), cyl(0.16, 0.18, 0.2, [0, 1.94, 0], '#ff5a48', 10), box(0.3, 0.36, 0.14, [0, 0.7, 0.14], '#4a5157')];
+    case 'cellar': return [box(1.8, 0.1, 1.8, [0, 0.05, 0], '#7c7768'), box(1.44, 0.03, 1.44, [0, 0.11, 0], '#0c0a09'), ...[[0, -0.8, 1.8, 0.2], [0, 0.8, 1.8, 0.2], [-0.8, 0, 0.2, 1.8], [0.8, 0, 0.2, 1.8]].map(([x, z, w, d]) => box(w, 0.22, d, [x, 0.13, z], '#99917e')), ...[-0.3, 0.3].map((x) => box(0.08, 0.95, 0.08, [x, 0.5, -0.5], '#a17a4c', [-0.25, 0, 0])), ...[0.22, 0.48, 0.76].map((y) => box(0.62, 0.07, 0.08, [0, y, -0.46 - y * 0.12], '#c29a63')), box(0.09, 1.36, 1.4, [-1, 0.72, 0], '#7d5a33', [0, 0, 0.18]), box(0.13, 0.1, 1.2, [-0.98, 0.95, 0], '#54524f', [0, 0, 0.18])];
     case 'incubator': return [box(1.3, 0.34, 1, [0, 0.17, 0], '#4a5258'), box(1.36, 0.08, 1.06, [0, 0.38, 0], '#8a959c'), cyl(0.44, 0.36, 0.14, [0, 0.48, 0], '#c9a25c', 10), ...[-0.62, 0.62].flatMap((x) => [-0.46, 0.46].map((z) => box(0.07, 0.8, 0.07, [x, 0.8, z], '#8a959c'))), box(1.34, 0.08, 1.04, [0, 1.22, 0], '#4a5258'), cyl(0.2, 0.3, 0.16, [0, 1.1, 0], '#ff9a48', 8), box(0.3, 0.16, 0.04, [0.38, 0.2, 0.52], '#ffb04a')];
     case 'dummy': return [cyl(0.5, 0.58, 0.12, [0, 0.06, 0], '#6d4b28', 8), cyl(0.09, 0.11, 1.5, [0, 0.8, 0], '#7d5a33', 7), cyl(0.27, 0.24, 0.78, [0, 1.12, 0], '#c9a25c', 10), ...[0.86, 1.12, 1.38].map((y) => cyl(0.285, 0.285, 0.05, [0, y, 0], '#8a6a3a', 10)), cyl(0.06, 0.06, 1.3, [0, 1.36, 0], '#7d5a33', 6, [0, 0, Math.PI / 2]), ...[-0.62, 0.62].map((x) => cyl(0.1, 0.1, 0.2, [x, 1.36, 0], '#c9a25c', 8, [0, 0, Math.PI / 2])), ico(0.23, [0, 1.74, 0], '#d8bd84', 1.1), cyl(0.1, 0.12, 0.05, [0, 1.53, 0], '#8a6a3a', 8), ...[[0.2, '#f4ecd8', 0.252], [0.14, '#c23c30', 0.262], [0.07, '#f4ecd8', 0.272]].map(([r, c, z]) => cyl(r as number, r as number, 0.03, [0, 1.12, z as number], c as string, 14, [Math.PI / 2, 0, 0]))];
     case 'rug': return [box(1.8, 0.03, 1.8, [0, 0.11, 0], '#8c3b32'), box(1.5, 0.03, 1.5, [0, 0.12, 0], '#c9a25c'), box(1.3, 0.03, 1.3, [0, 0.13, 0], '#9c463a')];
@@ -592,6 +599,7 @@ function heldParts(id: string): Part[] {
     case 'fishing_rod': return [cyl(0.02, 0.04, 2, [0, 0, 0.9], haft, 5, [Math.PI / 2, 0, 0]), cyl(0.07, 0.07, 0.08, [0, -0.07, 0.25], '#7d868d', 7, [0, 0, Math.PI / 2])];
     case 'flashlight': return [cyl(0.05, 0.05, 0.3, [0, 0, 0.12], '#3c4046', 8, [Math.PI / 2, 0, 0]), cyl(0.09, 0.06, 0.12, [0, 0, 0.32], '#5a6068', 8, [Math.PI / 2, 0, 0]), cyl(0.075, 0.075, 0.03, [0, 0, 0.39], '#fff3b0', 8, [Math.PI / 2, 0, 0])];
     case 'torch': return [cyl(0.04, 0.03, 0.7, [0, 0, 0.25], haft, 5, [Math.PI / 2, 0, 0]), cyl(0, 0.13, 0.34, [0, 0, 0.72], '#ff9a2e', 6, [Math.PI / 2, 0, 0]), cyl(0, 0.07, 0.24, [0, 0.03, 0.7], '#ffe07a', 5, [Math.PI / 2, 0, 0])];
+    case 'plasma_pistol': return [box(0.09, 0.12, 0.42, [0, 0.05, 0.18], '#44535f'), box(0.1, 0.04, 0.32, [0, 0.09, 0.2], '#5fe0ff'), box(0.07, 0.2, 0.1, [0, -0.05, 0.04], '#22303a'), ico(0.05, [0, 0.05, 0.42], '#d8fbff')];
     case 'pistol': return [box(0.08, 0.1, 0.4, [0, 0.05, 0.18], '#33373a'), box(0.07, 0.2, 0.1, [0, -0.05, 0.04], '#222')];
     case 'pipe_pistol': return [cyl(0.045, 0.045, 0.5, [0, 0.05, 0.22], '#8d9296', 6, [Math.PI / 2, 0, 0]), box(0.08, 0.22, 0.1, [0, -0.05, 0.02], haft), box(0.11, 0.11, 0.06, [0, 0.05, 0.2], '#d9cfae')];
     case 'smg': return [box(0.09, 0.13, 0.5, [0, 0.04, 0.2], '#33373a'), box(0.04, 0.04, 0.25, [0, 0.06, 0.55], '#222'), box(0.06, 0.28, 0.1, [0, -0.14, 0.26], '#222'), box(0.07, 0.2, 0.09, [0, -0.1, 0.02], '#222'), box(0.05, 0.05, 0.3, [0, 0.05, -0.18], '#222')];
@@ -981,6 +989,12 @@ function foeHead(kind: string, k: Look, v: number, zombie: boolean): Part[] {
   if (LIVING.has(kind)) return headParts({ ...FACES[v], ...(kind === 'raider' || kind === 'gunner' || kind === 'raidlord' ? {} : { beard: 0, scar: 0, tattoo: 0, hair: 5 }) }, k.hair, hat, k.skin, false);
   return foeParts({ ...ROUGH[v], ...(kind === 'nurse' ? { hair: NURSE[v] } : bald ? { hair: 11 } : {}) }, k.hair, v ? blend(k.skin, TINGE[v], 0.22) : k.skin, v, zombie ? '#ffd23a' : '#e8e0c8', hat);
 }
+/** 古戰場騎兵背上的騎士與馬甲 */
+const RIDER = (): Part[] => { detail(1); const r = '#7a2a20', g = '#b88a3a', at = (p: Part[], x: number, y: number, z: number, rot?: V3): Part[] => { const m = merge(p, 'body'); if (rot) m.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); m.translate(x, y, z); return [{ g: m, at: [0, 0, 0], c: '', whole: true }]; }, l: Limb = { skin: '#a87850' };
+  return [...at([...torsoParts(r, '#3a2420', '#a87850', undefined, { plain: true }), ...coatParts('plate_vest', g, false)], 0, 0.66, -0.08), ...at([...headParts({ beard: 4 }, '#1c1410', true, '#a87850'), ...(hatParts('helmet', g) ?? [])], 0, 1.01, -0.07), ball(0.035, 0.15, 0.09, [0, 1.5, -0.1], '#c4282c', 5, [-0.3, 0, 0]),
+    ...[-1, 1].flatMap((k) => [...at(armParts(l, r), k * 0.235, 0.88, -0.08, [-0.75, 0, k * 0.12]), ...at(foreParts(l, k, r, { c: '#4a3020', m: HIDE }), k * 0.27, 0.68, 0.11, [-1.35, 0, 0]), ...at(thighParts(l, '#3a2420', false, k), k * 0.16, 0.36, -0.06, [-0.75, 0, k * 0.5]), ...at(shinParts(l, '#3a2420', { c: '#2a1c14', m: HIDE, high: 0.27, sole: '#1d1814' }, false, k), k * 0.33, 0.06, 0.2, [0.2, 0, k * 0.05])]),
+    ...at([...[-1, 1].map((k) => box(0.03, 0.34, 0.6, [k * 0.275, 0.02, 0.02], '#8a6a3a')), box(0.56, 0.04, 0.6, [0, 0.26, 0], '#7a2a20'), box(0.2, 0.05, 0.36, [0, 0.955, 1.1], g, [0.36, 0, 0]), box(0.42, 0.3, 0.05, [0, 0.03, 0.68], g)], 0, 0, 0), ...at([cyl(0.022, 0.026, 2.3, [-0.3, 0.63, 0.7], '#6b4526', 7, [1.5, 0, 0]), cyl(0, 0.06, 0.34, [-0.3, 0.72, 1.98], '#c8ccd0', 4, [1.5, 0, 0])], 0, 0, 0)];
+};
 export class Actor {
   root = new THREE.Group();
   mat = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'body');
@@ -996,9 +1010,9 @@ export class Actor {
   private zombie: boolean;
   private low: boolean;
 
-  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake' | 'horse' | 'dire' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'ranger' | 'peddler' | 'cross' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId, lite = false) {
+  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake' | 'drone' | 'horse' | 'dire' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'ranger' | 'peddler' | 'cross' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId, lite = false) {
     this.lite = lite;
-    const dog = kind === 'dog' || kind === 'stray', beast = kind === 'griffin' || kind === 'drake' || kind === 'cat' || kind === 'hawk' || kind === 'bear' || kind === 'horse' || kind === 'dire';
+    const dog = kind === 'dog' || kind === 'stray', beast = kind === 'drone' || kind === 'griffin' || kind === 'drake' || kind === 'cat' || kind === 'hawk' || kind === 'bear' || kind === 'horse' || kind === 'dire';
     const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'host' || kind === 'dealer' || kind === 'inn' || kind === 'fisher' || kind === 'ranger' || kind === 'peddler' || kind === 'cross' || kind === 'enchanter' || kind === 'depot' || kind === 'pit' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
     this.deer = kind === 'roc' || kind === 'wyrm' || kind === 'deer' || kind === 'boar' || kind === 'rabbit' || kind === 'sika' || kind === 'wolf' || kind === 'leopard' || kind === 'hippo' || kind === 'rat' || kind === 'crab' || kind === 'jelly' || kind === 'cavalry' || kind === 'pyro' || kind === 'cryo' || dog || beast || Object.hasOwn(HERD, kind);
     this.low = kind === 'crawler';
@@ -1012,58 +1026,21 @@ export class Actor {
       this.parts[name] = m;
       this.root.add(m);
     };
-    if (dog) {
-      const c = '#b98a55', d = '#7a5632', w = '#e8dcc4';
-      add('torso', () => [box(0.32, 0.32, 0.78, [0, 0, 0], c), box(0.28, 0.12, 0.6, [0, -0.14, 0.05], w), box(0.3, 0.3, 0.3, [0, 0.26, 0.48], c), box(0.16, 0.14, 0.2, [0, 0.2, 0.7], w), box(0.07, 0.06, 0.05, [0, 0.25, 0.81], '#221a14'),
-        box(0.05, 0.05, 0.02, [-0.08, 0.32, 0.635], '#221a14'), box(0.05, 0.05, 0.02, [0.08, 0.32, 0.635], '#221a14'), box(0.09, 0.18, 0.06, [-0.12, 0.46, 0.44], d, [0, 0, 0.25]), box(0.09, 0.18, 0.06, [0.12, 0.46, 0.44], d, [0, 0, -0.25]),
-        box(0.08, 0.08, 0.38, [0, 0.24, -0.5], d, [0.8, 0, 0]), ...(kind === 'dog' ? [box(0.34, 0.08, 0.2, [0, 0.1, 0.36], '#c23c30'), box(0.12, 0.24, 0.34, [0.22, 0, -0.08], '#6b7a4a'), box(0.12, 0.24, 0.34, [-0.22, 0, -0.08], '#6b7a4a')] : [])], [0, 0.55, 0]);
-      for (const [n, x, z] of [['legL', -0.11, 0.28], ['legR', 0.11, 0.28], ['armL', 0.11, -0.28], ['armR', -0.11, -0.28]] as const) add(n, () => [box(0.1, 0.42, 0.11, [0, -0.2, 0], z > 0 ? w : c)], [x, 0.42, z]);
+    const wild = beastOf(kind);
+    if (wild) {
+      const part = (n: string, p: Piece, up?: string) => { add(n, () => { detail(1); return p.parts(); }, p.at, true); if (up) this.parts[up].add(this.parts[n]); };
+      part('torso', wild.torso);
+      if (wild.skull) part('skull', wild.skull, 'torso'); if (wild.tail) part('tail', wild.tail, 'torso');
+      (['legL', 'legR', 'armL', 'armR'] as const).forEach((n, i) => part(n, wild.legs[i]));
+      if (kind === 'cavalry') this.parts.torso.add(mesh(geo('cavalry:rider', RIDER, 'body'), this.mat));
+      if (kind === 'hawk' || kind === 'griffin') this.soar(0, false);
       return;
     }
-    if (kind === 'cat') {
-      const c = '#8d8f96', d = '#5c5e66', w = '#f0ece4';
-      add('torso', () => [box(0.22, 0.22, 0.52, [0, 0, 0], c), box(0.18, 0.08, 0.4, [0, -0.1, 0.04], w), box(0.24, 0.22, 0.22, [0, 0.2, 0.34], c), box(0.12, 0.08, 0.06, [0, 0.15, 0.46], w), box(0.04, 0.03, 0.02, [0, 0.18, 0.5], '#d88a8a'), ...[-1, 1].flatMap((k) => [box(0.05, 0.06, 0.02, [k * 0.06, 0.24, 0.455], '#8fe06a'), cyl(0, 0.06, 0.12, [k * 0.08, 0.36, 0.32], c, 4)]),
-        ...[-0.14, 0.02, 0.16].map((z) => box(0.23, 0.03, 0.05, [0, 0.105, z], d)), box(0.05, 0.05, 0.4, [0, 0.2, -0.38], c, [0.9, 0, 0]), box(0.05, 0.05, 0.12, [0, 0.38, -0.52], d, [0.4, 0, 0])], [0, 0.4, 0]);
-      for (const [n, x, z] of [['legL', -0.07, 0.18], ['legR', 0.07, 0.18], ['armL', 0.07, -0.18], ['armR', -0.07, -0.18]] as const) add(n, () => [box(0.07, 0.3, 0.08, [0, -0.14, 0], c), box(0.075, 0.07, 0.1, [0, -0.27, 0.01], w)], [x, 0.31, z]);
-      return;
-    }
-    if (kind === 'bear') {
-      const c = '#5a4030', d = '#3f2c20', w = '#b08a60';
-      add('torso', () => [box(0.86, 0.8, 1.4, [0, 0, 0], c), box(0.7, 0.26, 0.8, [0, 0.46, 0.2], c), box(0.62, 0.56, 0.54, [0, 0.36, 0.86], c), box(0.32, 0.26, 0.28, [0, 0.24, 1.22], w), box(0.14, 0.1, 0.05, [0, 0.33, 1.37], '#1c1410'), ...[-1, 1].flatMap((k) => [box(0.07, 0.07, 0.02, [k * 0.16, 0.46, 1.135], '#1c1410'), box(0.18, 0.18, 0.1, [k * 0.25, 0.7, 0.8], d)]), box(0.2, 0.16, 0.14, [0, 0.16, -0.74], d)], [0, 0.95, 0]);
-      for (const [n, x, z] of [['legL', -0.28, 0.46], ['legR', 0.28, 0.46], ['armL', 0.28, -0.46], ['armR', -0.28, -0.46]] as const) add(n, () => [box(0.27, 0.68, 0.3, [0, -0.28, 0], d), box(0.28, 0.1, 0.38, [0, -0.6, 0.05], '#2c1e16')], [x, 0.66, z]);
-      return;
-    }
-    if (kind === 'griffin') {
-      const c = '#c99a4e', d = '#8a6230', w = '#f4ead2', a = '#6fc4e8';
-      add('torso', () => [box(0.34, 0.34, 0.84, [0, 0, -0.06], c), box(0.4, 0.4, 0.32, [0, 0.05, 0.26], w), box(0.28, 0.27, 0.28, [0, 0.33, 0.46], w), cyl(0, 0.09, 0.22, [0, 0.29, 0.68], '#e8b23a', 5, [Math.PI / 2 + 0.2, 0, 0]), box(0.06, 0.16, 0.2, [0, 0.52, 0.4], a, [-0.4, 0, 0]), ...[-1, 1].flatMap((k) => [box(0.02, 0.06, 0.06, [k * 0.145, 0.36, 0.52], '#1c1410'), cyl(0, 0.045, 0.16, [k * 0.1, 0.52, 0.4], w, 4)]), box(0.07, 0.07, 0.5, [0, 0.08, -0.66], c, [0.5, 0, 0]), ico(0.1, [0, 0.24, -0.9], a),
-        ...[-0.14, 0.02].map((z) => box(0.36, 0.05, 0.08, [0, 0.16, z - 0.2], d))], [0, 0.6, 0]);
-      for (const [n, k] of [['armL', 1], ['armR', -1]] as const) add(n, () => [box(0.62, 0.06, 0.42, [k * 0.32, 0, 0], w), box(0.56, 0.05, 0.34, [k * 0.84, 0, -0.06], a), box(0.3, 0.04, 0.22, [k * 1.2, 0, -0.12], '#3f86b4')], [k * 0.16, 0.16, 0.04]);
-      for (const [n, k] of [['legL', 1], ['legR', -1]] as const) add(n, () => [box(0.1, 0.3, 0.12, [0, -0.16, 0.24], '#e8b23a'), box(0.12, 0.32, 0.14, [0, -0.17, -0.36], c)], [k * 0.12, -0.12, 0]);
-      this.soar(0, false);
-      return;
-    }
-    if (kind === 'roc') {
-      const c = '#5a4028', d = '#33241a', w = '#efe4cc', a = '#e0a83a';
-      add('torso', () => [box(0.44, 0.42, 0.74, [0, 0, 0], c, [-0.3, 0, 0]), box(0.36, 0.3, 0.2, [0, 0.02, 0.32], w), box(0.3, 0.3, 0.3, [0, 0.36, 0.4], w), cyl(0, 0.1, 0.26, [0, 0.32, 0.64], a, 5, [Math.PI / 2 + 0.3, 0, 0]), ...[-1, 1].flatMap((k) => [box(0.02, 0.07, 0.07, [k * 0.155, 0.4, 0.46], '#ff5a2a'), box(0.09, 0.05, 0.16, [k * 0.1, 0.47, 0.47], d, [0, 0, k * 0.3])]), ...[-0.08, 0, 0.08].map((x) => cyl(0, 0.035, 0.24, [x, 0.58, 0.3], a, 4, [-0.7, 0, 0])), ...[-1, 0, 1].map((k) => box(0.18, 0.04, 0.5, [k * 0.14, -0.1, -0.52], k ? c : d, [0.2, k * 0.24, 0]))], [0, 0.62, 0]);
-      for (const [n, k] of [['armL', 1], ['armR', -1]] as const) add(n, () => [box(0.7, 0.07, 0.46, [k * 0.35, 0, 0], c), box(0.62, 0.05, 0.38, [k * 0.95, 0.02, -0.06], d), ...[0, 1, 2].map((i) => box(0.34, 0.035, 0.1, [k * 1.36, 0.02, 0.08 - i * 0.14], w, [0, k * 0.2 * i, 0]))], [k * 0.2, 0.7, 0.02]);
-      for (const [n, k] of [['legL', 1], ['legR', -1]] as const) add(n, () => [box(0.12, 0.26, 0.14, [0, -0.1, 0], c), box(0.06, 0.2, 0.06, [0, -0.3, 0], a), box(0.2, 0.05, 0.24, [0, -0.39, 0.05], a)], [k * 0.14, 0.42, -0.04]);
-      return;
-    }
-    if (kind === 'wyrm' || kind === 'drake') {
-      const [c, d, b, g] = kind === 'wyrm' ? ['#6f6a60', '#46423c', '#c9b48a', '#ff8a2a'] : ['#d8583a', '#9a3222', '#ffd08a', '#ffe07a'], s = kind === 'wyrm' ? 1 : 0.46, big = kind === 'wyrm';
-      const B = (w: number, h: number, l: number, at: [number, number, number], q: string, r?: [number, number, number]) => box(w * s, h * s, l * s, [at[0] * s, at[1] * s, at[2] * s], q, r);
-      const K = (r1: number, r2: number, h: number, at: [number, number, number], q: string, n: number, r?: [number, number, number]) => cyl(r1 * s, r2 * s, h * s, [at[0] * s, at[1] * s, at[2] * s], q, n, r);
-      add('torso', () => [B(0.9, 0.66, 1.4, [0, 0, 0], c), B(0.64, 0.2, 1.3, [0, -0.32, 0], b), B(0.46, 0.44, 0.7, [0, 0.3, 0.86], c, [-0.6, 0, 0]), B(big ? 0.56 : 0.7, big ? 0.42 : 0.6, 0.6, [0, 0.66, 1.26], c), B(0.42, 0.22, 0.44, [0, 0.56, 1.62], c), B(0.36, 0.08, 0.4, [0, 0.42, 1.56], b),
-        ...[-1, 1].flatMap((k) => [B(big ? 0.05 : 0.08, big ? 0.09 : 0.2, big ? 0.12 : 0.18, [k * (big ? 0.28 : 0.35), 0.76, 1.4], big ? g : '#1c1410'), K(0, 0.09, 0.5, [k * 0.2, 1.02, 1.06], '#efe6cc', 5, [-0.7, 0, -k * 0.25]), B(0.9, 0.06, 0.5, [k * 0.8, 0.5, 0], d, [0, 0, k * 0.5]), B(0.5, 0.05, 0.4, [k * 1.3, 0.76, -0.06], b, [0, 0, k * 0.3])]),
-        ...[0.5, 0.18, -0.14, -0.46].map((z) => K(0, 0.13, 0.32, [0, 0.46, z], g, 4)), B(0.44, 0.36, 0.6, [0, -0.02, -0.92], c, [0.15, 0, 0]), B(0.28, 0.24, 0.6, [0, -0.12, -1.42], c, [0.1, 0, 0]), K(0, 0.22, 0.4, [0, -0.14, -1.86], g, 4, [-1.57, 0, 0]), ...(big ? [ico(0.3, [0.34, 0.34, 0.3], '#8a8478'), ico(0.26, [-0.36, 0.32, -0.3], '#8a8478')] : [])], [0, 0.92 * s, 0]);
-      for (const [n, x, z] of [['legL', -0.4, 0.46], ['legR', 0.4, 0.46], ['armL', 0.4, -0.5], ['armR', -0.4, -0.5]] as const) add(n, () => [B(0.27, 0.62, 0.3, [0, -0.28, 0], d), B(0.32, 0.13, 0.4, [0, -0.6, 0.06], b)], [x * s, 0.68 * s, z * s]);
-      return;
-    }
-    if (kind === 'hawk') {
-      const c = '#6a5238', d = '#3f3022', w = '#efe8da';
-      add('torso', () => [box(0.26, 0.24, 0.6, [0, 0, 0], c), box(0.22, 0.12, 0.44, [0, -0.1, 0.04], w), box(0.2, 0.2, 0.2, [0, 0.14, 0.36], w), cyl(0, 0.06, 0.14, [0, 0.12, 0.51], '#e8b23a', 5, [Math.PI / 2, 0, 0]), ...[-1, 1].map((k) => box(0.02, 0.05, 0.05, [k * 0.105, 0.17, 0.4], '#1c1410')), box(0.3, 0.04, 0.36, [0, 0.02, -0.44], d)], [0, 0, 0]);
-      for (const [n, k] of [['armL', 1], ['armR', -1]] as const) add(n, () => [box(0.6, 0.05, 0.36, [k * 0.3, 0, 0], c), box(0.5, 0.04, 0.26, [k * 0.8, 0, -0.05], d)], [k * 0.1, 0.06, 0.04]);
-      for (const [n, k] of [['legL', 1], ['legR', -1]] as const) add(n, () => [box(0.04, 0.14, 0.04, [0, -0.08, 0], '#e8b23a')], [k * 0.07, -0.12, -0.04]);
+    if (kind === 'drone') {
+      const c = '#5a6b78', d = '#2f3b46', a = '#5fe8ff', w = '#dfe8ee';
+      add('torso', () => [ico(0.24, [0, 0, 0], w, 0.72), box(0.4, 0.1, 0.4, [0, 0.02, 0], c), cyl(0.1, 0.13, 0.1, [0, 0, 0.2], d, 10, [Math.PI / 2, 0, 0]), cyl(0.065, 0.065, 0.04, [0, 0, 0.26], a, 10, [Math.PI / 2, 0, 0]), box(0.05, 0.05, 0.18, [0.1, -0.18, 0.12], d), box(0.22, 0.05, 0.16, [0, -0.16, -0.05], c), cyl(0.012, 0.012, 0.2, [-0.1, 0.24, -0.08], d, 5), ico(0.03, [-0.1, 0.35, -0.08], '#ff6a4a')], [0, 0.55, 0]);
+      for (const [n, k] of [['armL', 1], ['armR', -1]] as const) add(n, () => [0.24, -0.24].flatMap((z) => [box(0.24, 0.035, 0.05, [k * 0.14, 0.02, z], d), cyl(0.035, 0.045, 0.1, [k * 0.28, 0.05, z], c, 8), cyl(0.17, 0.17, 0.012, [k * 0.28, 0.11, z], a, 14), box(0.34, 0.014, 0.035, [k * 0.28, 0.12, z], w)]), [k * 0.12, 0.05, 0]);
+      for (const [n, k] of [['legL', 1], ['legR', -1]] as const) add(n, () => [box(0.03, 0.12, 0.26, [0, -0.08, 0], d)], [k * 0.13, -0.14, 0]);
       this.soar(0, false);
       return;
     }
@@ -1080,96 +1057,12 @@ export class Actor {
       for (const [n, x, z] of [['legL', -0.26, 0.24], ['legR', 0.26, 0.24], ['armL', 0.26, -0.24], ['armR', -0.26, -0.24]] as const) add(n, () => [box(0.09, 0.8, 0.05, [0, -0.38, 0], d), box(0.05, 0.6, 0.05, [0.1, -0.3, 0.05], e)], [x, 1.18, z]);
       return;
     }
-    if (kind === 'hen') {
-      const c = '#f0e8da', d = '#c9603a';
-      add('torso', () => [ico(0.3, [0, 0, 0], c, 0.85), ico(0.2, [0, 0.1, -0.24], '#e0d2b8', 0.9), box(0.05, 0.26, 0.2, [0, 0.24, -0.36], '#8a5a3a', [-0.4, 0, 0]), box(0.16, 0.3, 0.16, [0, 0.26, 0.2], c), box(0.05, 0.1, 0.14, [0, 0.45, 0.2], '#d8332a'), cyl(0, 0.05, 0.12, [0, 0.31, 0.34], '#e8b23a', 4, [Math.PI / 2, 0, 0]), box(0.04, 0.09, 0.04, [0, 0.2, 0.3], '#d8332a'), ...[-1, 1].flatMap((k) => [box(0.02, 0.04, 0.04, [k * 0.085, 0.34, 0.23], '#1c1410'), box(0.06, 0.2, 0.32, [k * 0.26, 0.02, -0.04], d)])], [0, 0.44, 0]);
-      for (const [n, x] of [['legL', -0.09], ['legR', 0.09]] as const) add(n, () => [box(0.035, 0.22, 0.035, [0, -0.11, 0], '#e8b23a'), box(0.1, 0.02, 0.14, [0, -0.22, 0.03], '#e8b23a')], [x, 0.23, 0]);
-      for (const [n, x] of [['armL', 0.09], ['armR', -0.09]] as const) add(n, () => [box(0.02, 0.02, 0.02, [0, 0, 0], c)], [x, 0.44, 0]);
-      return;
-    }
-    if (kind === 'goat' || kind === 'sheep' || kind === 'pig') {
-      const [c, d, f] = kind === 'goat' ? ['#d8cbb4', '#7a6248', '#e8dfcc'] : kind === 'sheep' ? ['#f2eee4', '#3a3230', '#3a3230'] : ['#e8a8a0', '#c98078', '#e8a8a0'], fat = kind === 'goat' ? 0.4 : 0.52;
-      add('torso', () => [...(kind === 'sheep' ? [ico(0.46, [0, 0.04, 0.16], c, 0.9), ico(0.46, [0, 0.04, -0.24], c, 0.9), ico(0.24, [0, 0.4, 0.42], c, 0.8)] : [box(fat, 0.46, 0.92, [0, 0, 0], c), box(fat - 0.08, 0.14, 0.7, [0, -0.2, 0], f)]), box(0.28, 0.28, 0.32, [0, 0.22, 0.6], f), box(0.17, 0.15, 0.14, [0, 0.16, 0.8], kind === 'pig' ? d : f), ...[-1, 1].flatMap((k) => [box(0.03, 0.05, 0.04, [k * 0.145, 0.28, 0.66], '#1c1410'), box(0.16, 0.05, 0.1, [k * 0.21, 0.32, 0.5], d, [0, 0, -k * 0.3]), ...(kind === 'goat' ? [cyl(0.015, 0.05, 0.34, [k * 0.09, 0.48, 0.5], '#5a4a3a', 5, [-0.7, 0, -k * 0.2])] : kind === 'pig' ? [box(0.03, 0.04, 0.02, [k * 0.04, 0.16, 0.88], '#7a4038')] : [])]), ...(kind === 'goat' ? [box(0.08, 0.2, 0.06, [0, 0, 0.74], d)] : []), box(0.07, 0.16, 0.06, [0, 0.14, -0.5], kind === 'sheep' ? c : d, [0.5, 0, 0])], [0, 0.62, 0]);
-      for (const [n, x, z] of [['legL', -0.15, 0.3], ['legR', 0.15, 0.3], ['armL', 0.15, -0.3], ['armR', -0.15, -0.3]] as const) add(n, () => [box(0.11, 0.42, 0.12, [0, -0.2, 0], kind === 'goat' ? c : d), box(0.12, 0.07, 0.13, [0, -0.4, 0.01], '#2a201a')], [x, 0.44, z]);
-      return;
-    }
-    if (kind === 'rat') {
-      const c = '#5a4f52', d = '#c98f8a';
-      add('torso', () => [box(0.36, 0.3, 0.72, [0, 0, 0], c), box(0.24, 0.22, 0.34, [0, 0.04, 0.48], c), box(0.12, 0.1, 0.14, [0, 0, 0.7], d), box(0.05, 0.05, 0.02, [-0.08, 0.11, 0.655], '#ff4a3a'), box(0.05, 0.05, 0.02, [0.08, 0.11, 0.655], '#ff4a3a'), box(0.12, 0.13, 0.03, [-0.11, 0.2, 0.36], d), box(0.12, 0.13, 0.03, [0.11, 0.2, 0.36], d), box(0.05, 0.05, 0.7, [0, 0.02, -0.68], d, [0.25, 0, 0]), ico(0.12, [0.1, 0.17, -0.1], '#9fb04a')], [0, 0.32, 0]);
-      for (const [n, x, z] of [['legL', -0.15, 0.24], ['legR', 0.15, 0.24], ['armL', 0.15, -0.24], ['armR', -0.15, -0.24]] as const) add(n, () => [box(0.08, 0.24, 0.1, [0, -0.1, 0], d)], [x, 0.22, z]);
-      return;
-    }
     if (kind === 'pyro' || kind === 'cryo') {
       const [c, d, b, g] = kind === 'pyro' ? ['#b8402a', '#7a2418', '#ffb04a', '#ffe07a'] : ['#8fc4e0', '#5a8fb4', '#e8f8ff', '#5fe0ff'];
       add('torso', () => [box(0.7, 0.62, 1.3, [0, 0, 0], c), box(0.5, 0.2, 1.24, [0, -0.28, 0], b), box(0.4, 0.42, 0.7, [0, 0.34, 0.8], c, [-0.7, 0, 0]), box(0.44, 0.36, 0.5, [0, 0.72, 1.16], c), box(0.34, 0.2, 0.42, [0, 0.66, 1.5], c), box(0.3, 0.07, 0.38, [0, 0.52, 1.46], b),
         ...[-1, 1].flatMap((k) => [box(0.05, 0.08, 0.1, [k * 0.21, 0.82, 1.28], g), cyl(0, 0.07, 0.46, [k * 0.15, 1.04, 0.98], '#efe6cc', 5, [-0.7, 0, -k * 0.2]), box(1.3, 0.06, 0.16, [k * 0.9, 0.56, 0.24], d, [0, 0, k * 0.42]), box(1.25, 0.04, 0.8, [k * 0.88, 0.52, -0.16], b, [0, k * 0.12, k * 0.42]), box(0.7, 0.04, 0.6, [k * 1.66, 0.72, -0.24], b, [0, k * 0.3, -k * 0.1])]),
         ...[0.5, 0.2, -0.1, -0.4].map((z) => cyl(0, 0.09, 0.26, [0, 0.42, z], g, 4)), box(0.34, 0.32, 0.6, [0, 0, -0.9], c, [0.15, 0, 0]), box(0.22, 0.2, 0.6, [0, -0.08, -1.4], c, [0.1, 0, 0]), cyl(0, 0.18, 0.36, [0, -0.1, -1.84], g, 4, [-1.57, 0, 0])], [0, 0.92, 0]);
       for (const [n, x, z] of [['legL', -0.32, 0.42], ['legR', 0.32, 0.42], ['armL', 0.32, -0.46], ['armR', -0.32, -0.46]] as const) add(n, () => [box(0.22, 0.62, 0.26, [0, -0.28, 0], d), box(0.26, 0.12, 0.34, [0, -0.6, 0.06], b)], [x, 0.68, z]);
-      return;
-    }
-    if (kind === 'cavalry') {
-      const c = '#4a3a34', d = '#2e2420', m = '#8a6a3a';
-      add('torso', () => [box(0.46, 0.5, 1.2, [0, 0, 0], c), box(0.52, 0.34, 0.8, [0, 0.06, 0], m), box(0.26, 0.6, 0.3, [0, 0.42, 0.56], c, [0.4, 0, 0]), box(0.24, 0.26, 0.5, [0, 0.78, 0.82], c), box(0.28, 0.2, 0.3, [0, 0.82, 0.84], '#b88a3a'), box(0.06, 0.5, 0.2, [0, 0.62, 0.42], d, [0.4, 0, 0]), box(0.1, 0.5, 0.1, [0, -0.1, -0.64], d, [0.3, 0, 0]),
-        box(0.42, 0.52, 0.28, [0, 0.62, -0.08], '#7a2a20'), box(0.46, 0.2, 0.32, [0, 0.72, -0.08], '#b88a3a'), box(0.26, 0.28, 0.26, [0, 1.04, -0.06], '#a87850'), box(0.32, 0.14, 0.32, [0, 1.18, -0.06], '#b88a3a'), box(0.05, 0.2, 0.24, [0, 1.32, -0.08], '#c4282c'), ...[-1, 1].map((k) => box(0.13, 0.5, 0.18, [k * 0.3, 0.2, 0], '#3a2420')), box(0.12, 0.14, 0.4, [-0.28, 0.66, 0.12], '#7a2a20'),
-        cyl(0.03, 0.03, 2, [-0.3, 0.6, 0.7], '#6b4526', 5, [1.5, 0, 0]), cyl(0, 0.08, 0.34, [-0.3, 0.68, 1.84], '#c8ccd0', 4, [1.57, 0, 0])], [0, 0.95, 0]);
-      for (const [n, x, z] of [['legL', -0.15, 0.42], ['legR', 0.15, 0.42], ['armL', 0.15, -0.42], ['armR', -0.15, -0.42]] as const) add(n, () => [box(0.13, 0.74, 0.14, [0, -0.36, 0], d)], [x, 0.75, z]);
-      return;
-    }
-    if (kind === 'rabbit') {
-      const c = '#b39a7c', d = '#8f7a60', w = '#f2ebe0';
-      add('torso', () => [ico(0.2, [0, 0.02, -0.08], c, 0.9), box(0.2, 0.2, 0.26, [0, 0.02, 0.08], c), box(0.18, 0.17, 0.2, [0, 0.16, 0.26], c), box(0.08, 0.06, 0.04, [0, 0.12, 0.37], w), box(0.03, 0.03, 0.02, [0, 0.15, 0.395], '#d88a8a'), ico(0.075, [0, 0.06, -0.29], w),
-        ...[-1, 1].flatMap((k) => [box(0.05, 0.26, 0.04, [k * 0.055, 0.36, 0.2], d, [-0.2, 0, -k * 0.12]), box(0.025, 0.18, 0.02, [k * 0.057, 0.36, 0.225], '#e0a8a0', [-0.2, 0, -k * 0.12]), box(0.02, 0.045, 0.04, [k * 0.095, 0.19, 0.29], '#1a1210')])], [0, 0.24, 0]);
-      for (const [n, x, z] of [['legL', -0.07, 0.13], ['legR', 0.07, 0.13], ['armL', 0.1, -0.12], ['armR', -0.1, -0.12]] as const) add(n, () => [box(z > 0 ? 0.05 : 0.08, 0.15, z > 0 ? 0.06 : 0.16, [0, -0.07, z > 0 ? 0 : 0.02], z > 0 ? c : d)], [x, 0.16, z]);
-      return;
-    }
-    if (kind === 'horse') {
-      const c = '#8a5a34', d = '#3a2418', w = '#efe6d8';
-      add('torso', () => [box(0.5, 0.52, 1.3, [0, 0, 0], c), ico(0.31, [0, 0.02, -0.5], c, 0.9), ico(0.3, [0, 0, 0.46], c, 0.95), box(0.26, 0.72, 0.36, [0, 0.46, 0.66], c, [0.5, 0, 0]), box(0.25, 0.28, 0.34, [0, 0.86, 0.9], c), box(0.19, 0.2, 0.34, [0, 0.78, 1.16], c), box(0.17, 0.15, 0.1, [0, 0.74, 1.34], '#5f3c24'), box(0.07, 0.3, 0.03, [0, 0.9, 1.08], w, [-1.1, 0, 0]),
-        ...[-1, 1].flatMap((k) => [cyl(0, 0.05, 0.17, [k * 0.08, 1.08, 0.82], c, 4), box(0.02, 0.06, 0.06, [k * 0.13, 0.9, 0.98], '#17110f'), box(0.02, 0.04, 0.04, [k * 0.088, 0.77, 1.36], '#17110f')]), ...[0, 1, 2, 3, 4].map((i) => box(0.09, 0.26, 0.16, [0, 1.02 - i * 0.16, 0.72 - i * 0.1], d, [0.5, 0, 0])), box(0.1, 0.14, 0.16, [0, 1.06, 0.92], d, [0.8, 0, 0]), box(0.12, 0.62, 0.14, [0, -0.1, -0.78], d, [0.28, 0, 0])], [0, 1, 0]);
-      for (const [n, x, z] of [['legL', -0.17, 0.46], ['legR', 0.17, 0.46], ['armL', 0.17, -0.48], ['armR', -0.17, -0.48]] as const) add(n, () => [box(0.16, 0.42, 0.18, [0, -0.16, 0], c), box(0.12, 0.38, 0.13, [0, -0.5, 0], z > 0 ? w : c), box(0.15, 0.1, 0.17, [0, -0.72, 0.01], d)], [x, 0.78, z]);
-      return;
-    }
-    if (kind === 'wolf' || kind === 'dire') {
-      const [c, d, w] = kind === 'dire' ? ['#aeb8c8', '#6a7690', '#f2f5fa'] : ['#6d7078', '#4a4c54', '#c9c6c0'];
-      add('torso', () => [box(0.36, 0.38, 0.98, [0, 0, -0.02], c), box(0.42, 0.42, 0.36, [0, 0.05, 0.3], d), box(0.24, 0.1, 0.84, [0, 0.2, -0.04], d), box(0.3, 0.12, 0.7, [0, -0.17, 0], w), box(0.3, 0.29, 0.3, [0, 0.27, 0.58], c), box(0.16, 0.15, 0.28, [0, 0.2, 0.84], w), box(0.08, 0.07, 0.04, [0, 0.25, 0.985], '#17130f'), box(0.13, 0.04, 0.2, [0, 0.115, 0.85], '#7a2a28'),
-        ...[-1, 1].flatMap((k) => [cyl(0, 0.075, 0.2, [k * 0.1, 0.5, 0.54], d, 4), box(0.05, 0.04, 0.02, [k * 0.09, 0.32, 0.735], '#ffd24a'), box(0.02, 0.06, 0.02, [k * 0.05, 0.11, 0.95], '#ffffff')]), box(0.13, 0.14, 0.5, [0, 0.02, -0.68], d, [0.5, 0, 0]), box(0.08, 0.09, 0.14, [0, -0.12, -0.92], w, [0.5, 0, 0])], [0, 0.7, 0]);
-      for (const [n, x, z] of [['legL', -0.13, 0.32], ['legR', 0.13, 0.32], ['armL', 0.13, -0.36], ['armR', -0.13, -0.36]] as const) add(n, () => [box(0.11, 0.54, 0.13, [0, -0.25, 0], c), box(0.12, 0.08, 0.17, [0, -0.5, 0.03], d)], [x, 0.55, z]);
-      return;
-    }
-    if (kind === 'leopard') {
-      const c = '#d9a24a', d = '#3a2616', w = '#f3e6c8';
-      add('torso', () => [box(0.36, 0.36, 1.16, [0, 0, 0], c), box(0.3, 0.1, 1, [0, -0.16, 0], w), box(0.3, 0.28, 0.3, [0, 0.22, 0.68], c), box(0.18, 0.13, 0.14, [0, 0.15, 0.87], w), box(0.07, 0.05, 0.03, [0, 0.2, 0.95], '#7a3a30'),
-        ...[-1, 1].flatMap((k) => [box(0.09, 0.1, 0.05, [k * 0.12, 0.4, 0.62], c), box(0.05, 0.05, 0.02, [k * 0.085, 0.27, 0.835], '#9fe04a'), box(0.02, 0.1, 0.02, [k * 0.06, 0.18, 0.845], d)]),
-        ...[-0.46, -0.24, -0.02, 0.2, 0.42].flatMap((z, i) => [-1, 1].flatMap((k) => [box(0.02, 0.09, 0.11, [k * 0.182, (i % 2) * 0.1 - 0.02, z], d), box(0.09, 0.02, 0.1, [k * (0.05 + (i % 2) * 0.06), 0.182, z + 0.05], d)])),
-        box(0.08, 0.08, 0.5, [0, 0.02, -0.78], c, [0.5, 0, 0]), box(0.075, 0.075, 0.34, [0, -0.04, -1.12], c, [-0.5, 0, 0]), box(0.09, 0.09, 0.1, [0, 0.06, -1.3], d, [-0.5, 0, 0])], [0, 0.66, 0]);
-      for (const [n, x, z] of [['legL', -0.13, 0.42], ['legR', 0.13, 0.42], ['armL', 0.13, -0.42], ['armR', -0.13, -0.42]] as const) add(n, () => [box(0.12, 0.5, 0.14, [0, -0.23, 0], c), box(0.125, 0.05, 0.145, [0, -0.2, 0], d), box(0.13, 0.08, 0.19, [0, -0.47, 0.03], w)], [x, 0.52, z]);
-      return;
-    }
-    if (kind === 'hippo') {
-      const c = '#7d6c78', d = '#5f505c', p = '#c0929a';
-      add('torso', () => [box(1.1, 0.92, 1.7, [0, 0, -0.1], c), box(0.94, 0.2, 1.4, [0, 0.52, -0.1], c), box(0.9, 0.24, 1.4, [0, -0.5, -0.1], p), box(0.74, 0.66, 0.6, [0, 0.12, 0.95], c), box(0.86, 0.42, 0.56, [0, 0.06, 1.42], d), box(0.8, 0.16, 0.5, [0, -0.24, 1.38], p), box(0.62, 0.04, 0.4, [0, -0.145, 1.42], '#7a2f3a'),
-        ...[-1, 1].flatMap((k) => [box(0.12, 0.08, 0.1, [k * 0.2, 0.3, 1.58], '#3a2c34'), box(0.14, 0.13, 0.13, [k * 0.26, 0.49, 1.05], d), box(0.05, 0.07, 0.04, [k * 0.3, 0.5, 1.12], '#17110f'), box(0.12, 0.14, 0.07, [k * 0.32, 0.52, 0.78], p), cyl(0, 0.05, 0.18, [k * 0.28, -0.08, 1.62], '#f2ecd8', 5)]), box(0.1, 0.3, 0.08, [0, 0.06, -0.99], d, [0.2, 0, 0])], [0, 1.02, 0]);
-      for (const [n, x, z] of [['legL', -0.34, 0.5], ['legR', 0.34, 0.5], ['armL', 0.34, -0.66], ['armR', -0.34, -0.66]] as const) add(n, () => [box(0.32, 0.54, 0.34, [0, -0.22, 0], d), box(0.34, 0.09, 0.38, [0, -0.46, 0.02], '#453a43')], [x, 0.54, z]);
-      return;
-    }
-    if (kind === 'sika') {
-      const c = '#b5703a', d = '#8a5228', w = '#f7ecd6';
-      add('torso', () => [box(0.42, 0.46, 1.1, [0, 0, 0], c), box(0.36, 0.1, 0.96, [0, -0.2, 0], w), box(0.08, 0.05, 1.06, [0, 0.235, -0.02], d), box(0.22, 0.6, 0.26, [0, 0.4, 0.5], c, [0.4, 0, 0]), box(0.23, 0.24, 0.42, [0, 0.76, 0.73], c), box(0.13, 0.12, 0.12, [0, 0.7, 0.95], w), box(0.08, 0.06, 0.03, [0, 0.74, 1.015], '#241a12'), box(0.2, 0.24, 0.06, [0, 0.06, -0.56], w), box(0.09, 0.16, 0.06, [0, 0.12, -0.6], d),
-        ...[-1, 1].flatMap((k) => [box(0.02, 0.06, 0.05, [k * 0.12, 0.8, 0.78], '#17110f'), box(0.17, 0.09, 0.04, [k * 0.19, 0.88, 0.6], d, [0, 0, k * 0.35]), cyl(0.02, 0.035, 0.5, [k * 0.14, 1.1, 0.62], '#d8cba8', 5, [-0.15, 0, -k * 0.4]), cyl(0.012, 0.025, 0.24, [k * 0.19, 1.14, 0.72], '#d8cba8', 4, [0.8, 0, -k * 0.2]), cyl(0.012, 0.025, 0.24, [k * 0.3, 1.36, 0.6], '#d8cba8', 4, [0, 0, -k * 0.95]),
-          ...[-0.4, -0.2, 0, 0.2, 0.38].flatMap((z, i) => [box(0.02, 0.07, 0.07, [k * 0.212, 0.13, z], w), box(0.02, 0.06, 0.06, [k * 0.212, i % 2 ? 0 : -0.04, z + 0.08], w), box(0.06, 0.02, 0.06, [k * 0.13, 0.232, z + 0.04], w)])])], [0, 0.93, 0]);
-      for (const [n, x, z] of [['legL', -0.14, 0.38], ['legR', 0.14, 0.38], ['armL', 0.14, -0.38], ['armR', -0.14, -0.38]] as const) add(n, () => [box(0.1, 0.68, 0.11, [0, -0.32, 0], d), box(0.11, 0.08, 0.13, [0, -0.7, 0], '#2a1e16')], [x, 0.74, z]);
-      return;
-    }
-    if (kind === 'boar') {
-      const c = '#5e4636', d = '#453225';
-      add('torso', () => [box(0.62, 0.6, 1.15, [0, 0, 0], c), box(0.2, 0.18, 1, [0, 0.36, -0.02], d), box(0.46, 0.46, 0.45, [0, -0.02, 0.72], c), box(0.28, 0.24, 0.26, [0, -0.1, 1.02], '#7a5c48'), box(0.2, 0.14, 0.03, [0, -0.1, 1.16], '#c08a78'), cyl(0, 0.045, 0.24, [0.17, -0.02, 1.08], '#efe6cc', 5, [-0.5, 0, -0.3]), cyl(0, 0.045, 0.24, [-0.17, -0.02, 1.08], '#efe6cc', 5, [-0.5, 0, 0.3]), box(0.06, 0.06, 0.02, [-0.13, 0.1, 0.955], '#1a1210'), box(0.06, 0.06, 0.02, [0.13, 0.1, 0.955], '#1a1210'), box(0.13, 0.16, 0.06, [-0.18, 0.27, 0.62], d), box(0.13, 0.16, 0.06, [0.18, 0.27, 0.62], d), box(0.05, 0.22, 0.05, [0, 0.12, -0.62], d, [0.5, 0, 0])], [0, 0.72, 0]);
-      for (const [n, x, z] of [['legL', -0.2, 0.38], ['legR', 0.2, 0.38], ['armL', 0.2, -0.4], ['armR', -0.2, -0.4]] as const) add(n, () => [box(0.15, 0.46, 0.16, [0, -0.22, 0], d)], [x, 0.46, z]);
-      return;
-    }
-    if (this.deer) {
-      const c = '#a5744a', d = '#7d5534';
-      add('torso', () => [box(0.45, 0.5, 1.15, [0, 0, 0], c), box(0.24, 0.6, 0.28, [0, 0.42, 0.5], c, [0.4, 0, 0]), box(0.24, 0.25, 0.45, [0, 0.78, 0.75], c), box(0.12, 0.14, 0.1, [0, 0.72, 1], '#33251a'), cyl(0.02, 0.03, 0.45, [0.12, 1.08, 0.62], '#d8cba8', 4, [0, 0, -0.4]), cyl(0.02, 0.03, 0.45, [-0.12, 1.08, 0.62], '#d8cba8', 4, [0, 0, 0.4]), box(0.14, 0.18, 0.1, [0, 0.12, -0.6], '#e8dcc4')], [0, 0.95, 0]);
-      for (const [n, x, z] of [['legL', -0.15, 0.4], ['legR', 0.15, 0.4], ['armL', 0.15, -0.4], ['armR', -0.15, -0.4]] as const) add(n, () => [box(0.11, 0.75, 0.12, [0, -0.37, 0], d)], [x, 0.75, z]);
       return;
     }
     const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'ranger' ? RANGER_LOOK : kind === 'peddler' ? PEDDLER_LOOK : kind === 'cross' ? CROSS_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
@@ -1191,6 +1084,8 @@ export class Actor {
   }
   /** 體寬倍率；0 表示不是人形 */
   private wide = 0;
+  /** 兩腿的間距；0 表示和體寬相同 */
+  private hips = 0;
   private lite: boolean;
   /** 前臂與小腿接在上一段的末端；lite 時直接併進上一段，少畫一半的零件 */
   private joint(name: string, on: string, key: string, parts: () => Part[], y: number, lv: number, bend: number) {
@@ -1212,7 +1107,8 @@ export class Actor {
     // 背心類露出便服袖子，其他上衣連袖子一起換色
     const vest = w.body === 'plate_vest' || w.body === 'swat_vest' || w.body === 'leather_vest';
     const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = c.pants ?? k.pants, hair = c.hair ?? k.hair;
-    const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = geo(`w:${n}:${id}`, parts, 'body'); };
+    const shape = o.face.body ?? 0, build = BUILDS_OF[shape]; this.wide = build.shoulder; this.hips = build.hip;
+    const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = shape ? geo(`w${shape}:${n}:${id}`, () => [{ g: reshape(merge(parts(), 'body'), build, n === 'torso' ? n : n.slice(0, -1) as 'arm'), at: [0, 0, 0], c: '', whole: true }], 'body') : geo(`w:${n}:${id}`, parts, 'body'); };
     detail(2);
     const bc = w.body ? tint('body') : '', limb: Limb = { skin: k.skin }, bare = !w.body || vest;
     put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}`, () => [...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
@@ -1277,7 +1173,13 @@ export class Actor {
     const { torso, armL, armR, legL, legR } = this.parts;
     legL.rotation.x = s; legR.rotation.x = -s;
     if (this.limp) this.root.rotation.z = Math.sin(this.phase) * 0.12;
-    if (this.deer) { armL.rotation.x = -s; armR.rotation.x = s; torso.rotation.x = this.swing > 0 ? 0.35 : 0; return; }
+    if (this.deer) {
+      armL.rotation.x = -s; armR.rotation.x = s; torso.rotation.x = this.swing > 0 ? 0.35 : 0;
+      const { skull, tail } = this.parts;
+      if (skull) { skull.rotation.x = amp ? Math.sin(this.phase * 2) * 0.05 : Math.sin(this.phase * 0.4) * 0.07; skull.rotation.y = amp ? 0 : Math.sin(this.phase * 0.23) * 0.3; }
+      if (tail) { tail.rotation.y = Math.sin(this.phase * (amp ? 1 : 1.4)) * 0.22; tail.rotation.x = amp * 0.35; }
+      return;
+    }
     this.pose(s, amp, dt, opt);
   }
   /** 人形的姿勢：以髖部為基準，軀幹前傾時肩膀與頭跟著移動，手肘與膝蓋隨步伐彎曲 */
@@ -1291,7 +1193,7 @@ export class Actor {
     q = up(NECK, this.zombie ? 0.02 : 0); head.position.set(-sway * 0.5, q[0], q[1]); head.rotation.set(sneak ? 0.1 : this.zombie ? 0.12 : lean * 0.3, twist * 0.25, this.zombie ? Math.sin(this.phase * 0.5) * 0.14 : 0);
     const x = 0.235 * w; q = up(SHOULDER);
     armL.position.set(x * Math.cos(twist), q[0], q[1] - x * Math.sin(twist)); armR.position.set(-x * Math.cos(twist), q[0], q[1] + x * Math.sin(twist));
-    legL.position.set(0.1 * w, y, z); legR.position.set(-0.1 * w, y, z);
+    const hx = 0.1 * (this.hips || w); legL.position.set(hx, y, z); legR.position.set(-hx, y, z);
     // 腿：往前擺的那一腳屈膝離地；蹲低時兩膝都彎曲
     const bendL = sneak ? 1.5 + Math.max(0, -go) * amp * 0.7 : 0.05 + Math.max(0, -go) * amp * 1.5, bendR = sneak ? 1.5 + Math.max(0, go) * amp * 0.7 : 0.05 + Math.max(0, go) * amp * 1.5;
     if (sneak) { legL.rotation.x = -0.92 + s * 0.7; legR.rotation.x = -0.78 - s * 0.7; } else { legL.rotation.x = s - 0.03 - amp * 0.12; legR.rotation.x = -s - 0.03 - amp * 0.12; }
@@ -1320,15 +1222,15 @@ export class Actor {
   /** 寵物護甲，貼在身體上 */
   barding(kind: PetKind, gear?: string) {
     if (!gear) return;
-    const [w, h, l] = { dog: [0.37, 0.24, 0.5], cat: [0.26, 0.16, 0.32], hawk: [0.3, 0.16, 0.34], bear: [0.94, 0.56, 0.9], griffin: [0.4, 0.26, 0.5], drake: [0.46, 0.24, 0.5] }[kind], c = gear === 'pet_plate' ? '#9aa4ac' : '#8a5a34', d = gear === 'pet_plate' ? '#5c666e' : '#5f3c22';
+    const [w, h, l] = { dog: [0.37, 0.24, 0.5], cat: [0.26, 0.16, 0.32], hawk: [0.3, 0.16, 0.34], bear: [0.94, 0.56, 0.9], griffin: [0.4, 0.26, 0.5], drake: [0.46, 0.24, 0.5], drone: [0.4, 0.16, 0.36] }[kind], c = gear === 'pet_plate' ? '#9aa4ac' : '#8a5a34', d = gear === 'pet_plate' ? '#5c666e' : '#5f3c22';
     this.parts.torso.add(mesh(geo(`bard:${kind}:${gear}`, () => [box(w, h, l, [0, h * 0.28, 0], c), box(w + 0.02, h * 0.18, l * 0.12, [0, h * 0.3, l * 0.3], d), box(w + 0.02, h * 0.18, l * 0.12, [0, h * 0.3, -l * 0.3], d)]), this.mat));
   }
   /** 掛在身體上的東西，例如馬鞍 */
   wear(o: THREE.Object3D) { this.parts.torso.add(o); }
   /** 寵物進化：體型變大、毛色加深，背上長出發光的結晶 */
   evolve(kind: PetKind, color: string, size: number) {
-    this.root.scale.setScalar(size); this.mat.color.set({ dog: '#7f94c4', cat: '#6f5aa0', hawk: '#fff0a8', bear: '#9a8474', griffin: '#c8f0ff', drake: '#ff9a7a' }[kind]);
-    const [w, h, l] = { dog: [0.2, 0.2, 0.6], cat: [0.15, 0.16, 0.42], hawk: [0.12, 0.14, 0.3], bear: [0.5, 0.52, 1], griffin: [0.2, 0.2, 0.6], drake: [0.24, 0.2, 0.6] }[kind], big = kind === 'bear' ? 2 : kind === 'cat' ? 0.75 : 1;
+    this.root.scale.setScalar(size); this.mat.color.set({ dog: '#7f94c4', cat: '#6f5aa0', hawk: '#fff0a8', bear: '#9a8474', griffin: '#c8f0ff', drake: '#ff9a7a', drone: '#bff4ff' }[kind]);
+    const [w, h, l] = { dog: [0.2, 0.2, 0.6], cat: [0.15, 0.16, 0.42], hawk: [0.12, 0.14, 0.3], bear: [0.5, 0.52, 1], griffin: [0.2, 0.2, 0.6], drake: [0.24, 0.2, 0.6], drone: [0.2, 0.12, 0.3] }[kind], big = kind === 'bear' ? 2 : kind === 'cat' ? 0.75 : 1;
     const glowing = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 });
     this.parts.torso.add(new THREE.Mesh(geo(`evo:${kind}`, () => [...[-0.5, -0.2, 0.1, 0.4].map((z, i) => cyl(0, 0.055 * big, (0.2 + (i % 2) * 0.09) * big, [0, h + 0.05 * big, z * l], '#ffffff', 4, [-0.35, 0, 0])), ...[-1, 1].flatMap((k) => [cyl(0, 0.045 * big, 0.2 * big, [k * w, h * 0.8, l * 0.42], '#ffffff', 4, [0, 0, -k * 0.7]), cyl(0, 0.035 * big, 0.15 * big, [k * w * 0.9, h * 0.7, l * 0.1], '#ffffff', 4, [0, 0, -k * 0.7])])]), glowing));
     const ring = mercyRing(color); ring.scale.setScalar(kind === 'bear' ? 1.1 : 0.72); this.root.add(ring);

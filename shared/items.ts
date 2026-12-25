@@ -233,6 +233,7 @@ export const ITEMS = {
   meteor_bow: { name: '隕鐵弓', twoHanded: true, icon: I.meteor_bow, stack: 1, cat: '武器', dur: 420, desc: '沒有槍聲，威力卻不輸步槍。', weapon: { dmg: 54, range: 17, cd: 0.88, ammo: 'arrow', noise: 5 } },
   machete: { name: '開山刀', icon: I.machete, stack: 1, cat: '武器', dur: 110, weapon: { dmg: 30, range: 2.1, cd: 0.55 } },
   bow: { name: '獵弓', twoHanded: true, icon: I.bow, stack: 1, cat: '武器', dur: 80, desc: '安靜，適合潛行狙殺。', weapon: { dmg: 28, range: 15, cd: 0.95, ammo: 'arrow', noise: 4 } },
+  plasma_pistol: { name: '舊型電漿槍', icon: I.plasma_pistol, stack: 1, cat: '武器', dur: 260, desc: '科技世界限定。老式的巡邏配備，威力不大，但幾乎沒有聲音。使用能源電池。', weapon: { dmg: 21, range: 12, cd: 0.42, ammo: 'energy_cell', noise: 4 } },
   pistol: { name: '手槍', icon: I.pistol, stack: 1, cat: '武器', dur: 120, desc: '槍聲會引來附近的喪屍。', weapon: { dmg: 34, range: 16, cd: 0.38, ammo: 'ammo_9mm', noise: 18 } },
   plasma_rifle: { name: '電漿步槍', twoHanded: true, icon: I.plasma_rifle, stack: 1, cat: '武器', dur: 420, desc: '科技世界限定。扣下扳機時沒有槍聲，只有空氣燃燒的味道。', weapon: { dmg: 44, range: 15, cd: 0.42, ammo: 'energy_cell', noise: 9, legend: 'plasma' } },
   star_staff: { name: '星辰法杖', twoHanded: true, icon: I.star_staff, stack: 1, cat: '武器', dur: 420, desc: '魔法世界限定。杖頭的星星從來不是同一顆。', weapon: { dmg: 58, range: 13, cd: 0.62, ammo: 'mana_crystal', noise: 5, legend: 'arcane' } },

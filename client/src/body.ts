@@ -258,3 +258,25 @@ export function hatParts(id: string, c: string): Part[] | null {
     default: return null;
   }
 }
+
+/** 體型：套在算好的外形上，衣服、背包與護甲都跟著變。數字為相對標準體型的倍率 */
+export interface Build { shoulder: number; chest: number; waist: number; hip: number; bust: number; arm: number; leg: number }
+export const BUILDS_OF: Build[] = [
+  { shoulder: 1, chest: 1, waist: 1, hip: 1, bust: 0, arm: 1, leg: 1 }, { shoulder: 0.87, chest: 0.91, waist: 0.8, hip: 1.05, bust: 0.034, arm: 0.82, leg: 0.95 },
+  { shoulder: 1.16, chest: 1.15, waist: 1.03, hip: 1.03, bust: 0, arm: 1.26, leg: 1.14 }, { shoulder: 0.93, chest: 0.89, waist: 0.86, hip: 0.92, bust: 0, arm: 0.84, leg: 0.86 }, { shoulder: 1.04, chest: 1.1, waist: 1.3, hip: 1.16, bust: 0, arm: 1.12, leg: 1.14 },
+];
+export function reshape(g: THREE.BufferGeometry, b: Build, part: 'torso' | 'arm' | 'fore' | 'leg' | 'shin') {
+  const p = g.attributes.position, n = g.attributes.normal, curve: [number, number][] = [[-0.3, b.hip], [-0.08, b.waist], [0.12, b.chest], [0.24, b.shoulder], [0.33, 1]];
+  const at = (y: number) => { let i = curve.findIndex((c) => c[0] >= y); if (i < 0) i = curve.length - 1; const q = curve[i], o = curve[Math.max(0, i - 1)], t = q[0] === o[0] ? 0 : clamp((y - o[0]) / (q[0] - o[0])); return o[1] + (q[1] - o[1]) * t * t * (3 - 2 * t); };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (part === 'torso') {
+      const k = at(y), u = Math.abs(x) - 0.072, v = y - 0.1, d = b.bust * clamp(z * 14) * Math.exp(-((u / 0.062) ** 2) - (v / 0.075) ** 2);
+      p.setXYZ(i, x * k, y, z * (0.35 + 0.65 * k) + d);
+      // 保留原本平滑的法線，只補上隆起處的傾斜
+      if (d > 1e-4) { const nz = n.getZ(i), e = new THREE.Vector3(n.getX(i) + nz * d * 2 * u / 0.062 ** 2 * Math.sign(x), n.getY(i) + nz * d * 2 * v / 0.075 ** 2, nz).normalize(); n.setXYZ(i, e.x, e.y, e.z); }
+    }
+    else { const w = part === 'arm' || part === 'fore' ? b.arm : b.leg, end = part === 'fore' ? clamp((-0.18 - y) / 0.08) : part === 'shin' ? clamp((-0.34 - y) / 0.08) : 0, k = w + (1 - w) * end; p.setXYZ(i, x * k, y, z * k); }
+  }
+  return g;
+}

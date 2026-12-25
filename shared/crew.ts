@@ -1,7 +1,7 @@
-import { hourOf } from './rules.ts';
+import { buildHp, damaged, fixCost, hourOf } from './rules.ts';
 import { recipeById } from './recipes.ts';
 import type { Cost } from './recipes.ts';
-import type { SaveData, ZoneState } from './save.ts';
+import type { Building, SaveData, ZoneState } from './save.ts';
 import { pay, payStores, putStores, stores } from './stock.ts';
 import { count } from './inventory.ts';
 import { item } from './items.ts';
@@ -15,11 +15,12 @@ export const JOBS = {
   guard: { name: '守衛', icon: '🏹', desc: '在避難所巡邏，射擊附近的喪屍' },
   gather: { name: '採集', icon: '🪓', desc: '白天採集原木、石塊、纖維與莓果' },
   cook: { name: '烹飪', icon: '🍳', desc: '白天用營火或廚房烤肉、烤魚、煮沸髒水' },
+  mend: { name: '修繕', icon: '🔨', desc: '日夜用箱子裡的材料修補受損的建築，屍潮中也會補牆' },
   rest: { name: '休息', icon: '💤', desc: '不工作，食量減半' },
 } as const;
 export type Job = keyof typeof JOBS;
 /** who：姓名編號；last：上次結算的遊戲時間 */
-export interface Worker { id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest'>; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[] }
+export interface Worker { id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[] }
 export const CREW_MAX = 4;
 export const CREW_NAMES = ['阿哲', '小雨', '老周', '美玲', '建宏', '怡君', '阿土', '淑芬', '志明', '雅婷', '大頭', '小安'];
 export const RECRUIT_COST: Cost = { bandage: 2, water: 1 };
@@ -46,6 +47,14 @@ export function recruit(s: SaveData, who: number, st: ZoneState): string | null 
 export const CREW_FOOD: ItemId[] = ['cooked_meat', 'cooked_fish', 'jerky', 'canned', 'bread', 'onigiri', 'corn', 'tomato', 'cabbage', 'carrot', 'strawberry', 'berries'];
 const COOK = ['campfire:cooked_meat', 'campfire:cooked_fish', 'campfire:water'].map((id) => recipeById.get(id)!);
 const GATHER: [ItemId, number, number, number][] = [['wood', 45, 1, 3], ['stone', 25, 1, 2], ['fiber', 20, 1, 3], ['berries', 10, 1, 2]];
+/** 離家時每小時修補的數量；在家時修一處的秒數 */
+export const MEND = { hour: 3, sec: 3.5 };
+/** 用箱子裡的材料修好損壞最嚴重、材料也夠的一處 */
+export function mendWorst(s: SaveData, b?: Building): Building | null {
+  const t = (b ? [b] : damaged(s)).find((x) => payStores(s, fixCost(x)));
+  if (t) t.hp = buildHp(t);
+  return t ?? null;
+}
 export const hasFire = (s: SaveData) => s.builds.some((b) => b.t === 'campfire' || b.t === 'kitchen');
 
 /** 每小時結算一次，離家期間會補算；有變動時回傳 true */
@@ -65,7 +74,9 @@ export function runCrew(s: SaveData, roll = Math.random): boolean {
         w.food = Math.min(100, w.food + item(f).use!.food!);
       }
       const h = hourOf(w.last);
-      if (w.food <= 0 || h < 7 || h >= 19) continue;
+      // 在家時由現場的倖存者一處一處修，見 client/src/crew.ts
+      if (job === 'mend' && w.food > 0 && s.player.zone !== 'home') for (let k = 0; k < MEND.hour; k++) if (!mendWorst(s)) break;
+      if (job === 'mend' || w.food <= 0 || h < 7 || h >= 19) continue;
       if (job === 'gather') {
         let r = roll() * 100;
         const g = GATHER.find((x) => (r -= x[1]) < 0) ?? GATHER[0];

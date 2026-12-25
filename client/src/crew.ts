@@ -1,7 +1,7 @@
 import { inert } from '../../shared/dummy.ts';
 import type * as THREE from 'three';
 import { count } from '../../shared/inventory.ts';
-import { GUARD_DMG, GUARD_RANGE, runCrew } from '../../shared/crew.ts';
+import { GUARD_DMG, GUARD_RANGE, MEND, mendWorst, runCrew } from '../../shared/crew.ts';
 import type { Worker } from '../../shared/crew.ts';
 import { CREW_NAMES } from '../../shared/crew.ts';
 import { away, injured } from '../../shared/trips.ts';
@@ -9,6 +9,9 @@ import type { Building } from '../../shared/save.ts';
 import { ENEMIES, isMeek } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Enemy, Game } from './game.ts';
+import { damaged } from '../../shared/rules.ts';
+import { LIGHT } from '../../shared/power.ts';
+import { below } from '../../shared/cellar.ts';
 import { Actor, mesh, turretGeo } from './models.ts';
 import { blocked, resolve } from './physics.ts';
 
@@ -19,7 +22,7 @@ export function foeNear(g: Game, x: number, z: number, range: number): Enemy | n
   let best: Enemy | null = null, bd = range;
   for (const e of g.enemies) {
     const d = Math.hypot(e.x - x, e.z - z);
-    if (d < bd && !inert(e.id) && !isMeek(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
+    if (d < (best ? bd : range * (g.grid.lit(e.x, e.z) ? LIGHT.range : 1)) && !inert(e.id) && !isMeek(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
   }
   return best;
 }
@@ -36,6 +39,9 @@ export class CrewUnit {
   private wait = 0;
   private cd = 0;
   private aim = 0;
+  /** 正在修補的建築與花費的時間 */
+  private fix: Building | null = null;
+  private fixT = 0;
   constructor(g: Game, w: Worker) {
     this.w = w;
     const q = resolve(g.cs, Math.random() * 10 - 5, 4 + Math.random() * 6, 0.4);
@@ -43,10 +49,21 @@ export class CrewUnit {
     this.actor = new Actor(`crew${w.who % 4}` as 'crew0');
     g.view.world.add(this.actor.root);
   }
+  /** 走到受損最重的地方修補；被牆擋住時走一段後就地修好 */
+  private repair(g: Game, dt: number): boolean {
+    if (this.fix && !g.s.builds.includes(this.fix)) this.fix = null;
+    if (!this.fix) { if ((this.fixT -= dt) > 0) return false; const taken = g.defense.units.map((u) => u.fix); this.fix = damaged(g.s).find((b) => !below(b.x) && !taken.includes(b)) ?? null; this.fixT = this.fix ? 0 : 2; if (!this.fix) return false; }
+    const b = this.fix, near = Math.hypot(b.x * 2 + 1 - this.x, b.z * 2 + 1 - this.z) < 2.2, was = Math.floor(this.fixT);
+    this.fixT += dt * (near ? 1 : 0.5);
+    if (near && Math.floor(this.fixT) !== was) { this.actor.attack(); g.ui.float('🔨', b.x * 2 + 1, b.z * 2 + 1, 'gain'); }
+    if (this.fixT < MEND.sec) return true;
+    if (mendWorst(g.s, b)) { sfx.build(); g.drawBuild(b); g.ui.dirty(); this.fixT = 0; } else { if (!g.fixTold) { g.fixTold = true; g.ui.toast('修繕的倖存者找不到材料：箱子裡要有原木、石塊或鐵錠', 'bad'); } this.fixT = 20; }
+    this.fix = null; return false;
+  }
   update(g: Game, dt: number) {
     const w = this.w, r = this.actor.root, idle = injured(g.s, w);
     this.cd -= dt; this.aim -= dt; this.wait -= dt;
-    this.actor.hold(idle ? '' : w.job === 'guard' ? 'bow' : w.job === 'gather' ? 'hatchet' : '');
+    this.actor.hold(idle ? '' : w.job === 'guard' ? 'bow' : w.job === 'gather' ? 'hatchet' : w.job === 'mend' ? 'iron_hammer' : '');
     const foe = !idle && w.job === 'guard' && w.food > 0 ? foeNear(g, this.x, this.z, GUARD_RANGE) : null;
     let speed = 0, dir = r.rotation.y;
     if (foe) {
@@ -55,6 +72,10 @@ export class CrewUnit {
         this.cd = 1.3; this.aim = 0.6; sfx.bow();
         g.shoot(this.x + Math.sin(dir) * 0.5, this.z + Math.cos(dir) * 0.5, dir, 24, GUARD_RANGE / 22, GUARD_DMG * (w.sp === 'guard' ? 1.5 : 1), true, 'arrow', false);
       }
+    } else if (!idle && w.job === 'mend' && w.food > 0 && this.repair(g, dt)) {
+      const q0 = this.fix!, dx = q0.x * 2 + 1 - this.x, dz = q0.z * 2 + 1 - this.z, d = Math.hypot(dx, dz);
+      dir = Math.atan2(dx, dz);
+      if (d > 1.7) { speed = 2.2; const q = resolve(g.cs, this.x + dx / d * speed * dt, this.z + dz / d * speed * dt, 0.34); this.x = q.x; this.z = q.z; }
     } else if (!g.panel?.crew) {
       const dx = this.to.x - this.x, dz = this.to.z - this.z, d = Math.hypot(dx, dz);
       if (this.wait <= 0 || d < 0.5) {

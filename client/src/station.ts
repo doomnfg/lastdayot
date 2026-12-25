@@ -1,4 +1,5 @@
 import { item } from '../../shared/items.ts';
+import type { Cost } from '../../shared/recipes.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { floorOf, RAIL_COST, railPut, railStock } from '../../shared/shaft.ts';
 import type { ZoneId } from '../../shared/zones.ts';
@@ -19,7 +20,9 @@ export function railArt(s: SaveData, z: ZoneId): string {
   return `<svg class="railart" viewBox="0 0 ${W} 108" role="img" aria-label="車站修理圖">${ties}${rails}${extra}</svg>`;
 }
 /** 每種材料一格：圖示、進度，以及手邊可以放的數量 */
-export const railParts = (s: SaveData, z: ZoneId): string => Object.entries(RAIL_COST[floorOf(z)]).map(([id, n]) => {
-  const p = railPut(s, z, id), h = railStock(s, id), full = p >= n!, d = item(id);
-  return `<button class="part ${full ? 'full' : h ? 'can' : ''}" data-part="${id}" ${full || !h ? 'disabled' : ''} aria-label="${d.name}，已放 ${p}/${n}，手邊有 ${h}"><span class="ic">${d.icon}</span><b>${d.name}</b><i><s style="width:${p / n! * 100}%"></s></i><em>${p}/${n}</em><small class="${!full && !h ? 'no' : ''}">${full ? '✓ 已放滿' : h ? `可放 ${Math.min(h, n! - p)}・手邊 ${h}` : `還缺 ${n! - p}`}</small></button>`;
+export const railParts = (s: SaveData, z: ZoneId): string => partTiles(RAIL_COST[floorOf(z)], (id) => railPut(s, z, id), (id) => railStock(s, id));
+/** 分次放入的材料格；車站、主線、投資與升級共用 */
+export const partTiles = (cost: Cost, put: (id: string) => number, have: (id: string) => number, attr = ''): string => Object.entries(cost).map(([id, n]) => {
+  const p = put(id), h = have(id), full = p >= n!, d = item(id);
+  return `<button ${attr} class="part ${full ? 'full' : h ? 'can' : ''}" data-part="${id}" ${full || !h ? 'disabled' : ''} aria-label="${d.name}，已放 ${p}/${n}，手邊有 ${h}"><span class="ic">${d.icon}</span><b>${d.name}</b><i><s style="width:${p / n! * 100}%"></s></i><em>${p}/${n}</em><small class="${!full && !h ? 'no' : ''}">${full ? '✓ 已放滿' : h ? `可放 ${Math.min(h, n! - p)}・手邊 ${h}` : `還缺 ${n! - p}`}</small></button>`;
 }).join('');

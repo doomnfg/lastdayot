@@ -1,3 +1,4 @@
+import { below } from './cellar.ts';
 import { canPaint } from './paint.ts';
 import { BUILDS } from './recipes.ts';
 import type { BuildType, Cost } from './recipes.ts';
@@ -10,10 +11,10 @@ export type PlanItem = [t: number, x: number, z: number, dir: number, tier: numb
 export interface Plan { name: string; list: PlanItem[] }
 export const PLAN_MAX = 5, PLAN_NAME = 12, PLAN_SIZE = 1500;
 /** 代碼使用的順序：只能往後加，不能更動 */
-const ORDER: BuildType[] = ['floor', 'wall', 'door', 'workbench', 'campfire', 'chest', 'furnace', 'rain', 'garden', 'bed', 'spikes', 'turret', 'robot', 'recycler', 'kitchen', 'cabinet', 'table', 'chair', 'lamp', 'rug', 'pen', 'beacon', 'altar', 'rift', 'compass', 'sword_shrine', 'war_drum', 'soul_lamp', 'dragon_egg', 'stand', 'trophy', 'dummy', 'belt', 'assembler', 'incubator'];
+const ORDER: BuildType[] = ['floor', 'wall', 'door', 'workbench', 'campfire', 'chest', 'furnace', 'rain', 'garden', 'bed', 'spikes', 'turret', 'robot', 'recycler', 'kitchen', 'cabinet', 'table', 'chair', 'lamp', 'rug', 'pen', 'beacon', 'altar', 'rift', 'compass', 'sword_shrine', 'war_drum', 'soul_lamp', 'dragon_egg', 'stand', 'trophy', 'dummy', 'belt', 'assembler', 'incubator', 'generator', 'spotlight', 'fence', 'siren', 'cellar'];
 export const planType = (p: PlanItem) => ORDER[p[0]];
 const EMPTY = 31;
-export const capture = (builds: Pick<Building, 't' | 'x' | 'z' | 'dir' | 'tier' | 'rot' | 'c'>[]): PlanItem[] => builds.map((b) => [ORDER.indexOf(b.t), b.x, b.z, b.dir, b.tier, b.rot ?? 0, b.c ?? EMPTY]);
+export const capture = (builds: Pick<Building, 't' | 'x' | 'z' | 'dir' | 'tier' | 'rot' | 'c'>[]): PlanItem[] => builds.filter((b) => !below(b.x)).map((b) => [ORDER.indexOf(b.t), b.x, b.z, b.dir, b.tier, b.rot ?? 0, b.c ?? EMPTY]);
 const ok = (p: unknown): p is PlanItem => Array.isArray(p) && p.length === 7 && p.every((n) => Number.isInteger(n)) && !!ORDER[p[0]] && Math.abs(p[1]) <= BUILD_LIMIT && Math.abs(p[2]) <= BUILD_LIMIT
   && (p[3] === 0 || p[3] === 1) && (p[4] === 0 || (p[4] === 1 && !!BUILDS[ORDER[p[0]]].upgrade) || (p[4] === 2 && !!BUILDS[ORDER[p[0]]].steel)) && p[5] >= 0 && p[5] <= 3 && (p[6] === EMPTY || (canPaint(ORDER[p[0]]) && !!COLORS[p[6]]));
 const list = (x: unknown): x is PlanItem[] => Array.isArray(x) && x.length > 0 && x.length <= PLAN_SIZE && x.every(ok);

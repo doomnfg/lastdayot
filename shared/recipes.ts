@@ -153,6 +153,7 @@ export const RECIPES: Recipe[] = [
   r('workbench', 9, 'polar_boots', 1, 5, { frost_core: 5, leather: 4, hide: 3 }),
   // 世界觀專屬
   { ...r('workbench', 3, 'energy_cell', 10, 2, { scrap: 2, charcoal: 1 }), world: 'tech' },
+  { ...r('workbench', 3, 'plasma_pistol', 1, 4, { energy_cell: 15, parts: 3, scrap: 6 }), world: 'tech' },
   { ...r('workbench', 6, 'plasma_rifle', 1, 6, { energy_cell: 30, parts: 8, iron_bar: 8, tape: 2 }), world: 'tech' },
   { ...r('workbench', 3, 'mana_crystal', 10, 2, { stone: 3, fiber: 4 }), world: 'magic' },
   { ...r('workbench', 6, 'star_staff', 1, 6, { mana_crystal: 30, plank: 8, leather: 3, iron_bar: 4 }), world: 'magic' },
@@ -245,7 +246,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -306,6 +307,14 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   stand: { name: '展示架', icon: '🗡️', kind: 'furniture', group: '家具', slots: 1, cost: { plank: 4, iron_bar: 2, cloth: 1 }, lv: 3, hp: 120, solid: true, desc: '放上一件武器或任何物品，會直接立在架上。朋友來參觀也看得到。' },
   trophy: { name: '戰利品牆', icon: '🏆', kind: 'furniture', group: '家具', slots: 6, cost: { plank: 10, nails: 8, leather: 2 }, lv: 5, hp: 160, solid: true, desc: '掛上六件收藏：首領印記、傳說武器或稀有的魚。朋友來參觀也看得到。' },
   incubator: { name: '孵化箱', icon: '🥚', kind: 'furniture', group: '設施', cost: { iron_bar: 4, copper_bar: 2, cloth: 6, wood: 8 }, lv: 10, hp: 220, solid: true, desc: '把從巢穴偷來的蛋放進去保溫，24 小時後會孵出稀有寵物。巢穴在猛獸草原與採石場。' },
+  generator: { name: '發電機', icon: '🔋', kind: 'furniture', group: '設施', cost: { iron_bar: 8, copper_bar: 4, parts: 4 }, lv: 7, hp: 220, solid: true, desc: '燒木炭、原木或能源電池發電，供應探照燈、通電鐵網與警報器，不必拉線。' },
+  spotlight: { name: '探照燈', icon: '🔦', kind: 'furniture', group: '設施', cost: { iron_bar: 4, copper_bar: 2, parts: 1 }, lv: 7, hp: 120, solid: true, desc: '用電 2。照亮一大片，燈下的敵人會被砲塔與守衛從更遠處射擊。' },
+  fence: { name: '通電鐵網', icon: '⚡', kind: 'furniture', group: '結構', cost: { iron_bar: 2, copper_bar: 2, scrap: 3 }, lv: 8, hp: 140, solid: false, desc: '用電 1。鋪在牆外，踩上去的敵人會觸電受傷，還可能動彈不得。' },
+  siren: { name: '警報器', icon: '🚨', kind: 'furniture', group: '設施', one: true, cost: { iron_bar: 3, copper_bar: 2, parts: 2 }, lv: 7, hp: 120, solid: true, desc: '用電 1。夜裡有敵人靠近時示警，屍潮前一小時預告方向。' },
+  cellar: { name: '地下室入口', icon: '🪜', kind: 'furniture', group: '結構', one: true, storage: [
+    { slots: 0, mul: 1, cost: { stone: 80, plank: 40, iron_bar: 12 }, lv: 9 },
+    { slots: 0, mul: 1, cost: { stone: 160, plank: 80, silver_bar: 8, iron_bar: 20 }, lv: 13 },
+  ], cost: { stone: 40, plank: 20, wood: 20 }, lv: 6, hp: 300, solid: false, desc: '往下挖出 4×4 格的房間，可擴建到 8×8。屍潮與地震都影響不到裡面的東西。' },
   dummy: { name: '練習木樁', icon: '🎯', kind: 'furniture', group: '設施', cost: { wood: 10, rope: 2, fiber: 6 }, lv: 2, hp: 200, solid: true, desc: '不會倒下的練習目標，顯示每秒傷害，用來比較武器、附魔與寶石。' },
   belt: { name: '輸送帶', icon: '➡️', kind: 'furniture', group: '設施', fullRefund: true, cost: { plank: 1, scrap: 2 }, lv: 5, hp: 60, solid: false, desc: '把後方設施的東西送到箭頭指的設施，可以轉彎與合流。按 R 轉向。' },
   assembler: { name: '自動組裝機', icon: '⚙️', kind: 'furniture', group: '設施', slots: 3, cost: { iron_bar: 12, parts: 6, scrap: 10 }, lv: 7, hp: 240, solid: true, desc: '選好配方後，用輸送帶送來的材料自動製作，例如木板、釘子、子彈與繃帶。' },

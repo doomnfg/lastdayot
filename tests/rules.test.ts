@@ -184,7 +184,7 @@ describe('家具', () => {
     Object.entries(BUILDS).forEach(([t, d], i) => {
       if (d.kind === 'edge') return;
       for (const [id, n] of Object.entries(d.cost)) addItem(s.inv, id, n);
-      const b = placeBuild(s, t as Building['t'], (i % 19) - 9, i < 19 ? 0 : 3, 0, 3) as Building;
+      const b = placeBuild(s, t as Building['t'], (i % 19) - 9, Math.floor(i / 19) * 3, 0, 3) as Building;
       expect(b.t).toBe(t);
       expect(b.box?.length).toBe(d.slots);
       s.inv.fill(null);

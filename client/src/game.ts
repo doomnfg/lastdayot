@@ -1,3 +1,7 @@
+import { Basement } from './cellar.ts';
+import { Grid } from './power.ts';
+import { openWar, recordHit } from '../../shared/war.ts';
+import { below } from '../../shared/cellar.ts';
 import { bossPlan } from '../../shared/learn.ts';
 import { allyBonus, allyThanks } from '../../shared/ally.ts';
 import { THANK_NOTE } from '../../shared/homes.ts';
@@ -91,6 +95,7 @@ import { LORD_KIN, LORD_STAGES, LORD_WILL, lordStage } from '../../shared/lord.t
 import { ENCHANTER, enchanterHere } from '../../shared/enchanter.ts';
 import { FX, rollAffix } from '../../shared/affix.ts';
 import { BossLog } from './bosslog.ts';
+import { following, toggleFollow } from '../../shared/follow.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
 import { setBonus } from '../../shared/sets.ts';
 import { enchantSum, gemChance, gemSum, rollGem } from '../../shared/gem.ts';
@@ -145,6 +150,7 @@ import { Convoy } from './escort.ts';
 import { guildXp } from '../../shared/guild.ts';
 import { FlameRun } from './flame.ts';
 import { ExpressRun } from './express.ts';
+import { CartRun } from './cart.ts';
 import { MODES, modeWorld } from '../../shared/modes.ts';
 import type { Race } from './race.ts';
 import { Lines } from './lines.ts';
@@ -207,6 +213,7 @@ export interface Hooks {
   float(text: string, x: number, z: number, cls: string): void;
   dirty(): void;
   openPanel(p: Panel): void;
+  openWar(): void;
   closePanel(): void;
   openMap(leaving: boolean): void;
   openStation(): void; openLift(): void; openLock(id: LB.LockId): void;
@@ -728,6 +735,7 @@ export class Game {
     const r = advancePlot(this.s, choice);
     if (typeof r === 'string') return r;
     this.give('token', r.token); for (const [id, n] of r.items) this.give(id, n);
+    if (r.pet && EV.adopt(this.s, r.pet)) { this.ui.toast(`${EV.PETS[r.pet].icon} ${EV.PETS[r.pet].name}加入了！${EV.PETS[r.pet].trait}`, 'good'); this.syncVisitors(); }
     this.syncWorld(); sfx.quest(); this.xp(r.xp); this.syncClue(); this.goals(); this.ui.save();
     return r;
   }
@@ -1197,6 +1205,7 @@ export class Game {
   }
   /** 燈光數量固定，只點亮離玩家最近的幾盞 */
   private updateLamps() {
+    if (this.cart.on) return; // 坑道的燈跟著車廂後退，由礦車自己控制
     if (this.p.zone !== 'home') {
       const far = (d: { x: number; z: number }) => Math.hypot(d.x - this.p.x, d.z - this.p.z);
       const fire = campOf(this.s), decor: { t: string; x: number; z: number }[] = fire ? [...this.world.decor, { t: 'fire', x: fire.x * 2 + 1, z: fire.z * 2 + 1 }] : this.world.decor;
@@ -1204,9 +1213,9 @@ export class Game {
       this.view.lamps.forEach((l, i) => { const d = near[i]; l.intensity = d?.t === 'heater' ? 30 : d?.t === 'fire' ? 22 : d && (this.view.dark || R.isNight(this.s.time)) ? 18 : 0; if (d) l.position.set(d.x, 1.9, d.z); });
       return;
     }
-    const power: Partial<Record<BuildType, number>> = { beacon: 20, altar: 10, compass: 10, soul_lamp: 14, sword_shrine: 7, dragon_egg: 9, campfire: 22, furnace: 9, kitchen: 7, lamp: 16 };
+    const power: Partial<Record<BuildType, number>> = { beacon: 20, altar: 10, compass: 10, soul_lamp: 14, sword_shrine: 7, dragon_egg: 9, campfire: 22, furnace: 9, kitchen: 7, lamp: 16, spotlight: 14 };
     const far = (b: Building) => Math.hypot(b.x * 2 + 1 - this.p.x, b.z * 2 + 1 - this.p.z);
-    const lit = this.s.builds.filter((b) => power[b.t]).sort((a, b) => far(a) - far(b));
+    const lit = this.s.builds.filter((b) => power[b.t] && below(b.x) === this.cellar.below).sort((a, b) => far(a) - far(b));
     this.view.lamps.forEach((l, i) => {
       const b = lit[i];
       l.intensity = b ? power[b.t]! : 0;
@@ -1264,7 +1273,9 @@ export class Game {
     this.told = new Set(ready.map((a) => a.id));
   }
   goals() {
-    if (R.advanceGoal(this.s)) { sfx.goal(); this.ui.toast('目標完成！', 'good'); }
+    const done = R.advanceGoal(this.s);
+    if (done.length) sfx.goal();
+    for (const i of done) { const { text, gift } = R.GOALS[i]; for (const [id, n] of gift) this.give(id, n); this.ui.toast(`🎯 目標完成：${text}。獲得${gift.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}`, 'good'); }
     this.ui.dirty();
   }
   craftTime(r: Recipe) { return r.time * (1 - bonus(this.s, 'hands')); }
@@ -1272,6 +1283,7 @@ export class Game {
     const idle = !this.orders.length;
     if (!R.addOrder(this.s, this.orders, r, n)) { sfx.error(); this.ui.toast(R.orderSize(this.orders) >= R.CRAFT_MAX ? `最多排 ${R.CRAFT_MAX} 份` : '材料不足', 'bad'); return; }
     if (idle) this.craftT = this.craftTime(r);
+    if (following(this.s, item(r.out).name)) toggleFollow(this.s, item(r.out).name, r.cost); // 已經開始做了
     this.ui.dirty();
   }
   cancelCraft() { this.orders = []; this.ui.dirty(); }
@@ -1860,7 +1872,12 @@ export class Game {
   convoy = new Convoy(this);
   flame = new FlameRun(this);
   express = new ExpressRun(this);
-  extras: Extra[] = [this.tube, this.nest, this.convoy, this.flame, this.express];
+  cart = new CartRun(this);
+  cellar = new Basement(this);
+  grid = new Grid(this);
+  extras: Extra[] = [this.tube, this.nest, this.convoy, this.flame, this.express, this.cart, this.cellar, this.grid];
+  /** 修繕缺料只提醒一次 */
+  fixTold = false;
   get extraHud() { return this.extras.map((x) => x.hud ?? '').find(Boolean) ?? ''; }
   get extraMarks() { return this.extras.flatMap((x) => x.marks ?? []); }
   get extraLock() { return this.extras.map((x) => x.lock).find(Boolean) ?? null; }
@@ -1952,7 +1969,7 @@ export class Game {
     if (e.id === 'pit') { this.duelOver = true; return; }
     const def = ENEMIES[e.t], T = this.tier(e.id);
     this.removeEnemy(e);
-    if (e.id.startsWith('horde')) this.s.horde.left--;
+    if (e.id.startsWith('horde')) { this.s.horde.left--; if (this.s.war) this.s.war.kills++; }
     else if (e.id.startsWith('event')) eventKill(this.s, e.id);
     else if (!e.id.startsWith('night') && !e.id.startsWith('siege') && e.id !== 'plotboss' && e.id !== 'festboss' && bountyIndex(e.id) < 0) this.zone.killed.push(e.id);
     if (bountyIndex(e.id) >= 0) this.bountyDown(bountyIndex(e.id), e);
@@ -2059,7 +2076,10 @@ export class Game {
   private whose(e?: Enemy) { return e && (e.id === 'pit' && this.duel ? FIGHTERS[this.duel.i].name : foeName(e.t)); }
   strike(dmg: number, from: Enemy) { this.hurt(dmg, from); }
   /** from：近身攻擊的敵人，用來反彈傷害 */
+  /** 躲在地下室，敵人碰不到 */
+  private hidden = false;
   private hurt(dmg: number, from?: Enemy, wound = from && oddsOf(from.t), by?: Enemy) {
+    if (this.hidden) return;
     if (this.p.hp <= 0) return;
     if (this.rollMove) {
       if (this.rollMove.lucky) return;
@@ -2262,7 +2282,7 @@ export class Game {
     }
   }
   private hitBuild(b: Building, dmg: number) {
-    b.hp -= dmg; heard(b.x * 2 + 1 - this.p.x, b.z * 2 + 1 - this.p.z, sfx.chop);
+    b.hp -= dmg; recordHit(this.s, b, dmg); heard(b.x * 2 + 1 - this.p.x, b.z * 2 + 1 - this.p.z, sfx.chop);
     this.ui.float(`-${dmg}`, b.x * 2 + 1, b.z * 2 + 1, 'hurt');
     if (b.hp <= 0) this.wreck(b);
   }
@@ -2298,12 +2318,20 @@ export class Game {
     this.spawn(t, q.x, q.z, `night${this.spawnSeq++}`);
   }
 
+  /** 下一次屍潮的方向；酒館打聽到的優先，預告過就不再改變 */
+  hordeSide(): number {
+    const s = this.s, seen = intelNow(s)?.side; if (seen !== undefined) return seen;
+    if (s.from?.[0] !== s.horde.next) s.from = [s.horde.next, Math.floor(Math.random() * 4)];
+    return s.from[1];
+  }
+  /** 幾分鐘內會有屍潮 */
+  hordeSoon(min: number) { const s = this.s; return EV.hordeDue({ ...s, time: s.time + min }); }
   /** 三波屍潮由同一側湧入；剩餘數量存在存檔，重新載入不能略過 */
   private updateHorde(dt: number) {
     const h = this.s.horde, hour = R.hourOf(this.s.time);
     if (!h.wave) {
       if (!EV.hordeDue(this.s)) return;
-      EV.startHorde(this.s, intelNow(this.s)?.side ?? Math.floor(Math.random() * 4)); // 酒館打聽到的方向優先
+      EV.startHorde(this.s, this.hordeSide()); openWar(this.s); delete this.s.from; this.fixTold = false;
       this.hordeWait = 6; this.buildTool = null;
       sfx.horn(); this.view.shake = 1;
       this.ui.toast(`屍潮來襲！牠們從${EV.SIDES[h.side]}側湧來`, 'bad'); this.ui.save();
@@ -2326,6 +2354,7 @@ export class Game {
   }
   private finishHorde() {
     for (const e of [...this.enemies]) if (e.id.startsWith('horde')) this.removeEnemy(e);
+    if (this.s.war) this.s.war.end = true;
     const a = this.s.ally, n = this.s.horde.n, items = EV.endHorde(this.s, true)!, q = resolve(this.cs, this.p.x + 1, this.p.z + 1, 0.5);
     if (a) {
       delete this.s.ally; for (const [id, k] of allyBonus(n)) addStack(items, { ...newStack(id), n: k });
@@ -2337,6 +2366,7 @@ export class Game {
     this.s.bags.push(bag); this.drawBag(bag);
     sfx.victory(); this.ui.toast('你守住了屍潮！物資袋就在身旁', 'good');
     this.xp(50 + this.s.horde.n * 25); this.goals(); this.ui.save();
+    if (this.s.war) this.ui.openWar();
   }
 
   // ---------- 互動 ----------
@@ -2344,7 +2374,7 @@ export class Game {
     let best: Target | null = null, bd = REACH;
     const { x, z } = this.p;
     const test = (d: number, t: Target, first = 0) => { if (d < REACH && d - first < bd) { bd = d - first; best = t; } };
-    if (this.s.visit) return null;
+    if (this.s.visit) { for (const o of this.cellar.spots) test(Math.hypot(o.x - x, o.z - z) - o.r, { k: 'spot', o }, 1); return best; }
     for (const o of this.extras.flatMap((e) => e.spots ?? [])) test(Math.hypot(o.x - x, o.z - z) - o.r, { k: 'spot', o }, 1);
     for (const o of this.world.tunnels ?? []) test(Math.hypot(o.x - x, o.z - z) - 0.8, { k: 'tunnel', o }, 1);
     for (const w of this.ranch.wild) test(Math.hypot(w.x - x, w.z - z) - 0.9, { k: 'wild', o: w }, 1);
@@ -2360,7 +2390,7 @@ export class Game {
     }
     for (const b of this.s.bags) if (bagHere(this.s, b)) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
     if (this.p.zone === 'home') for (const b of this.s.builds) {
-      if (b.t === 'floor' || BUILDS[b.t].kind === 'edge' || b.t === 'spikes' || b.t === 'belt' || BUILDS[b.t].decor) continue; // 門會自動開關
+      if (b.t === 'floor' || BUILDS[b.t].kind === 'edge' || b.t === 'spikes' || b.t === 'belt' || b.t === 'cellar' || BUILDS[b.t].decor) continue; // 門會自動開關
       test(Math.hypot(b.x * 2 + 1 - x, b.z * 2 + 1 - z) - 0.8, { k: 'build', o: b });
     }
     const fire = campOf(this.s); if (fire) test(Math.hypot(fire.x * 2 + 1 - x, fire.z * 2 + 1 - z) - 0.8, { k: 'build', o: fire });
@@ -2753,6 +2783,8 @@ export class Game {
   }
   /** 配色工具的範圍 */
   reach: Reach = 'one';
+  /** 站在牆或家具裡時移到旁邊的空地 */
+  unstick() { const q = resolve(this.cs, this.p.x, this.p.z, 0.4); this.p.x = q.x; this.p.z = q.z; }
   /** 一次修好所有受損建築 */
   repairAll() {
     const { fixed, left } = R.repairAll(this.s);
@@ -2851,14 +2883,14 @@ export class Game {
       speed = this.extras.reduce((a, x) => a * (x.pace ?? 1), 1) * (this.charge > 0 ? HEAVY.walk : 1) * (this.sneak ? 2.1 : this.running ? 4.6 * F.RUN.speed : 4.6) * (ride ? this.auto.on ? 1.3 : ride.speed : 1) * (1 + (ride ? RIDE.bonus : 1) * (bonus(this.s, 'swift') + (EV.petWith(this.s, 'griffin') ? EV.RARE_PET.swift : 0) + (this.gale > 0 ? U.gale : 0) + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + enchantSum(this.s.equip, 'fleet') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0))) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
-      const lim = this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
+      const lim = this.cellar.below ? 1e4 : this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
       p.x = Math.max(-lim, Math.min(lim, q.x)); p.z = Math.max(-lim, Math.min(lim, q.z));
       if (this.aimT <= 0 && this.cd < 0.3) this.face = Math.atan2(mx, mz);
     }
     if (this.belts?.update(dt, p, this.enemies, (o, dx) => { const q = resolve(this.cs, o.x + dx, o.z, 0.36); o.x = q.x; o.z = q.z; }) && p.hp > 0) { this.view.shake = 0.6; sfx.break(); this.ui.float('壓床！', p.x, p.z, 'crit'); this.hurt(R.maxHp(this.s) * PRESS.hurt); if (this.paused) return; }
     this.pleaTick(dt); this.shaft.update(dt); if (this.paused) return;
     this.ranch.update(dt); this.den.update(dt); this.blog.update(dt); const at0 = p.zone; for (const x of this.extras) { x.update?.(dt, speed); if (this.paused || p.zone !== at0) return; }
-    const edge = Math.max(Math.abs(p.x), Math.abs(p.z)) > this.def.half - 1.6;
+    const edge = !this.cellar.below && Math.max(Math.abs(p.x), Math.abs(p.z)) > this.def.half - 1.6;
     if (edge && !this.edgeLock && this.s.horde.wave) { this.edgeLock = true; this.ui.toast('屍潮包圍了避難所，無法離開', 'bad'); }
     else if (edge && !this.edgeLock && this.siege) { this.edgeLock = true; this.ui.toast('防衛戰進行中，不能離開村莊', 'bad'); }
     else if (edge && !this.edgeLock && this.s.mode) { this.edgeLock = true; this.ui.toast('挑戰中不能離開；要結束請按 Esc', 'bad'); }
@@ -2906,7 +2938,12 @@ export class Game {
     if (this.paused) return;
     if (p.zone === 'island') this.sea(dt);
     if (this.nav && (this.navT -= dt) <= 0) { this.navT = 0.3; this.nav.update(p.x, p.z); }
-    for (const en of [...this.enemies]) { this.acting = en; this.updateEnemy(en, dt); if (this.paused) { this.acting = undefined; return; } } this.acting = undefined;
+    // 人在地下室時，屍潮以樓梯口為目標，但傷不到人
+    const hide = this.cellar.below ? { x: p.x, z: p.z } : null, up = this.cellar.hatch;
+    if (hide && up) { Object.assign(p, up); this.hidden = true; }
+    for (const en of [...this.enemies]) { this.acting = en; this.updateEnemy(en, dt); if (this.paused) break; } this.acting = undefined;
+    if (hide) { Object.assign(p, hide); this.hidden = false; }
+    if (this.paused) return;
     this.moves.update(dt);
     this.fireworks.update(this.view.world, p.zone === 'home' && R.isNight(this.s.time) && !this.s.horde.wave && (festOf(this.s) === FESTS.newyear || festOf(this.s) === FESTS.lunar), p.x, p.z, dt);
     if (this.paused) return;
@@ -2918,7 +2955,7 @@ export class Game {
     this.visitor?.actor.update(dt, 0);
     for (const n of this.npcs) { n.actor.update(dt, 0); n.mark.position.y = MARK_Y + Math.sin(performance.now() / 300) * 0.08; }
 
-    const seat = this.mount.update(dt, speed);
+    const ride = this.mount.update(dt, speed), seat = Math.max(ride, ...this.extras.map((x) => x.stand ?? 0));
     this.actor.root.position.set(p.x, seat, p.z);
     let turn = (this.face - this.actor.root.rotation.y) % (Math.PI * 2);
     if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2;
@@ -2926,12 +2963,12 @@ export class Game {
     this.tread(dt, speed);
     this.actor.tumble(this.rollMove ? 1 - this.rollMove.t / F.ROLL_SEC : 0);
     this.actor.update(dt, speed, { sneak: this.sneak || !!this.rollMove, aim: this.aimT > 0, chase: !!this.homing });
-    if (seat) this.actor.sit(); else this.actor.stand();
+    if (ride) this.actor.sit(); else this.actor.stand();
     this.warp.update(dt, this.homing?.t ?? null);
     this.view.torch.position.set(p.x, 2.6, p.z + 0.5);
     this.updateGhost();
     if (this.show) this.view.follow(RING_MID.x, RING_MID.z + 2, dt * 0.4); else this.view.follow(p.x, p.z, dt);
-    this.view.setWeather(this.weather, dt);
+    this.view.setWeather(this.cellar.below ? 'clear' : this.weather, dt);
     this.view.setTime(this.s.time);
     this.view.render();
     if ((this.saveT += dt) > 30) { this.saveT = 0; this.ui.save(); }

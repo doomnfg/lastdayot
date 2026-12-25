@@ -9,6 +9,8 @@ import { weekOf } from '../shared/weekly.ts';
 import { validTrace } from '../shared/ghost.ts';
 import type { Trace } from '../shared/ghost.ts';
 import { isBatch } from '../shared/bosslog.ts';
+import { noteDo, noteList, reportAdd, reportList, reportMark } from '../shared/social.ts';
+import type { Out } from '../shared/social.ts';
 import { codeKey, parseCode, WRONG } from '../shared/code.ts';
 import { M_WHY, parseDeal } from '../shared/market.ts';
 import { parsePost, POST_WHY } from '../shared/homes.ts';
@@ -21,6 +23,7 @@ const params = {
 };
 const writer = { type: 'string', minLength: 8, maxLength: 64 };
 interface P { id: number; slot: number }
+const reply = <T>(rep: { code(n: number): { send(x: unknown): unknown } }, o: Out<T>) => (o.ok ? o.data : rep.code(o.code).send({ error: o.why }));
 const LOCAL = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
 export function buildApp(store: Store, distDir?: string, now: () => number = Date.now) {
@@ -41,6 +44,11 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
     r.delete<{ Params: { key: number } }>('/:key', { schema: { params: { type: 'object', properties: { key: { type: 'integer' } } } } }, (req, rep) => (store.removeCode(req.params.key) ? rep.send(store.codes()) : rep.code(404).send({ error: '沒有這組密語' })));
   }, { prefix: '/api/admin/codes' });
   app.get('/api/admin/bosslog', { preHandler: async (req, rep) => { if (!LOCAL.includes(req.ip)) return rep.code(403).send({ error: '沒有管理權限' }); } }, () => store.bossLog());
+  app.register(async (r) => {
+    r.addHook('preHandler', async (req, rep) => { if (!LOCAL.includes(req.ip)) return rep.code(403).send({ error: '沒有管理權限' }); });
+    r.get('/', () => reportList(store.query));
+    r.post<{ Body: Record<string, unknown> }>('/', { schema: { body: { type: 'object' } } }, async (req, rep) => reply(rep, await reportMark(store.query, req.body)));
+  }, { prefix: '/api/admin/reports' });
 
   app.get('/api/ranks', () => store.ranks(weekOf(now())));
 
@@ -133,6 +141,9 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
       if (week !== cur && week !== cur - 1) return rep.code(400).send({ error: '這一週的首領已經離開' });
       return store.hit(req.params.id, week, dmg, day, run) ? store.raid(req.params.id, cur, day) : rep.code(409).send({ error: '今天的挑戰次數已用完' });
     });
+    r.post<{ Params: P; Body: Record<string, unknown> }>('/report', { schema: { params, body: { type: 'object' } } }, async (req, rep) => reply(rep, await reportAdd(store.query, req.params.id, req.body, now(), raidDay(now()))));
+    r.get<{ Params: P; Querystring: { host: number } }>('/notes', { schema: { params, querystring: { type: 'object', required: ['host'], properties: { host: { type: 'integer', minimum: 1 } } } } }, async (req, rep) => reply(rep, await noteList(store.query, req.params.id, req.query.host)));
+    r.post<{ Params: P; Body: Record<string, unknown> }>('/notes', { schema: { params, body: { type: 'object' } } }, async (req, rep) => reply(rep, await noteDo(store.query, req.params.id, req.body, now(), raidDay(now()))));
     const guildNow = () => ({ at: now(), week: weekOf(now()), day: raidDay(now()) });
     r.get<{ Params: P }>('/guild', { schema: { params } }, (req) => guildPage(store.query, req.params.id, guildNow()));
     r.post<{ Params: P; Body: Record<string, unknown> }>('/guild', { schema: { params, body: { type: 'object' } } }, async (req, rep) => {

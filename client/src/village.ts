@@ -9,6 +9,8 @@ import { item } from '../../shared/items.ts';
 import { weaponOf } from '../../shared/mods.ts';
 import type { Cost } from '../../shared/recipes.ts';
 import { clock, dayOf, maxHp } from '../../shared/rules.ts';
+import { restOf } from '../../shared/put.ts';
+import { partsRow } from './parts.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { canPay, stock } from '../../shared/stock.ts';
 import * as V from '../../shared/village.ts';
@@ -40,7 +42,7 @@ function chief(s: SaveData, cost: CostText) {
 /** 店鋪的投資等級與下一級回饋 */
 function investRow(s: SaveData, id: ShopId, cost: CostText) {
   const lv = V.shopLv(s, id), next = V.INVEST[lv], lock = V.investLock(s, id), perk = V.INVEST_PERK[id];
-  return `<div class="job upbox"><div><b>${V.SHOPS[id].name} 等級 ${lv + 1}</b><span class="pips">${'●'.repeat(lv + 1)}${'○'.repeat(V.INVEST.length - lv)}</span>${lv ? `<small>目前：${perk[lv - 1]}</small>` : ''}${next ? `<small>下一級：${perk[lv]}・房屋耐久 ${houseHp(s, id)} → ${Math.round(houseHp(s, id) / (1 + lv * 0.25) * (1 + (lv + 1) * 0.25))}・聲望 +${next.rep}<br>${lock ?? cost(next.cost)}</small>` : ''}</div>${btn('vinvest', id, next ? '投資' : '已滿級', !lock && !!next && canPay(s, next.cost), true)}</div>`;
+  return `<div class="job upbox"><div><b>${V.SHOPS[id].name} 等級 ${lv + 1}</b><span class="pips">${'●'.repeat(lv + 1)}${'○'.repeat(V.INVEST.length - lv)}</span>${lv ? `<small>目前：${perk[lv - 1]}</small>` : ''}${next ? `<small>下一級：${perk[lv]}・房屋耐久 ${houseHp(s, id)} → ${Math.round(houseHp(s, id) / (1 + lv * 0.25) * (1 + (lv + 1) * 0.25))}・聲望 +${next.rep}<br>${lock ? `${lock}<br>${cost(next.cost)}` : '材料可以分次放入，放滿後按「投資」'}</small>` : ''}</div>${btn('vinvest', id, next ? '投資' : '已滿級', !lock && !!next && canPay(s, restOf(s, `shop:${id}`, next.cost)), true)}</div>${next && !lock ? partsRow(s, `shop:${id}`, next.cost) : ''}`;
 }
 function siege(s: SaveData, cost: CostText) {
   if (siegeLock(s, 0)) return `<p>${siegeLock(s, 0)}，村長才會請你協助防守。</p>`;
