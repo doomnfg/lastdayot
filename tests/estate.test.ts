@@ -8,7 +8,7 @@ import { BUILDS } from '../shared/recipes.ts';
 import { die, placeBuild, upgradeStorage } from '../shared/rules.ts';
 import type { Building, SaveData } from '../shared/save.ts';
 import { newSave, validateSave } from '../shared/save.ts';
-import { fixRail, haul, RAIL_COST, railStock, railUp, SEALED, shaftEvent, TRAPPED_ITEMS } from '../shared/shaft.ts';
+import { fixRail, haul, RAIL_COST, railPut, railStock, railUp, SEALED, shaftEvent, TRAPPED_ITEMS } from '../shared/shaft.ts';
 import { beginSummon, leaveSummon, summonLock, TROPHIES, winSummon } from '../shared/summon.ts';
 import { arrival, enterZone, generate, SHAFT } from '../shared/worldgen.ts';
 import { MINE } from '../shared/zones.ts';
@@ -55,10 +55,19 @@ describe('信標與祭壇', () => {
 });
 describe('礦車與礦坑事件', () => {
   it('依序修理，可用避難所的材料，礦石送回家', () => {
-    const s = rich(); s.player.zone = 'mine_b2'; expect(fixRail(s, 'mine_b2')).toMatch('先修好'); s.player.zone = 'mine'; expect(fixRail(s, 'mine')).toBe('材料不足');
+    const s = rich(); s.player.zone = 'mine_b2'; expect(fixRail(s, 'mine_b2')).toMatch('先修好'); s.player.zone = 'mine'; expect(fixRail(s, 'mine')).toMatch('沒有還缺');
     s.player.zone = 'home'; const b = put(s, 'chest', 3, 3); s.player.zone = 'mine'; let i = 0; for (const [id, n] of Object.entries(RAIL_COST[0])) b.box![i++] = { id: id as 'wood', n };
-    expect(railStock(s, 'iron_bar')).toBe(8); expect(fixRail(s, 'mine')).toBeNull(); expect(b.box!.every((x) => !x)).toBe(true); expect([railUp(s, 'mine'), railUp(s, 'mine_b2')]).toEqual([true, false]);
+    expect(railStock(s, 'iron_bar')).toBe(8); expect(fixRail(s, 'mine')).toEqual({ n: 28, done: true }); expect(b.box!.every((x) => !x)).toBe(true); expect([railUp(s, 'mine'), railUp(s, 'mine_b2')]).toEqual([true, false]);
     s.inv.fill(null); addItem(s.inv, 'iron_ore', 30); addItem(s.inv, 'wood', 5); expect(haul(s)).toBe(30); expect([count(s.inv, 'iron_ore'), count(s.inv, 'wood'), count(b.box!, 'iron_ore')]).toEqual([0, 5, 30]); expect(validateSave(s)).toBeNull();
+  });
+  it('車站材料可以分次放入，進度保留，不會多拿', () => {
+    const s = rich(); s.player.zone = 'mine'; s.inv.fill(null); addItem(s.inv, 'iron_bar', 3); addItem(s.inv, 'plank', 20);
+    expect(fixRail(s, 'mine', 'iron_bar')).toEqual({ n: 3, done: false }); expect([railPut(s, 'mine', 'iron_bar'), count(s.inv, 'plank')]).toEqual([3, 20]); expect(validateSave(s)).toBeNull();
+    expect(fixRail(s, 'mine', 'iron_bar')).toMatch('沒有還缺'); expect(fixRail(s, 'mine')).toEqual({ n: 10, done: false }); expect(count(s.inv, 'plank')).toBe(10);
+    addItem(s.inv, 'iron_bar', 9); addItem(s.inv, 'nails', 10); s.rail!.auto = false; expect(validateSave(JSON.parse(JSON.stringify(s)))).toBeNull();
+    expect(fixRail(s, 'mine')).toEqual({ n: 15, done: true }); expect(s.rail).toEqual({ n: 1, auto: false }); expect(count(s.inv, 'iron_bar')).toBe(4); expect(railPut(s, 'mine_b2', 'iron_bar')).toBe(0);
+    for (const put of [{ iron_bar: 99 }, { wood: 1 }, { plank: 1.5 }, []]) { s.rail = { n: 1, put: put as never }; expect(validateSave(s)).not.toBeNull(); }
+    s.rail = { n: 3, put: {} }; expect(validateSave(s)).not.toBeNull();
   });
   it('四種事件都會出現；密室封在岩壁裡，不擋住通道與豎井', () => {
     const seen = new Set<string>(); for (let seed = 1; seed < 80; seed++) for (const z of MINE) { const e = shaftEvent(z, { seed, gone: [] }); seen.add(e ?? 'none'); expect(shaftEvent(z, { seed, gone: ['ev:done'] })).toBeNull(); }

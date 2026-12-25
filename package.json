@@ -1,7 +1,7 @@
 {
   "name": "last-dawn-survival",
   "private": true,
-  "version": "0.72.2",
+  "version": "0.72.3",
   "type": "module",
   "engines": {
     "node": ">=24"

@@ -2,7 +2,8 @@ import { MINE } from '../../shared/zones.ts';
 import { CAMP_COST, campOf } from '../../shared/camp.ts';
 import { estateAct, estatePanel, estateReset, isEstate } from './estate.ts';
 import { plansPage } from './plans.ts';
-import { fixRail, floorOf, haul, RAIL_COST, railStock, railUp } from '../../shared/shaft.ts';
+import { fixRail, floorOf, haul, RAIL_COST, railPut, railStock, railUp } from '../../shared/shaft.ts';
+import { railArt, railParts } from './station.ts';
 import { RUSH_BOSSES } from '../../shared/rush.ts';
 import { labCode, LOCKS, MASKS, noted, opened, powerStart, press } from '../../shared/lab.ts';
 import type { LockId } from '../../shared/lab.ts';
@@ -222,7 +223,8 @@ export class UI implements Hooks {
 
   constructor() {
     const w = $('window'), bar = $('hotbar');
-    w.addEventListener('scroll', () => { this.scrolled = performance.now(); }, { capture: true, passive: true });
+    // 滾輪也要算：捲動動畫開始前就重畫的話，整次捲動會被取消
+    for (const k of ['scroll', 'wheel']) w.addEventListener(k, () => { this.scrolled = performance.now(); }, { capture: true, passive: true });
     const ref = (e: Event): Ref | null => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.slot[data-c]');
       return el ? { c: el.dataset.c as Ref['c'], i: Number(el.dataset.i) } : null;
@@ -368,11 +370,17 @@ export class UI implements Hooks {
   openStation() {
     const g = this.g, s = g.s, z = g.p.zone, k = floorOf(z), up = railUp(s, z), turn = (s.rail?.n ?? 0) < k;
     this.mapOpen = true; g.paused = true;
-    const cost = Object.entries(RAIL_COST[k]).map(([id, n]) => { const h = railStock(s, id); return `<span class="${h < n ? 'no' : ''}">${item(id).name} ${h}/${n}</span>`; }).join('・');
-    const m = modal(`<div class="card lift"><h2>礦車車站</h2>${up ? `<div class="stack">${MINE.map((f, i) => { const ok = railUp(s, f); return `<button data-rail="${f}" ${f === z || !ok ? 'disabled' : ''}><b>B${i + 1}</b><span>${f === z ? '目前樓層' : ok ? ZONES[f].name : '車站還沒修好'}</span></button>`; }).join('')}</div><div class="row"><button id="rlhaul">把礦石送回家</button><button id="rlauto" aria-pressed="${!!s.rail?.auto}">自動送礦：${s.rail?.auto ? '開' : '關'}</button></div><p class="note">礦石會放進避難所的儲物箱。開啟自動後，在有車站的樓層挖到的礦石會直接送回家。</p>` : `<p>鐵軌斷了，礦車也翻在一旁。修好後可以快速往返已修好的樓層，還能把礦石送回家。</p><p>${turn ? `先修好 B${(s.rail?.n ?? 0) + 1} 的車站。` : `需要：${cost}`}</p><p class="note">背包材料不夠時，會使用避難所儲物箱裡的。</p>`}<p class="err" role="alert"></p><div class="row">${up ? '' : `<button class="main" id="rlfix" ${turn ? 'disabled' : ''}>修理車站</button>`}<button id="stay">離開</button></div></div>`);
+    const m = modal(`<div class="card lift"><h2>礦車車站</h2>${up ? `<div class="stack">${MINE.map((f, i) => { const ok = railUp(s, f); return `<button data-rail="${f}" ${f === z || !ok ? 'disabled' : ''}><b>B${i + 1}</b><span>${f === z ? '目前樓層' : ok ? ZONES[f].name : '車站還沒修好'}</span></button>`; }).join('')}</div><div class="row"><button id="rlhaul">把礦石送回家</button><button id="rlauto" aria-pressed="${!!s.rail?.auto}">自動送礦：${s.rail?.auto ? '開' : '關'}</button></div><p class="note">礦石會放進避難所的儲物箱。開啟自動後，在有車站的樓層挖到的礦石會直接送回家。</p>` : `<p>鐵軌斷了，礦車也翻在一旁。修好後可以快速往返已修好的樓層，還能把礦石送回家。</p>${turn ? `<p>先修好 B${(s.rail?.n ?? 0) + 1} 的車站。</p>` : `${railArt(s, z)}<div class="parts">${railParts(s, z)}</div><p class="note">點材料就會放進去，有多少放多少，放過的會留著，下次再補。背包不夠時會用避難所儲物箱裡的。</p>`}`}<p class="err" role="alert"></p><div class="row">${up ? '' : `<button class="main" id="rlfix" ${turn || !Object.entries(RAIL_COST[k]).some(([id, n]) => railPut(s, z, id) < n && railStock(s, id)) ? 'disabled' : ''}>全部放入</button>`}<button id="stay">離開</button></div></div>`);
     const err = m.querySelector<HTMLElement>('.err')!, on = (id: string, go: () => void) => { const b = m.querySelector<HTMLElement>(`#${id}`); if (b) b.onclick = go; };
     on('stay', () => this.closeMap());
-    on('rlfix', () => { const e = fixRail(s, z); if (e) { sfx.error(); err.textContent = e; return; } sfx.build(); g.shaft.drawStation(); g.gain(60); this.stale = true; this.save(); this.toast('車站修好了！', 'good'); this.openStation(); });
+    const place = (only?: string) => {
+      const e = fixRail(s, z, only); if (typeof e === 'string') { sfx.error(); err.textContent = e; return; }
+      this.stale = true; this.save();
+      if (e.done) { sfx.goal(); g.shaft.drawStation(); g.gain(60); this.toast('車站修好了！', 'good'); } else sfx.build();
+      this.openStation(); document.querySelector<HTMLElement>(only ? `[data-part="${only}"]` : '#rlfix')?.focus({ preventScroll: true });
+    };
+    on('rlfix', () => place());
+    m.querySelectorAll<HTMLElement>('[data-part]').forEach((b) => { b.onclick = () => place(b.dataset.part); });
     on('rlhaul', () => { const n = haul(s); this.stale = true; if (n) { sfx.lift(); this.save(); } else sfx.error(); err.classList.toggle('good', !!n); err.textContent = n ? `送出 ${n} 個礦石` : '沒有礦石可送，或儲物箱已滿'; });
     on('rlauto', () => { s.rail!.auto = !s.rail!.auto; this.save(); this.openStation(); });
     m.querySelectorAll<HTMLElement>('[data-rail]').forEach((b) => { b.onclick = () => { const f = b.dataset.rail as ZoneId; closeModal(); sfx.lift(); this.mapOpen = false; this.fade(ZONES[f].name, 800, () => g.railTo(f)); }; });
