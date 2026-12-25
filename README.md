@@ -173,6 +173,8 @@ npm run typecheck
 
 3D 解析度與畫質在「畫面設定」（登入頁與暫停選單）選擇，選項與計算在 `shared/screen.ts`，設定存在瀏覽器。
 
+物品圖示全部在 `shared/icons.ts` 以向量繪製（32×32），新增物品時加一筆同名圖示；稀有道具的動態寫在 `client/src/style.css` 的 `.i-spin`、`.i-glint`、`.i-aura`，可在「畫面設定」開關。
+
 暫停選單（Esc）最下方會顯示版本。發布新版時改 `package.json` 的 `version`，並在 `client/src/changelog.ts` 最前面加上該版說明（登入頁與暫停選單會顯示）。
 
 ## 結構

@@ -7,6 +7,12 @@ const QUALITY: [QualityMode, string, string][] = [['auto', '自動', '太慢時�
 let timer = 0;
 
 /** 畫面設定；標題與暫停選單共用 */
+/** 稀有道具圖示的動態：沒有選過時跟隨系統的「減少動態效果」 */
+const ANI = 'lastdawn:ani', still = matchMedia('(prefers-reduced-motion: reduce)');
+const aniOn = () => { const v = document.documentElement.dataset.ani; return v ? v === 'on' : !still.matches; };
+const setAni = (on: boolean) => { const v = on ? 'on' : 'off'; document.documentElement.dataset.ani = v; try { localStorage.setItem(ANI, v); } catch { /* 無法儲存時只在這次有效 */ } };
+try { const v = localStorage.getItem(ANI); if (v === 'on' || v === 'off') document.documentElement.dataset.ani = v; } catch { /* 跟隨系統 */ }
+
 export function displayMenu(view: View, back: () => void, cls = '') {
   clearInterval(timer);
   const nat = Math.round(Math.min(innerWidth, innerHeight) * devicePixelRatio);
@@ -16,6 +22,7 @@ export function displayMenu(view: View, back: () => void, cls = '') {
     <h3>畫質（陰影與燈光）</h3><div class="opts">${QUALITY.map(([k, n, t]) => `<button data-q="${k}">${n}<small>${t}</small></button>`).join('')}</div>
     <h3>視角</h3><div class="opts"><button data-tilt="1">45 度<small>斜角俯視</small></button><button data-tilt="0">原來的視角<small>正面俯視</small></button></div><p>立刻生效；移動方向與小地圖會跟著調整。遊戲中按住滑鼠右鍵拖曳（手機用兩指一起拖曳）可以自由轉動鏡頭，選這裡的視角會轉正。塔防與噩夢試煉使用固定視角。</p>
     <h3>畫面風格</h3><div class="opts"><button data-look="old">原本<small>明亮色塊</small></button><button data-look="new">新畫面<small>材質與暗色光影</small></button></div><p>換到下一張地圖或重新載入存檔後生效。</p>
+    <h3>圖示動態</h3><div class="opts"><button data-anim="1">開啟<small>稀有道具會閃光、旋轉</small></button><button data-anim="0">關閉<small>全部靜止</small></button></div><p>沒有選過時，會跟隨系統的動畫效果設定。</p>
     <p id="dpnow"></p><div class="row"><button class="main" id="dpok">返回</button><button id="dpfull"></button></div></div>`, cls);
   const draw = () => {
     m.querySelectorAll<HTMLElement>('[data-res]').forEach((b) => b.classList.toggle('on', b.dataset.res === String(view.res)));
@@ -30,6 +37,8 @@ export function displayMenu(view: View, back: () => void, cls = '') {
   m.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => { b.onclick = () => { setArt(b.dataset.look === 'new'); look(); }; }); look();
   const tilt = () => m.querySelectorAll<HTMLElement>('[data-tilt]').forEach((b) => { const on = (b.dataset.tilt === '1') === view.tilt; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   m.querySelectorAll<HTMLElement>('[data-tilt]').forEach((b) => { b.onclick = () => { view.setTilt(b.dataset.tilt === '1'); tilt(); }; }); tilt();
+  const ani = () => m.querySelectorAll<HTMLElement>('[data-anim]').forEach((b) => { const on = (b.dataset.anim === '1') === aniOn(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  m.querySelectorAll<HTMLElement>('[data-anim]').forEach((b) => { b.onclick = () => { setAni(b.dataset.anim === '1'); ani(); }; }); ani();
   $('dpfull').hidden = !document.fullscreenEnabled;
   $('dpfull').onclick = async () => {
     try {

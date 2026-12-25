@@ -561,15 +561,19 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button><button id="gd">🏰 公會</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card pause"><h2>暫停</h2><button class="main wide" id="resume">繼續遊戲</button><div class="pausecols"><div>
+    <section><h3>挑戰</h3><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rd">🐲 世界首領</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button></section>
+    <section><h3>說明與兌換</h3><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="code">🗝️ 輸入密語</button></section></div><div>
+    <section><h3>玩家交流</h3><button id="gd">🏰 公會</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rank">🏅 排行榜</button></section>
+    <section><h3>設定</h3><button id="diff"></button><button id="mute"></button><button id="quality"></button><button id="padset">🎮 操作與字體</button></section><button id="quit">💾 存檔並回到標題</button></div></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu); $('manual').onclick = () => manualPage(menu);
   $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
-  $('mute').textContent = '聲音設定';
+  $('mute').textContent = '🔊 聲音設定';
   $('mute').onclick = () => soundMenu(menu);
-  $('quality').textContent = `畫面設定：${view.size.join(' × ')}`;
+  $('quality').textContent = `🖥️ 畫面設定：${view.size.join(' × ')}`;
   $('quality').onclick = () => displayMenu(view, menu);
-  $('diff').textContent = `難度：${difficultyOf(game.s).name}${game.s.loop ? `・輪迴 ${game.s.loop}` : ''}`;
+  $('diff').textContent = `⚔️ 難度：${difficultyOf(game.s).name}${game.s.loop ? `・輪迴 ${game.s.loop}` : ''}`;
   $('diff').hidden = !!real; $('quit').hidden = !!real;
   $('hm').hidden = !!real; $('hm').onclick = () => { closeMenu(); ui.onHomes(); };
   $('wk').textContent = game.s.visit ? '結束參觀' : real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
@@ -616,7 +620,7 @@ function codeMenu(back: () => void) {
     if (!ok) { sfx.error(); out.textContent = r; input.select(); return; }
     for (const [id, n] of r.items) g.give(id, n);
     sfx.level(); g.checkCodex(); ui.save(); input.value = '';
-    out.textContent = `獲得「${r.name}」：${r.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}`;
+    out.innerHTML = `獲得「${r.name}」：${r.items.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('、')}`;
   };
 }
 /** 觸控的功能選單：列出沒有常駐按鈕的快捷鍵 */

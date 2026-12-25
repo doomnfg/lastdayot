@@ -142,7 +142,7 @@ const EQUIP_NAME = { head: '頭部', body: '身體', feet: '腳部', bag: '背�
 const EQUIP_VIEW = [0, 1, 4, 2, 3, 5, 6];
 /** 兩次點擊相隔多久內算點兩下 */
 const DOUBLE_MS = 300;
-const TABS = ['全部', '工具', '武器', '防具', '材料', '其他'] as const;
+const TABS = ['全部', '手工', '工具', '武器', '防具', '材料', '其他'] as const;
 
 /** 顯示對話框；html 只能由程式常數組成，使用者輸入請用 textContent 填入 */
 /** 移除輸入框前先解除焦點，避免輸入法停留在作用中 */
@@ -198,6 +198,8 @@ export class UI implements Hooks {
   alerts = { skill: false, talent: false, job: false, plot: false, prize: false };
   private stale = true;
   private tab: (typeof TABS)[number] = '全部';
+  /** 熔爐的自動製作設定是否展開；預設收合，讓製作清單直接看得到 */
+  private lineOpen = false;
   private hudT = 0;
   /** 背包搜尋文字與分類；中文輸入法組字時暫停重畫 */
   private find = '';
@@ -352,7 +354,7 @@ export class UI implements Hooks {
     this.lastTap = null;
     this.endSpin(); this.casino.leave();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 搜尋框還留著焦點時，移動鍵會失效
-    this.open = false; this.sel = null; this.g.panel = null; this.stale = true; this.find = ''; this.bagTab = ''; this.typing = false;
+    this.open = false; this.sel = null; this.g.panel = null; this.stale = true; this.find = ''; this.bagTab = ''; this.typing = false; this.lineOpen = false;
     this.g.cleanBags();
   }
   toggleBag() {
@@ -1034,6 +1036,8 @@ export class UI implements Hooks {
       const err = act === 'petgear' ? (EV.isGear(v) ? EV.dressPet(g.s, v) : '無法使用') : g.p.zone !== 'home' ? '回避難所才能換' : EV.isPet(v) ? EV.switchPet(g.s, v) : '沒有這隻寵物';
       if (err) { sfx.error(); this.toast(err, 'bad'); }
       else { sfx.build(); g.pet?.actor.dispose(); g.pet = null; g.syncVisitors(); this.closePanel(); g.petPanel(); this.save(); }
+    } else if (act === 'lineopen') {
+      this.lineOpen = !this.lineOpen;
     } else if (act === 'lineauto') {
       const b = g.panel?.build, err = b ? setAuto(g.s, b, v) : '沒有機器';
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.pick(); this.save(); }
@@ -1188,8 +1192,10 @@ export class UI implements Hooks {
     const g = this.g; if (g.p.zone !== 'home' || g.s.visit) return '';
     const q = lineInfo(g.s, b), names = (l: Building[]) => l.map((x) => `${BUILDS[x.t].icon} ${tagTitle(x) || BUILDS[x.t].name}`).join('、');
     if (!isMaker(b.t) && !q.from.length && !q.to.length) return '';
+    const now = b.auto && RECIPES.find((r) => r.id === b.auto), more = this.lineOpen, fold = b.t === 'furnace' && !more;
+    if (fold) return `<div class="job line fold"><span><b>自動製作：${now ? `${item(now.out).icon} ${item(now.out).name}` : '關閉'}</b><small class="${now ? q.ok ? 'good' : 'no' : ''}">${now ? q.note : '接上輸送帶後，可以自己備料燒製'}</small></span><button data-act="lineopen">設定</button></div>`;
     const pick = b.t === 'furnace' ? `<div class="crops">自動製作：<button data-act="lineauto" data-v="" class="${b.auto ? '' : 'on'}">關閉</button>${autoList(g.s, b).map((r) => `<button data-act="lineauto" data-v="${r.id}" class="${b.auto === r.id ? 'on' : ''}" ${g.p.level < r.lv ? 'disabled' : ''}>${item(r.out).icon} ${item(r.out).name}<small>${Object.entries(r.cost).map(([id, n]) => `${item(id).name}×${n}`).join('、')}</small></button>`).join('')}</div>` : '';
-    return `<div class="job line"><b>生產線</b> <span class="${q.ok ? 'good' : 'no'}">${q.note}</span><small>來源：${names(q.from) || '無'}　去向：${names(q.to) || '無'}</small>${pick}</div>`;
+    return `<div class="job line"><b>生產線</b> <span class="${q.ok ? 'good' : 'no'}">${q.note}</span><small>來源：${names(q.from) || '無'}　去向：${names(q.to) || '無'}</small>${pick}${b.t === 'furnace' ? '<button data-act="lineopen">收合</button>' : ''}</div>`;
   }
   private autoRow(b: Building, r: Recipe) {
     const g = this.g, on = b.auto === r.id, low = g.p.level < r.lv, d = item(r.out);
@@ -1197,7 +1203,7 @@ export class UI implements Hooks {
   }
   private benchBox(b: Building) {
     const box = b.box ?? [];
-    return `<div class="job benchbox"><div class="grid">${box.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div><b>${BUILDS[b.t].name}儲存格</b><small>可拖曳物品放入；${b.t !== 'workbench' ? '做好的成品會自動移到' : '背包滿時，成品會放在'}這裡。格內的材料可直接用來製作。</small></div><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>取出</button></div>`;
+    return `<div class="job benchbox"><div class="grid">${box.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div><b>${BUILDS[b.t].name}儲存格</b><small>${b.t !== 'workbench' ? '成品會自動放到這裡' : '背包滿時，成品放這裡'}；裡面的材料可直接使用</small></div><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>取出</button></div>`;
   }
   /** 物品分解機：放入物品、預覽材料、確認後分解 */
   private recycler(title: string, box: Slot[]) {
@@ -1209,7 +1215,7 @@ export class UI implements Hooks {
   /** 工作台上方的武器改造；先在左側選取武器 */
   private modHead() {
     const st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, fit = st ? modsFor(st.id) : [];
-    if (!st || !fit.length) return '<p class="note">武器改造：在左側點選武器，即可加裝或拆下配件。</p>';
+    if (!st || !fit.length) return '';
     return `<div class="job mods"><b>改造${item(st.id).name}</b>${fit.map((m) => { const on = st.m?.includes(m), have = stock(this.g.s, m); return `<div><span>${item(m).icon} ${MODS[m].short}<small>${MODS[m].desc}</small></span><button data-act="${on ? 'modoff' : 'modon'}" data-v="${m}" ${on || have ? '' : 'disabled'}>${on ? '拆下' : have ? `加裝（${have}）` : '尚未擁有'}</button></div>`; }).join('')}</div>`;
   }
   /** 設定儲物箱的名稱與要收的種類 */
@@ -1230,17 +1236,17 @@ export class UI implements Hooks {
     const shut = () => { closeModal(); this.g.paused = false; };
     $('gaall').onclick = () => set(undefined); $('gax').onclick = shut; $('gago').onclick = () => { shut(); if (!this.g.auto.on) this.g.auto.toggle(); };
   }
-  /** 工作台上方的背包強化；沒有選取背包時顯示裝備中的背包 */
+  /** 工作台上方的背包強化；點選背包時才顯示 */
   private bagHead() {
-    const s = this.g.s, sel = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, st = sel && isBag(sel.id) ? sel : s.equip[BAG_AT];
-    if (!st) return '<p class="note">背包強化：裝備或點選背包，即可增加格數。</p>';
+    const s = this.g.s, sel = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, st = sel && isBag(sel.id) ? sel : null;
+    if (!st) return '';
     const next = BAG_UP[st.u ?? 0], lock = bagUpLock(s, st), n = bagSlots(st);
     return `<div class="job mods"><b>強化${gearName(st)}</b><div><span>${item(st.id).icon} ${next ? `增加 ${n} → ${n + BAG_STEP} 格` : `增加 ${n} 格・已達最高強化`}${next ? `<small>${lock ?? this.cost(next.cost)}</small>` : ''}</span>${next ? `<button data-act="bagup" ${lock || !canPay(s, next.cost) ? 'disabled' : ''}>強化到 +${(st.u ?? 0) + 1}</button>` : ''}</div></div>`;
   }
   /** 工作台上方的寶石鑲嵌；先在左側選取裝備 */
   private gemHead() {
     const s = this.g.s, st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null;
-    if (!st || !canSocket(st.id)) return '<p class="note">寶石鑲嵌：在左側點選武器或防具，即可打孔與鑲嵌。寶石出自無盡地下迷宮、首領與世界首領。</p>';
+    if (!st || !canSocket(st.id)) return '';
     const h = st.h ?? 0, g = st.g ?? [], next = HOLES[h], own = GEM_IDS.filter((id) => stock(s, id));
     return `<div class="job mods gems"><b>鑲嵌${item(st.id).name}（${g.length}/${h} 孔）</b>${g.map((id, i) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemoff" data-v="${i}">取下</button></div>`).join('')}
       ${h > g.length ? own.length ? own.map((id) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemon" data-v="${id}">鑲入（${stock(s, id)}）</button></div>`).join('') : '<small>還沒有寶石可以鑲入。</small>' : ''}
@@ -1337,13 +1343,13 @@ export class UI implements Hooks {
       const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">${inRealm(g.s) ? '離開房間後仍會繼續煮。傳送門關閉時' : '離開地圖後仍會繼續煮。這張地圖重生時'}，營火和還沒取出的食物會一起消失。</p>` : '';
       return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
     }
-    // 兩處都列出全部配方；先排目前就能動手的，再依等級排列
-    const bench = b || p?.bench, here = bench ? 'workbench' : 'hand';
-    const list = RECIPES.filter((r) => (r.at === 'hand' || r.at === 'workbench') && recipeOpen(this.g.s, r)).sort((x, y) => Number(y.at === here) - Number(x.at === here) || x.lv - y.lv).filter((r) => {
+    // 兩處都列出全部配方；工作台都能做，依等級混排並多一個「手工」分頁；徒手時先排能動手的
+    const bench = b || p?.bench, tab = this.tab === '手工' && !bench ? '全部' : this.tab;
+    const list = RECIPES.filter((r) => (r.at === 'hand' || r.at === 'workbench') && recipeOpen(this.g.s, r)).sort((x, y) => (bench ? 0 : Number(y.at === 'hand') - Number(x.at === 'hand')) || x.lv - y.lv).filter((r) => {
       const c = item(r.out).cat;
-      return this.tab === '全部' || (this.tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === this.tab);
+      return tab === '全部' || (tab === '手工' ? r.at === 'hand' : tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === tab);
     });
-    return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() + this.bagHead() : ''}${this.poolNote()}<div class="tabs">${TABS.map((t) => `<button data-act="tab" data-v="${t}" class="${t === this.tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() + this.bagHead() || '<p class="note">點左側的武器、防具或背包，可以在這裡改造、鑲寶石或強化。</p>' : ''}${this.poolNote()}<div class="tabs">${TABS.filter((t) => bench || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;

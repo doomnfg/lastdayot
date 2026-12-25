@@ -14,7 +14,7 @@ function iconMat(id: string): THREE.Material {
   if (src.startsWith('<svg')) {
     const pic = new Image(), box = /viewBox="0 0 (\d+) (\d+)"/.exec(src), w = Number(box?.[1] ?? 32), h = Number(box?.[2] ?? 24), k = 124 / Math.max(w, h);
     pic.onload = () => { x.drawImage(pic, 64 - w * k / 2, 64 - h * k / 2, w * k, h * k); t.needsUpdate = true; };
-    pic.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 8}" height="${h * 8}" `))}`;
+    pic.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src.replace(/^<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 8}" height="${h * 8}">`))}`;
   } else { x.font = '100px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(src, 64, 70); }
   icons.set(id, (m = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.35, side: THREE.DoubleSide })));
   return m;
