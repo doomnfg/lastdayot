@@ -49,6 +49,7 @@ import { benches, pay, rented, stock } from '../../shared/stock.ts';
 import { claimQuest, mailHere, questDay, questEvent, questName, questOf, questReady, refreshQuests } from '../../shared/quests.ts';
 import type { QuestEvent } from '../../shared/quests.ts';
 import { MACHINES } from '../../shared/slots.ts';
+import { Exit } from './exit.ts';
 import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, mineTo, openBox, openSpot, PIT_DOOR, PIT_GATE, PIT_STAIR, RING, SHAFT, rollLoot, rollPrize, salvage, seaAt, seaGap } from '../../shared/worldgen.ts';
 import type { Decor, Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { campOf, canCamp, pitchCamp, strikeCamp } from '../../shared/camp.ts';
@@ -1902,7 +1903,8 @@ export class Game {
   cart = new CartRun(this);
   cellar = new Basement(this);
   grid = new Grid(this);
-  extras: Extra[] = [this.tube, this.nest, this.convoy, this.flame, this.express, this.cart, this.cellar, this.grid];
+  readonly exit = new Exit(this);
+  extras: Extra[] = [this.exit, this.tube, this.nest, this.convoy, this.flame, this.express, this.cart, this.cellar, this.grid];
   /** 修繕缺料只提醒一次 */
   fixTold = false;
   get extraHud() { return this.extras.map((x) => x.hud ?? '').find(Boolean) ?? ''; }
@@ -2918,7 +2920,7 @@ export class Game {
     if (this.belts?.update(dt, p, this.enemies, (o, dx) => { const q = resolve(this.cs, o.x + dx, o.z, 0.36); o.x = q.x; o.z = q.z; }) && p.hp > 0) { this.view.shake = 0.6; sfx.break(); this.ui.float('壓床！', p.x, p.z, 'crit'); this.hurt(R.maxHp(this.s) * PRESS.hurt); if (this.paused) return; }
     this.pleaTick(dt); this.shaft.update(dt); if (this.paused) return;
     this.ranch.update(dt); this.den.update(dt); this.blog.update(dt); const at0 = p.zone; for (const x of this.extras) { x.update?.(dt, speed); if (this.paused || p.zone !== at0) return; }
-    const edge = !this.cellar.below && Math.max(Math.abs(p.x), Math.abs(p.z)) > this.def.half - 1.6;
+    const edge = !this.cellar.below && this.exit.atEdge;
     if (edge && !this.edgeLock && this.s.horde.wave) { this.edgeLock = true; this.ui.toast('屍潮包圍了避難所，無法離開', 'bad'); }
     else if (edge && !this.edgeLock && this.siege) { this.edgeLock = true; this.ui.toast('防衛戰進行中，不能離開村莊', 'bad'); }
     else if (edge && !this.edgeLock && this.s.mode) { this.edgeLock = true; this.ui.toast('挑戰中不能離開；要結束請按 Esc', 'bad'); }

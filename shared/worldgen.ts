@@ -58,6 +58,16 @@ export function seaAt(w: World, x: number, z: number): { x: number; z: number } 
 /** 電梯位置與出電梯時的位置；三層相同 */
 export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
 export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : z === 'tunnel' ? { x: 0, z: 28 } : { x: 0, z: ZONES[z].up && !ZONES[z].isle && ZONES[z].layout !== 'cave' ? LIFT.z + 2.8 : ZONES[z].half - 5 });
+/** 四面都有外牆、只能從南側出口門離開的地圖 */
+export const exitDoor = (z: ZoneId): { x: number; z: number } | null => (['subway', 'institute', 'festhall'].includes(ZONES[z].layout ?? '') ? { x: 0, z: ZONES[z].half - 1 } : null);
+/** 碰到地圖邊緣多寬的範圍算離開 */
+export const EDGE = 1.6;
+/** 站在地圖邊緣，而且往外走沒有牆擋住 */
+export function edgeOpen(walls: Rect[], half: number, x: number, z: number): boolean {
+  const lim = half - EDGE, far = half + 1;
+  const free = (a: number, b: number) => !walls.some((r) => Math.min(x, a) <= r.x + r.w / 2 && Math.max(x, a) >= r.x - r.w / 2 && Math.min(z, b) <= r.z + r.d / 2 && Math.max(z, b) >= r.z - r.d / 2);
+  return (Math.abs(x) > lim && free(Math.sign(x) * far, z)) || (Math.abs(z) > lim && free(x, Math.sign(z) * far));
+}
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 

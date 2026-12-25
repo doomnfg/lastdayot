@@ -3,6 +3,13 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.77.1', date: '2026-12-25', title: '修正碰到牆就離開地圖',
+    items: [
+      '節慶會場、研究所與地鐵站的外牆不會再觸發離開地圖。改從南側入口的「出口」門離開，走近按 E；小地圖也會標示位置。',
+      '其他地圖維持走到邊緣離開，但外面有牆擋住的地方不算。',
+    ],
+  },
+  {
     version: '0.77.0', date: '2026-12-25', title: '守衛換裝、重擊前衝',
     items: [
       '刀劍的蓄力重擊往前衝的距離加長到原本的 2.3 倍；矛、斧、鎚與徒手的重擊也會往前跨一步，停在敵人面前出手。',
