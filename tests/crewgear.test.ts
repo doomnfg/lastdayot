@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { canWear, crewArm, crewGuard, crewHp, gearOf, giveGear, picks, stripGear, takeGear } from '../shared/crewgear.ts';
-import { newStack } from '../shared/inventory.ts';
+import { canWear, crewArm, crewGuard, crewHp, gearOf, giveGear, picks, spendAmmo, stripGear, takeGear } from '../shared/crewgear.ts';
+import { count, newStack } from '../shared/inventory.ts';
 import { HANDS, RIGHT } from '../shared/items.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 
@@ -27,4 +27,13 @@ test('放不下時不能收回也不能請離；存檔裡的錯誤裝備會被�
   const { s, w, box } = home(); s.inv[0] = newStack('helmet'); giveGear(s, w, 0, 0, 0); s.inv = s.inv.map(() => newStack('wood')); box.fill(newStack('wood'));
   expect(takeGear(s, w, 0)).toMatch('滿了'); expect(stripGear(s, w)).toMatch('滿了'); expect(gearOf(w)[0]?.id).toBe('helmet');
   w.gear = gearOf(w).map((_, i) => (i === 1 ? newStack('helmet') : null)); expect(validateSave(s)).toBe('crew 錯誤');
+});
+test('開槍從儲物箱扣一發；省彈 25% 不扣，但箱子裡要有子彈', () => {
+  const { s, w, box } = home(); s.inv[0] = { ...newStack('rifle'), a: ['thrift', 'burn'] }; expect(giveGear(s, w, RIGHT, 0, 0)).toBeNull();
+  const a = crewArm(w)!, left = () => count(box, 'ammo_rifle'); expect(a.marks).toContain('thrift');
+  expect(spendAmmo(s, a, 0)).toBe(false); s.inv[1] = newStack('ammo_rifle', 5); expect(spendAmmo(s, a, 0)).toBe(false); // 背包裡的不算
+  box[0] = newStack('ammo_rifle', 2); expect(spendAmmo(s, a, 0.24)).toBe(true); expect(left()).toBe(2); expect(spendAmmo(s, a, 0.25)).toBe(true); expect(left()).toBe(1);
+  expect(spendAmmo(s, { ...a, marks: [] }, 0)).toBe(true); expect(left()).toBe(0); expect(spendAmmo(s, a, 0.9)).toBe(false);
+  let used = 0; for (let i = 0; i < 4000; i++) { box[0] = newStack('ammo_rifle', 2); spendAmmo(s, a); used += 2 - left(); }
+  expect(used / 4000).toBeGreaterThan(0.71); expect(used / 4000).toBeLessThan(0.79);
 });

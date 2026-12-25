@@ -12,11 +12,11 @@ import type { Enemy, Game } from './game.ts';
 import { damaged } from '../../shared/rules.ts';
 import { LIGHT } from '../../shared/power.ts';
 import { below } from '../../shared/cellar.ts';
-import { crewArm, crewGuard, crewHp, gearOf, TOUGH } from '../../shared/crewgear.ts';
+import { crewArm, crewGuard, crewHp, gearOf, spendAmmo, TOUGH } from '../../shared/crewgear.ts';
 import type { Arm } from '../../shared/crewgear.ts';
 import { item } from '../../shared/items.ts';
 import { outfitOf } from '../../shared/look.ts';
-import { payStores, stores } from '../../shared/stock.ts';
+import { stores } from '../../shared/stock.ts';
 import { Actor, crewOutfit, mesh, turretGeo } from './models.ts';
 import { passable, Walker } from './path.ts';
 import { blocked, resolve } from './physics.ts';
@@ -114,7 +114,7 @@ export class CrewUnit {
     if (!a) { this.cd = 1.3; this.aim = 0.6; sfx.bow(); g.shoot(x, z, dir, 24, GUARD_RANGE / 22, GUARD_DMG * (this.w.sp === 'guard' ? 1.5 : 1), true, 'arrow', false); return; }
     this.cd = a.cd;
     if (!a.ammo) { this.actor.attack(); sfx.swing(); g.aidHit(foe, a.dmg, a.marks); return; }
-    if (!payStores(g.s, { [a.ammo]: 1 })) { this.dryT = 0; return; }
+    if (!spendAmmo(g.s, a)) { this.dryT = 0; return; }
     this.aim = 0.6; const arrow = a.ammo === 'arrow', v = arrow ? 24 : 42; if (arrow) sfx.bow(); else sfx.turret();
     for (let k = 0; k < a.pellets; k++) g.shoot(x, z, dir + (a.pellets > 1 ? (k / (a.pellets - 1) - 0.5) * 0.42 : (Math.random() - 0.5) * a.spread), v, a.range / v, a.dmg, true, arrow ? 'arrow' : 'bullet', false).aid = a.marks;
   }

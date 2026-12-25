@@ -1,11 +1,13 @@
+import { FX } from './affix.ts';
 import type { Worker } from './crew.ts';
 import { armorVal } from './forge.ts';
 import type { Slot, Stack } from './inventory.ts';
+import { count } from './inventory.ts';
 import { EQUIP_ORDER, HANDS, item, RIGHT } from './items.ts';
 import { weaponOf } from './mods.ts';
 import { guardOf } from './rules.ts';
 import type { SaveData } from './save.ts';
-import { stores } from './stock.ts';
+import { payStores, stores } from './stock.ts';
 
 /** 守衛可以更換的部位：武器、頭、身、手、腳；格子編號與玩家的裝備欄相同 */
 export const CREW_SLOTS = [RIGHT, 0, 1, HANDS, 2];
@@ -30,6 +32,12 @@ export function crewArm(w: Worker): Arm | null {
   return { id: st.id, dmg: x.dmg * (w.sp === 'guard' ? 1.5 : 1), range: Math.min(REACH, x.range), cd: Math.max(x.ammo ? PACE.far : PACE.near, x.cd * PACE.mul), ammo: x.ammo, pellets: x.pellets ?? 1, spread: x.spread ?? 0, marks: [...(st.a ?? []), ...(st.e ? [`e:${st.e}`] : [])] };
 }
 
+/** 開一槍：從儲物箱扣一發，「省彈」有機率不扣。箱子裡沒有子彈時回傳 false */
+export function spendAmmo(s: SaveData, a: Arm, roll = Math.random()): boolean {
+  if (!a.ammo) return true;
+  if (a.marks.includes('thrift') && roll < FX.thrift) return stores(s).some((x) => count(x.slots, a.ammo!) > 0);
+  return payStores(s, { [a.ammo]: 1 });
+}
 /** 可以交給守衛的裝備：背包與儲物箱裡沒有鎖定的，好的排前面 */
 export interface Pick { /** 0 為背包，其後依序為儲物箱 */ from: number; i: number; st: Stack }
 const places = (s: SaveData): Slot[][] => [s.inv, ...stores(s).map((x) => x.slots)];
