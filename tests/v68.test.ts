@@ -56,7 +56,7 @@ test('賞金：接下、結案一次、隔天作廢、徽章兌換', () => {
 });
 test('萬界交易：每天四個世界，要的是買得到的材料；換完就沒有，隔天重來', () => {
   const rare = new Set<string>(), seen = new Set<string>();
-  for (let d = 0; d < 60; d++) { const l = C.dealsOf(d); expect(new Set(l.map((x) => x.w)).size).toBe(4); expect(l.filter((x) => x.stock === 1)).toHaveLength(1); for (const x of l) { seen.add(JSON.stringify(x.want)); if (x.stock === 1) rare.add(x.get); for (const [id, n] of Object.entries(x.want)) { expect(isItem(id), id).toBe(true); expect(n).toBeGreaterThan(0); } } }
+  for (let d = 0; d < 60; d++) { const l = C.dealsOf(d).filter((x) => x.kind === 'swap'); expect(l).toHaveLength(4); expect(new Set(l.map((x) => x.w)).size).toBe(4); expect(l.filter((x) => x.stock === 1)).toHaveLength(1); for (const x of l) { seen.add(JSON.stringify(x.want)); if (x.stock === 1) rare.add(x.get); for (const [id, n] of Object.entries(x.want)) { expect(isItem(id), id).toBe(true); expect(n).toBeGreaterThan(0); } } }
   expect(rare.has('gene1')).toBe(true); expect(rare.size).toBeGreaterThan(2); expect(seen.size).toBeGreaterThan(60);
   const s = newSave(); s.inv.fill(null); expect(C.crossTrade(s, 0)).toBe('材料不足'); expect(s.cross).toBeUndefined();
   const day = villageDay(s), i = C.dealsOf(day).findIndex((d) => d.stock === 2), d = C.dealsOf(day)[i]; for (const [id, n] of Object.entries(d.want)) addItem(s.inv, id, n * 2);

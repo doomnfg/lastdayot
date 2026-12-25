@@ -649,6 +649,7 @@ body.orbit, body.orbit * { cursor: grabbing !important; }
 .lefty.touch #acts .heavy { right: auto; left: calc(var(--l) + 158px); } .lefty.touch #acts .lock { right: auto; left: calc(var(--l) + 126px); }
 /* 懸賞、萬界交易與寵物技能 */
 .recipe.wanted .stars { color: #ffb03a; margin-left: 6px; }
+.crosshead { margin: 12px 0 4px; font-size: 1em; } .crosshead:first-child { margin-top: 0; }
 .recipe.crossdeal { border-left: 3px solid var(--c, #8ff0e0); }
 .recipe.crossdeal b { display: block; color: var(--c, #8ff0e0); font-size: 0.86em; }
 .petskills { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; }
