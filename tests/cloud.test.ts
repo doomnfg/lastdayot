@@ -158,3 +158,22 @@ describe('正式站玩家市集', () => {
     for (const t of ['market', 'rush']) expect((await env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, t).toBe(0);
   });
 });
+describe('幽靈競速', () => {
+  it('只留最佳紀錄、可讀別人的走法；不能替別人送出，壞資料與過期週次擋下，刪帳號一併清除', async () => {
+    const a = await player(), b = await player('g2', '小華'), week = weekOf(now), data = { f: [0], p: [[1, 2, 3, 4]] }, url = `/api/players/${a.id}/ghosts`;
+    expect((await req('POST', url, a.sid, { week, depth: 5, seconds: 100, data })).code).toBe(200); await req('POST', url, a.sid, { week, depth: 2, seconds: 5, data }); await req('POST', `/api/players/${b.id}/ghosts`, b.sid, { week, depth: 7, seconds: 9, data });
+    expect((await req('GET', url, a.sid)).body.map((r: { id: number; depth: number }) => [r.id, r.depth])).toEqual([[b.id, 7], [a.id, 5]]);
+    expect((await req('GET', `${url}?id=${b.id}`, a.sid)).body.data).toEqual(data); expect((await req('GET', `${url}?id=99`, a.sid)).code).toBe(404); expect((await req('GET', `${url}?id=x`, a.sid)).code).toBe(400);
+    expect((await req('POST', url, b.sid, { week, depth: 9, seconds: 1, data })).code).toBe(403); expect((await req('GET', url)).code).toBe(401);
+    expect((await req('POST', url, a.sid, { week, depth: 9, seconds: 1, data: { f: [], p: [] } })).code).toBe(400); expect((await req('POST', url, a.sid, { week: week - 2, depth: 9, seconds: 1, data })).code).toBe(400);
+    await req('DELETE', '/api/me', a.sid); expect((await env.DB.prepare('SELECT count(*) n FROM ghosts').first<{ n: number }>())!.n).toBe(1);
+  });
+  it('首領戰紀錄：只能送自己的，只有管理者能讀取，刪除帳號時一併清除', async () => {
+    const a = await player(), b = await player('g2', '小華'), url = `/api/players/${a.id}/bosslog`;
+    const run = { run: '0123456789abcdef', v: '0.69.0', at: 1, t: 'boss', win: true, mode: 'world', sub: '普通', diff: '普通', lv: 12, loop: 0, hp: 150, guard: 30, job: '', wp: 'spear', up: 0, atk: 40, dps: 50, aid: 0, bhp: 2000, bdmg: 34, from: 100, sec: 40, taken: 90, left: 60, rest: 0 };
+    expect((await req('POST', url, a.sid, { list: [run] })).code).toBe(200); expect((await req('POST', url, a.sid, { list: [run] })).code).toBe(200); expect((await req('POST', url, b.sid, { list: [run] })).code).toBe(403);
+    expect((await req('POST', url, a.sid, { list: [{ ...run, t: 'walker' }] })).code).toBe(400); expect((await req('GET', url, a.sid)).code).toBe(405); expect((await req('GET', '/api/admin/bosslog', a.sid)).code).toBe(403); expect((await req('GET', '/api/admin/bosslog')).code).toBe(401);
+    await env.DB.prepare('UPDATE players SET admin = 1 WHERE id = ?').bind(b.id).run(); expect((await req('GET', '/api/admin/bosslog', b.sid)).body).toEqual([{ ...run, p: a.id }]);
+    await req('DELETE', '/api/me', a.sid); expect((await req('GET', '/api/admin/bosslog', b.sid)).body).toEqual([]);
+  });
+});

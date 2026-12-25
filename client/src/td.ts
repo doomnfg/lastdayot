@@ -235,7 +235,7 @@ export class TdGame {
       if (kinds.has('mortar')) sfx.shot(); else if (kinds.has('gun')) sfx.turret(); else if (kinds.has('bolt')) sfx.bow();
       if (s.hp < lost) { sfx.hurt(); this.view.shake = 0.6; }
       if (s.wave !== wave) sfx.horn();
-      if (s.over) { this.ended = true; if (s.over === 'won') sfx.level(); else sfx.break(); setTimeout(() => this.done(s), 900); }
+      if (s.over) { this.ended = true; if (s.over === 'won') sfx.victory(); else sfx.death(); setTimeout(() => this.done(s), 900); }
     }
     this.sync(this.paused ? 0 : dt * this.speed);
     const [x, z] = this.cell(), inside = x >= 0 && z >= 0 && x < T.COLS && z < T.ROWS, show = this.sel ?? (inside && this.tool ? { x, z, t: this.tool, lv: 1 } : null);

@@ -55,7 +55,7 @@ export class Casino {
   }
   private pay(n: number, bet: number) {
     if (n) this.host.give('token', n);
-    if (n > bet) (n >= bet * 5 ? sfx.level : sfx.craft)();
+    if (n > bet) (n >= bet * 5 ? sfx.jackpot : sfx.coin)();
     this.host.save(); this.host.dirty();
   }
 
@@ -123,9 +123,9 @@ export class Casino {
       if (v === 'deal') {
         if (this.busy) return true;
         const err = C.stake(s, this.bjBet); if (err) return bad(err);
-        this.bj = C.bjDeal(this.bjBet); this.host.save(); sfx.pick();
+        this.bj = C.bjDeal(this.bjBet); this.host.save(); sfx.card();
       } else if (!this.bj || this.bj.done) return true;
-      else if (v === 'hit') { C.bjHit(this.bj); sfx.pick(); }
+      else if (v === 'hit') { C.bjHit(this.bj); sfx.card(); }
       else if (v === 'stand') C.bjStand(this.bj);
       else { if (this.bj.me.length !== 2) return true; const err = C.stake(s, this.bj.bet); if (err) return bad(err); C.bjDouble(this.bj); }
       if (this.bj?.done) this.payBj();
@@ -133,7 +133,7 @@ export class Casino {
     else if (act === 'cchip') this.chip = Number(v);
     else if (act === 'cclear') this.bets[k] = {};
     else if (act === 'cagain') this.bets[k] = { ...this.last[k] };
-    else if (act === 'cbet') { const err = C.addBet(this.bets[k], v, this.chip, C.purse(s)); if (err) return bad(err); sfx.pick(); }
+    else if (act === 'cbet') { const err = C.addBet(this.bets[k], v, this.chip, C.purse(s)); if (err) return bad(err); sfx.chip(); }
     else {
       const bet = C.betTotal(this.bets[k]), err = C.stake(s, bet); if (err) return bad(err);
       const out = k === 'wheel' ? [C.rouletteSpin()] : C.rollDice(), now = performance.now();
@@ -152,14 +152,14 @@ export class Casino {
       else if (k !== r.tick) { r.tick = k; sfx.reel(); if (r.k === 'dice') { const el = document.querySelector('.dice'); if (el) el.innerHTML = C.rollDice().map(die).join(''); } }
     }
     const t = this.table;
-    if (t && !t.over && t.turn > 0 && now >= this.think) { K.act(t, K.think(t)); sfx.pick(); this.after(now); }
+    if (t && !t.over && t.turn > 0 && now >= this.think) { K.act(t, K.think(t)); sfx.chip(); this.after(now); }
   }
 
   // ---------- 德州撲克 ----------
   private after(now = performance.now()) {
     const t = this.table!, me = t.seats[0];
     this.host.s.poker = me.chips; this.think = now + (me.folded ? 300 : 850); this.host.dirty();
-    if (t.over) { if (t.wins[0] > me.put) sfx.level(); this.host.save(); }
+    if (t.over) { if (t.wins[0] > me.put) sfx.jackpot(); this.host.save(); }
   }
   private cashOut() {
     const t = this.table!, n = t.seats[0].chips;
@@ -175,13 +175,13 @@ export class Casino {
       if (t || !buy) return true;
       const err = !shopOpen('tavern', s.time) ? '酒館還沒開門' : usedToday(s, 'poker') >= K.SEATS ? '今天的牌局結束了，明天再來' : C.stake(s, buy);
       if (err) { sfx.error(); this.host.toast(err, 'bad'); return true; }
-      useToday(s, 'poker'); this.table = K.newTable(buy); K.deal(this.table); sfx.craft(); this.after(); this.host.save();
+      useToday(s, 'poker'); this.table = K.newTable(buy); K.deal(this.table); sfx.card(); this.after(); this.host.save();
     } else if (!t) return true;
     else if (act === 'pkleave') this.cashOut();
-    else if (act === 'pknext') { if (K.deal(t)) { sfx.pick(); this.after(); this.host.save(); } }
+    else if (act === 'pknext') { if (K.deal(t)) { sfx.card(); this.after(); this.host.save(); } }
     else if (act === 'pkdo' && !t.over && t.turn === 0) {
       K.act(t, v === 'fold' ? { k: 'fold' } : v === 'call' ? { k: 'call' } : { k: 'raise', to: Number(v) });
-      sfx.pick(); this.after(); this.host.save();
+      sfx.chip(); this.after(); this.host.save();
     }
     return true;
   }

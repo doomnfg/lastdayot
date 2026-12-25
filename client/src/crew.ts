@@ -1,3 +1,4 @@
+import { inert } from '../../shared/dummy.ts';
 import type * as THREE from 'three';
 import { count } from '../../shared/inventory.ts';
 import { GUARD_DMG, GUARD_RANGE, runCrew } from '../../shared/crew.ts';
@@ -18,7 +19,7 @@ export function foeNear(g: Game, x: number, z: number, range: number): Enemy | n
   let best: Enemy | null = null, bd = range;
   for (const e of g.enemies) {
     const d = Math.hypot(e.x - x, e.z - z);
-    if (d < bd && e.id !== 'mercy' && !isMeek(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
+    if (d < bd && !inert(e.id) && !isMeek(e.t) && !blocked(g.cs, x, z, e.x, e.z, false)) { bd = d; best = e; }
   }
   return best;
 }

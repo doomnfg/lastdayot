@@ -1,3 +1,4 @@
+import { denAt } from './den.ts';
 import { giveItem } from './inventory.ts';
 import type { Run } from './boon.ts';
 import type { ItemId } from './items.ts';
@@ -79,8 +80,10 @@ export function mazeWorld(seed: number, d: number): World {
     stack.push([c + next[0] * 2, r + next[1] * 2]);
   }
   for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) if (r % 2 !== c % 2 && R() < 0.13) open[r][c] = true;
+  const rooms: [number, number][] = [];
   for (let k = 0; k < 3; k++) { // 幾處較大的空間
     const c = 1 + 2 * Math.floor(R() * ((N - 3) / 2)), r = 1 + 2 * Math.floor(R() * ((N - 3) / 2));
+    rooms.push([c, r]);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) open[r + i][c + j] = true;
   }
   const swarm = swarmAt(seed, d);
@@ -122,6 +125,16 @@ export function mazeWorld(seed: number, d: number): World {
   if (shopAt(seed, d)) {
     const p = byWall(1);
     if (p) { w.shop = { x: p.x, z: p.z }; w.decor.push({ t: 'torch', x: p.x + 1.1, z: p.z, rot: 0 }); w.enemies = w.enemies.filter((e) => Math.hypot(e.x - p.x, e.z - p.z) > 7); }
+  }
+  // 怪物屋：挑一間沒有樓梯、出入口不多的大房間；其他樓層的排列不受影響
+  if (!swarm && !isGate(d) && !w.shop && denAt(seed, d)) for (const [c0, r0] of rooms) {
+    const mid = at(c0 + 1, r0 + 1), r = CAVE_CELL * 1.5, inside = (o: { x: number; z: number }, m = 0) => Math.max(Math.abs(o.x - mid.x), Math.abs(o.z - mid.z)) < r + m, gates: { x: number; z: number }[] = [];
+    for (let i = 0; i < 3; i++) for (const [c, q] of [[c0 + i, r0 - 1], [c0 + i, r0 + 3], [c0 - 1, r0 + i], [c0 + 3, r0 + i]]) if (open[q]?.[c]) gates.push(at(c, q));
+    if (gates.length > 6 || w.stairs.some((s) => inside(s, CAVE_CELL))) continue;
+    w.den = { ...mid, r, gates };
+    w.enemies = w.enemies.filter((e) => !inside(e)); w.nodes = w.nodes.filter((n) => !inside(n)); w.boxes = w.boxes.filter((b) => !inside(b));
+    for (const [i, t] of (['armory', 'military', d >= 6 ? 'armory' : 'military'] as const).entries()) w.boxes.push({ id: `den${i}`, t, x: mid.x + (i - 1) * 2.3, z: mid.z, rot: 0 });
+    break;
   }
   const guard = guardOf(d);
   if (guard) w.enemies.push({ id: `guard${d}`, t: guard, ...end });

@@ -9,6 +9,7 @@ import { pay, snapshot } from './stock.ts';
 import { bonus } from './skills.ts';
 import { petKnows, PX, validPetSkills } from './petskill.ts';
 import type { PetSkill } from './petskill.ts';
+import { EVO, EVO_LV, EVOS } from './petevo.ts';
 import { irand, rng } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
@@ -27,6 +28,8 @@ export interface Pet {
   gear?: PetGear;
   /** 學會的技能，見 petskill.ts */
   sk?: PetSkill[];
+  /** 已經進化，見 petevo.ts */
+  evo?: true;
 }
 type Feed = [ItemId, number, number];
 export interface PetDef {
@@ -43,14 +46,16 @@ export const PETS: Record<PetKind, PetDef> = {
 };
 export const PET_KINDS = Object.keys(PETS) as PetKind[];
 export const isPet = (x: unknown): x is PetKind => typeof x === 'string' && Object.hasOwn(PETS, x);
-export const petDef = (p: Pick<Pet, 'kind'>) => PETS[p.kind ?? 'dog'];
+/** 進化後換成新的名字與圖示 */
+const GROWN: Partial<Record<PetKind, PetDef>> = {};
+export const petDef = (p: Pick<Pet, 'kind' | 'evo'>): PetDef => { const k = p.kind ?? 'dog'; return p.evo ? GROWN[k] ??= { ...PETS[k], name: EVOS[k].name, icon: EVOS[k].icon } : PETS[k]; };
 export const PET_GEAR: Record<PetGear, { cut: number }> = { pet_vest: { cut: 0.25 }, pet_plate: { cut: 0.45 } };
 export const isGear = (x: unknown): x is PetGear => typeof x === 'string' && Object.hasOwn(PET_GEAR, x);
 export const PET_NAME = PETS.dog.name;
 export const PET_PACK = 6;
 export const TAME_NEED = PETS.dog.need;
-export const petMaxHp = (p: Pick<Pet, 'level' | 'kind' | 'sk'>) => Math.round((70 + p.level * 10) * petDef(p).hp * (petKnows(p, 'tough') ? 1 + PX.tough : 1));
-export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (1 + bonus(s, 'beast') + (petKnows(s.pet, 'fierce') ? PX.fierce : 0)));
+export const petMaxHp = (p: Pick<Pet, 'level' | 'kind' | 'sk' | 'evo'>) => Math.round((70 + p.level * 10) * petDef(p).hp * (p.evo ? EVO.hp : 1) * (petKnows(p, 'tough') ? 1 + PX.tough : 1));
+export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (s.pet?.evo ? EVO.dmg : 1) * (1 + bonus(s, 'beast') + (petKnows(s.pet, 'fierce') ? PX.fierce : 0)));
 export const petXpNeed = (p: Pet) => 40 * p.level;
 export const PET_MAX_LEVEL = 10;
 /** 跟在身邊、沒有休養也沒有餓壞的寵物是不是這一種 */
@@ -151,7 +156,7 @@ const whole = (x: unknown, lo: number, hi: number) => typeof x === 'number' && N
 export const validPet = (x: unknown, slots: (v: unknown) => boolean): boolean => {
   const t = x as Pet;
   return typeof t === 'object' && t !== null && whole(t.hp, 0, 1000) && whole(t.food, 0, 100) && whole(t.level, 1, 99) && whole(t.xp, 0, 1e9) && whole(t.downUntil, 0, 1e12)
-    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && (t.gear === undefined || isGear(t.gear)) && validPetSkills(t);
+    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && (t.gear === undefined || isGear(t.gear)) && validPetSkills(t) && (t.evo === undefined || (t.evo === true && t.level >= EVO_LV));
 };
 export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v: unknown) => boolean): boolean => {
   if (tames !== undefined && !(typeof tames === 'object' && tames !== null && Object.entries(tames).every(([a, n]) => isPet(a) && Number.isInteger(n) && whole(n, 0, 99)))) return false;

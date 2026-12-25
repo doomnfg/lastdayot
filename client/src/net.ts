@@ -1,6 +1,8 @@
 import { upgradeSave } from '../../shared/save.ts';
 import { brief, dropKeep, markSent, readKeep, writeKeep } from './keep.ts';
 import type { Keep } from './keep.ts';
+import type { GhostRow, GhostRun, Trace } from '../../shared/ghost.ts';
+import type { BossRow, BossRun } from '../../shared/bosslog.ts';
 import type { Board } from '../../shared/weekly.ts';
 import type { Ranks } from '../../shared/rank.ts';
 import type { CodeRow, Gift } from '../../shared/code.ts';
@@ -63,6 +65,15 @@ const contest = (t: 'weekly' | 'rush') => ({
   board: (p: number) => call<Board>('GET', `/api/players/${p}/${t}`),
   score: (p: number, week: number, depth: number, seconds: number) => call<Board>('POST', `/api/players/${p}/${t}`, { week, depth, seconds }),
 });
+export const bosslog = {
+  send: (p: number, list: BossRun[]) => call<{ ok: true }>('POST', `/api/players/${p}/bosslog`, { list }),
+  all: () => call<BossRow[]>('GET', '/api/admin/bosslog'),
+};
+export const ghosts = {
+  list: (p: number) => call<GhostRow[]>('GET', `/api/players/${p}/ghosts`),
+  get: (p: number, id: number) => call<GhostRun>('GET', `/api/players/${p}/ghosts?id=${id}`),
+  send: (p: number, week: number, depth: number, seconds: number, data: Trace) => call<{ ok: true }>('POST', `/api/players/${p}/ghosts`, { week, depth, seconds, data }),
+};
 export const weekly = contest('weekly'), rush = contest('rush');
 
 export const newRun = newWriter;

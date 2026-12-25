@@ -116,10 +116,10 @@ export class Shaft {
     if (this.event === 'vault' && dug >= VAULT_AFTER) {
       this.gone.push(`vault:${Math.round(n.x * 10) / 10}:${Math.round(n.z * 10) / 10}`, 'ev:done'); this.event = null;
       const b = this.vault('vaultbox', n.x, n.z); g.world.boxes.push(b); g.drawBox(b); g.rebuild();
-      sfx.level(); g.powers.wave('#ffd23a', 4, n.x, n.z); g.ui.toast('礦脈後面藏著礦工的寶庫！', 'good');
+      sfx.secret(); g.powers.wave('#ffd23a', 4, n.x, n.z); g.ui.toast('礦脈後面藏著礦工的寶庫！', 'good');
     }
     if (this.event === 'cavein' && this.left === null && dug >= CAVEIN.after) {
-      this.left = CAVEIN.sec; this.rockT = 1.5; g.auto.stop(); g.view.shake = 1; sfx.break(); sfx.horn();
+      this.left = CAVEIN.sec; this.rockT = 1.5; g.auto.stop(); g.view.shake = 1; sfx.boom(); sfx.warn();
       g.ui.toast(`要塌了！${CAVEIN.sec} 秒內從豎井、礦車或出口離開這一層`, 'bad');
       this.hud = document.createElement('div'); this.hud.id = 'quake'; document.getElementById('hud')!.append(this.hud);
     }
@@ -157,7 +157,7 @@ export class Shaft {
       this.gone.push('seal'); g.drop('seal');
       const b = this.vault('sealbox', s.x, s.z), v: GNode = { id: 'sealv', t: SEALED[floorOf(this.z)], x: s.x + 1.2, z: s.z + 1.1, rot: 0, s: 0.95 };
       g.world.boxes.push(b); g.world.nodes.push(v); g.drawBox(b); g.put('nsealv', mesh(nodeGeo(v.t)), v.x, v.z, 0, v.s); g.rebuild();
-      sfx.level(); g.ui.toast('岩壁被炸開，裡面是封死的密室！', 'good');
+      sfx.secret(); g.ui.toast('岩壁被炸開，裡面是封死的密室！', 'good');
     }
     this.spark(x, z, r);
     const kin: EnemyType = 'miner', n = 2 + Math.floor(Math.random() * 2);

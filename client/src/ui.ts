@@ -23,7 +23,13 @@ import { saveSet, SETS, wearSet } from '../../shared/loadout.ts';
 import { bountyAct, bountyPanel } from './bounty.ts';
 import { bountyIndex } from '../../shared/bounty.ts';
 import { crossAct, crossPanel } from './cross.ts';
-import { petSkills } from './petui.ts';
+import { autoList, isMaker, lineInfo, setAuto } from '../../shared/line.ts';
+import { petEvo, petSkills } from './petui.ts';
+import { evolve } from '../../shared/petevo.ts';
+import { isMount } from '../../shared/mount.ts';
+import { mountPanel } from './mount.ts';
+import { isDummy } from '../../shared/dummy.ts';
+import { dummyPanel } from './dummy.ts';
 import { isPetSkill, learnPet, resetPet } from '../../shared/petskill.ts';
 import { isShow } from '../../shared/showcase.ts';
 import { CELLAR, spotted } from '../../shared/secret.ts';
@@ -65,7 +71,7 @@ import type { ShopId } from '../../shared/village.ts';
 import { shopOpen, storyReady } from '../../shared/village.ts';
 import { villageAct, villagePanel } from './village.ts';
 import { raidNow } from '../../shared/siege.ts';
-import { achReady, count1, titleOf } from '../../shared/codex.ts';
+import { count1, prizeCount, titleOf } from '../../shared/codex.ts';
 import { GENE_STATS, GENE_TIERS, geneFull, geneLock, GENES, geneUsed, geneValue, MUTATE_UP, useGene } from '../../shared/gene.ts';
 import type { GeneStat, GeneTier } from '../../shared/gene.ts';
 import { BANK_MAX, bankOf, dropTalent, FUSE, fuseLock, fuseTalent, swapTalent, useTalent, GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
@@ -77,8 +83,9 @@ import { chapterOf, goalText, plotReady, PLOTS } from '../../shared/plot.ts';
 import { plotPanel } from './plot.ts';
 import { enchantColor, enchantName, enchantText } from '../../shared/enchant.ts';
 import { affix, canAffix } from '../../shared/affix.ts';
-import { claimAch, codexHtml, wearTitle } from './codex.ts';
+import { claimAch, claimAll, claimRank, codexHtml, wearTitle } from './codex.ts';
 import type { CodexTab } from './codex.ts';
+import { cx } from './codex.ts';
 import { BRANCH_LV, branchCost, BRANCHES, branchesOf, chooseBranch } from '../../shared/branch.ts';
 import type { BranchId } from '../../shared/branch.ts';
 import { chooseJob, isMystery, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
@@ -217,7 +224,7 @@ export class UI implements Hooks {
     const mark = (el: HTMLElement | null) => { if (el === over) return; over?.classList.remove('over'); over = el; el?.classList.add('over'); };
     for (const root of [w, bar]) {
       root.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = ref(e); if (r && this.open && !touch.on) this.quick(r); });
-      root.addEventListener('dragstart', (e) => { if (touch.on) return e.preventDefault(); this.drag = ref(e); e.dataTransfer?.setData('text/plain', 'slot'); });
+      root.addEventListener('dragstart', (e) => { if (touch.on) return e.preventDefault(); this.drag = ref(e); sfx.grab(); e.dataTransfer?.setData('text/plain', 'slot'); });
       root.addEventListener('dragover', (e) => { const on = this.drag && ref(e); if (on) e.preventDefault(); mark(on ? (e.target as HTMLElement).closest<HTMLElement>('.slot') : null); });
       root.addEventListener('drop', (e) => { e.preventDefault(); mark(null); const to = ref(e); if (this.drag && to) this.move(this.drag, to); this.drag = null; });
       root.addEventListener('dragend', () => { mark(null); this.drag = null; this.stale = true; });
@@ -331,8 +338,10 @@ export class UI implements Hooks {
   dirty() { this.stale = true; }
   save() { this.onSave(); }
   openPanel(p: Panel) {
+    if (!this.open && !p.box) sfx.open();
     estateReset(); this.ask = 0; this.bondOn = false; this.said = ''; this.endSpin(); this.lastSpin = null; this.g.panel = p; this.sel = null; this.open = true; this.g.buildTool = null; this.g.keys.delete('Mouse'); this.stale = true; }
   closePanel() {
+    if (this.open) sfx.close();
     this.lastTap = null;
     this.endSpin(); this.casino.leave();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 搜尋框還留著焦點時，移動鍵會失效
@@ -341,7 +350,7 @@ export class UI implements Hooks {
   }
   toggleBag() {
     if (this.open) return this.closePanel();
-    this.open = true; this.g.buildTool = null; this.stale = true;
+    sfx.open(); this.open = true; this.g.buildTool = null; this.stale = true;
   }
   /** 建築藍圖 */
   openPlans() { const g = this.g; g.keys.clear(); this.mapOpen = true; g.paused = true; plansPage(g, () => { this.closeMap(); this.renderBuildbar(); }); }
@@ -487,7 +496,7 @@ export class UI implements Hooks {
         <p class="sknote">每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。學會的技能全部同時生效。</p></div>`);
       const list = m.querySelector<HTMLElement>('.sklist')!; list.scrollTop = top; list.onscroll = () => { top = list.scrollTop; };
       const on = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
-      const done = (err: string | null) => { armed = ''; if (err) this.toast(err, 'bad'); else sfx.level(); draw(); };
+      const done = (err: string | null) => { armed = ''; if (err) this.toast(err, 'bad'); else sfx.magic(); draw(); };
       m.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => { b.onclick = () => { pick = b.dataset.s as Pick; armed = ''; if (tab && bookOf(pick) !== tab) { tab = bookOf(pick); top = 0; } sfx.pick(); draw(); }; });
       m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab!; top = 0; armed = ''; if (tab && bookOf(pick) !== tab) pick = tab === '獨特' ? s.uniq?.on?.id ?? UNIQUE_IDS[0] : SKILL_IDS.find((i) => SKILLS[i].group === tab)!; draw(); }; });
       on('sklearn', () => done(learn(s, pick as SkillId)));
@@ -525,7 +534,7 @@ export class UI implements Hooks {
         const out = k === 'swap' ? swapTalent(s) : k === 'fuse' ? fuseTalent(s, pick) : k === 'drop' ? (dropTalent(s, pick[0]), null) : useTalent(s, pick[0], k as 'has' | 'alt');
         if (typeof out === 'string') { sfx.error(); return draw(out); }
         g.p.hp = Math.min(g.p.hp, R.maxHp(s)); g.checkCodex(); this.save(); sure = false; pick = [];
-        if (out) { sfx.level(); this.toast(`合成出 ${out.g} 級「${TALENTS[out.id].name}」：${talentText(out)}`, 'good'); } else sfx.pick();
+        if (out) { sfx.fanfare(); this.toast(`合成出 ${out.g} 級「${TALENTS[out.id].name}」：${talentText(out)}`, 'good'); } else sfx.pick();
         draw();
       }; });
       const on = (id: string, f: () => void) => { const b = m.querySelector<HTMLElement>(`#${id}`); if (b) b.onclick = f; };
@@ -543,7 +552,7 @@ export class UI implements Hooks {
           const x = GRADES[i % GRADES.length]; box.firstElementChild!.className = `talent spin g${x}`; box.querySelector('b')!.textContent = x; sfx.reel();
           if (++i < 16) return;
           clearInterval(timer);
-          if (GRADES.indexOf(got.g) >= 3) sfx.level(); else sfx.craft();
+          if (GRADES.indexOf(got.g) >= 3) sfx.fanfare(); else sfx.craft();
           g.checkCodex(); draw();
         }, 85);
       });
@@ -567,12 +576,12 @@ export class UI implements Hooks {
       m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
         const err = chooseJob(s, b.dataset.job as JobId);
         if (err) { sfx.error(); return draw(err); }
-        g.powers.reset(); sfx.level(); this.toast(`成為${JOBS4[s.job!].name}！按 Z、X 使用技能`, 'good'); g.goals(); this.save(); draw();
+        g.powers.reset(); sfx.fanfare(); this.toast(`成為${JOBS4[s.job!].name}！按 Z、X 使用技能`, 'good'); g.goals(); this.save(); draw();
       }; });
       m.querySelectorAll<HTMLElement>('[data-branch]').forEach((b) => { b.onclick = () => {
         const err = chooseBranch(s, b.dataset.branch as BranchId);
         if (err) { sfx.error(); return draw(err); }
-        g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); sfx.level(); this.toast(`進階為${BRANCHES[s.branch!].name}！按 V 使用新技能`, 'good'); g.checkCodex(); this.save(); draw();
+        g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); sfx.magic(); this.toast(`進階為${BRANCHES[s.branch!].name}！按 V 使用新技能`, 'good'); g.checkCodex(); this.save(); draw();
       }; });
       m.querySelector('.card')!.scrollTop = top;
       m.querySelectorAll<HTMLElement>('[data-up]').forEach((b) => { b.onclick = () => {
@@ -609,7 +618,7 @@ export class UI implements Hooks {
     m.querySelectorAll<HTMLElement>('[data-gene]').forEach((b) => { b.onclick = () => {
       const k = b.dataset.gene as GeneStat, out = useGene(s, t, k);
       if (typeof out === 'string') { sfx.error(); return this.toast(out, 'bad'); }
-      this.save(); sfx.level(); this.toast(`${GENES[k].name}基因優化完成：${GENES[k].text(GENES[k].gain[t - 1])}`, 'good');
+      this.save(); sfx.magic(); this.toast(`${GENES[k].name}基因優化完成：${GENES[k].text(GENES[k].gain[t - 1])}`, 'good');
       if (out.up) this.toast(`天賦突變！「${TALENTS[out.up.id].name}」提升為 ${out.up.g} 級：${talentText(out.up)}`, 'good');
       if (count(s.inv, d.id) && !geneLock(s, t)) this.openGene(t); else this.closeTalent();
     }; });
@@ -626,8 +635,21 @@ export class UI implements Hooks {
       m.querySelectorAll<HTMLElement>('[data-ach]').forEach((b) => { b.onclick = () => {
         const a = claimAch(s, b.dataset.ach!);
         if (typeof a === 'string') { sfx.error(); m.querySelector('.err')!.textContent = a; return; }
-        sfx.level(); this.toast(`領取「${a.name}」：代幣 ×${a.token}${a.item ? `、${item(a.item[0]).name} ×${a.item[1]}` : ''}`, 'good'); g.checkCodex(); this.save(); draw(body.scrollTop);
+        sfx.quest(); this.toast(`領取「${a.name}」：代幣 ×${a.token}${a.items.map(([id, n]) => `、${item(id).name} ×${n}`).join('')}`, 'good'); g.checkCodex(); this.save(); draw(body.scrollTop);
       }; });
+      const err = (t: string) => { sfx.error(); m.querySelector('.err')!.textContent = t; };
+      m.querySelector<HTMLElement>('[data-rank]')?.addEventListener('click', () => {
+        const r = claimRank(s);
+        if (typeof r === 'string') return err(r);
+        sfx.evolve(); this.toast(`成就等級提升：${r.icon} ${r.name}！`, 'good'); this.stale = true; g.checkCodex(); this.save(); draw(body.scrollTop);
+      });
+      m.querySelector<HTMLElement>('[data-all]')?.addEventListener('click', () => {
+        const r = claimAll(s);
+        if (!r.got.length) return err('背包已滿');
+        sfx.quest(); this.toast(`一次領取 ${r.got.length} 項獎勵`, 'good'); this.stale = true; g.checkCodex(); this.save(); draw();
+        if (r.full) document.querySelector('.codex .err')!.textContent = '背包已滿，其餘獎勵先保留';
+      });
+      m.querySelectorAll<HTMLElement>('[data-group]').forEach((b) => { b.onclick = () => { cx.group = b.dataset.group as typeof cx.group; draw(); }; });
       m.querySelectorAll<HTMLElement>('[data-title]').forEach((b) => { b.onclick = () => { wearTitle(s, b.dataset.title!); s.player.hp = Math.min(s.player.hp, R.maxHp(s)); this.stale = true; sfx.pick(); this.save(); draw(body.scrollTop); }; });
       $('cxdone').onclick = () => this.closeCodex();
     };
@@ -722,7 +744,7 @@ export class UI implements Hooks {
     m.querySelectorAll<HTMLElement>('[data-boon]').forEach((b) => { b.onclick = () => {
       const id = b.dataset.boon as BoonId;
       if (!takeBoon(s, id)) return;
-      closeModal(); g.paused = false; sfx.level(); this.toast(`獲得祝福「${BOONS[id].name}」`, 'good'); this.stale = true; this.save();
+      closeModal(); g.paused = false; sfx.magic(); this.toast(`獲得祝福「${BOONS[id].name}」`, 'good'); this.stale = true; this.save();
     }; });
   }
   /** 航行事件：選完才能繼續 */
@@ -760,7 +782,7 @@ export class UI implements Hooks {
   /** 房間之間的通道與出口 */
   private realmDoor(k: 'up' | 'down' | 'portal') {
     const g = this.g, now = g.s.realm!.now!;
-    if (k === 'portal') { this.card(leaveHtml(g.s)); $('leave').onclick = () => { closeModal(); this.mapOpen = false; sfx.level(); this.fade(ZONES[now.z].name.replace(/ (1F|B1)$/, ''), 800, () => g.exitRealm()); }; return; }
+    if (k === 'portal') { this.card(leaveHtml(g.s)); $('leave').onclick = () => { closeModal(); this.mapOpen = false; sfx.portal(); this.fade(ZONES[now.z].name.replace(/ (1F|B1)$/, ''), 800, () => g.exitRealm()); }; return; }
     if (k === 'down' && g.roomLeft) { sfx.error(); return this.toast(`通道被封住了，還有 ${g.roomLeft} 個敵人`, 'bad'); }
     sfx.chop(); this.fade(`第 ${now.d + (k === 'up' ? -1 : 1)} 房`, 550, () => { const err = g.stepRoom(k); if (err) this.toast(err, 'bad'); });
   }
@@ -777,7 +799,7 @@ export class UI implements Hooks {
     const b = document.getElementById('turn'); if (!b) return;
     b.onclick = () => {
       const err = chooseJob(g.s, p.job!, true); if (err) { sfx.error(); return this.toast(err, 'bad'); }
-      g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); this.closeMap(); sfx.level(); this.toast(`轉職為${JOBS4[p.job!].name}！按 Z、X 使用技能`, 'good'); g.checkCodex(); this.stale = true; this.save();
+      g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); this.closeMap(); sfx.fanfare(); this.toast(`轉職為${JOBS4[p.job!].name}！按 Z、X 使用技能`, 'good'); g.checkCodex(); this.stale = true; this.save();
     };
   }
   closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
@@ -850,13 +872,13 @@ export class UI implements Hooks {
     const magic = enchanterAct(this.g.s, act, v);
     if (magic) {
       if (magic.err) { sfx.error(); this.toast(magic.err, 'bad'); }
-      else if (magic.msg) { sfx.level(); this.g.powers.wave(act === 'enchant' ? enchantColor(`${v}1`) : '#ffd27a', 2.4); this.toast(magic.msg, 'good'); this.sel = null; this.g.syncVisitors(); this.save(); } else sfx.pick();
+      else if (magic.msg) { sfx.magic(); this.g.powers.wave(act === 'enchant' ? enchantColor(`${v}1`) : '#ffd27a', 2.4); this.toast(magic.msg, 'good'); this.sel = null; this.g.syncVisitors(); this.save(); } else sfx.pick();
       this.stale = true; return;
     }
     const ped = this.g.panel?.peddler ? peddlerAct(this.g.s, this.g.zone, act, v) : null;
     if (ped) { if (ped.err) { sfx.error(); this.toast(ped.err, 'bad'); } else { sfx.pick(); this.toast(ped.msg, ped.rob ? 'bad' : 'good'); this.save(); } this.stale = true; if (ped.rob) this.g.rob(ped.rob); return; }
     const fish = fisherAct(this.g.s, act, v) ?? bountyAct(this.g.s, act, v) ?? crossAct(this.g.s, act, v) ?? snowAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
-    if (fish) { if (fish.err) { sfx.error(); this.toast(fish.err, 'bad'); } else { sfx.craft(); this.toast(fish.msg, 'good'); this.save(); } this.stale = true; return; }
+    if (fish) { if (fish.err) { sfx.error(); this.toast(fish.err, 'bad'); } else { sfx.buy(); this.toast(fish.msg, 'good'); this.save(); } this.stale = true; return; }
     if (act === 'pittab') { pitPick.tab = v as 'bet' | 'duel'; this.stale = true; return; }
     if (act === 'pitchip') { pitPick.chip = Number(v); this.stale = true; return; }
     if (act === 'pitself') { pitPick.self = Number(v); this.stale = true; return; }
@@ -864,7 +886,7 @@ export class UI implements Hooks {
     if (act === 'pitduel') { this.g.fight(Number(v), pitPick.self); this.stale = true; return; }
     if (act === 'rentdepot') {
       const err = rentDepot(this.g.s), b = depotBoxes(this.g.s)[0];
-      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.craft(); this.toast(`倉庫已租用 ${DEPOT.days} 天`, 'good'); if (this.g.panel && !this.g.panel.build) { this.g.panel.build = b; this.g.panel.slots = b?.box; } this.save(); }
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.buy(); this.toast(`倉庫已租用 ${DEPOT.days} 天`, 'good'); if (this.g.panel && !this.g.panel.build) { this.g.panel.build = b; this.g.panel.slots = b?.box; } this.save(); }
       this.stale = true; return;
     }
     if (act === 'depotbox') { const b = depotBoxes(this.g.s).find((o) => o.id === Number(v)); if (b && this.g.panel?.depot) { this.g.panel.build = b; this.g.panel.slots = b.box; this.sel = null; } this.stale = true; return; }
@@ -891,7 +913,7 @@ export class UI implements Hooks {
     if (out) {
       if (act === 'vinvest' && !out.err) this.g.redrawHouse(v as ShopId);
       if (out.err) { sfx.error(); this.toast(out.err, 'bad'); }
-      else { if (out.big) sfx.level(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
+      else { if (out.big) sfx.fanfare(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
       this.stale = true; return;
     }
     const g = this.g, sel = this.sel, a = sel && this.arr(sel.c), st = sel && a?.[sel.i];
@@ -929,7 +951,7 @@ export class UI implements Hooks {
       }
     } else if (act === 'trade') {
       const err = EV.doTrade(g.s, Number(v));
-      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.craft(); this.toast('成交！', 'good'); g.goals(); this.save(); }
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.buy(); this.toast('成交！', 'good'); g.goals(); this.save(); }
     } else if (act === 'spin') {
       if (this.roll) return;
       const out = spin(g.s, g.panel!.slot ?? this.casino.machine);
@@ -958,7 +980,7 @@ export class UI implements Hooks {
       if (box) { let any = false; g.s.inv.forEach((s, i) => { if (s?.id === 'ammo_9mm' && quickMove(g.s.inv, i, box)) any = true; }); return this.after(any ? null : '背包裡沒有 9mm 子彈'); }
     } else if (act === 'bagup') {
       const bag = st && this.sel?.c !== 'box' && isBag(st.id) ? st : g.s.equip[BAG_AT], err = upgradeBag(g.s, bag);
-      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); this.toast(`強化成功：${gearName(bag!)}，增加 ${bagSlots(bag!)} 格`, 'good'); this.save(); }
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.forge(); this.toast(`強化成功：${gearName(bag!)}，增加 ${bagSlots(bag!)} 格`, 'good'); this.save(); }
     } else if (act.startsWith('gem') && st) {
       const err = act === 'gemhole' ? drill(g.s, st) : act === 'gemon' ? socket(g.s, st, v) : unsocket(g.s, st, Number(v));
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); sfx.build(); this.save(); }
@@ -987,9 +1009,18 @@ export class UI implements Hooks {
       const err = act === 'petgear' ? (EV.isGear(v) ? EV.dressPet(g.s, v) : '無法使用') : g.p.zone !== 'home' ? '回避難所才能換' : EV.isPet(v) ? EV.switchPet(g.s, v) : '沒有這隻寵物';
       if (err) { sfx.error(); this.toast(err, 'bad'); }
       else { sfx.build(); g.pet?.actor.dispose(); g.pet = null; g.syncVisitors(); this.closePanel(); g.petPanel(); this.save(); }
+    } else if (act === 'lineauto') {
+      const b = g.panel?.build, err = b ? setAuto(g.s, b, v) : '沒有機器';
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.pick(); this.save(); }
+    } else if (act === 'petevo') {
+      const pet = g.s.pet, err = pet ? evolve(g.s, pet) : '沒有寵物';
+      if (err) { sfx.error(); this.toast(err, 'bad'); }
+      else { pet!.hp = EV.petMaxHp(pet!); sfx.evolve(); g.pet?.actor.dispose(); g.pet = null; g.syncVisitors(); this.closePanel(); g.showEvo(); this.toast(`進化成功！牠現在是${EV.petDef(pet!).name}`, 'good'); this.save(); }
+    } else if (act === 'mountsel') {
+      if (isMount(v) && g.s.stable?.have.includes(v)) { g.s.stable.sel = v; sfx.pick(); this.save(); }
     } else if (act === 'petlearn' || act === 'petreset') {
       const pet = g.s.pet, err = !pet ? '沒有寵物' : act === 'petreset' ? resetPet(g.s, pet) : isPetSkill(v) ? learnPet(pet, v) : '沒有這個技能';
-      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); pet!.hp = Math.min(pet!.hp, EV.petMaxHp(pet!)); this.sel = null; this.save(); }
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.evolve(); pet!.hp = Math.min(pet!.hp, EV.petMaxHp(pet!)); this.sel = null; this.save(); }
     } else if (act === 'petmode') {
       const pet = g.s.pet!;
       pet.mode = pet.mode === 'follow' ? 'home' : 'follow';
@@ -1106,7 +1137,7 @@ export class UI implements Hooks {
     const g = this.g, home = g.p.zone === 'home';
     const rest = (g.s.kennel ?? []).map((p) => { const q = EV.petDef(p), k = p.kind ?? 'dog', wait = p.downUntil - g.s.time; return `<div class="recipe"><div class="ic">${q.icon}</div><div>${q.name}・等級 ${p.level}<small>${q.trait}</small>${wait > 0 ? `<small class="no">休養中，還要 ${Math.ceil(wait / 60)} 小時</small>` : ''}</div><button data-act="petswap" data-v="${k}" ${home ? '' : 'disabled'}>${home ? '換牠出門' : '回家才能換'}</button></div>`; }).join('');
     const wild = EV.PET_KINDS.filter((k) => !EV.ownsPet(g.s, k)).map((k) => `${EV.PETS[k].icon} ${EV.PETS[k].wild}：${ZONES[EV.PETS[k].zone].name}（${EV.PETS[k].eats}，等級 ${EV.PETS[k].lv}）`);
-    return `${petSkills(g.s.pet!)}${rest ? `<h3>在家休息的寵物</h3>${rest}` : ''}${wild.length ? `<p class="note">還能遇見：${wild.join('、')}</p>` : ''}`;
+    return `${petEvo(g.s, g.s.pet!)}${petSkills(g.s.pet!)}${mountPanel(g.s)}${rest ? `<h3>在家休息的寵物</h3>${rest}` : ''}${wild.length ? `<p class="note">還能遇見：${wild.join('、')}</p>` : ''}`;
   }
   /** 儲物箱目前的容量與下一級升級 */
   private storeHead(b: Building) {
@@ -1123,9 +1154,21 @@ export class UI implements Hooks {
     return `<div class="job orders"><div class="row"><b>製作排程 ${R.orderSize(q)}/${R.CRAFT_MAX}</b><button data-act="craftstop">全部取消</button></div><div>${q.map((o) => `${item(o.r.out).icon} ${item(o.r.out).name}×${o.n}`).join(' → ')}</div><div class="bar" style="--c:var(--accent)"><i id="prog"></i><span id="progtext"></span></div></div>`;
   }
   /** 工作台與熔爐自己的儲存格 */
+  /** 生產線：來源、去向與自動製作的設定 */
+  private lineHead(b: Building) {
+    const g = this.g; if (g.p.zone !== 'home' || g.s.visit) return '';
+    const q = lineInfo(g.s, b), names = (l: Building[]) => l.map((x) => `${BUILDS[x.t].icon} ${tagTitle(x) || BUILDS[x.t].name}`).join('、');
+    if (!isMaker(b.t) && !q.from.length && !q.to.length) return '';
+    const pick = b.t === 'furnace' ? `<div class="crops">自動製作：<button data-act="lineauto" data-v="" class="${b.auto ? '' : 'on'}">關閉</button>${autoList(g.s, b).map((r) => `<button data-act="lineauto" data-v="${r.id}" class="${b.auto === r.id ? 'on' : ''}" ${g.p.level < r.lv ? 'disabled' : ''}>${item(r.out).icon} ${item(r.out).name}<small>${Object.entries(r.cost).map(([id, n]) => `${item(id).name}×${n}`).join('、')}</small></button>`).join('')}</div>` : '';
+    return `<div class="job line"><b>生產線</b> <span class="${q.ok ? 'good' : 'no'}">${q.note}</span><small>來源：${names(q.from) || '無'}　去向：${names(q.to) || '無'}</small>${pick}</div>`;
+  }
+  private autoRow(b: Building, r: Recipe) {
+    const g = this.g, on = b.auto === r.id, low = g.p.level < r.lv, d = item(r.out);
+    return `<div class="recipe ${low ? 'locked' : ''}"><div class="ic">${d.icon}</div><div>${d.name}${r.n > 1 ? ` ×${r.n}` : ''}<small>${Object.entries(r.cost).map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('・')}</small><small>每份約 ${Math.max(1, Math.round(R.jobTime(b, r.id) / R.MINUTES_PER_SEC))} 秒</small></div><button data-act="lineauto" data-v="${on ? '' : r.id}" class="${on ? 'main' : ''}" ${low ? 'disabled' : ''}>${low ? `等級 ${r.lv}` : on ? '停止' : '自動製作'}</button></div>`;
+  }
   private benchBox(b: Building) {
     const box = b.box ?? [];
-    return `<div class="job benchbox"><div class="grid">${box.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div><b>${BUILDS[b.t].name}儲存格</b><small>可拖曳物品放入；${b.t === 'furnace' ? '做好的成品會自動移到' : '背包滿時，成品會放在'}這裡。格內的材料可直接用來製作。</small></div><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>取出</button></div>`;
+    return `<div class="job benchbox"><div class="grid">${box.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div><b>${BUILDS[b.t].name}儲存格</b><small>可拖曳物品放入；${b.t !== 'workbench' ? '做好的成品會自動移到' : '背包滿時，成品會放在'}這裡。格內的材料可直接用來製作。</small></div><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>取出</button></div>`;
   }
   /** 物品分解機：放入物品、預覽材料、確認後分解 */
   private recycler(title: string, box: Slot[]) {
@@ -1249,7 +1292,9 @@ export class UI implements Hooks {
     if (p?.depot && !p.slots) return `<h2>${p.title}</h2>${dp}`;
     const store = b && BUILDS[b.t].storage && !p?.depot ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
     if (p?.slots && b?.t === 'recycler') return this.recycler(p.title, p.slots);
-    if (p?.slots && !isNook(b?.t)) return `<h2>${b && tagTitle(b) ? `${tagTitle(b)}<small class="was">${p.title}</small>` : p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${dp}<div class="grid scroll${p.slots.length > 5 ? ' two' : ''}" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${b && canTag(b) ? '<button data-act="boxtag">🏷️ 標籤</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>${pet ? this.petRest() : ''}`;
+    if (p?.slots && !isNook(b?.t)) return `<h2>${b && tagTitle(b) ? `${tagTitle(b)}<small class="was">${p.title}</small>` : p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${b && !p.depot ? this.lineHead(b) : ''}${dp}<div class="grid scroll${p.slots.length > 5 ? ' two' : ''}" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${b && canTag(b) ? '<button data-act="boxtag">🏷️ 標籤</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>${pet ? this.petRest() : ''}`;
+    if (p?.mount) return `<h2>${p.title}</h2>${mountPanel(g.s)}`;
+    if (b?.t === 'dummy') return `<h2>${p!.title}</h2>${dummyPanel(g.dummies.log)}`;
     if (b && b.t !== 'workbench') {
       const j = b.job;
       let head = '';
@@ -1258,9 +1303,9 @@ export class UI implements Hooks {
         const row = Array.from({ length: Math.max(R.RAIN_BOTTLES, full + left) }, (_, i) => `<div class="slot ${i < full ? 'wet' : i < full + left ? 'dry' : ''}" title="${i < full ? '乾淨的水' : i < full + left ? '等待裝水的空瓶' : '空位'}">${i < full ? item('water').icon : i < full + left ? item('empty_bottle').icon : ''}</div>`).join('');
         head = `<div class="job">已裝滿 <b>${full}</b> 瓶・等待裝水 <b>${left}</b> 瓶・桶內存水 <b>${tank}/${R.RAIN_CAP}</b><div class="bar" style="--c:var(--water)"><i id="jobbar"></i><span id="jobtext"></span></div><div class="bottles">${row}</div><div class="row"><button class="${full || tank ? '' : 'main'}" data-act="rainin" ${own && room > 0 ? '' : 'disabled'}>放入空瓶（有 ${own}）</button><button class="${full ? 'main' : ''}" data-act="collect" ${full || (tank && count(g.s.inv, 'empty_bottle')) ? '' : 'disabled'}>取出水</button><button data-act="rainout" ${left ? '' : 'disabled'}>取回空瓶</button></div><p class="note">先放好空瓶，之後收集到的水會自動裝瓶，你離家時也會繼續。</p></div>`;
       }
-      else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out || (b.t === 'furnace' && count(b.box ?? [], r.out)) ? '' : 'disabled'}>取出成品</button></div>`; }
+      else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out || (isMaker(b.t) && count(b.box ?? [], r.out)) ? '' : 'disabled'}>取出成品</button></div>`; }
       const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">${inRealm(g.s) ? '離開房間後仍會繼續煮。傳送門關閉時' : '離開地圖後仍會繼續煮。這張地圖重生時'}，營火和還沒取出的食物會一起消失。</p>` : '';
-      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${this.poolNote()}<div class="scroll">${RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r)).join('')}</div>`;
+      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
     }
     // 兩處都列出全部配方；先排目前就能動手的，再依等級排列
     const bench = b || p?.bench, here = bench ? 'workbench' : 'hand';
@@ -1294,7 +1339,7 @@ export class UI implements Hooks {
     this.roll = null; this.lastSpin = r;
     const big = r.kind === 'jackpot' || r.kind === 'legend';
     if (big) count1(this.g.s, 'jackpot');
-    if (r.id) { if (canAffix(r.id)) this.g.giveRare(undefined, r.id); else this.g.give(r.id, r.n); if (big) { sfx.level(); if (r.kind === 'legend') this.g.powers.wave('#ffd23a', 4, this.g.p.x, this.g.p.z); this.toast(`${WINS[r.kind as Tier].name}！獲得${item(r.id).name}${r.n > 1 ? ` ×${r.n}` : ''}`, 'good'); } else sfx.craft(); }
+    if (r.id) { if (canAffix(r.id)) this.g.giveRare(undefined, r.id); else this.g.give(r.id, r.n); if (big) { sfx.jackpot(); if (r.kind === 'legend') this.g.powers.wave('#ffd23a', 4, this.g.p.x, this.g.p.z); this.toast(`${WINS[r.kind as Tier].name}！獲得${item(r.id).name}${r.n > 1 ? ` ×${r.n}` : ''}`, 'good'); } else sfx.craft(); }
     this.stale = true; this.save();
   }
   private render() {
@@ -1345,7 +1390,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     this.casino.frame();
     if (this.roll) {
       const now = performance.now(), k = Math.floor(now / 90);
-      if (now >= this.roll.end) this.endSpin();
+      if (now >= this.roll.end) { sfx.stop(); this.endSpin(); }
       else if (k !== this.roll.tick) { this.roll.tick = k; sfx.reel(); const f = this.faces(MACHINES[g.panel?.slot ?? this.casino.machine]); document.querySelectorAll('.reels b').forEach((el, i) => { el.innerHTML = f[i]; }); }
     }
     const prog = document.getElementById('prog');
@@ -1377,7 +1422,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const ch = chapterOf(g.s), ready = plotReady(g.s);
     $('goal').innerHTML += `<div class="quests plothud"><small>${ch ? `主線・${PLOTS[g.s.plot!.id].name}` : '主線劇情'}（L）</small>${!ch ? g.s.plot ? '已結束・可選新主線' : '尚未選擇' : ready ? '<div class="ok">目標完成，按 L 推進劇情</div>' : `<div>${ch.name}</div>${ch.goals.map((x, i) => { const t = goalText(g.s, x, i); return `<div class="${t.ok ? 'ok' : ''}">${t.text}${t.ok ? ' ✓' : ''}</div>`; }).join('')}`}</div>`;
-    const rule = ruleOf(g.s); if (rule) $('goal').innerHTML = `<small>${g.rush ? `${g.rush.i >= RUSH_BOSSES.length ? '無限挑戰' : '首領連戰'}・已打倒 ${g.rush.i} 隻・${Math.floor(g.trial.sec / 60)}:${String(Math.floor(g.trial.sec % 60)).padStart(2, '0')}` : `每週挑戰・最深第 ${g.s.maze.best} 層`}</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`;
+    const rule = ruleOf(g.s); if (rule) $('goal').innerHTML = `<small>${g.rush ? `${g.rush.i >= RUSH_BOSSES.length ? '無限挑戰' : '首領連戰'}・已打倒 ${g.rush.i} 隻・${Math.floor(g.trial.sec / 60)}:${String(Math.floor(g.trial.sec % 60)).padStart(2, '0')}` : `每週挑戰・最深第 ${g.s.maze.best} 層`}</small>${rule.icon} ${rule.name}<div class="quests">${rule.text}</div>`; if (rule && g.race?.rival) { const el = document.createElement('div'); el.className = 'rivalhud'; el.textContent = `👻 ${g.race.rival.name}：${g.race.text}`; $('goal').append(el); }
     if (inRealm(g.s)) $('goal').innerHTML = realmHud(g.s, g.roomLeft);
     if (g.raidBoss) { const left = Math.max(0, RAID_SEC - g.trial.sec); $('goal').innerHTML = `<small>世界首領</small>剩餘 ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}<div class="quests">本場傷害 ${g.raidHit.dmg.toLocaleString()}${g.raidStage ? `<br><b class="no">狂暴 ${g.raidStage} 級</b>` : ''}</div>`; }
     const trk = this.open || g.buildTool || rule || g.raidBoss || inRealm(g.s) ? '' : hint(trackHtml(g.s)), box = $('track');
@@ -1393,7 +1438,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('jobbtn').hidden = this.open || !!g.buildTool || p.level < JOB_LV || (!!g.s.job && !ups);
     $('jobbtn').textContent = g.s.job ? `⚔️ 技能強化（G）：${ups} 次可用` : '⚔️ 選擇職業（G）';
     this.powerbar();
-    const prize = achReady(g.s).length;
+    const prize = prizeCount(g.s);
     $('codexbtn').hidden = this.open || !!g.buildTool || !!rule;
     $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';
     $('codexbtn').classList.toggle('main', prize > 0);
@@ -1418,6 +1463,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
   private bossbar() {
     const g = this.g, e = g.enemies.find((x) => (isBoss(x.t) || bountyIndex(x.id) >= 0) && x.id !== 'pit' && x.mode !== 'idle' && Math.hypot(x.x - g.p.x, x.z - g.p.z) < 32), el = $('boss');
     el.hidden = !e;
+    const d = g.dummies.live, dl = $('dps'); dl.hidden = !d || !!e; if (d) dl.innerHTML = `<small>${d.icon} ${d.name}</small><b>${d.dps.toFixed(1)}</b><small>每秒傷害・最高 ${d.top}・${d.hits} 擊</small>`;
+    if (g.den.on) { dl.hidden = false; dl.innerHTML = `<small>怪物屋</small><b>${g.den.left ? `剩 ${g.den.left}` : '來襲中'}</b>`; }
     if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : e.title ?? foeName(e.t)}</b>${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
   }
   /** 季節與天氣 */
@@ -1479,7 +1526,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     c.fillStyle = '#3a2818'; for (const b of g.s.builds) if (BUILDS[b.t].kind === 'edge') c.fillRect(75 + b.x * 2 * k - 0.6, 75 + b.z * 2 * k - 0.6, b.dir ? 1.4 : 2 * k, b.dir ? 2 * k : 1.4);
     for (const b of g.world.boxes) dot(b.x, b.z, 2.2, '#d8782c');
     for (const b of g.s.bags) if (bagHere(g.s, b)) dot(b.x, b.z, 3, '#a03a5a');
-    for (const e of g.enemies) if (e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isMeek(e.t) ? '#7a4a22' : '#c01f1a');
+    for (const e of g.enemies) if (!isDummy(e.id) && e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isMeek(e.t) ? '#7a4a22' : '#c01f1a');
     if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#e0a040');
     if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, '#2f7a3a');
     c.font = '700 13px "Microsoft JhengHei", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round';
@@ -1538,7 +1585,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const b of g.world.boxes) if (b.t === 'cellar') { if (spotted(g.zone, CELLAR) && g.boxState(b) !== 'empty') label(b.x, b.z, '地窖', '#ffd23a'); } else dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' || b.t === 'gunrack' || b.t === 'modcase' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
-      if (e.seen < 0.3) continue; // 隱身中的潛伏者
+      if (e.seen < 0.3 || isDummy(e.id)) continue; // 隱身中的潛伏者
       if (isAnimal(e.t) ? d < 18 : g.siege || (inRealm(g.s) && g.roomLeft <= 4) || EV.petWith(g.s, 'hawk') || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isMeek(e.t) ? '#c98a4a' : '#ff4a38');
     }
     for (const e of [g.boss?.e, g.festBoss]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(foeName(e.t), x, y); c.fillText(foeName(e.t), x, y); }

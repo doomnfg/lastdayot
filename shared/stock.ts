@@ -21,7 +21,7 @@ export function putStores(s: SaveData, id: string, n: number): number {
 export const payStores = (s: SaveData, cost: Cost) => payFrom(stores(s).map((x) => x.slots), cost);
 
 /** 有 1 格儲存空間的設施 */
-export const isNook = (t?: string) => t === 'workbench' || t === 'furnace';
+export const isNook = (t?: string) => t === 'workbench' || t === 'furnace' || t === 'assembler';
 const boxes = (s: SaveData, ok: (b: Building) => boolean): Slot[][] => s.builds.filter((b) => b.box && ok(b)).map((b) => b.box!);
 /** 工作台自己的儲存格；背包放不下的成品會放在這裡 */
 export const benches = (s: SaveData) => boxes(s, (b) => b.t === 'workbench');

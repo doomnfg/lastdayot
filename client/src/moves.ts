@@ -82,7 +82,7 @@ export class Moves {
       this.mark(e, 'circle', q.x, q.z, 0, m.r, m.wind, dmg, () => { this.boom(); fx.burst(q.x, q.z, m.r, look); e.actor.attack(); });
     }
   }
-  private boom() { sfx.break(); this.g.view.shake = Math.max(this.g.view.shake, 0.6); }
+  private boom() { sfx.boom(); this.g.view.shake = Math.max(this.g.view.shake, 0.6); }
   update(dt: number) {
     const g = this.g, p = g.p;
     this.fx.update(dt);

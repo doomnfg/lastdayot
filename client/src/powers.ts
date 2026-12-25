@@ -1,3 +1,4 @@
+import { inert } from '../../shared/dummy.ts';
 import * as THREE from 'three';
 import { count1 } from '../../shared/codex.ts';
 import { ARRAY, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FREEZE, GAS, isMystery, JOBS4, POWERS, PULSE, RESCUE, ROAR, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
@@ -69,7 +70,7 @@ export class Powers {
   revive(): boolean {
     const g = this.g;
     if (this.rescue <= 0) return false;
-    this.rescue = 0; g.p.hp = Math.round(maxHp(g.s) * RESCUE.hp * powerMul(g.s, 'rescue')); sfx.level(); this.wave('#7dffa0', 5); g.ui.toast('起死回生！', 'good');
+    this.rescue = 0; g.p.hp = Math.round(maxHp(g.s) * RESCUE.hp * powerMul(g.s, 'rescue')); sfx.revive(); this.wave('#7dffa0', 5); g.ui.toast('起死回生！', 'good');
     for (const e of g.enemies) if (Math.hypot(e.x - g.p.x, e.z - g.p.z) < 5) e.stun = Math.max(e.stun, 2);
     g.ui.save(); return true;
   }
@@ -103,7 +104,7 @@ export class Powers {
       this.place('trap', x, z, TRAP.sec, mesh(trapGeo())); sfx.build();
     } else if (id === 'field') {
       const o = new THREE.Group(); o.add(flat(discGeo, '#54e08a', 0.16), flat(ringGeo, '#8dffb0', 0.8)); o.scale.set(FIELD.r, 1, FIELD.r); o.position.y = 0.06;
-      this.place('field', x, z, FIELD.sec, o); sfx.level();
+      this.place('field', x, z, FIELD.sec, o); sfx.magic();
     } else if (id === 'whirl') {
       this.whirl = WHIRL.sec; this.spin = 0; sfx.swing();
     } else if (id === 'bastion') {
@@ -114,7 +115,7 @@ export class Powers {
     } else if (id === 'vanish') {
       this.hidden = VANISH.sec * k; g.actor.fade(0.3); sfx.swing(); this.wave('#6a5a8a', 2.5);
     } else if (id === 'rescue') {
-      this.rescue = RESCUE.sec; sfx.level(); this.wave('#7dffa0', 2);
+      this.rescue = RESCUE.sec; sfx.magic(); this.wave('#7dffa0', 2);
     } else if (id === 'gas') {
       const q = g.aimSpot(GAS.range), o = new THREE.Group(); o.add(flat(discGeo, '#9ad83a', 0.3), flat(ringGeo, '#c8f06a', 0.8)); o.scale.set(GAS.r, 1, GAS.r); o.position.y = 0.07;
       this.place('gas', q.x, q.z, GAS.sec, o); sfx.break();
@@ -131,7 +132,7 @@ export class Powers {
       const q = g.aimSpot(ARRAY.range), o = new THREE.Group(), ring = [flat(discGeo, '#5fd8c4', 0.22), flat(ringGeo, '#b8fff0', 0.9), flat(ringGeo, '#8ff0e0', 0.6)];
       ring.forEach((m, i) => { m.scale.setScalar(i === 2 ? ARRAY.r * 0.6 : ARRAY.r); o.add(m); });
       for (let k = 0; k < 8; k++) { const a = k * 0.785, b = mesh(heldGeo('azure_sword')!); b.rotation.x = Math.PI / 2; b.position.set(Math.sin(a) * ARRAY.r * 0.85, 1.5, Math.cos(a) * ARRAY.r * 0.85); o.add(b); }
-      o.position.y = 0.07; this.place('array', q.x, q.z, ARRAY.sec, o); sfx.level();
+      o.position.y = 0.07; this.place('array', q.x, q.z, ARRAY.sec, o); sfx.magic();
     } else if (id === 'crush') {
       const a = g.aimAngle(CRUSH.r); sfx.swing(); sfx.mine(); g.actor.attack(); g.view.shake = 0.7; this.sector(a, CRUSH.half, CRUSH.r, '#ffb04a', 0.3);
       for (const e of this.cone(a, CRUSH.half, CRUSH.r)) { e.stun = Math.max(e.stun, stunOf(e, CRUSH.stun)); g.damage(e, this.hit('crush'), false, false, ['knock']); }
@@ -223,7 +224,7 @@ export class Powers {
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
     for (const s of [...this.put]) {
-      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.break(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); g.moves.fx.land(s.x, s.z, 1.9, 'firework'); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.crack(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); g.moves.fx.land(s.x, s.z, 1.9, 'firework'); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
       if (s.k === 'shell' || s.k === 'bomb' || s.k === 'fx' || s.k === 'bolt') continue;
       if (s.k === 'blade') { this.fly(s, dt); continue; }
       if (s.k === 'soul' || s.k === 'bone') { this.march(s, dt); continue; }
@@ -239,7 +240,7 @@ export class Powers {
       }
       if (s.k === 'trap') {
         const e = g.enemies.find((e) => Math.hypot(e.x - s.x, e.z - s.z) < 1.5); // 比敵人的攻擊距離略大，站在陷阱上也抓得到
-        if (e) { this.remove(s); e.stun = Math.max(e.stun, stunOf(e, TRAP.stun)); sfx.break(); g.damage(e, this.hit('trap'), false, false, []); }
+        if (e) { this.remove(s); e.stun = Math.max(e.stun, stunOf(e, TRAP.stun)); sfx.unlock(); g.damage(e, this.hit('trap'), false, false, []); }
       } else if (s.k === 'field') {
         if (Math.hypot(p.x - s.x, p.z - s.z) < FIELD.r && p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + maxHp(g.s) * FIELD.heal * powerMul(g.s, 'field') * dt);
         for (const e of g.enemies) if (Math.hypot(e.x - s.x, e.z - s.z) < FIELD.r) e.slow = Math.max(e.slow, 0.3);
@@ -272,7 +273,7 @@ export class Powers {
   /** 飛劍：先繞著身邊，再各自追向敵人 */
   private fly(s: Placed, dt: number) {
     const g = this.g, p = g.p; s.cd -= dt;
-    const foes = s.cd > 0 ? [] : g.enemies.filter((e) => e.hp > 0 && e.id !== 'mercy' && !isMeek(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SWORDS.range).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), e = foes[s.i! % Math.max(1, foes.length)];
+    const foes = s.cd > 0 ? [] : g.enemies.filter((e) => e.hp > 0 && !inert(e.id) && !isMeek(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SWORDS.range).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), e = foes[s.i! % Math.max(1, foes.length)];
     if (!e) { const a = s.i! * 6.28 / SWORDS.n + s.t * 3; s.x = p.x + Math.sin(a) * 1.3; s.z = p.z + Math.cos(a) * 1.3; s.o.rotation.y = a + 1.57; } else {
       const a = aimAt(s.x, s.z, e), d = Math.hypot(e.x - s.x, e.z - s.z), go = Math.min(d, 20 * dt);
       s.x += Math.sin(a) * go; s.z += Math.cos(a) * go; s.o.rotation.y = a;
@@ -302,7 +303,7 @@ export class Powers {
       this.siphon -= dt; this.tick -= dt;
       if (this.tick <= 0) {
         this.tick = SIPHON.tick; const dmg = this.hit('siphon');
-        const near = g.enemies.filter((e) => e.id !== 'mercy' && !isMeek(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SIPHON.r && !blocked(g.cs, p.x, p.z, e.x, e.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, SIPHON.max);
+        const near = g.enemies.filter((e) => !inert(e.id) && !isMeek(e.t) && Math.hypot(e.x - p.x, e.z - p.z) < SIPHON.r && !blocked(g.cs, p.x, p.z, e.x, e.z)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, SIPHON.max);
         for (const e of near) { this.bolt(e.x, e.z, p.x, p.z, '#ff5a7a'); g.damage(e, dmg, false, false, []); if (p.hp > 0) p.hp = Math.min(maxHp(g.s), p.hp + dmg * SIPHON.heal); }
       }
     }
@@ -334,7 +335,7 @@ export class Powers {
   }
   private boom(x: number, z: number) {
     const g = this.g;
-    sfx.shot(); sfx.break(); g.view.shake = Math.max(g.view.shake, 0.8); this.wave('#ffb04a', BARRAGE.r, x, z); g.blast(x, z, BARRAGE.r, this.hit('barrage'));
+    sfx.boom(); g.view.shake = Math.max(g.view.shake, 0.8); this.wave('#ffb04a', BARRAGE.r, x, z); g.blast(x, z, BARRAGE.r, this.hit('barrage'));
   }
   /** 分小步移動，才不會穿牆；停在地圖邊緣前，避免誤開世界地圖 */
   private dash(r: NonNullable<Powers['rush']>, dt: number) {

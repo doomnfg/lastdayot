@@ -3,7 +3,7 @@ import { codeOf } from './keys.ts';
 /** 可以自訂的按鍵：預設代號與說明。程式其他地方一律使用預設代號 */
 export const BINDS: [string, [string, string][]][] = [
   ['移動與戰鬥', [['KeyW', '往上'], ['KeyS', '往下'], ['KeyA', '往左'], ['KeyD', '往右'], ['Space', '攻擊'], ['KeyU', '蓄力重擊'], ['Backquote', '鎖定目標'], ['ShiftLeft', '翻滾'], ['KeyC', '潛行'], ['KeyN', '投擲'], ['KeyH', '瞄準部位'], ['KeyZ', '職業技能 1'], ['KeyX', '職業技能 2'], ['KeyV', '職業技能 3']]],
-  ['互動', [['KeyE', '互動'], ['KeyQ', '自動採集'], ['KeyY', '採集素材'], ['KeyR', '裝水、旋轉'], ['Digit1', '快捷欄 1'], ['Digit2', '快捷欄 2'], ['Digit3', '快捷欄 3'], ['Digit4', '快捷欄 4'], ['Digit5', '快捷欄 5'], ['Digit6', '快捷欄 6']]],
+  ['互動', [['KeyE', '互動'], ['KeyQ', '自動採集'], ['KeyY', '採集素材'], ['KeyR', '裝水、旋轉'], ['KeyP', '上下坐騎'], ['Digit1', '快捷欄 1'], ['Digit2', '快捷欄 2'], ['Digit3', '快捷欄 3'], ['Digit4', '快捷欄 4'], ['Digit5', '快捷欄 5'], ['Digit6', '快捷欄 6']]],
   ['畫面', [['Tab', '背包'], ['KeyM', '地圖'], ['KeyB', '建造、營火'], ['KeyF', '寵物'], ['KeyK', '技能'], ['KeyT', '天賦'], ['KeyG', '職業'], ['KeyL', '主線'], ['KeyJ', '成就'], ['Comma', '視角左轉'], ['Period', '視角右轉'], ['KeyO', '視角轉正']]],
 ];
 const ALL = BINDS.flatMap(([, l]) => l.map(([c]) => c)), KEY = 'lastdawn:keys', web = typeof localStorage !== 'undefined';
@@ -17,6 +17,8 @@ export function parseBinds(raw: string | null): BindMap {
   try {
     const x = JSON.parse(raw ?? '{}') as BindMap, out: BindMap = {};
     for (const c of ALL) if (typeof x[c] === 'string' && usable(x[c]) && x[c] !== c) out[c] = x[c];
+    const thief = ALL.find((c) => out[c] === 'KeyP'); // 後來新增的功能，不能因為按鍵重複就清掉玩家的設定
+    if (thief && !out.KeyP && !ALL.some((c) => out[c] === thief)) out.KeyP = thief;
     const used = ALL.map((c) => out[c] ?? c);
     return new Set(used).size === used.length ? out : {};
   } catch { return {}; }
@@ -51,4 +53,4 @@ export function bindText(s: string, m = map): string {
     .replace(/^( ?)([A-Z])(?= \S)/, (_, a: string, k: string) => a + put(k)).replace(/・R (?=\S)/, `・${put('R')} `);
 }
 /** 電腦畫面下方的操作列 */
-export const keyBar = () => { const k = keyName; return [`${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => k(c)).join('')} 移動`, `左鍵／${k('Space')} 攻擊`, `${k('KeyU')} 蓄力重擊`, `${k('Backquote')} 鎖定`, `${k('KeyE')} 互動`, `${k('KeyC')} 潛行`, `${k('ShiftLeft')} 翻滾`, `${k('KeyN')} 投擲`, `${k('Tab')} 背包`, `${k('KeyK')} 技能`, `${k('KeyT')} 天賦`, `${k('KeyG')} 職業`, `${k('KeyL')} 主線`, `${k('KeyZ')}／${k('KeyX')}／${k('KeyV')} 職業技能`, `${k('KeyF')} 寵物`, `${k('KeyB')} 建造`, `${k('KeyM')} 地圖`, 'Esc 選單'].join(' · '); };
+export const keyBar = () => { const k = keyName; return [`${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => k(c)).join('')} 移動`, `左鍵／${k('Space')} 攻擊`, `${k('KeyU')} 蓄力重擊`, `${k('Backquote')} 鎖定`, `${k('KeyE')} 互動`, `${k('KeyC')} 潛行`, `${k('ShiftLeft')} 翻滾`, `${k('KeyN')} 投擲`, `${k('Tab')} 背包`, `${k('KeyK')} 技能`, `${k('KeyT')} 天賦`, `${k('KeyG')} 職業`, `${k('KeyL')} 主線`, `${k('KeyZ')}／${k('KeyX')}／${k('KeyV')} 職業技能`, `${k('KeyF')} 寵物`, `${k('KeyP')} 坐騎`, `${k('KeyB')} 建造`, `${k('KeyM')} 地圖`, 'Esc 選單'].join(' · '); };

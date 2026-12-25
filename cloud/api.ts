@@ -6,6 +6,8 @@ import { RANK_FILL, RANK_READ, rankings, TOP } from '../shared/rank.ts';
 import type { RankRow, Ranks } from '../shared/rank.ts';
 import { CODE_ADD, CODE_FIND, CODE_LIST, codeKey, codeRow, parseCode, WRONG } from '../shared/code.ts';
 import * as M from '../shared/market.ts';
+import * as G from '../shared/ghost.ts';
+import * as L from '../shared/bosslog.ts';
 import * as H from '../shared/homes.ts';
 import type { LotRow, MineRow, TakenRow } from '../shared/market.ts';
 import { RAID_ADD, RAID_MAX, RAID_READ, RAID_RUN, raidDay, raidStatus, validRaidRun } from '../shared/raid.ts';
@@ -45,10 +47,11 @@ async function route(c: Ctx): Promise<Response> {
   if (path === '/api/me') return account(c, me);
   const adm = /^\/api\/admin\/codes(?:\/(\d+))?$/.exec(path);
   if (adm) return codes(c, me, adm[1]);
-  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes)$/.exec(path);
+  if (path === '/api/admin/bosslog') return bossRead(c, me);
+  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes|ghosts|bosslog)$/.exec(path);
   if (own) {
     if (Number(own[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
-    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : own[2] === 'homes' ? homes(c, me) : code(c);
+    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : own[2] === 'homes' ? homes(c, me) : own[2] === 'ghosts' ? ghosts(c, me) : own[2] === 'bosslog' ? bossAdd(c, me) : code(c);
   }
 
   const hit = /^\/api\/players\/(\d+)\/(saves|weekly|rush)(?:\/(\d+)(?:\/(backups|restore))?)?$/.exec(path);
@@ -86,7 +89,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
     return json({ id: me.id, name });
   }
   if (c.req.method === 'DELETE') {
-    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'market WHERE seller', 'likes WHERE host', 'likes WHERE guest', 'gifts WHERE host', 'gifts WHERE guest', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
+    await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'ghosts WHERE player_id', 'bosslog WHERE player_id', 'market WHERE seller', 'likes WHERE host', 'likes WHERE guest', 'gifts WHERE host', 'gifts WHERE guest', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
   throw new Fail(405, '不支援的操作');
@@ -267,6 +270,36 @@ async function codes(c: Ctx, me: Me, key?: string): Promise<Response> {
   return json((await db.prepare(CODE_LIST).all<Code>()).results.map(codeRow), m === 'POST' ? 201 : 200);
 }
 
+/** 首領戰紀錄：玩家送出自己的，只有管理者能讀取全部 */
+async function bossAdd(c: Ctx, me: Me): Promise<Response> {
+  if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
+  const list = (await body(c.req)).list, db = c.env.DB;
+  if (!L.isBatch(list)) throw new Fail(400, '紀錄格式錯誤');
+  await db.batch([...list.map((r) => db.prepare(L.LOG_ADD).bind(me.id, r.run, L.packRun(r))), db.prepare(L.LOG_TRIM).bind(me.id)]);
+  return json({ ok: true });
+}
+async function bossRead(c: Ctx, me: Me): Promise<Response> {
+  if (me.admin !== 1) throw new Fail(403, '沒有管理權限');
+  if (c.req.method !== 'GET') throw new Fail(405, '不支援的操作');
+  return json((await c.env.DB.prepare(L.LOG_READ).all<{ p: number; data: string }>()).results.map(L.logRow));
+}
+/** 幽靈競速：本週的走法紀錄 */
+async function ghosts(c: Ctx, me: Me): Promise<Response> {
+  const cur = weekOf(c.now), db = c.env.DB;
+  if (c.req.method === 'GET') {
+    const id = new URL(c.req.url).searchParams.get('id');
+    if (id === null) return json((await db.prepare(G.GHOST_LIST).bind(cur).all<G.GhostRow>()).results);
+    const r = await db.prepare(G.GHOST_GET).bind(cur, int(Number(id), 1, Number.MAX_SAFE_INTEGER, '玩家編號')).first<G.GhostRow & { data: string }>();
+    if (!r) throw new Fail(404, '這位玩家本週沒有紀錄');
+    return json({ ...r, data: JSON.parse(r.data) as G.Trace } satisfies G.GhostRun);
+  }
+  if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
+  const b = await body(c.req), week = int(b.week, 0, 1e6, '週次'), depth = int(b.depth, 1, 999, '成績'), sec = int(b.seconds, 0, 864000, '時間');
+  if (week !== cur && week !== cur - 1) throw new Fail(400, '這一週的挑戰已經結束');
+  if (!G.validTrace(b.data)) throw new Fail(400, '走法紀錄格式錯誤');
+  await db.batch([db.prepare(G.GHOST_SWEEP).bind(week - 1), db.prepare(G.GHOST_SET).bind(week, me.id, depth, sec, JSON.stringify({ f: b.data.f, p: b.data.p }))]);
+  return json({ ok: true });
+}
 /** 每週挑戰與首領連戰的成績 */
 async function weekly(c: Ctx, me: Me, t: Contest): Promise<Response> {
   const cur = weekOf(c.now), board = async (week: number) => boardOf(week, (await c.env.DB.prepare(contestAll(t)).bind(week).all<Rank & { id: number }>()).results, me.id);

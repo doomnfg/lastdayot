@@ -15,11 +15,11 @@ describe('稱號效果', () => {
   });
   it('只有配戴中的稱號生效', () => {
     const s = wear(); s.codex.got.push('kill3', 'horde2'); expect(titleBonus(s, 'slayer')).toBe(0);
-    s.codex.title = 'kill3'; expect([titleBonus(s, 'slayer'), titleBonus(s, 'guard')]).toEqual([0.1, 0]); s.codex.title = 'horde2'; expect(titleBonus(s, 'slayer')).toBe(0); expect(R.guardAll(s)).toBeCloseTo(0.06);
+    s.codex.title = 'kill3'; expect([titleBonus(s, 'slayer'), titleBonus(s, 'guard')]).toEqual([0.14, 0]); s.codex.title = 'horde2'; expect(titleBonus(s, 'slayer')).toBe(0); expect(R.guardAll(s)).toBeCloseTo(0.06);
   });
   it('套用到生命、消耗、冷卻、價格與建材', () => {
-    expect(R.maxHp(wear('talent')) - R.maxHp(wear())).toBe(15); expect(bonus(wear('winter'), 'stomach') - bonus(wear(), 'stomach')).toBeCloseTo(0.1); expect(extra(wear('loop'), 'xp') - extra(wear(), 'xp')).toBeCloseTo(0.08);
-    expect(priceOf(wear('invest'), 100)).toBe(92); expect(priceOf(wear(), 100)).toBe(100); expect(coolOf(wear('power'), 'dash')).toBeLessThan(coolOf(wear(), 'dash'));
-    expect(R.buildCost(wear('build'), 'chest')).toEqual({ wood: 11 }); expect(R.buildCost(wear(), 'chest')).toEqual({ wood: 12 }); expect(R.buildCost(wear('build'), 'robot')).toEqual({ farm_robot: 1 });
+    expect(R.maxHp(wear('talent')) - R.maxHp(wear())).toBe(18); expect(bonus(wear('winter'), 'stomach') - bonus(wear(), 'stomach')).toBeCloseTo(0.12); expect(extra(wear('loop'), 'xp') - extra(wear(), 'xp')).toBeCloseTo(0.12);
+    expect(priceOf(wear('invest'), 100)).toBe(88); expect(priceOf(wear(), 100)).toBe(100); expect(coolOf(wear('power'), 'dash')).toBeLessThan(coolOf(wear(), 'dash'));
+    expect(R.buildCost(wear('build'), 'chest')).toEqual({ wood: 10 }); expect(R.buildCost(wear(), 'chest')).toEqual({ wood: 12 }); expect(R.buildCost(wear('build'), 'robot')).toEqual({ farm_robot: 1 });
   });
 });

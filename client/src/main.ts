@@ -13,17 +13,23 @@ import { generate } from '../../shared/worldgen.ts';
 import { isMeek, ZONES } from '../../shared/zones.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import { sfx, unlockAudio } from './audio.ts';
+/** 所有按鈕共用的輕敲聲；各功能自己的音效會疊在後面 */
+addEventListener('click', (e) => { if ((e.target as Element | null)?.closest?.('button:not([data-snd]):not(:disabled)')) sfx.tick(); }, true);
 import { Music } from './music.ts';
 import { soundMenu } from './sound.ts';
 import { manualPage } from './manual.ts';
 import { CHANGELOG } from './changelog.ts';
 import { Game } from './game.ts';
 import { mesh, nodeGeo } from './models.ts';
-import { api, codes, net, prefetch, raids, revive, SaveSync, rush, settle, unreachable, upload, weekly } from './net.ts';
+import { Race } from './race.ts';
+import { api, codes, ghosts, net, prefetch, raids, revive, SaveSync, rush, settle, unreachable, upload, weekly } from './net.ts';
 import type { Clash } from './net.ts';
 import { brief, dropKeep, readKeep, readMe, writeMe } from './keep.ts';
 import type { Me } from './keep.ts';
 import { codesPage } from './codes.ts';
+import { bossPage } from './bosspage.ts';
+import { outbox } from './bosslog.ts';
+import { count1 } from '../../shared/codex.ts';
 import { raidPanel, raidResult } from './raid.ts';
 import { claimRaid, raidSave } from '../../shared/raid.ts';
 import type { RaidStatus } from '../../shared/raid.ts';
@@ -33,6 +39,7 @@ import type { Gift } from '../../shared/code.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
 import { claimTiers, trialSave, rushRule, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
+import type { GhostRow, GhostRun } from '../../shared/ghost.ts';
 import type { Board } from '../../shared/weekly.ts';
 import { outfitOf } from '../../shared/look.ts';
 import { nextLoop } from '../../shared/loop.ts';
@@ -188,11 +195,11 @@ async function slots(p: { id: number; name: string }) {
   writeMe({ id: p.id, name: p.name, google });
   if (await upload(p.id, list)) list = await api.list(p.id);
   void prefetch(p.id, list);
-  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button>' : ''}</div><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
+  const m = modal(`<div class="card"><h2></h2><div class="stack" id="slots"></div><p class="err" role="alert"></p><div class="row">${google ? '<button id="rename">更改暱稱</button><button id="back">登出</button><button id="erase">刪除帳號</button>' : '<button id="back">更換暱稱</button>'}${admin ? '<button id="codes">🗝️ 密語管理</button><button id="bosses">📊 首領分析</button>' : ''}</div><button class="teachbtn" id="manual" type="button">📖 新手教學<small>第一次玩？各種設施與玩法都在這裡</small></button><div class="foot"><small class="version">${VERSION}</small><button id="screen" type="button">系統設定</button><button id="notes" type="button">版本說明</button></div></div>`, 'title');
   const again = () => void slots(p).catch(() => login());
   $('screen').onclick = () => settingsMenu(view, again); $('notes').onclick = () => releaseNotes(again, 'title'); $('manual').onclick = () => manualPage(again, 'title');
   besideRanks(m);
-  if (admin) $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login()));
+  if (admin) { $('codes').onclick = () => void codesPage(() => void slots(p).catch(() => login())); $('bosses').onclick = () => void bossPage(() => void slots(p).catch(() => login())); }
   m.querySelector('h2')!.textContent = `${p.name} 的存檔`;
   const fail = (e: unknown) => { m.querySelector('.err')!.textContent = msg(e); };
   $('back').onclick = async () => { try { if (google) await api.logout(); for (const { slot, k } of localSlots(p)) if (!k!.dirty) dropKeep(p.id, slot); writeMe(null); login(); } catch (e) { fail(e); } };
@@ -279,7 +286,7 @@ async function backups(p: { id: number; name: string }, slot: number) {
 /** 切換目前操作的遊戲 */
 function use(g: Game) { focusView(); game = g; ui.g = g; ui.dirty(); if (import.meta.env.DEV) Object.assign(window, { __game: g, __ui: ui }); }
 async function start(player: number, slot: number, fresh: boolean, diff?: Difficulty, plot?: PlotId, look?: LookState) {
-  who = player;
+  who = player; outbox.player = player; void outbox.flush();
   const sy = new SaveSync(player, slot);
   let data = newSave(), note: string | undefined;
   if (diff) data.diff = diff;
@@ -362,14 +369,16 @@ async function openWeekly(player: number) {
   if (g.s.week !== undefined) return;
   g.keys.clear(); g.paused = true;
   const close = () => { closeModal(); g.paused = false; };
-  let board: Board;
+  let board: Board, rows: GhostRow[];
   modal('<div class="card"><p>讀取排行榜…</p></div>');
-  try { board = await weekly.board(player); } catch (e) { close(); ui.toast(`無法讀取每週挑戰：${msg(e)}`, 'bad'); return; }
-  weeklyPanel(g.s, board, trialLock(g), () => {
+  try { [board, rows] = await Promise.all([weekly.board(player), ghosts.list(player).catch(() => [])]); } catch (e) { close(); ui.toast(`無法讀取每週挑戰：${msg(e)}`, 'bad'); return; }
+  weeklyPanel(g.s, board, trialLock(g), rows, player, async (id) => {
+    let rival: GhostRun | null = null;
+    if (id) { modal('<div class="card"><p>讀取幽靈的走法…</p></div>'); rival = await ghosts.get(player, id).catch(() => null); if (!rival) ui.toast('讀不到幽靈的紀錄，這次單獨挑戰', 'bad'); }
     sync?.save(g.s); real = g; closeModal();
     const t = new Game(trialSave(board.week), view, ui);
     t.p.hp = maxHp(t.s); t.trial.end = () => void endWeekly(player, board.week);
-    use(t); t.enterFloor(1, 'up', true); ui.toast(`本週規則：${weekRule(board.week).text}`);
+    t.race = new Race(t, rival); use(t); t.enterFloor(1, 'up', true); ui.toast(`本週規則：${weekRule(board.week).text}`);
   }, close);
 }
 /** 送出成績並回到本人角色；送不出去時可以重試 */
@@ -378,7 +387,7 @@ async function endWeekly(player: number, week: number) {
   t.paused = true; menuOpen = false;
   modal('<div class="card"><p>送出成績…</p></div>');
   let board: Board | null = null, err = '', prize: [ItemId, number][] = [];
-  try { board = await weekly.score(player, week, depth, sec); prize = claimTiers({ weekly: real!.s.weekly } as SaveData, week, depth); /* 先預覽，返回時才真正領取 */ } catch (e) { err = `成績送出失敗：${msg(e)}`; }
+  try { board = await weekly.score(player, week, depth, sec); if (t.race?.trace.f.length) void ghosts.send(player, week, depth, sec, t.race.trace).catch(() => { /* 幽靈只是附加功能，不影響成績 */ }); prize = claimTiers({ weekly: real!.s.weekly } as SaveData, week, depth); /* 先預覽，返回時才真正領取 */ } catch (e) { err = `成績送出失敗：${msg(e)}`; }
   weeklyResult(depth, sec, board, prize, err, () => void endWeekly(player, week), () => {
     const g = real!;
     t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false;
@@ -496,6 +505,7 @@ function startRogue(diff: RG.RogueDiff) {
 }
 function rogueResult(s: RG.RogueState) {
   const g = game!, grade = RG.gradeRogue(s), score = RG.scoreRogue(s), record = RG.recordRogue(g.s, s.diff, score), claimed = RG.rogueClaimed(g.s, s.diff), prize = grade === 'F' ? null : RG.R_REWARDS[s.diff][grade];
+  if (s.over === 'won') count1(g.s, 'rogue');
   ui.save();
   const build = [...RG.SKILL_IDS.filter((k) => s.skills[k]).map((k) => `${RG.SKILLS[k].icon} ${s.skills[k] === RG.R_MAX ? RG.SKILLS[k].evo : RG.SKILLS[k].name} ${s.skills[k]}`), ...RG.PERK_IDS.filter((k) => s.perks[k]).map((k) => `${RG.PERKS[k].icon} ${RG.PERKS[k].name} ${s.perks[k]}`)].join('、');
   modal(`<div class="card tdresult"><h2>${s.over === 'won' ? '噩夢終結！' : '試煉結束'}・${RG.R_DIFFS[s.diff].name}</h2><div class="grade g${grade}">${grade === 'F' ? '未達標' : grade}</div><p class="total">${score} 分${record ? '<span class="now">新紀錄</span>' : `（最佳 ${g.s.rogue?.best[s.diff] ?? 0}）`}</p>
@@ -584,7 +594,7 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['orbit', '🧭', '視角轉正'], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyP', '🐎', '坐騎'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['orbit', '🧭', '視角轉正'], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
@@ -665,6 +675,7 @@ function command(code: string, held = false) {
   else if (code === 'KeyQ') game.auto.toggle();
   else if (code === 'KeyY') { if (!ui.open) { game.keys.clear(); ui.openGather(); } }
   else if (code === 'Backquote') game.toggleLock();
+  else if (code === 'KeyP') { if (!ui.open && !game.buildTool) game.mount.toggle(); }
   else if (code === 'KeyC') game.sneak = !game.sneak;
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }

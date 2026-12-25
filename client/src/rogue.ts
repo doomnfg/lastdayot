@@ -212,12 +212,12 @@ export class RogueGame {
       case 'gem': this.sound('pick', 0.09); this.spray(this.s.x, this.s.z, 3, 1.6, 0.26, ['#ffffff', '#8fd0ff'], -2); break;
       case 'heal': { const m = this.fx.basic('#7dffa0', 0.7); this.fx.piece(GEO.beam, m, 0.7, (o, f) => { o.position.set(this.s.x, 0, this.s.z); o.scale.set(0.9 * (1 - f * 0.5), 3.4, 0.9 * (1 - f * 0.5)); m.opacity = 0.7 * (1 - f); }); } this.spray(this.s.x, this.s.z, 20, 2.4, 0.42, ['#d8ffe0', '#4aff8a'], -3); sfx.eat(); this.note('恢復 30% 生命', 1.4); break;
       case 'dash': sfx.swing(); break;
-      case 'boss': sfx.horn(); this.view.shake = 1; this.note(`👹 ${ENEMIES[e.t].name}出現了！看到紅圈就離開`, 3.4); break;
+      case 'boss': sfx.boss(); this.view.shake = 1; this.note(`👹 ${ENEMIES[e.t].name}出現了！看到紅圈就離開`, 3.4); break;
       case 'win': case 'dead': this.finish(e.k === 'win'); break;
     }
   }
   private shoot(id: SkillId) { if (id === 'shot') this.sound('shot', 0.3); else if (id === 'knife') this.sound('bow', 0.25); else if (id === 'slash') this.sound('swing', 0.15); else if (id === 'fire') this.sound('bow', 0.3); }
-  private finish(won: boolean) { this.ended = true; this.drop(); this.endT = 1.4; if (won) sfx.level(); else sfx.break(); this.note(won ? '噩夢已經結束！' : '你倒下了……', 9); }
+  private finish(won: boolean) { this.ended = true; this.drop(); this.endT = 1.4; if (won) sfx.victory(); else sfx.death(); this.note(won ? '噩夢已經結束！' : '你倒下了……', 9); }
 
   update(dt: number) {
     const s = this.s;

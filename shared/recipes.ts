@@ -227,7 +227,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy';
+  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -287,5 +287,8 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   dragon_egg: { name: '雙龍蛋', icon: '🥚', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, stone: 10, charcoal: 6 }, lv: 5, hp: 160, solid: true, desc: '冰與火風格的擺設，一顆溫熱、一顆冰涼。' },
   stand: { name: '展示架', icon: '🗡️', kind: 'furniture', group: '家具', slots: 1, cost: { plank: 4, iron_bar: 2, cloth: 1 }, lv: 3, hp: 120, solid: true, desc: '放上一件武器或任何物品，會直接立在架上。朋友來參觀也看得到。' },
   trophy: { name: '戰利品牆', icon: '🏆', kind: 'furniture', group: '家具', slots: 6, cost: { plank: 10, nails: 8, leather: 2 }, lv: 5, hp: 160, solid: true, desc: '掛上六件收藏：首領印記、傳說武器或稀有的魚。朋友來參觀也看得到。' },
+  dummy: { name: '練習木樁', icon: '🎯', kind: 'furniture', group: '設施', cost: { wood: 10, rope: 2, fiber: 6 }, lv: 2, hp: 200, solid: true, desc: '不會倒下的練習目標，顯示每秒傷害，用來比較武器、附魔與寶石。' },
+  belt: { name: '輸送帶', icon: '➡️', kind: 'furniture', group: '設施', fullRefund: true, cost: { plank: 1, scrap: 2 }, lv: 5, hp: 60, solid: false, desc: '把後方設施的東西送到箭頭指的設施，可以轉彎與合流。按 R 轉向。' },
+  assembler: { name: '自動組裝機', icon: '⚙️', kind: 'furniture', group: '設施', slots: 3, cost: { iron_bar: 12, parts: 6, scrap: 10 }, lv: 7, hp: 240, solid: true, desc: '選好配方後，用輸送帶送來的材料自動製作，例如木板、釘子、子彈與繃帶。' },
   rug: { name: '地毯', icon: '🟥', kind: 'furniture', group: '家具', decor: true, cost: { cloth: 4 }, lv: 1, hp: 40, solid: false, desc: '擺設，可以走過。' },
 };

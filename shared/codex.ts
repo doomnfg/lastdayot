@@ -13,14 +13,16 @@ import type { SaveData } from './save.ts';
 import { GRADES } from './talent.ts';
 import { clears } from './realm.ts';
 import { setCount, SETS } from './sets.ts';
-import { ENEMIES, MAP_IDS, isAnimal, isHuman } from './zones.ts';
+import { BOND_IDS, heartsOf } from './bond.ts';
+import { RECIPES } from './recipes.ts';
+import { ENEMIES, MAP_IDS, isAnimal, isBoss, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 事件次數；沒有其他存檔欄位可推算的成就用 */
-export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure'] as const;
+export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
-export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string }
+export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number }
 
 const holdings = (s: SaveData): Slot[] => [...s.inv, ...s.equip, ...s.builds.flatMap((b) => b.box ?? []), ...s.bags.flatMap((b) => b.items), ...(s.pet?.pack ?? []), ...(s.kennel ?? []).flatMap((p) => p.pack)];
 /** 舊存檔依現有物品與製作紀錄補上圖鑑 */
@@ -76,87 +78,197 @@ export function codexKill(s: SaveData, t: EnemyType): boolean {
 }
 
 // ---------- 成就 ----------
-export interface Ach { id: string; group: '戰鬥' | '生存' | '收藏' | '村莊'; icon: string; name: string; desc: string; n: number; val: (s: SaveData) => number; token: number; item?: [ItemId, number]; /** 領獎後可配戴的稱號 */ title?: string }
+export const ACH_GROUPS = ['戰鬥', '首領', '探索', '基地', '成長', '收藏', '村莊', '挑戰'] as const;
+export type AchGroup = (typeof ACH_GROUPS)[number];
+/** 難度：決定點數、代幣與基本獎品 */
+export type AchTier = 'b' | 's' | 'g' | 'p';
+export const ACH_TIER: Record<AchTier, { name: string; icon: string; pts: number; token: number; item?: [ItemId, number] }> = {
+  b: { name: '銅', icon: '🥉', pts: 5, token: 25 }, s: { name: '銀', icon: '🥈', pts: 10, token: 60, item: ['skill_book', 1] },
+  g: { name: '金', icon: '🥇', pts: 25, token: 150, item: ['skill_book', 2] }, p: { name: '白金', icon: '🏆', pts: 50, token: 400, item: ['skill_book', 4] },
+};
+export interface Ach { id: string; group: AchGroup; tier: AchTier; /** 同一系列由淺到深，畫面只顯示目前這一階 */ line?: string; icon: string; name: string; desc: string; n: number; val: (s: SaveData) => number; token: number; items: [ItemId, number][]; /** 領獎後可配戴的稱號 */ title?: string; /** 隱藏成就：達成前不顯示內容 */ hide?: true }
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 const ZOMBIES = (Object.keys(ENEMIES) as EnemyType[]).filter((t) => !isAnimal(t) && !isHuman(t));
+const BOSSES = (Object.keys(ENEMIES) as EnemyType[]).filter(isBoss);
+const tally = (k: Tally) => (s: SaveData) => s.codex.tally[k] ?? 0;
+const slain = (...t: EnemyType[]) => (s: SaveData) => t.filter((k) => killsOf(s, k)).length;
+const DISHES = [...new Set(RECIPES.filter((r) => r.at === 'kitchen').map((r) => r.out))];
+const pets = (s: SaveData) => [...(s.pet ? [s.pet] : []), ...(s.kennel ?? [])];
+const made = (s: SaveData, id: string) => s.stats.crafted[id] ?? 0;
+type More = { line?: string; title?: string; item?: [ItemId, number]; hide?: true };
+const A = (id: string, group: AchGroup, tier: AchTier, icon: string, name: string, desc: string, n: number, val: Ach['val'], m: More = {}): Ach => {
+  const t = ACH_TIER[tier], items = [...(t.item ? [t.item] : []), ...(m.item ? [m.item] : [])];
+  return { id, group, tier, icon, name, desc, n, val, token: t.token, items, ...(m.line ? { line: m.line } : {}), ...(m.title ? { title: m.title } : {}), ...(m.hide ? { hide: true } : {}) };
+};
+const kills = (s: SaveData) => s.stats.kills;
+/** 只打倒一次就完成的首領：難度依地圖危險度 */
+const B = (id: string, tier: AchTier, icon: string, name: string, desc: string, t: EnemyType, title: string, prize: [ItemId, number]) => A(id, '首領', tier, icon, name, desc, 1, (s) => killsOf(s, t), { title, item: prize });
+/** 舊有成就的代號與門檻不可更動，玩家才不會失去已完成的紀錄 */
 export const ACHS: Ach[] = [
-  { id: 'kill1', group: '戰鬥', icon: '🧟', name: '初試身手', desc: '擊倒 50 隻喪屍', n: 50, val: (s) => s.stats.kills, token: 10 },
-  { id: 'kill2', group: '戰鬥', icon: '⚔️', name: '清道夫', desc: '擊倒 300 隻喪屍', n: 300, val: (s) => s.stats.kills, token: 25, item: ['medkit', 2], title: '清道夫' },
-  { id: 'kill3', group: '戰鬥', icon: '💀', name: '末日行者', desc: '擊倒 1000 隻喪屍', n: 1000, val: (s) => s.stats.kills, token: 60, item: ['skill_book', 2], title: '末日行者' },
-  { id: 'stab', group: '戰鬥', icon: '🗡️', name: '無聲無息', desc: '背刺 20 次', n: 20, val: (s) => s.codex.tally.backstab ?? 0, token: 15, title: '暗影' },
-  { id: 'silence', group: '戰鬥', icon: '🤫', name: '請安靜', desc: '打斷尖叫者 5 次', n: 5, val: (s) => s.codex.tally.silence ?? 0, token: 15, item: ['ammo_9mm', 30] },
-  { id: 'brute', group: '戰鬥', icon: '👊', name: '以小搏大', desc: '擊倒 3 隻巨屍', n: 3, val: (s) => killsOf(s, 'brute'), token: 20, item: ['parts', 5] },
-  { id: 'boss', group: '戰鬥', icon: '👹', name: '洞穴征服者', desc: '擊倒洞穴巨怪', n: 1, val: (s) => killsOf(s, 'boss'), token: 30, item: ['skill_book', 1], title: '洞穴征服者' },
-  { id: 'titan', group: '戰鬥', icon: '☣️', name: '零號終結者', desc: '擊倒軍事基地 B2 的零號實驗體', n: 1, val: (s) => killsOf(s, 'titan'), token: 40, item: ['skill_book', 1], title: '零號終結者' },
-  { id: 'butcher', group: '戰鬥', icon: '🔪', name: '末班車', desc: '擊倒地鐵站的隧道屠夫', n: 1, val: (s) => killsOf(s, 'butcher'), token: 30, item: ['skill_book', 1], title: '夜行列車長' },
-  { id: 'clown', group: '戰鬥', icon: '🤡', name: '散場', desc: '擊倒購物中心的小丑', n: 1, val: (s) => killsOf(s, 'clown'), token: 30, item: ['skill_book', 1], title: '最後的觀眾' },
-  { id: 'summon', group: '戰鬥', icon: '🕯️', name: '終焉挑戰者', desc: '在召喚祭壇打倒終焉之主', n: 1, val: (s) => s.summon?.n ?? 0, token: 50, item: ['skill_book', 1], title: '弒神者' },
-  { id: 'summon3', group: '戰鬥', icon: '🌋', name: '終焉的終焉', desc: '打倒「終焉」階段的終焉之主', n: 3, val: (s) => s.summon?.best ?? 0, token: 120, item: ['skill_book', 3], title: '破曉之人' },
-  { id: 'ranch', group: '生存', icon: '🐮', name: '牧場主人', desc: '把雞、山羊、綿羊與豬都帶回畜欄', n: 4, val: (s) => ['hen', 'goat', 'sheep', 'pig'].filter((k) => s.stats.built[`herd_${k}`]).length, token: 40, title: '牧場主人' },
-  { id: 'snowbeast', group: '戰鬥', icon: '🏔️', name: '雪崩之後', desc: '擊倒雪嶺營地冰洞裡的雪嶺巨獸', n: 1, val: (s) => killsOf(s, 'snowbeast'), token: 35, item: ['skill_book', 1], title: '踏雪者' },
-  { id: 'snowcamp', group: '生存', icon: '🔥', name: '雪中送炭', desc: '把雪嶺營地升到 5 級', n: 5, val: (s) => campLv(s), token: 60, item: ['skill_book', 2], title: '雪嶺守望者' },
-  { id: 'foreman', group: '戰鬥', icon: '⛏️', name: '停工通知', desc: '擊倒廢棄礦坑 B3 的鑽頭督工', n: 1, val: (s) => killsOf(s, 'foreman'), token: 40, item: ['skill_book', 1], title: '新任礦主' },
-  { id: 'meteor', group: '生存', icon: '☄️', name: '天外之火', desc: '用熔爐煉出 15 個隕鐵錠', n: 15, val: (s) => s.stats.crafted.meteor_bar ?? 0, token: 40, item: ['blueprint', 3], title: '鍛星者' },
-  { id: 'warden', group: '戰鬥', icon: '🔒', name: '越獄', desc: '擊倒監獄的典獄長', n: 1, val: (s) => killsOf(s, 'warden'), token: 35, item: ['skill_book', 1], title: '越獄者' },
-  { id: 'kraken', group: '戰鬥', icon: '🐙', name: '風平浪靜', desc: '擊倒漁港貨輪上的深海巨妖', n: 1, val: (s) => killsOf(s, 'kraken'), token: 35, item: ['skill_book', 1], title: '獵海人' },
-  { id: 'captain', group: '戰鬥', icon: '🏴‍☠️', name: '新任船長', desc: '擊倒外海孤島的幽靈船長', n: 1, val: (s) => killsOf(s, 'captain'), token: 40, item: ['skill_book', 1], title: '新任船長' },
-  { id: 'ringmaster', group: '戰鬥', icon: '🎪', name: '謝幕', desc: '擊倒遊樂園的面具團長', n: 1, val: (s) => killsOf(s, 'ringmaster'), token: 40, item: ['skill_book', 1], title: '新任團長' },
-  { id: 'chimera', group: '戰鬥', icon: '🧪', name: '感染的源頭', desc: '擊倒研究所核心的奇美拉', n: 1, val: (s) => killsOf(s, 'chimera'), token: 45, item: ['skill_book', 1], title: '終結源頭的人' },
-  { id: 'lure', group: '戰鬥', icon: '⏰', name: '調虎離山', desc: '用誘餌鬧鐘引開 30 隻敵人', n: 30, val: (s) => s.codex.tally.lure ?? 0, token: 20, item: ['decoy', 5] },
-  { id: 'pit1', group: '戰鬥', icon: '🥊', name: '擂台新人', desc: '在地下競技場擊敗 3 位選手', n: 3, val: (s) => s.pit?.best ?? 0, token: 12 },
-  { id: 'pit2', group: '戰鬥', icon: '👑', name: '地下拳王', desc: '擊敗衛冕者無名，成為競技場冠軍', n: FIGHTERS.length, val: (s) => s.pit?.best ?? 0, token: 60, item: ['skill_book', 1], title: '地下拳王' },
-  { id: 'fate', group: '戰鬥', icon: '🎭', name: '宿命對決', desc: '擊敗三條主線的首領', n: 3, val: (s) => (['zero', 'siren', 'raven'] as const).filter((t) => killsOf(s, t)).length, token: 80, item: ['skill_book', 2], title: '終結宿命' },
-  { id: 'study', group: '戰鬥', icon: '🔬', name: '喪屍學者', desc: '完成 6 種喪屍的研究', n: 6, val: (s) => ZOMBIES.filter((t) => studied(s, t)).length, token: 30, item: ['skill_book', 1], title: '喪屍學者' },
-  { id: 'event1', group: '生存', icon: '📻', name: '隨時待命', desc: '完成 3 次隨機事件', n: 3, val: (s) => s.codex.tally.event ?? 0, token: 20, item: ['medkit', 2] },
-  { id: 'event2', group: '生存', icon: '🚁', name: '應變專家', desc: '完成 15 次隨機事件', n: 15, val: (s) => s.codex.tally.event ?? 0, token: 50, item: ['skill_book', 1], title: '應變專家' },
-  { id: 'lv10', group: '生存', icon: '⭐', name: '老練', desc: '達到等級 10', n: 10, val: (s) => s.player.level, token: 20 },
-  { id: 'lv20', group: '生存', icon: '🌟', name: '傳奇', desc: '達到等級 20', n: 20, val: (s) => s.player.level, token: 50, item: ['skill_book', 1], title: '傳奇' },
-  { id: 'horde1', group: '生存', icon: '🌊', name: '屍潮倖存者', desc: '守住 3 次屍潮', n: 3, val: (s) => s.horde.n, token: 20, item: ['shell', 12] },
-  { id: 'horde2', group: '生存', icon: '🏰', name: '銅牆鐵壁', desc: '守住 10 次屍潮', n: 10, val: (s) => s.horde.n, token: 50, item: ['skill_book', 1], title: '銅牆鐵壁' },
-  { id: 'crew', group: '生存', icon: '🏠', name: '新的家園', desc: '避難所同時住 3 位倖存者', n: 3, val: (s) => s.crew.length, token: 20 },
-  { id: 'trip', group: '生存', icon: '🎒', name: '調度有方', desc: '派遣倖存者搜刮 10 次', n: 10, val: (s) => s.codex.tally.trip ?? 0, token: 25, item: ['medkit', 3], title: '調度官' },
-  { id: 'dig', group: '收藏', icon: '💰', name: '藏寶圖的盡頭', desc: '在孤島挖出 3 次寶藏', n: 3, val: (s) => s.codex.tally.dig ?? 0, token: 40, item: ['skill_book', 1], title: '尋寶人' },
-  { id: 'build', group: '生存', icon: '🔨', name: '建築師', desc: '建造 100 個建築或家具', n: 100, val: (s) => sum(s.stats.built), token: 20, item: ['iron_bar', 10], title: '建築師' },
-  { id: 'fish', group: '生存', icon: '🎣', name: '釣魚達人', desc: '釣到 30 條魚', n: 30, val: (s) => s.stats.crafted.raw_fish ?? 0, token: 15, title: '釣魚達人' },
-  { id: 'sea', group: '生存', icon: '🌊', name: '討海人', desc: '在漁港釣到 6 種海魚', n: 6, val: seaKinds, token: 50, item: ['skill_book', 1], title: '討海人' },
-  { id: 'pond', group: '生存', icon: '🎣', name: '池塘之主', desc: '在水塘釣到全部 6 種淡水魚', n: POND_FISH.length, val: pondKinds, token: 30, item: ['bait', 10] },
-  { id: 'realmfish', group: '生存', icon: '🐠', name: '界外釣客', desc: '釣到異世界魚池的全部 5 種魚', n: REALM_FISH.length, val: realmKinds, token: 80, item: ['rift_shard', 2], title: '界外釣客' },
-  { id: 'travel', group: '生存', icon: '🗺️', name: '踏遍四方', desc: '造訪所有地區', n: MAP_IDS.length, val: (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, token: 20 },
-  { id: 'maze1', group: '生存', icon: '🌀', name: '迷宮探索者', desc: '抵達無盡地下迷宮第 9 層', n: 9, val: (s) => s.maze.best, token: 25, item: ['skill_book', 1], title: '迷宮探索者' },
-  { id: 'maze2', group: '生存', icon: '🕳️', name: '深淵行者', desc: '抵達無盡地下迷宮第 30 層', n: 30, val: (s) => s.maze.best, token: 80, item: ['skill_book', 2], title: '深淵行者' },
-  { id: 'winter', group: '生存', icon: '❄️', name: '寒冬倖存者', desc: '撐過第一個冬天', n: 28, val: (s) => Math.floor(s.time / 1440), token: 40, item: ['skill_book', 1], title: '寒冬倖存者' },
-  { id: 'power', group: '戰鬥', icon: '💫', name: '技巧大師', desc: '使用職業技能 100 次', n: 100, val: (s) => s.codex.tally.power ?? 0, token: 25, item: ['skill_book', 1], title: '技巧大師' },
-  { id: 'talent', group: '生存', icon: '✨', name: '天選之人', desc: '擁有 S 級以上的天賦', n: 1, val: (s) => Number([s.talent.has, s.talent.alt, ...(s.talent.bag ?? [])].some((t) => t && GRADES.indexOf(t.g) >= 3)), token: 20, title: '天選之人' },
-  { id: 'loop', group: '生存', icon: '♾️', name: '輪迴者', desc: '開始第一次輪迴', n: 1, val: (s) => s.loop ?? 0, token: 60, item: ['skill_book', 1], title: '輪迴者' },
-  { id: 'weekly', group: '生存', icon: '🏆', name: '挑戰者', desc: '在每週挑戰抵達第 9 層', n: 3, val: (s) => s.weekly?.tier ?? 0, token: 40, item: ['skill_book', 1], title: '挑戰者' },
-  { id: 'worlds', group: '收藏', icon: '🌍', name: '三個世界', desc: '在末日、科技、魔法世界各達成一種結局', n: 3, val: (s) => new Set((s.ends ?? []).map((k) => PLOT_WORLD[k.split(':')[0] as PlotId])).size, token: 150, item: ['skill_book', 4], title: '越界者' },
-  { id: 'fest1', group: '生存', icon: '🎉', name: '應景', desc: '擊敗任一節慶首領', n: 1, val: (s) => FEST_BOSSES.filter((t) => killsOf(s, t)).length, token: 30, item: ['skill_book', 1] },
-  { id: 'fest2', group: '收藏', icon: '🎊', name: '四季同歡', desc: '擊敗全部 6 種節慶首領', n: 6, val: (s) => FEST_BOSSES.filter((t) => killsOf(s, t)).length, token: 150, item: ['skill_book', 5], title: '節慶之王' },
-  { id: 'realm1', group: '戰鬥', icon: '🌀', name: '異界旅人', desc: '通關 1 次異世界傳送門', n: 1, val: clears, token: 25, item: ['skill_book', 1] },
-  { id: 'realm2', group: '戰鬥', icon: '👑', name: '萬界行者', desc: '通關 S 級異世界傳送門', n: 1, val: (s) => s.realm?.clear.S ?? 0, token: 100, item: ['skill_book', 3], title: '萬界行者' },
-  { id: 'realmjob', group: '收藏', icon: '📿', name: '轉生', desc: '解鎖一個神秘職業', n: 1, val: (s) => s.realm?.jobs.length ?? 0, token: 40, item: ['skill_book', 1], title: '轉生者' },
-  { id: 'item1', group: '收藏', icon: '📦', name: '收藏家', desc: '圖鑑登錄 40 種物品', n: 40, val: (s) => s.codex.items.length, token: 15 },
-  { id: 'item2', group: '收藏', icon: '🏺', name: '博物館長', desc: '圖鑑登錄 80 種物品', n: 80, val: (s) => s.codex.items.length, token: 40, item: ['skill_book', 1], title: '博物館長' },
-  { id: 'rare', group: '收藏', icon: '💠', name: '稀世珍品', desc: '取得一把有詞綴的武器', n: 1, val: (s) => s.codex.tally.rare ?? 0, token: 10, item: ['repair_kit', 1] },
-  { id: 'legend', group: '收藏', icon: '🌟', name: '神兵在手', desc: '製作一把傳說武器', n: 1, val: (s) => LEGEND_ITEMS.reduce((a, id) => a + (s.stats.crafted[id] ?? 0), 0), token: 40, item: ['skill_book', 1], title: '傳說工匠' },
-  { id: 'set', group: '收藏', icon: '🥋', name: '整裝待發', desc: '穿齊任一套裝 4 件', n: 1, val: (s) => s.codex.tally.fullset ?? 0, token: 15 },
-  { id: 'jackpot', group: '收藏', icon: '🎰', name: '手氣正旺', desc: '拉霸機開出大獎', n: 1, val: (s) => s.codex.tally.jackpot ?? 0, token: 10, title: '幸運兒' },
-  { id: 'quest', group: '村莊', icon: '📜', name: '使命必達', desc: '完成 20 個每日任務', n: 20, val: (s) => s.quests.total, token: 25, item: ['parts', 5] },
-  { id: 'story', group: '村莊', icon: '🏘️', name: '村莊之友', desc: '完成村長的 8 個任務', n: 8, val: (s) => s.village.story, token: 40, item: ['skill_book', 1], title: '村莊之友' },
-  { id: 'raid', group: '村莊', icon: '🚨', name: '馳援', desc: '支援遇襲的村莊 3 次', n: 3, val: (s) => s.codex.tally.raid ?? 0, token: 25, title: '援軍' },
-  { id: 'siege', group: '村莊', icon: '🛡️', name: '滴水不漏', desc: '在任一難度的村莊防衛戰拿到 S', n: 1, val: (s) => Number(!!s.village.best?.includes(4)), token: 25, item: ['adrenaline', 2], title: '守護者' },
-  { id: 'invest', group: '村莊', icon: '🏦', name: '大股東', desc: '村莊投資累計 5 次', n: 5, val: (s) => sum(s.village.lv ?? {}), token: 25, title: '大股東' },
+  A('kill1', '戰鬥', 'b', '🧟', '初試身手', '擊倒 50 隻喪屍', 50, kills, { line: 'kill', item: ['bandage', 5] }),
+  A('kill2', '戰鬥', 's', '⚔️', '清道夫', '擊倒 300 隻喪屍', 300, kills, { line: 'kill', item: ['medkit', 3], title: '清道夫' }),
+  A('kill3', '戰鬥', 'g', '💀', '末日行者', '擊倒 1000 隻喪屍', 1000, kills, { line: 'kill', item: ['whetstone', 3], title: '末日行者' }),
+  A('kill4', '戰鬥', 'g', '☠️', '屍山血海', '擊倒 3000 隻喪屍', 3000, kills, { line: 'kill', item: ['rift_shard', 2], title: '屍山行者' }),
+  A('kill5', '戰鬥', 'p', '🌑', '末日終結者', '擊倒 10000 隻喪屍', 10000, kills, { line: 'kill', item: ['gene3', 1], title: '末日終結者' }),
+  A('stab', '戰鬥', 's', '🗡️', '無聲無息', '背刺 20 次', 20, tally('backstab'), { line: 'stab', title: '暗影' }),
+  A('stab2', '戰鬥', 'g', '🌘', '影子獵手', '背刺 100 次', 100, tally('backstab'), { line: 'stab', item: ['amethyst2', 1], title: '影子獵手' }),
+  A('evade', '戰鬥', 's', '🌀', '毫釐之間', '驚險閃避 30 次', 30, tally('evade'), { line: 'evade', item: ['adrenaline', 2], title: '疾影' }),
+  A('evade2', '戰鬥', 'g', '🍃', '風中殘影', '驚險閃避 200 次', 200, tally('evade'), { line: 'evade', item: ['topaz2', 1], title: '風中殘影' }),
+  A('limb', '戰鬥', 's', '🦴', '拆解專家', '打斷敵人的手或腿 30 次', 30, tally('limb'), { line: 'limb', item: ['whetstone', 2] }),
+  A('limb2', '戰鬥', 'g', '⚙️', '解剖學家', '打斷敵人的手或腿 200 次', 200, tally('limb'), { line: 'limb', item: ['ruby2', 1], title: '解剖學家' }),
+  A('silence', '戰鬥', 'b', '🤫', '請安靜', '打斷尖叫者 5 次', 5, tally('silence'), { item: ['ammo_9mm', 40] }),
+  A('brute', '戰鬥', 'b', '👊', '以小搏大', '擊倒 3 隻巨屍', 3, (s) => killsOf(s, 'brute'), { item: ['parts', 8] }),
+  A('lure', '戰鬥', 'b', '⏰', '調虎離山', '用誘餌鬧鐘引開 30 隻敵人', 30, tally('lure'), { item: ['decoy', 8] }),
+  A('power', '戰鬥', 's', '💫', '技巧大師', '使用職業技能 100 次', 100, tally('power'), { line: 'power', title: '技巧大師' }),
+  A('power2', '戰鬥', 'g', '🌠', '奧義', '使用職業技能 500 次', 500, tally('power'), { line: 'power', item: ['pill_spirit', 2], title: '宗師' }),
+  A('study', '戰鬥', 's', '🔬', '喪屍學者', '完成 6 種喪屍的研究', 6, (s) => ZOMBIES.filter((t) => studied(s, t)).length, { line: 'study', title: '喪屍學者' }),
+  A('study2', '戰鬥', 'g', '🧠', '末日博士', '完成 25 種喪屍的研究', 25, (s) => ZOMBIES.filter((t) => studied(s, t)).length, { line: 'study', item: ['gene2', 1], title: '末日博士' }),
+
+  B('boss', 's', '👹', '洞穴征服者', '擊倒洞穴巨怪', 'boss', '洞穴征服者', ['iron_bar', 10]), B('titan', 'g', '☣️', '零號終結者', '擊倒軍事基地 B2 的零號實驗體', 'titan', '零號終結者', ['gene1', 1]),
+  B('butcher', 's', '🔪', '末班車', '擊倒地鐵站的隧道屠夫', 'butcher', '夜行列車長', ['whetstone', 2]), B('clown', 's', '🤡', '散場', '擊倒購物中心的小丑', 'clown', '最後的觀眾', ['repair_kit', 2]),
+  B('warden', 's', '🔒', '越獄', '擊倒監獄的典獄長', 'warden', '越獄者', ['ammo_rifle', 40]), B('foreman', 'g', '⛏️', '停工通知', '擊倒廢棄礦坑 B3 的鑽頭督工', 'foreman', '新任礦主', ['titan_bar', 4]),
+  B('snowbeast', 's', '🏔️', '雪崩之後', '擊倒雪嶺營地冰洞裡的雪嶺巨獸', 'snowbeast', '踏雪者', ['frost_core', 2]), B('kraken', 's', '🐙', '風平浪靜', '擊倒漁港貨輪上的深海巨妖', 'kraken', '獵海人', ['bait', 10]),
+  B('captain', 'g', '🏴‍☠️', '新任船長', '擊倒外海孤島的幽靈船長', 'captain', '新任船長', ['treasure_map', 1]), B('ringmaster', 'g', '🎪', '謝幕', '擊倒遊樂園的面具團長', 'ringmaster', '新任團長', ['amethyst2', 1]),
+  B('chimera', 'g', '🧪', '感染的源頭', '擊倒研究所核心的奇美拉', 'chimera', '終結源頭的人', ['gene1', 1]),
+  A('hunter1', '首領', 's', '🎯', '首領獵人', '擊倒 5 種不同的首領', 5, slain(...BOSSES), { line: 'hunter', item: ['pill_power', 1] }),
+  A('hunter2', '首領', 'g', '🏹', '巨獸剋星', '擊倒 12 種不同的首領', 12, slain(...BOSSES), { line: 'hunter', item: ['gene2', 1], title: '巨獸剋星' }),
+  A('hunter3', '首領', 'p', '👑', '百獸之王', '擊倒 20 種不同的首領', 20, slain(...BOSSES), { line: 'hunter', item: ['ruby3', 1], title: '百獸之王' }),
+  A('fate', '首領', 'g', '🎭', '宿命對決', '擊敗三條主線的首領', 3, slain('zero', 'siren', 'raven'), { item: ['gene2', 1], title: '終結宿命' }),
+  A('summon', '首領', 'g', '🕯️', '終焉挑戰者', '在召喚祭壇打倒終焉之主', 1, (s) => s.summon?.n ?? 0, { line: 'summon', item: ['rift_shard', 3], title: '弒神者' }),
+  A('summon3', '首領', 'p', '🌋', '終焉的終焉', '打倒「終焉」階段的終焉之主', 3, (s) => s.summon?.best ?? 0, { line: 'summon', item: ['gene3', 1], title: '破曉之人' }),
+
+  A('travel', '探索', 'g', '🗺️', '踏遍四方', '造訪所有地區', MAP_IDS.length, (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, { item: ['home_scroll', 5], title: '旅人' }),
+  A('secret', '探索', 's', '🕵️', '不為人知的角落', '找到 5 處隱藏地點', 5, (s) => s.secrets?.length ?? 0, { item: ['sapphire2', 1], title: '秘境行者' }),
+  A('event1', '探索', 'b', '📻', '隨時待命', '完成 3 次隨機事件', 3, tally('event'), { line: 'event', item: ['medkit', 2] }),
+  A('event2', '探索', 's', '🚁', '應變專家', '完成 15 次隨機事件', 15, tally('event'), { line: 'event', title: '應變專家' }),
+  A('event3', '探索', 'g', '📡', '末日救星', '完成 40 次隨機事件', 40, tally('event'), { line: 'event', item: ['pill_soul', 1], title: '末日救星' }),
+  A('maze1', '探索', 's', '🌀', '迷宮探索者', '抵達無盡地下迷宮第 9 層', 9, (s) => s.maze.best, { line: 'maze', title: '迷宮探索者' }),
+  A('maze2', '探索', 'g', '🕳️', '深淵行者', '抵達無盡地下迷宮第 30 層', 30, (s) => s.maze.best, { line: 'maze', item: ['rift_shard', 2], title: '深淵行者' }),
+  A('maze3', '探索', 'p', '🌌', '無底之人', '抵達無盡地下迷宮第 60 層', 60, (s) => s.maze.best, { line: 'maze', item: ['gene3', 1], title: '無底之人' }),
+  A('den', '探索', 's', '🕸️', '甕中之鱉', '清光 3 間怪物屋', 3, tally('den'), { line: 'den', item: ['pill_guard', 1] }),
+  A('den2', '探索', 'g', '🔥', '來者不拒', '清光 20 間怪物屋', 20, tally('den'), { line: 'den', item: ['emerald2', 1], title: '破陣者' }),
+  A('realm1', '探索', 's', '🌀', '異界旅人', '通關 1 次異世界傳送門', 1, clears, { line: 'realm', item: ['rift_shard', 1] }),
+  A('realm3', '探索', 'g', '🪐', '萬界常客', '通關 15 次異世界傳送門', 15, clears, { line: 'realm', item: ['gene2', 1], title: '萬界常客' }),
+  A('realm2', '探索', 'p', '👑', '萬界行者', '通關 S 級異世界傳送門', 1, (s) => s.realm?.clear.S ?? 0, { item: ['gene3', 1], title: '萬界行者' }),
+  A('dig', '探索', 's', '💰', '藏寶圖的盡頭', '在孤島挖出 3 次寶藏', 3, tally('dig'), { item: ['treasure_map', 1], title: '尋寶人' }),
+
+  A('build', '基地', 's', '🔨', '建築師', '建造 100 個建築或家具', 100, (s) => sum(s.stats.built), { line: 'build', item: ['iron_bar', 15], title: '建築師' }),
+  A('build2', '基地', 'g', '🏯', '城主', '建造 500 個建築或家具', 500, (s) => sum(s.stats.built), { line: 'build', item: ['titan_bar', 5], title: '城主' }),
+  A('line', '基地', 's', '🏭', '流水線', '建造 10 條輸送帶與 1 台自動組裝機', 11, (s) => Math.min(10, s.stats.built.belt ?? 0) + Math.min(1, s.stats.built.assembler ?? 0), { item: ['parts', 15], title: '廠長' }),
+  A('horde1', '基地', 'b', '🌊', '屍潮倖存者', '守住 3 次屍潮', 3, (s) => s.horde.n, { line: 'horde', item: ['shell', 20] }),
+  A('horde2', '基地', 's', '🏰', '銅牆鐵壁', '守住 10 次屍潮', 10, (s) => s.horde.n, { line: 'horde', item: ['brick', 30], title: '銅牆鐵壁' }),
+  A('horde3', '基地', 'g', '🛡️', '不落之城', '守住 25 次屍潮', 25, (s) => s.horde.n, { line: 'horde', item: ['pill_guard', 2], title: '不落之城' }),
+  A('crew', '基地', 'b', '🏠', '新的家園', '避難所同時住 3 位倖存者', 3, (s) => s.crew.length, { item: ['canned', 5] }),
+  A('trip', '基地', 's', '🎒', '調度有方', '派遣倖存者搜刮 10 次', 10, tally('trip'), { line: 'trip', item: ['medkit', 3], title: '調度官' }),
+  A('trip2', '基地', 'g', '🧭', '指揮官', '派遣倖存者搜刮 40 次', 40, tally('trip'), { line: 'trip', item: ['blueprint', 5], title: '指揮官' }),
+  A('ranch', '基地', 's', '🐮', '牧場主人', '把雞、山羊、綿羊與豬都帶回畜欄', 4, (s) => ['hen', 'goat', 'sheep', 'pig'].filter((k) => s.stats.built[`herd_${k}`]).length, { item: ['wool', 10], title: '牧場主人' }),
+  A('cook', '基地', 's', '🍲', '末日大廚', '做過 15 種廚房料理', 15, (s) => DISHES.filter((id) => made(s, id)).length, { item: ['adrenaline', 2], title: '末日大廚' }),
+  A('fish', '基地', 'b', '🎣', '釣魚達人', '釣到 30 條魚', 30, (s) => made(s, 'raw_fish'), { item: ['bait', 5], title: '釣魚達人' }),
+  A('snowcamp', '基地', 'g', '🔥', '雪中送炭', '把雪嶺營地升到 5 級', 5, (s) => campLv(s), { item: ['frost_core', 3], title: '雪嶺守望者' }),
+
+  A('lv10', '成長', 'b', '⭐', '老練', '達到等級 10', 10, (s) => s.player.level, { line: 'lv', item: ['skill_book', 1] }),
+  A('lv20', '成長', 's', '🌟', '傳奇', '達到等級 20', 20, (s) => s.player.level, { line: 'lv', item: ['gene1', 1], title: '傳奇' }),
+  A('lv30', '成長', 'g', '💫', '超越極限', '達到等級 30', 30, (s) => s.player.level, { line: 'lv', item: ['gene2', 1], title: '超越極限' }),
+  A('winter', '成長', 's', '❄️', '寒冬倖存者', '撐過第一個冬天', 28, (s) => Math.floor(s.time / 1440), { line: 'days', item: ['charcoal', 20], title: '寒冬倖存者' }),
+  A('days2', '成長', 'g', '📆', '百日求生', '同一輪存活 100 天', 100, (s) => Math.floor(s.time / 1440), { line: 'days', item: ['pill_soul', 1], title: '百日倖存者' }),
+  A('uniq', '成長', 'g', '📖', '融會貫通', '領悟 4 種獨特技能', 4, (s) => s.uniq?.got.length ?? 0, { line: 'uniq', item: ['gene1', 1], title: '求道者' }),
+  A('uniq2', '成長', 'p', '☯️', '集大成者', '領悟全部 8 種獨特技能', 8, (s) => s.uniq?.got.length ?? 0, { line: 'uniq', item: ['gene3', 1], title: '集大成者' }),
+  A('talent', '成長', 's', '✨', '天選之人', '擁有 S 級以上的天賦', 1, (s) => Number([s.talent.has, s.talent.alt, ...(s.talent.bag ?? [])].some((t) => t && GRADES.indexOf(t.g) >= 3)), { title: '天選之人' }),
+  A('realmjob', '成長', 'g', '📿', '轉生', '解鎖一個神秘職業', 1, (s) => s.realm?.jobs.length ?? 0, { item: ['pill_spirit', 2], title: '轉生者' }),
+  A('gene', '成長', 's', '🧬', '基因躍進', '喝下 5 瓶基因優化液', 5, (s) => Object.values(s.gene ?? {}).reduce((a, v) => a + sum(v as unknown as Record<string, number>), 0), { item: ['gene1', 1], title: '新人類' }),
+  A('pet', '成長', 'b', '🐾', '多了個伴', '馴服 1 隻寵物', 1, (s) => pets(s).length, { line: 'pet', item: ['jerky', 5] }),
+  A('pet2', '成長', 'g', '🐻', '動物之友', '收服全部 4 種寵物', 4, (s) => pets(s).length, { line: 'pet', item: ['pet_plate', 1], title: '動物之友' }),
+  A('evo', '成長', 'g', '🐺', '破繭', '讓一隻寵物進化', 1, (s) => pets(s).filter((p) => p.evo).length, { item: ['rift_shard', 2], title: '馴獸宗師' }),
+  A('ride', '成長', 's', '🐎', '人馬合一', '馴服 2 種坐騎', 2, (s) => s.stable?.have.length ?? 0, { item: ['carrot', 10], title: '馭風者' }),
+  A('loop', '成長', 'g', '♾️', '輪迴者', '開始第一次輪迴', 1, (s) => s.loop ?? 0, { line: 'loop', item: ['gene1', 2], title: '輪迴者' }),
+  A('loop2', '成長', 'p', '🕰️', '超脫', '開始第 5 次輪迴', 5, (s) => s.loop ?? 0, { line: 'loop', item: ['gene3', 1], title: '超脫者' }),
+
+  A('item1', '收藏', 'b', '📦', '收藏家', '圖鑑登錄 40 種物品', 40, (s) => s.codex.items.length, { line: 'item' }),
+  A('item2', '收藏', 's', '🏺', '博物館長', '圖鑑登錄 80 種物品', 80, (s) => s.codex.items.length, { line: 'item', title: '博物館長' }),
+  A('item3', '收藏', 'g', '🏛️', '文明保存者', '圖鑑登錄 160 種物品', 160, (s) => s.codex.items.length, { line: 'item', item: ['topaz2', 1], title: '文明保存者' }),
+  A('item4', '收藏', 'p', '🌐', '萬物之書', '圖鑑登錄 250 種物品', 250, (s) => s.codex.items.length, { line: 'item', item: ['topaz3', 1], title: '萬物之書' }),
+  A('rare', '收藏', 'b', '💠', '稀世珍品', '取得一把有詞綴的武器', 1, tally('rare'), { item: ['repair_kit', 2] }),
+  A('set', '收藏', 'b', '🥋', '整裝待發', '穿齊任一套裝 4 件', 1, tally('fullset'), { item: ['repair_kit', 1] }),
+  A('legend', '收藏', 'g', '🌟', '神兵在手', '製作一把傳說武器', 1, (s) => LEGEND_ITEMS.reduce((a, id) => a + made(s, id), 0), { item: ['whetstone', 5], title: '傳說工匠' }),
+  A('meteor', '收藏', 'g', '☄️', '天外之火', '用熔爐煉出 15 個隕鐵錠', 15, (s) => made(s, 'meteor_bar'), { item: ['blueprint', 5], title: '鍛星者' }),
+  A('pond', '收藏', 'b', '🐟', '池塘之主', '在水塘釣到全部 6 種淡水魚', POND_FISH.length, pondKinds, { line: 'fishes', item: ['bait', 15] }),
+  A('sea', '收藏', 's', '🌊', '討海人', '在漁港釣到 6 種海魚', 6, seaKinds, { line: 'fishes', title: '討海人' }),
+  A('realmfish', '收藏', 'g', '🐠', '界外釣客', '釣到異世界魚池的全部 5 種魚', REALM_FISH.length, realmKinds, { line: 'fishes', item: ['rift_shard', 3], title: '界外釣客' }),
+  A('worlds', '收藏', 'p', '🌍', '三個世界', '在末日、科技、魔法世界各達成一種結局', 3, (s) => new Set((s.ends ?? []).map((k) => PLOT_WORLD[k.split(':')[0] as PlotId])).size, { item: ['gene3', 1], title: '越界者' }),
+  A('fest1', '收藏', 's', '🎉', '應景', '擊敗任一節慶首領', 1, slain(...FEST_BOSSES), { line: 'fest' }),
+  A('fest2', '收藏', 'p', '🎊', '四季同歡', '擊敗全部 6 種節慶首領', 6, slain(...FEST_BOSSES), { line: 'fest', item: ['gene3', 1], title: '節慶之王' }),
+
+  A('quest', '村莊', 'b', '📜', '使命必達', '完成 20 個每日任務', 20, (s) => s.quests.total, { line: 'quest', item: ['parts', 8] }),
+  A('quest2', '村莊', 's', '🗞️', '金牌聯絡員', '完成 60 個每日任務', 60, (s) => s.quests.total, { line: 'quest', item: ['blueprint', 3], title: '金牌聯絡員' }),
+  A('story', '村莊', 's', '🏘️', '村莊之友', '完成村長的 8 個任務', 8, (s) => s.village.story, { title: '村莊之友' }),
+  A('raid', '村莊', 's', '🚨', '馳援', '支援遇襲的村莊 3 次', 3, tally('raid'), { line: 'raid', title: '援軍' }),
+  A('raid2', '村莊', 'g', '🐴', '河谷守護神', '支援遇襲的村莊 12 次', 12, tally('raid'), { line: 'raid', item: ['pill_guard', 2], title: '河谷守護神' }),
+  A('siege', '村莊', 's', '🛡️', '滴水不漏', '在任一難度的村莊防衛戰拿到 S', 1, (s) => Number(!!s.village.best?.includes(4)), { item: ['adrenaline', 3], title: '守護者' }),
+  A('invest', '村莊', 's', '🏦', '大股東', '村莊投資累計 5 次', 5, (s) => sum(s.village.lv ?? {}), { title: '大股東' }),
+  A('heart', '村莊', 'g', '💞', '生死之交', '與任一位村民達到五顆心', 1, (s) => BOND_IDS.filter((id) => heartsOf(s, id) >= 5).length, { item: ['sapphire2', 1], title: '知心人' }),
+  A('bounty', '村莊', 's', '📌', '賞金新手', '完成 5 張懸賞', 5, (s) => s.bounty?.total ?? 0, { line: 'bounty', item: ['hunter_badge', 5] }),
+  A('bounty2', '村莊', 'g', '🤠', '賞金之王', '完成 30 張懸賞', 30, (s) => s.bounty?.total ?? 0, { line: 'bounty', item: ['hunter_badge', 15], title: '賞金之王' }),
+  A('cross', '村莊', 's', '🧳', '以物換物', '和行商墨白交易 10 次', 10, (s) => s.cross?.total ?? 0, { item: ['pill_power', 1], title: '跨界商人' }),
+
+  A('pit1', '挑戰', 'b', '🥊', '擂台新人', '在地下競技場擊敗 3 位選手', 3, (s) => s.pit?.best ?? 0, { line: 'pit', item: ['painkiller', 3] }),
+  A('pit2', '挑戰', 'g', '👑', '地下拳王', '擊敗衛冕者無名，成為競技場冠軍', FIGHTERS.length, (s) => s.pit?.best ?? 0, { line: 'pit', item: ['pill_power', 2], title: '地下拳王' }),
+  A('weekly', '挑戰', 'g', '🏆', '挑戰者', '在每週挑戰抵達第 9 層', 3, (s) => s.weekly?.tier ?? 0, { item: ['rift_shard', 1], title: '挑戰者' }),
+  A('td', '挑戰', 's', '🗼', '防線工程師', '在防衛戰的三種難度都留下成績', 3, (s) => Object.values(s.td.best).filter((n) => (n ?? 0) > 0).length, { item: ['ammo_rifle', 40], title: '防線工程師' }),
+  A('rogue', '挑戰', 's', '😈', '噩夢初醒', '通關 1 次噩夢試煉', 1, tally('rogue'), { line: 'rogue', item: ['adrenaline', 2] }),
+  A('rogue2', '挑戰', 'g', '🌙', '夢魘獵手', '通關 10 次噩夢試煉', 10, tally('rogue'), { line: 'rogue', item: ['gene1', 2], title: '夢魘獵手' }),
+
+  A('jackpot', '挑戰', 'b', '🎰', '手氣正旺', '拉霸機開出大獎', 1, tally('jackpot'), { title: '幸運兒' }),
+  A('fall', '挑戰', 'b', '🩹', '跌倒專家', '累計倒下 10 次', 10, (s) => s.stats.deaths, { item: ['medkit', 5], title: '打不死的', hide: true }),
+  A('alive', '挑戰', 'g', '🍀', '毫髮無傷', '一次都沒有倒下，達到等級 15', 15, (s) => (s.stats.deaths ? 0 : s.player.level), { item: ['gene1', 1], title: '不倒翁', hide: true }),
 ];
+
+// ---------- 成就等級 ----------
+export interface AchRank { need: number; name: string; icon: string; token: number; items: [ItemId, number][] }
+/** 累積成就點數可以升級；加成在 title.ts 的 RANK_PERKS，不必配戴就有效 */
+export const ACH_RANKS: AchRank[] = [
+  { need: 30, name: '見習倖存者', icon: '🔰', token: 50, items: [['medkit', 3]] }, { need: 80, name: '拾荒好手', icon: '🎒', token: 80, items: [['blueprint', 3]] },
+  { need: 150, name: '荒野行家', icon: '🏕️', token: 120, items: [['skill_book', 2]] }, { need: 250, name: '老練獵手', icon: '🏹', token: 160, items: [['gene1', 1]] },
+  { need: 380, name: '避難所棟樑', icon: '🏛️', token: 220, items: [['rift_shard', 2]] }, { need: 540, name: '末日英雄', icon: '🦸', token: 300, items: [['gene2', 1]] },
+  { need: 730, name: '不滅傳說', icon: '🌟', token: 400, items: [['ruby3', 1]] }, { need: 950, name: '廢土之王', icon: '👑', token: 550, items: [['gene3', 1]] },
+  { need: 1200, name: '文明火種', icon: '🔥', token: 700, items: [['gene3', 1], ['rift_shard', 5]] }, { need: 1450, name: '永恆黎明', icon: '🌅', token: 1000, items: [['gene3', 2]] },
+];
+const BY_ID = new Map(ACHS.map((a) => [a.id, a]));
+/** 已領獎的成就才計入點數 */
+export const achPts = (s: SaveData) => s.codex.got.reduce((a, id) => a + ACH_TIER[BY_ID.get(id)!.tier].pts, 0);
+export const ACH_TOTAL = ACHS.reduce((a, x) => a + ACH_TIER[x.tier].pts, 0);
+/** 下一個可以領的等級獎勵；點數不夠或已領完時為 null */
+export const rankReady = (s: SaveData) => { const r = ACH_RANKS[s.codex.lv ?? 0]; return r && achPts(s) >= r.need ? r : null; };
 export const ITEM_TOTAL = Object.keys(ITEMS).length;
 export const achDone = (s: SaveData, a: Ach) => a.val(s) >= a.n;
 export const achReady = (s: SaveData) => ACHS.filter((a) => !s.codex.got.includes(a.id) && achDone(s, a));
-export function claimAch(s: SaveData, id: string): Ach | string {
-  const a = ACHS.find((x) => x.id === id);
-  if (!a || !achReady(s).includes(a)) return '尚未達成';
+/** 放不下任何一項時完全不給，回傳 false */
+function award(s: SaveData, token: number, items: [ItemId, number][]): boolean {
   const keep = structuredClone(s.inv);
-  if (giveItem(s, 'token', a.token) || (a.item && giveItem(s, ...a.item))) { s.inv.splice(0, s.inv.length, ...keep); return '背包已滿'; }
+  if (giveItem(s, 'token', token) || items.some(([id, n]) => giveItem(s, id, n))) { s.inv.splice(0, s.inv.length, ...keep); return false; }
+  return true;
+}
+export function claimAch(s: SaveData, id: string): Ach | string {
+  const a = BY_ID.get(id);
+  if (!a || !achReady(s).includes(a)) return '尚未達成';
+  if (!award(s, a.token, a.items)) return '背包已滿';
   s.codex.got.push(id);
   return a;
+}
+export function claimRank(s: SaveData): AchRank | string {
+  const r = rankReady(s);
+  if (!r) return '點數還不夠';
+  if (!award(s, r.token, r.items)) return '背包已滿';
+  s.codex.lv = (s.codex.lv ?? 0) + 1;
+  return r;
+}
+/** 可領的總數，包含成就等級 */
+export const prizeCount = (s: SaveData) => achReady(s).length + Number(!!rankReady(s));
+/** 一次領完；背包放不下的留著 */
+export function claimAll(s: SaveData): { got: string[]; full: boolean } {
+  const got: string[] = []; let full = false;
+  for (const a of achReady(s)) { if (typeof claimAch(s, a.id) === 'string') full = true; else got.push(a.name); }
+  for (let r = rankReady(s); r; r = rankReady(s)) { if (typeof claimRank(s) === 'string') { full = true; break; } got.push(`成就等級「${r.name}」`); }
+  return { got, full };
 }
 /** 配戴或取下稱號；必須已領獎 */
 export function wearTitle(s: SaveData, id: string): string | null {
@@ -169,5 +281,5 @@ export function validCodex(x: unknown): boolean {
   const c = x as Codex, map = (o: unknown, keys: readonly string[]) => typeof o === 'object' && o !== null && !Array.isArray(o) && Object.entries(o).every(([k, n]) => keys.includes(k) && Number.isInteger(n) && (n as number) >= 0);
   const list = (a: unknown, ok: (s: string) => boolean) => Array.isArray(a) && new Set(a).size === a.length && a.every((v) => typeof v === 'string' && ok(v));
   const ach = (v: string) => ACHS.some((a) => a.id === v);
-  return typeof c === 'object' && c !== null && map(c.kills, Object.keys(ENEMIES)) && map(c.tally, TALLY) && list(c.items, isItem) && list(c.got, ach) && (c.title === undefined || c.got.includes(c.title));
+  return typeof c === 'object' && c !== null && map(c.kills, Object.keys(ENEMIES)) && map(c.tally, TALLY) && list(c.items, isItem) && list(c.got, ach) && (c.title === undefined || c.got.includes(c.title)) && (c.lv === undefined || (Number.isInteger(c.lv) && c.lv >= 1 && c.lv <= ACH_RANKS.length));
 }

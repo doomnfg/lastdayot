@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { isItem, item } from '../../shared/items.ts';
 import type { Slot } from '../../shared/inventory.ts';
-import { heldGeo, mesh } from './models.ts';
+import { heldGeo, mesh, parcelGeo } from './models.ts';
 
 /** 物品圖示做成的貼圖；emoji 與 SVG 都適用 */
 const icons = new Map<string, THREE.Material>();
@@ -29,6 +29,11 @@ function piece(id: string, size: number, up: boolean): THREE.Object3D {
   hold.rotation.set(0, up ? 0 : Math.PI / 2, 0);
   const turn = new THREE.Group(); turn.add(hold); turn.rotation.z = up ? 0 : 0.55; if (up) { hold.rotation.set(-Math.PI / 2, 0, 0); turn.rotation.y = Math.PI / 2; }
   return turn;
+}
+/** 輸送帶上的小箱子，上面立著物品圖示 */
+export function crate(id: string): THREE.Object3D {
+  const o = new THREE.Group(), box = mesh(parcelGeo()), tag = new THREE.Mesh(plane, iconMat(id)); tag.scale.setScalar(0.62); tag.position.y = 0.72; tag.rotation.x = -0.5; o.add(box, tag);
+  return o;
 }
 /** 把放在架上的東西加到家具模型上 */
 export function showItems(t: 'stand' | 'trophy', box: Slot[] | undefined, root: THREE.Object3D) {

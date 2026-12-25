@@ -26,7 +26,7 @@ test('成就領獎只能一次，背包滿時不扣除；稱號要先領獎', ()
   expect(C.wearTitle(s, 'kill2')).toBeNull(); expect(C.titleOf(s)).toBe('清道夫'); expect(validateSave(s)).toBeNull(); C.wearTitle(s, 'kill2'); expect(C.titleOf(s)).toBeUndefined();
 });
 test('成就編號不重複，收藏目標不超過物品總數', () => {
-  expect(new Set(C.ACHS.map((a) => a.id)).size).toBe(C.ACHS.length); for (const a of C.ACHS) if (a.item) expect(Object.hasOwn(ITEMS, a.item[0])).toBe(true); expect(C.ITEM_TOTAL).toBeGreaterThanOrEqual(85);
+  expect(new Set(C.ACHS.map((a) => a.id)).size).toBe(C.ACHS.length); for (const [id] of [...C.ACHS, ...C.ACH_RANKS].flatMap((a) => a.items)) expect(Object.hasOwn(ITEMS, id), id).toBe(true); expect(C.ITEM_TOTAL).toBeGreaterThanOrEqual(85);
 });
 test('拒絕不正確的圖鑑', () => {
   const bad = (f: (c: C.Codex) => void) => { const s = newSave(); f(s.codex); return validateSave(s); };

@@ -1,4 +1,6 @@
+import { inert } from '../../shared/dummy.ts';
 import { hurtPet, petDamage, petDef, petGuard, petMaxHp } from '../../shared/events.ts';
+import { EVO, evoOf } from '../../shared/petevo.ts';
 import { petKnows, PX } from '../../shared/petskill.ts';
 import { isItem, item } from '../../shared/items.ts';
 import type { GNode } from '../../shared/worldgen.ts';
@@ -19,7 +21,7 @@ export class PetUnit {
   private far = 0;
   private g: Game;
   constructor(g: Game, x: number, z: number) {
-    const p = g.s.pet!; this.actor = new Actor(p.kind ?? 'dog'); this.actor.barding(p.kind ?? 'dog', p.gear); this.fly = p.kind === 'hawk';
+    const p = g.s.pet!; this.actor = new Actor(p.kind ?? 'dog'); this.actor.barding(p.kind ?? 'dog', p.gear); const evo = evoOf(p); if (evo) this.actor.evolve(p.kind ?? 'dog', evo.color, EVO.size); this.fly = p.kind === 'hawk';
     this.g = g; this.x = x; this.z = z;
     g.view.world.add(this.actor.root);
     this.actor.root.position.set(x, 0, z);
@@ -29,13 +31,25 @@ export class PetUnit {
     let best: Enemy | null = null, bd = 9;
     for (const e of g.enemies) {
       // 不主動驚動還沒發現你的敵人，才不會破壞潛行
-      if (e.id === 'mercy' || (isAnimal(e.t) && e.mode !== 'chase' && e.mode !== 'windup') || (e.mode === 'idle' && !guard)) continue;
+      if (inert(e.id) || (isAnimal(e.t) && e.mode !== 'chase' && e.mode !== 'windup') || (e.mode === 'idle' && !guard)) continue;
       const c = guard ? this : g.p;
       if (Math.hypot(e.x - c.x, e.z - c.z) > 9 || (!this.fly && blocked(g.cs, this.x, this.z, e.x, e.z))) continue;
       const d = Math.hypot(e.x - this.x, e.z - this.z);
       if (d < bd) { bd = d; best = e; }
     }
     return best;
+  }
+  private ult = 5;
+  /** 進化後的大招：只波及已經在戰鬥中的敵人，不會驚動其他怪物 */
+  private unleash() {
+    const g = this.g, pet = g.s.pet!, e = evoOf(pet)!, k = pet.kind ?? 'dog', dmg = petDamage(g.s), { x, z } = this;
+    const near = (r: number, n = 99) => g.enemies.filter((o) => o.hp > 0 && !inert(o.id) && o.mode !== 'idle' && Math.hypot(o.x - x, o.z - z) < r && (this.fly || !blocked(g.cs, x, z, o.x, o.z))).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, n);
+    const daze = (o: Enemy, s: number) => { o.stun = Math.max(o.stun, s * (isBoss(o.t) ? 0.5 : 1)); };
+    this.ult = e.cd; this.actor.attack(); g.ui.float(`${e.icon} ${e.move}！`, x, z, 'gain');
+    if (k === 'dog') { sfx.howl(); g.howl = EVO.howlSec; g.powers.wave(e.color, EVO.r, x, z); for (const o of near(EVO.r)) daze(o, 2); }
+    else if (k === 'cat') { sfx.dash(); let at = { x, z }; for (const o of near(8, 5)) { g.powers.bolt(at.x, at.z, o.x, o.z, e.color); at = { x: o.x, z: o.z }; g.damage(o, dmg * 2.5, false, true); } const q = resolve(g.cs, at.x + 0.7, at.z + 0.7, 0.3); this.x = q.x; this.z = q.z; }
+    else if (k === 'hawk') { sfx.thunder(); for (const o of near(10, 3)) { g.powers.wave(e.color, 1.6, o.x, o.z); g.powers.bolt(o.x - 1.4, o.z - 3.4, o.x, o.z, e.color); daze(o, 1); g.damage(o, dmg * 3.5, false, true); } }
+    else { sfx.quake(); g.view.shake = Math.max(g.view.shake, 0.9); g.powers.wave(e.color, 5, x, z); for (const o of near(5)) { daze(o, 1.5); g.damage(o, dmg * 2.5, false, true); } }
   }
   /** 撿東西：正要去撿的素材；走太久就放棄 */
   private want: GNode | null = null;
@@ -53,7 +67,8 @@ export class PetUnit {
   }
   update(dt: number) {
     const g = this.g, pet = g.s.pet!, foe = pet.food > 0 ? this.foe() : null;
-    this.cd -= dt;
+    this.cd -= dt; this.ult -= dt;
+    if (foe && pet.evo && this.ult <= 0 && Math.hypot(foe.x - this.x, foe.z - this.z) < (pet.kind === 'bear' ? 3.5 : 6)) { this.unleash(); return; }
     let tx = g.p.x, tz = g.p.z, stop = 2.1, speed = 0;
     if (foe) { tx = foe.x; tz = foe.z; stop = 0.9 + ENEMIES[foe.t].scale * 0.3; }
     const pick = foe || pet.food <= 0 ? null : this.seek(dt);
@@ -62,7 +77,7 @@ export class PetUnit {
     else if (pet.mode === 'home') { tx = 1.5; tz = 4.5; stop = 1.2; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
     if (d > stop) {
-      const top = petDef(pet).speed; speed = Math.min(foe || pick ? top : Math.max(5.2, top - 0.4), (d - stop) * 3 + 1);
+      const top = petDef(pet).speed + (g.mount.def ? 5 : 0); speed = Math.min(foe || pick ? top : Math.max(5.2, top - 0.4), (d - stop) * 3 + 1);
       let a = Math.atan2(dx, dz);
       if (!this.fly && !foe && g.nav && blocked(g.cs, this.x, this.z, tx, tz)) a = g.nav.dir(this.x, this.z) ?? a;
       const nx = this.x + Math.sin(a) * speed * dt, nz = this.z + Math.cos(a) * speed * dt, q = this.fly ? { x: nx, z: nz } : resolve(g.cs, nx, nz, 0.3);

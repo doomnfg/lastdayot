@@ -3,6 +3,8 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SaveData } from '../shared/save.ts';
 import * as M from '../shared/market.ts';
+import * as G from '../shared/ghost.ts';
+import * as L from '../shared/bosslog.ts';
 import * as H from '../shared/homes.ts';
 import type { Deal, LotRow, Market, MineRow, TakenRow } from '../shared/market.ts';
 import type { ItemId } from '../shared/items.ts';
@@ -36,6 +38,13 @@ export interface Store {
   /** 記錄每週挑戰成績；只留下最佳 */
   score(player: number, week: number, depth: number, seconds: number, t?: Contest): void;
   board(player: number, week: number, t?: Contest): Board;
+  /** 幽靈競速：本週的紀錄清單、單一紀錄與送出自己的走法 */
+  ghosts(week: number): G.GhostRow[];
+  ghost(week: number, id: number): G.GhostRun | null;
+  haunt(player: number, week: number, depth: number, seconds: number, data: G.Trace): void;
+  /** 首領戰紀錄：寫入與管理者讀取 */
+  bossAdd(player: number, list: L.BossRun[]): void;
+  bossLog(): L.BossRow[];
   /** 登入頁的排行榜 */
   ranks(week: number): Ranks;
   /** 世界首領：記錄一場的傷害；當天場數用完時回傳 false */
@@ -74,7 +83,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
-    ${contestTable('rush')}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
+    ${contestTable('rush')}; ${G.GHOST_TABLE}; ${L.LOG_TABLE}; ${L.LOG_INDEX}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
     ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {
@@ -101,6 +110,8 @@ export function openStore(file: string, now: () => number = Date.now): Store {
   const hm = Object.fromEntries((['H_LIST', 'H_VIEW', 'H_LIKE', 'H_LIKES', 'H_GIFT', 'H_GIFTED', 'H_BOX', 'H_TAKE', 'H_TAKEN', 'H_SWEEP'] as const).map((k) => [k, db.prepare(H[k])])) as Record<'H_LIST' | 'H_VIEW' | 'H_LIKE' | 'H_LIKES' | 'H_GIFT' | 'H_GIFTED' | 'H_BOX' | 'H_TAKE' | 'H_TAKEN' | 'H_SWEEP', ReturnType<typeof db.prepare>>;
   const contest = (t: Contest) => ({ set: db.prepare(contestSet(t)), all: db.prepare(contestAll(t)) }), w = { weekly: contest('weekly'), rush: contest('rush') };
   const best = (t: Contest, week: number) => w[t].all.all(week) as unknown as (Rank & { id: number })[], tops = (t: Contest, week: number) => best(t, week).slice(0, TOP).map(({ name, depth, seconds }) => ({ name, depth, seconds }));
+  const gh = { set: db.prepare(G.GHOST_SET), list: db.prepare(G.GHOST_LIST), get: db.prepare(G.GHOST_GET), sweep: db.prepare(G.GHOST_SWEEP) };
+  const bl = { add: db.prepare(L.LOG_ADD), trim: db.prepare(L.LOG_TRIM), read: db.prepare(L.LOG_READ) };
   type Raw = { slot: number; rev: number; writer: string; updated_at: number; data: string };
   const tx = <T>(fn: () => T): T => {
     db.exec('BEGIN IMMEDIATE');
@@ -162,6 +173,11 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       const r = mk.M_TAKEN.get(d.id, p, d.run) as TakenRow | undefined;
       return r ? { ok: true, gain: M.gainOf(r) } : { ok: false };
     }),
+    bossAdd: (p, list) => tx(() => { for (const r of list) bl.add.run(p, r.run, L.packRun(r)); bl.trim.run(p); }),
+    bossLog: () => (bl.read.all() as unknown as { p: number; data: string }[]).map(L.logRow),
+    ghosts: (week) => gh.list.all(week) as unknown as G.GhostRow[],
+    ghost: (week, id) => { const r = gh.get.get(week, id) as (G.GhostRow & { data: string }) | undefined; return r ? { ...r, data: JSON.parse(r.data) as G.Trace } : null; },
+    haunt: (p, week, depth, sec, data) => { gh.sweep.run(week - 1); gh.set.run(week, p, depth, sec, JSON.stringify(data)); },
     homes: (p, day) => ({ homes: (hm.H_LIST.all(p, day) as unknown as Parameters<typeof H.homeRow>[0][]).map(H.homeRow), box: hm.H_BOX.all(p) as unknown as H.Parcel[], likes: (hm.H_LIKES.get(p) as { n: number }).n }),
     home: (p, host, day) => { const r = hm.H_VIEW.get(p, day, host) as Parameters<typeof H.homeView>[0] | undefined; return r ? H.homeView(r) : null; },
     like: (p, host, day) => { hm.H_LIKE.run(host, p, day); return (hm.H_LIKES.get(host) as { n: number }).n; },

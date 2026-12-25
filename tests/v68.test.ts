@@ -27,7 +27,7 @@ import { villageDay } from '../shared/village.ts';
 import { ENEMIES, ZONES } from '../shared/zones.ts';
 
 test('自訂按鍵：互換、還原、不合理的設定會忽略，說明文字跟著改', () => {
-  let m = B.rebind({}, 'KeyF', 'KeyP'); expect(B.toAction('KeyP', m)).toBe('KeyF'); expect(B.toAction('KeyF', m)).toBe(B.OFF);
+  let m = B.rebind({}, 'KeyF', 'Semicolon'); expect(B.toAction('Semicolon', m)).toBe('KeyF'); expect(B.toAction('KeyF', m)).toBe(B.OFF);
   m = B.rebind({}, 'KeyE', 'KeyQ'); expect([B.toAction('KeyQ', m), B.toAction('KeyE', m)]).toEqual(['KeyE', 'KeyQ']); expect(B.rebind(m, 'KeyE', 'KeyE')).toEqual({});
   expect(B.parseBinds('壞掉')).toEqual({}); expect(B.parseBinds('{"KeyE":"Escape"}')).toEqual({}); expect(B.parseBinds('{"KeyE":"KeyQ"}')).toEqual({}); expect(B.toAction('ArrowUp', m)).toBe('ArrowUp');
   expect(B.bindText('E 採集樹枝', m)).toBe('Q 採集樹枝'); expect(B.bindText('按住 E 挖掘（K）', m)).toBe('按住 Q 挖掘（K）');

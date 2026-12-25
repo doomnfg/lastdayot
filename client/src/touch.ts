@@ -1,3 +1,4 @@
+import { rideable } from '../../shared/mount.ts';
 import { campOf } from '../../shared/camp.ts';
 import { count } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
@@ -164,6 +165,7 @@ export function padFrame(g: Game, news: boolean) {
   const camp = g.campable; $('phome').hidden = g.p.zone !== 'home' && (!camp || !!campOf(g.s));
   const icon = camp ? '🔥' : '🔨'; if ($('phome').textContent !== icon) { $('phome').textContent = icon; $('phome').setAttribute('aria-label', camp ? '架營火' : '建造'); }
   const fill = g.target?.k === 'pond' && !g.target.sea; $('pfill').hidden = !fill;
+  const st = g.s.stable; $('pride').hidden = !st?.sel || (!st.on && !rideable(g.s)); on('pride', !!st?.on);
   $('pheavy').hidden = fill || !g.canHeavy; on('plock', !!g.lock); $('plock').hidden = !g.lock && !g.lockable();
   $('pturn').hidden = !g.canTurn;
 }

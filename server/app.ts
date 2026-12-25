@@ -5,6 +5,9 @@ import { SAVE_SLOTS, validateSave } from '../shared/save.ts';
 import { cleanName } from '../shared/name.ts';
 import type { SaveData } from '../shared/save.ts';
 import { weekOf } from '../shared/weekly.ts';
+import { validTrace } from '../shared/ghost.ts';
+import type { Trace } from '../shared/ghost.ts';
+import { isBatch } from '../shared/bosslog.ts';
 import { codeKey, parseCode, WRONG } from '../shared/code.ts';
 import { M_WHY, parseDeal } from '../shared/market.ts';
 import { parsePost, POST_WHY } from '../shared/homes.ts';
@@ -17,6 +20,7 @@ const params = {
 };
 const writer = { type: 'string', minLength: 8, maxLength: 64 };
 interface P { id: number; slot: number }
+const LOCAL = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
 export function buildApp(store: Store, distDir?: string, now: () => number = Date.now) {
   const app = Fastify({ bodyLimit: 2 * 1024 * 1024 });
@@ -26,7 +30,7 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
   app.get('/api/me', () => ({ mode: 'name', me: null }));
   // 本機版只有從這台電腦開啟的人能管理密語
   app.register(async (r) => {
-    r.addHook('preHandler', async (req, rep) => { if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip)) return rep.code(403).send({ error: '沒有管理權限' }); });
+    r.addHook('preHandler', async (req, rep) => { if (!LOCAL.includes(req.ip)) return rep.code(403).send({ error: '沒有管理權限' }); });
     r.get('/', () => store.codes());
     r.post<{ Body: Record<string, unknown> }>('/', { schema: { body: { type: 'object' } } }, (req, rep) => {
       const c = parseCode(req.body, now());
@@ -35,6 +39,7 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
     });
     r.delete<{ Params: { key: number } }>('/:key', { schema: { params: { type: 'object', properties: { key: { type: 'integer' } } } } }, (req, rep) => (store.removeCode(req.params.key) ? rep.send(store.codes()) : rep.code(404).send({ error: '沒有這組密語' })));
   }, { prefix: '/api/admin/codes' });
+  app.get('/api/admin/bosslog', { preHandler: async (req, rep) => { if (!LOCAL.includes(req.ip)) return rep.code(403).send({ error: '沒有管理權限' }); } }, () => store.bossLog());
 
   app.get('/api/ranks', () => store.ranks(weekOf(now())));
 
@@ -100,6 +105,25 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
 
   app.register(async (r) => {
     r.addHook('preHandler', async (req, rep) => { if (!store.hasPlayer((req.params as P).id)) return rep.code(404).send({ error: '找不到玩家' }); });
+    r.get<{ Params: P; Querystring: { id?: number } }>('/ghosts', { schema: { params, querystring: { type: 'object', properties: { id: { type: 'integer', minimum: 1 } } } } }, (req, rep) => {
+      const week = weekOf(now());
+      if (req.query.id === undefined) return store.ghosts(week);
+      return store.ghost(week, req.query.id) ?? rep.code(404).send({ error: '這位玩家本週沒有紀錄' });
+    });
+    r.post<{ Params: P; Body: { week: number; depth: number; seconds: number; data: Trace } }>('/ghosts', {
+      schema: { params, body: { type: 'object', required: ['week', 'depth', 'seconds', 'data'], properties: { week: { type: 'integer' }, depth: { type: 'integer', minimum: 1, maximum: 999 }, seconds: { type: 'integer', minimum: 0, maximum: 864000 }, data: { type: 'object' } } } },
+    }, (req, rep) => {
+      const { week, depth, seconds, data } = req.body, cur = weekOf(now());
+      if (week !== cur && week !== cur - 1) return rep.code(400).send({ error: '這一週的挑戰已經結束' });
+      if (!validTrace(data)) return rep.code(400).send({ error: '走法紀錄格式錯誤' });
+      store.haunt(req.params.id, week, depth, seconds, data);
+      return { ok: true };
+    });
+    r.post<{ Params: P; Body: { list: unknown } }>('/bosslog', { schema: { params, body: { type: 'object', required: ['list'] } } }, (req, rep) => {
+      if (!isBatch(req.body.list)) return rep.code(400).send({ error: '紀錄格式錯誤' });
+      store.bossAdd(req.params.id, req.body.list);
+      return { ok: true };
+    });
     r.get<{ Params: P }>('/raid', { schema: { params } }, (req) => store.raid(req.params.id, weekOf(now()), raidDay(now())));
     r.post<{ Params: P; Body: { week: number; dmg: number; run: string } }>('/raid', {
       schema: { params, body: { type: 'object', required: ['week', 'dmg', 'run'], properties: { week: { type: 'integer' }, dmg: { type: 'integer', minimum: 0, maximum: RAID_MAX }, run: { type: 'string', pattern: '^[0-9a-f]{16,40}$' } } } },

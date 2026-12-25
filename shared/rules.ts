@@ -218,6 +218,10 @@ export const rainItems = (b: Building): Slot[] => {
   if (b.full) addItem(out, 'water', b.full);
   return out;
 };
+/** 自動組裝機比手工慢：每份所需分鐘為工作台秒數的倍數 */
+export const ASSEMBLE = 12;
+/** 一份需要的遊戲分鐘 */
+export const jobTime = (b: Pick<Building, 't'>, id: string) => recipeById.get(id)!.time * (b.t === 'assembler' ? ASSEMBLE : 1);
 export function advanceJob(b: Building, now: number) {
   if (b.t === 'rain') {
     b.job ??= { r: 'rain', left: 0, start: now, out: 0 };
@@ -229,7 +233,7 @@ export function advanceJob(b: Building, now: number) {
   }
   const j = b.job;
   if (!j?.left) return;
-  const k = progress(j, j.left, recipeById.get(j.r)!.time, paceOf(b.t, j.r), now);
+  const k = progress(j, j.left, jobTime(b, j.r), paceOf(b.t, j.r), now);
   j.left -= k; j.out += k;
 }
 /** 完成了幾份（最多 max），並把起點移到最後一份完成的時間；集雨器與菜圃的速度隨天氣、季節改變 */
@@ -240,7 +244,7 @@ function progress(j: { start: number }, max: number, time: number, pace: Pace, n
 }
 /** 目前這份的進度（0–1），以及這份與全部還要幾分鐘 */
 export function jobProgress(b: Building, now: number): { f: number; next: number; all: number } {
-  const j = b.job!, len = j.r === 'rain' ? RAIN_TIME : recipeById.get(j.r)!.time, pace = paceOf(b.t, j.r);
+  const j = b.job!, len = j.r === 'rain' ? RAIN_TIME : jobTime(b, j.r), pace = paceOf(b.t, j.r);
   let end = j.start;
   for (let i = 0; i < j.left; i++) end = finishAt(end, len, pace);
   return { f: Math.max(0, Math.min(1, workDone(j.start, now, pace) / len)), next: finishAt(j.start, len, pace) - now, all: end - now };
@@ -248,7 +252,7 @@ export function jobProgress(b: Building, now: number): { f: number; next: number
 /** 熔爐做好的成品自動移到自己的儲存格，格子放不下的留在爐裡；回傳移動的數量 */
 export function stowJob(s: SaveData, b: Building): number {
   const j = b.job;
-  if (b.t !== 'furnace' || !b.box || !j?.out) return 0;
+  if ((b.t !== 'furnace' && b.t !== 'assembler') || !b.box || !j?.out) return 0;
   const r = recipeById.get(j.r)!, k = Math.min(j.out, Math.floor(roomFor(b.box, r.out) / r.n)), n = k * r.n;
   if (!k) return 0;
   addItem(b.box, r.out, n); j.out -= k;
@@ -280,7 +284,7 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
     return n ? { id: 'water', n } : '背包已滿';
   }
   // 熔爐的成品可能已移到儲存格，一起取出
-  const at = j && b.t === 'furnace' ? b.box?.findIndex((x) => x?.id === recipeById.get(j.r)!.out) ?? -1 : -1;
+  const at = j && (b.t === 'furnace' || b.t === 'assembler') ? b.box?.findIndex((x) => x?.id === recipeById.get(j.r)!.out) ?? -1 : -1;
   if (!j || (!j.out && at < 0)) return '還沒有成品';
   const r = recipeById.get(j.r)!;
   let n = 0;

@@ -1,3 +1,4 @@
+import { inert } from '../../shared/dummy.ts';
 import * as THREE from 'three';
 import { count1 } from '../../shared/codex.ts';
 import { item } from '../../shared/items.ts';
@@ -120,7 +121,7 @@ export class Toss {
   }
   /** 會被鬧鐘引開的目標位置 */
   lure(e: Enemy): Spot | null {
-    if (isBoss(e.t) || isHuman(e.t) || isAnimal(e.t) || e.id === 'pit' || e.id === 'mercy' || e.id === 'arena') return null;
+    if (isBoss(e.t) || isHuman(e.t) || isAnimal(e.t) || e.id === 'pit' || inert(e.id) || e.id === 'arena') return null;
     let best: Thing | null = null, bd: number = TOSS.decoy.r;
     for (const t of this.things) if (t.id === 'decoy' && t.fly >= 1) { const d = Math.hypot(t.x - e.x, t.z - e.z); if (d < bd) { best = t; bd = d; } }
     if (best && !best.lured.has(e)) { best.lured.add(e); count1(this.g.s, 'lure'); }
@@ -164,7 +165,7 @@ export class Toss {
   private rouse(t: Spot, r: number) { for (const e of this.g.enemies) if (Math.hypot(e.x - t.x, e.z - t.z) < r) this.g.wake(e); }
   private boom(t: Thing) {
     const g = this.g, big = t.id === 'dynamite', r = TOSS[t.id].r;
-    sfx.shot(); sfx.break(); g.view.shake = Math.max(g.view.shake, 0.9); g.powers.wave('#ffb04a', r, t.x, t.z); g.powers.wave('#fff0c0', r * 0.6, t.x, t.z);
+    sfx.boom(); g.view.shake = Math.max(g.view.shake, 0.9); g.powers.wave('#ffb04a', r, t.x, t.z); g.powers.wave('#fff0c0', r * 0.6, t.x, t.z);
     g.blast(t.x, t.z, r, (big ? dynamiteDmg : grenadeDmg)(g.p.level), ['knock']); this.rouse(t, big ? 30 : 18); g.blastMe(t.x, t.z, r * 0.8, big ? SELF.dynamite : SELF.grenade);
     if (g.paused) return;
     if (!big) { g.shaft.spark(t.x, t.z, r); return; }

@@ -1,3 +1,6 @@
+import { validAuto } from './line.ts';
+import { validStable } from './mount.ts';
+import type { Stable } from './mount.ts';
 import { validBounty } from './bounty.ts';
 import type { Bounties } from './bounty.ts';
 import { validCross } from './crosstrade.ts';
@@ -125,6 +128,8 @@ export interface Building {
   last?: number;
   /** 農作機器人要種的作物；沒有就是胡蘿蔔 */
   crop?: string;
+  /** 熔爐與組裝機自動製作的配方，見 line.ts */
+  auto?: string;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
 export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
@@ -244,6 +249,10 @@ export interface SaveData {
   /** 異世界傳送門與神秘職業 */
   realm?: RealmLog;
   /** 基因優化液的永久加成 */
+  /** 生產線上次執行的遊戲時間 */
+  lineAt?: number;
+  /** 坐騎 */
+  stable?: Stable;
   gene?: GeneState;
   /** 前幾次輪迴喝過的初、中、高級瓶數，不計入這次的上限 */
   genePast?: [number, number, number];
@@ -346,6 +355,7 @@ export function validateSave(d: unknown): string | null {
     if (!validTag(b as { t: unknown })) return '儲物箱標籤錯誤';
     if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
+    if (!validAuto(b as { t: unknown })) return '自動製作設定錯誤';
     if (b.job !== undefined) {
       const j = b.job;
       if (!obj(j) || typeof j.r !== 'string' || !(recipeById.has(j.r) || j.r === 'rain') || !num(j.left, 0) || !num(j.start, 0) || !num(j.out, 0)) return '設施工作錯誤';
@@ -442,6 +452,8 @@ export function validateSave(d: unknown): string | null {
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
+  if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';
+  if (d.stable !== undefined && !validStable(d.stable)) return '坐騎錯誤';
   if (d.bounty !== undefined && !validBounty(d.bounty)) return '賞金錯誤';
   if (d.cross !== undefined && !validCross(d.cross)) return '萬界交易錯誤';
   if (d.secrets !== undefined && !validSecrets(d.secrets)) return '隱藏地點錯誤';

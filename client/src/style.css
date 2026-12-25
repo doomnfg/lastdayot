@@ -649,3 +649,24 @@ body.orbit, body.orbit * { cursor: grabbing !important; }
 .petskills button { text-align: left; display: block; padding: 7px 9px; height: auto; white-space: normal; line-height: 1.4; }
 .petskills button small { display: block; opacity: 0.85; }
 .petskills button.on { outline: 2px solid #6fbf5a; opacity: 1; }
+/* 練習木樁與怪物屋 */
+#dps { position: absolute; left: 50%; bottom: 172px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; padding: 5px 14px; border-radius: 6px; background: #14100ccc; white-space: nowrap; pointer-events: none; } #dps[hidden] { display: none; } #dps b { font-size: 24px; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.touch #dps { bottom: auto; top: 112px; } .trials .bar { margin-top: 4px; }
+@media (max-width: 520px) { .touch #dps { top: 250px; } } @media (orientation: landscape) and (max-height: 520px) { .touch #dps { left: 46%; top: 66px; } }
+#acts .ride { right: calc(var(--r) + 186px); bottom: calc(var(--b) + 122px + var(--up)); } .lefty.touch #acts .ride { right: auto; left: calc(var(--l) + 186px); }
+.job.line small { display: block; margin: 3px 0; } .job.line .no { color: #ffb089; }
+/* 幽靈競速 */
+.rival { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; margin: 12px 0; } .rival select { min-height: 40px; font: inherit; color: inherit; background: var(--cell); border: 1px solid #5a5040; border-radius: 5px; padding: 0 8px; min-width: 0; } .rival small { grid-column: 1 / -1; } .rivalhud { color: #9fe8ff; margin-top: 4px; overflow-wrap: anywhere; }
+/* 試聽音效 */
+.listen { text-align: left; margin: 12px 0; } .listen summary { cursor: pointer; padding: 8px 0; } .listen[open] { max-height: 38vh; overflow-y: auto; } .listen h4 { margin: 8px 0 4px; } .listen div { display: flex; flex-wrap: wrap; gap: 6px; } .listen button { padding: 6px 10px; font-size: 14px; }
+
+/* 成就等級、系列與稱號 */
+.achrank { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; margin-bottom: 10px; background: linear-gradient(90deg, #4a361833, #0000), var(--cell); border: 1px solid #8a6a34; border-radius: 8px; } .achrank .ic { font-size: 34px; text-align: center; } .achrank small { display: block; font-size: 13px; color: var(--dim); } .achrank button { white-space: nowrap; }
+.achrank .bar, .ach .bar { height: 5px; margin: 5px 0; background: #0006; border-radius: 3px; overflow: hidden; } .achrank .bar i, .ach .bar i { display: block; height: 100%; background: var(--accent); }
+.codex .groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .codex .groups button { padding: 5px 10px; font-size: 13px; } .codex .groups button.on { background: var(--accent); color: #1c130a; } .codex .groups [data-all] { margin-left: auto; }
+.ach .rk { font-size: 12px; color: var(--dim); } .ach .dots { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; } .ach .dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #a89878; } .ach .dots i.on { background: var(--good); border-color: var(--good); } .ach .dots i.now { background: var(--accent); border-color: var(--accent); }
+.ach.t-s { border-left: 3px solid #aab4bd; } .ach.t-g { border-left: 3px solid #e0b040; } .ach.t-p { border-left: 3px solid #8fd8f0; } .ach.t-b { border-left: 3px solid #b07a4a; } .ach.worn { border-color: var(--accent); background: #4a361833; } .ach.locked { opacity: .7; }
+/* 首領分析 */
+.bosses select { min-height: 40px; padding: 0 8px; font: inherit; font-size: 14px; color: inherit; background: #14120f; border: 1px solid var(--line); border-radius: 5px; color-scheme: dark; } .bosses .filters label { display: flex; align-items: center; gap: 6px; } .bosses .body { max-height: calc(100vh - 270px); overflow-y: auto; margin: 10px 0; } .bosses .scrollx { overflow-x: auto; } .bosses table { width: 100%; border-collapse: collapse; font-size: 14px; } .bosses th, .bosses td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; } .bosses td small { display: block; font-size: 12px; color: var(--dim); } .bosses th { font-size: 13px; color: var(--dim); font-weight: 500; }
+.bosses [data-k] { cursor: pointer; } .bosses [data-k]:hover, .bosses [data-k]:focus-visible { background: var(--cell); } .bosses .more td { background: #0003; } .bosses .more table { margin: 4px 0 12px; } .bosses .v-weak { color: #7fc8f0; } .bosses .v-ok { color: var(--good); } .bosses .v-hard { color: #ff8a6a; } .bosses .v-few { color: var(--dim); } .bosses details { margin-top: 10px; font-size: 13px; color: var(--dim); }
+@media (max-width: 700px) { .achrank { grid-template-columns: 36px 1fr; } .achrank button { grid-column: 1 / -1; } }
