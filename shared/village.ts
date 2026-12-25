@@ -1,3 +1,4 @@
+import { MUT_IDS, MUTS } from './mutate.ts';
 import { cure, WOUND_IDS, woundsOf } from './wounds.ts';
 import { titleBonus } from './title.ts';
 import { foeName } from './world.ts';
@@ -138,7 +139,11 @@ export function offersOf(shop: 'store' | 'clinic', day: number, lv = 0, dawn = f
   const more = picks(rng(day * 7759 + 29), EXTRA, lv * 2).map(([id, n, price]) => ({ id, n, price, stock: 1, rank: 1 }));
   return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock, rank }))), ALWAYS, ...more];
 }
-export const buysOf = (day: number) => picks(rng(day * 5231 + 17), BUYS, 5);
+/** 每天固定五種，另外永遠收購變種果實 */
+const fruits = (): Good[] => MUT_IDS.map((k) => [MUTS[k].out, 1, MUTS[k].price]);
+export const buysOf = (day: number) => [...picks(rng(day * 5231 + 17), BUYS, 5), ...fruits()];
+/** 每天收購的次數；變種果實較多 */
+export const buyMax = (s: SaveData, i: number) => (i < 5 ? buyLimit(s) : 10);
 export const donationsOf = (day: number, lv = 0) => picks(rng(day * 6367 + 71), DONATE, 3 + lv);
 export const buyLimit = (s: SaveData) => BUY_LIMIT + shopLv(s, 'store');
 
@@ -169,7 +174,7 @@ export function sell(s: SaveData, i: number): string | null {
   const o = buysOf(villageDay(s))[i];
   if (!shopOpen('store', s.time)) return CLOSED;
   if (!o) return '沒有收購這項物品';
-  if (usedToday(s, `sell:${i}`) >= buyLimit(s)) return '今天收夠了';
+  if (usedToday(s, `sell:${i}`) >= buyMax(s, i)) return '今天收夠了';
   const undo = snapshot(s);
   if (!pay(s, { [o[0]]: o[1] })) return `${item(o[0]).name}不足`;
   if (giveItem(s, 'token', o[2])) { undo(); return '背包已滿'; }

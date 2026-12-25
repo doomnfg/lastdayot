@@ -146,6 +146,9 @@ npm run typecheck
 - **招式特效**：招式名稱對應的風格在 `shared/movelook.ts`（新增招式時要一起補，有測試把關），畫面在 `client/src/bossfx.ts`；肉鴿關卡共用同一套粒子，武器與道具外形在 `client/src/rogue.ts` 的 `ART`。粒子數量會隨畫質降低。
 - **魚種習性**：夜晚與季節倍率在 `shared/fishing.ts` 的 `HABIT`。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
+- **公會**：規則、資料表與兩邊 Server 共用的查詢都在 `shared/guild.ts`，畫面在 `client/src/guild.ts`，線上版資料表為 `cloud/migrations/0008_guild.sql`。倉庫、等級與任務進度由 `guild_log` 加總；進行中的操作記在存檔的 `gops`，以相同代號重送不會重複。
+- **守住火種、末日列車**：規則在 `shared/modes.ts`，畫面在 `client/src/flame.ts`、`express.ts`；使用臨時角色，結束後把獎勵寫回原存檔。
+- **地鐵隧道、偷蛋、護送**：規則在 `shared/tube.ts`、`nest.ts`、`escort.ts`，現場行為在 `client/src/` 的同名檔案，都實作 `extra.ts` 的 `Extra` 介面。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
 - **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。
 - **酒館德州撲克**：和三位電腦對手打無限注德州撲克，每天可入座 3 次。牌型比較在 `shared/cards.ts`，下注流程、邊池與電腦判斷在 `shared/poker.ts`；桌上籌碼記在存檔的 `poker`，沒有正常離桌時下次載入會退回。

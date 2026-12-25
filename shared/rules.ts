@@ -1,7 +1,9 @@
 import { titleBonus } from './title.ts';
 import { curable, cure, noRegen, tickWounds } from './wounds.ts';
 import { ruleOf } from './weekly.ts';
-import { eatMeal, mealWorth } from './meal.ts';
+import { mutateOf, MUT_IDS, MUTS } from './mutate.ts';
+import type { MutCount } from './mutate.ts';
+import { eatMeal, mealWorth, sideWorth } from './meal.ts';
 import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove, roomFor, wear } from './inventory.ts';
 import type { Cost } from './recipes.ts';
 import type { Slot } from './inventory.ts';
@@ -43,6 +45,8 @@ export const clock = (t: number) => {
 
 /** 體力上限 */
 export const maxStamina = (s: SaveData) => STAMINA + bonus(s, 'vigor');
+/** 食物與水分上限 */
+export const maxFood = (s: SaveData) => 100 + bonus(s, 'appetite');
 export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality') + gemSum(s.equip, 'hp') + enchantSum(s.equip, 'vigor');
 export const xpNeed = (level: number) => Math.round(45 * level ** 1.45);
 /** 裝備、套裝、天賦與祝福合計的減傷比例；最多 80%，避免後期幾乎不受傷 */
@@ -63,8 +67,9 @@ const clamp = (v: number, hi = 100) => Math.max(0, Math.min(hi, v));
 export function tickNeeds(s: SaveData, min: number) {
   const p = s.player;
   const eat = min * (1 - bonus(s, 'stomach')) * (1 - setBonus(s.equip).needs) * difficultyOf(s).needs;
-  p.food = clamp(p.food - eat * FOOD_PER_MIN);
-  p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst);
+  const top = maxFood(s);
+  p.food = clamp(p.food - eat * FOOD_PER_MIN, top);
+  p.water = clamp(p.water - eat * WATER_PER_MIN * seasonOf(s.time).thirst, top);
   const hungry = (p.food <= 0 ? 1 : 0) + (p.water <= 0 ? 1 : 0);
   if (hungry) p.hp = clamp(p.hp - hungry * min * 0.35, maxHp(s));
   else if (p.food > 40 && p.water > 40 && !noRegen(s)) p.hp = clamp(p.hp + min * 0.12 * (1 + setBonus(s.equip).regen + extra(s, 'regen') + bonus(s, 'mend') + gemSum(s.equip, 'regen')), maxHp(s));
@@ -78,11 +83,11 @@ export function useItem(s: SaveData, i: number): string | null {
   const st = s.inv[i];
   const u = st && item(st.id).use;
   if (!st || !u || u.home || u.gene) return '這個物品不能使用';
-  const p = s.player, mhp = maxHp(s);
-  const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < 99) || (u.water && p.water < 99) || (HOT_FOOD[st.id] && warmOf(s) < 90) || mealWorth(s, st.id);
+  const p = s.player, mhp = maxHp(s), top = maxFood(s);
+  const wounds = curable(s, st.id), useful = u.points || wounds.length || (u.hp && u.hp > 0 && p.hp < mhp) || (u.food && p.food < top - 1) || (u.water && p.water < top - 1) || (HOT_FOOD[st.id] && warmOf(s) < 90) || mealWorth(s, st.id) || sideWorth(s, st.id);
   if (!useful) return '現在不需要';
   if (u.hp && u.hp < 0 && p.hp + u.hp <= 0) return '你太虛弱了，這會要你的命';
-  p.food = clamp(p.food + (u.food ?? 0)); p.water = clamp(p.water + (u.water ?? 0)); p.hp = clamp(p.hp + healOf(s, st.id), mhp);
+  p.food = clamp(p.food + (u.food ?? 0), top); p.water = clamp(p.water + (u.water ?? 0), top); p.hp = clamp(p.hp + healOf(s, st.id), mhp);
   if (HOT_FOOD[st.id]) p.warm = clamp(warmOf(s) + HOT_FOOD[st.id]);
   eatMeal(s, st.id); cure(s, wounds); s.books += u.points ?? 0;
   if (--st.n <= 0) s.inv[i] = null;
@@ -233,13 +238,13 @@ export function advanceJob(b: Building, now: number) {
   }
   const j = b.job;
   if (!j?.left) return;
-  const k = progress(j, j.left, jobTime(b, j.r), paceOf(b.t, j.r), now);
+  const k = progress(j, j.left, jobTime(b, j.r), paceOf(b.t, j.r), now, b.t === 'garden' ? (a, z) => { const m = mutateOf(a, z, b.id); if (m) { j.mut ??= {}; j.mut[m] = (j.mut[m] ?? 0) + 1; } } : undefined);
   j.left -= k; j.out += k;
 }
 /** 完成了幾份（最多 max），並把起點移到最後一份完成的時間；集雨器與菜圃的速度隨天氣、季節改變 */
-function progress(j: { start: number }, max: number, time: number, pace: Pace, now: number): number {
+function progress(j: { start: number }, max: number, time: number, pace: Pace, now: number, each?: (start: number, end: number) => void): number {
   let k = 0;
-  while (k < max) { const end = finishAt(j.start, time, pace); if (end > now) break; j.start = end; k++; }
+  while (k < max) { const end = finishAt(j.start, time, pace); if (end > now) break; each?.(j.start, end); j.start = end; k++; }
   return k;
 }
 /** 目前這份的進度（0–1），以及這份與全部還要幾分鐘 */
@@ -271,7 +276,9 @@ export function startJob(s: SaveData, b: Building, r: Recipe, n = 1): string | n
   else { if (!b.job.left) b.job.start = s.time; b.job.left += n; }
   return null;
 }
-export function collectJob(s: SaveData, b: Building): { id: string; n: number } | string {
+/** 記錄採收的變種果實 */
+export function tookMuts(s: SaveData, mut: MutCount) { for (const k of MUT_IDS) if (mut[k]) s.stats.crafted[MUTS[k].out] = (s.stats.crafted[MUTS[k].out] ?? 0) + mut[k]!; }
+export function collectJob(s: SaveData, b: Building): { id: string; n: number; mut?: MutCount } | string {
   advanceJob(b, s.time);
   const j = b.job;
   if (b.t === 'rain') {
@@ -286,8 +293,13 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
   // 熔爐的成品可能已移到儲存格，一起取出
   const at = j && (b.t === 'furnace' || b.t === 'assembler') ? b.box?.findIndex((x) => x?.id === recipeById.get(j.r)!.out) ?? -1 : -1;
   if (!j || (!j.out && at < 0)) return '還沒有成品';
-  const r = recipeById.get(j.r)!;
+  const r = recipeById.get(j.r)!, mut = j.mut;
   let n = 0;
+  if (mut) { // 變種果實先放，放不下就先不收成
+    const backup = structuredClone(s.inv);
+    if (MUT_IDS.some((k) => mut[k] && giveItem(s, MUTS[k].out, mut[k]!))) { s.inv = backup; return '背包已滿'; }
+    delete j.mut; tookMuts(s, mut);
+  }
   while (j.out) {
     const backup = structuredClone(s.inv);
     if (giveItem(s, r.out, r.n)) { s.inv = backup; break; }
@@ -295,9 +307,9 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number } 
   }
   if (n) s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
   if (at >= 0) { const had = count(b.box!, r.out); quickMove(b.box!, at, s.inv, bagMul(s)); n += had - count(b.box!, r.out); }
-  if (!n) return '背包已滿';
+  if (!n && !mut) return '背包已滿';
   if (!j.left && !j.out) delete b.job;
-  return { id: r.out, n };
+  return { id: r.out, n, ...(mut ? { mut } : {}) };
 }
 
 // ---- 建築 ----
@@ -389,6 +401,7 @@ export function upgradeStorage(s: SaveData, b: Building): string | null {
 /** 拆除並退回一半材料；箱子或設施有內容時拒絕 */
 export function demolish(s: SaveData, b: Building): string | null {
   if (b.herd?.length) return '畜欄裡還有動物';
+  if (b.egg) return '孵化箱裡還有蛋';
   if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : `請先清空${b.t === 'recycler' || b.t === 'pen' ? BUILDS[b.t].name : '儲物箱'}`;
   if (b.t !== 'rain' && b.job) return '請先取出成品';
   if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';

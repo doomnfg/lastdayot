@@ -1,3 +1,5 @@
+import { GUILD_TABLES } from '../shared/guild.ts';
+import type { Query } from '../shared/guild.ts';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -62,6 +64,8 @@ export interface Store {
   code(key: number): CodeRow | null;
   addCode(c: CodeRow): boolean;
   removeCode(key: number): boolean;
+  /** 公會使用的查詢，見 shared/guild.ts */
+  query: Query;
   close(): void;
 }
 
@@ -83,7 +87,7 @@ export function openStore(file: string, now: () => number = Date.now): Store {
       week INTEGER NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id), depth INTEGER NOT NULL, seconds INTEGER NOT NULL,
       at INTEGER NOT NULL, PRIMARY KEY (week, player_id));
     CREATE INDEX IF NOT EXISTS backup_idx ON save_backups(player_id, slot, id);
-    ${contestTable('rush')}; ${G.GHOST_TABLE}; ${L.LOG_TABLE}; ${L.LOG_INDEX}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
+    ${contestTable('rush')}; ${G.GHOST_TABLE}; ${L.LOG_TABLE}; ${L.LOG_INDEX}; ${GUILD_TABLES.join('; ')}; ${M.MARKET_TABLE}; ${H.HOME_TABLES.join('; ')}; ${M.MARKET_INDEX.join('; ')}; ${RANK_TABLE}; ${RAID_TABLE}; ${CODE_TABLE};
     ${RANK_FILL} WHERE NOT EXISTS (SELECT 1 FROM ranks r WHERE r.player_id = saves.player_id AND r.slot = saves.slot);
   `);
   const q = {
@@ -123,7 +127,9 @@ export function openStore(file: string, now: () => number = Date.now): Store {
     q.trim.run(p, s, p, s);
   };
 
+  const known = new Map<string, ReturnType<typeof db.prepare>>();
   return {
+    query: async (sql, args) => { let st = known.get(sql); if (!st) known.set(sql, st = db.prepare(sql)); return st.all(...args) as Awaited<ReturnType<Query>>; },
     login(name) {
       q.addPlayer.run(name, now());
       return { ...(q.find.get(name) as { id: number; name: string }) };

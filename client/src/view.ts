@@ -72,6 +72,12 @@ export class View {
   shake = 0;
   lamps: THREE.PointLight[] = [];
   torch = new THREE.PointLight('#ffc27a', 0, 13, 1.4);
+  /** 手電筒的光束；方向為玩家面對的角度，null 表示沒有拿 */
+  beam = new THREE.SpotLight('#fff3d0', 0, 30, 0.56, 0.6, 1.1);
+  aimBeam(x: number, z: number, a: number | null) {
+    this.beam.intensity = a === null ? 0 : this.dark ? 260 : THREE.MathUtils.clamp(2 - this.sun.intensity, 0, 1) * 160;
+    if (a !== null) { this.beam.position.set(x + Math.sin(a) * 0.4, 1.9, z + Math.cos(a) * 0.4); this.beam.target.position.set(x + Math.sin(a) * 6.5, 0, z + Math.cos(a) * 6.5); }
+  }
   private sun = new THREE.DirectionalLight('#fff', 2);
   private amb = new THREE.HemisphereLight('#dfe9ff', '#5c5040', 1.2);
   private focus = new THREE.Vector3();
@@ -107,7 +113,7 @@ export class View {
     this.rain.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.drops.length * 6), 3));
     this.snow.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.drops.length * 3), 3));
     this.rain.frustumCulled = this.snow.frustumCulled = this.rain.visible = this.snow.visible = false;
-    this.scene.add(this.rain, this.snow, this.world, this.sun, this.sun.target, this.amb, this.torch);
+    this.scene.add(this.rain, this.snow, this.world, this.sun, this.sun.target, this.amb, this.torch, this.beam, this.beam.target);
     // 固定數量的燈，避免增減燈光時重新編譯 shader
     for (let i = 0; i < 3; i++) { const l = new THREE.PointLight('#ff9a48', 0, 12, 1.4); this.lamps.push(l); this.scene.add(l); }
     const fit = () => {
@@ -187,6 +193,8 @@ export class View {
     const o = mesh(houseGeo(h.id, h.w, h.d, this.shopLv[h.id] ?? 0));
     o.position.set(h.x, 0, h.z); this.world.add(o); this.houses.set(h.id, o);
   }
+  /** 伸手不見五指的地圖：沒有光源幾乎看不到 */
+  private pitch = false;
   private land: RealmLook | null = null;
   buildZone(zone: ZoneId, w: World) {
     this.houses.clear();
@@ -194,9 +202,9 @@ export class View {
     this.owned = [];
     this.world.clear();
     this.art = wantArt(); this.artLook();
-    this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
+    this.pitch = zone === 'tunnel'; this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' || zone === 'abyss' ? MAZE_LOOKS[w.theme ?? 0] : null);
-    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
+    const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', tunnel: '#ffb870', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? (w.fest ? HALLS[w.fest].lamp : undefined) ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
     const g = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).toNonIndexed();
@@ -390,6 +398,7 @@ export class View {
     if (this.dark) {
       this.sun.intensity = 0.2; this.sun.color.set('#8f9bd0'); this.amb.intensity = 0.62; this.torch.intensity = 34;
       (this.scene.background as THREE.Color).set('#08070b'); this.scene.fog!.color.set('#08070b');
+      if (this.pitch) { this.sun.intensity = 0.05; this.amb.intensity = this.lantern ? 0.34 : 0.2; this.torch.intensity = this.lantern ? 17 : 9; }
       this.sun.position.set(this.focus.x - 8, 32, this.focus.z + 9);
       return;
     }

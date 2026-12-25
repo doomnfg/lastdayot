@@ -4,7 +4,7 @@ import type { SiteId } from './sites.ts';
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | 'abyss' | 'savanna' | SiteId;
 export type EnemyType = 'frostbit' | 'icefang' | 'snowbeast' | 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar' | 'rabbit' | 'sika' | 'wolf' | 'leopard' | 'hippo'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
-  | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera';
+  | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera' | 'listener' | 'conductor' | 'roc' | 'wyrm';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 看到人就跑的獵物 */
@@ -127,6 +127,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     travel: { minutes: 80, food: 6, water: 8 }, ground: ['#4a4844', '#524f4a'],
     nodes: {}, boxes: { vending: 5, luggage: 4, cabinet: 3, crate: 4, military: 4, medcab: 1, skillchest: 1 },
     enemies: { rat: 15, walker: 8, runner: 4, bloater: 2, stalker: 3, screamer: 1, butcher: 1 }, layout: 'subway',
+  },
+  tunnel: {
+    name: '地鐵隧道', danger: 5, desc: '從廢棄地鐵站的隧道口走進去。伸手不見五指，一定要帶光源。盲聽者看不見你，卻聽得到每一個腳步；聲響太大會引來一整群。仍在自動行駛的列車會定時通過，聽到汽笛就離開軌道。', half: 34, map: [30, 61], up: 'subway', lv: 13, dark: true,
+    travel: { minutes: 5, food: 0, water: 0 }, ground: ['#33322f', '#3a3835'],
+    nodes: {}, boxes: { luggage: 4, crate: 5, cabinet: 3, medcab: 2, military: 5, armory: 1, skillchest: 1 },
+    enemies: { listener: 11, rat: 9, walker: 4, crawler: 4, runner: 2, stalker: 2, conductor: 1 }, layout: 'tunnel',
   },
   mall: {
     name: '購物中心', danger: 4, desc: '櫥窗裡的假人不全是假的。北端舞台上有小丑等著觀眾。珠寶櫃與服飾架有代幣和名牌跑鞋。', half: 38, map: [70, 88], lv: 10,
@@ -297,6 +303,10 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   ringmaster: { name: '面具團長', hp: 1500, dmg: 33, speed: 3, sight: 13, range: 2.3, cd: 1.4, scale: 1.6, xp: 370, drops: [['mark_mask', 1, 1, 1], ['blueprint', 3, 4, 1], ['token', 32, 46, 1], ['parts', 6, 9, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.5], ['mallet', 1, 1, 0.5]], smash: 2, rare: 1, tier: 'boss' },
   mutant: { name: '變異喪屍', hp: 105, dmg: 16, speed: 2.5, sight: 11, range: 1.6, cd: 1.1, scale: 1.05, xp: 36, drops: [['token', 2, 5, 0.6], ['scrap', 1, 3, 0.4], ['painkiller', 1, 1, 0.2], ['parts', 1, 1, 0.25]], rare: 0.05 },
   chimera: { name: '原型體・奇美拉', hp: 1750, dmg: 36, speed: 2.9, sight: 14, range: 2.6, cd: 1.5, scale: 1.9, xp: 420, drops: [['mark_gene', 1, 1, 1], ['blueprint', 3, 5, 1], ['token', 36, 52, 1], ['parts', 7, 10, 1], ['medkit', 2, 3, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.6], ['hazmat', 1, 1, 0.5]], smash: 2.5, rare: 1, tier: 'boss' },
+  listener: { name: '盲聽者', hp: 118, dmg: 19, speed: 3.9, sight: 3.5, range: 1.6, cd: 1, scale: 1.05, xp: 38, drops: [['token', 2, 5, 0.6], ['cloth', 1, 2, 0.4], ['parts', 1, 1, 0.25], ['painkiller', 1, 1, 0.15]], rare: 0.05 },
+  conductor: { name: '末班車長', hp: 1700, dmg: 35, speed: 3, sight: 11, range: 2.4, cd: 1.5, scale: 1.75, xp: 400, drops: [['mark_iron', 1, 1, 1], ['blueprint', 3, 5, 1], ['token', 34, 50, 1], ['parts', 6, 10, 1], ['medkit', 2, 3, 1], ['skill_book', 1, 1, 0.6], ['flashlight', 1, 1, 1]], smash: 2, rare: 1, tier: 'boss' },
+  roc: { name: '巨鷹王', hp: 2600, dmg: 30, speed: 4.7, sight: 14, range: 2.8, cd: 1.5, scale: 2.7, xp: 420, drops: [['raw_meat', 6, 10, 1], ['hide', 8, 14, 1], ['token', 30, 44, 1], ['topaz2', 1, 1, 0.5], ['skill_book', 1, 1, 0.5]], smash: 2, rare: 0.6, tier: 'boss' },
+  wyrm: { name: '岩龍', hp: 3200, dmg: 36, speed: 4.5, sight: 14, range: 3, cd: 1.6, scale: 1.7, xp: 520, drops: [['raw_meat', 6, 10, 1], ['titan_ore', 3, 6, 1], ['token', 36, 52, 1], ['ruby2', 1, 1, 0.5], ['skill_book', 1, 1, 0.5]], smash: 3, rare: 0.6, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
   rabbit: { name: '兔子', hp: 12, dmg: 0, speed: 5.4, sight: 8, range: 0, cd: 1, scale: 1, xp: 5, drops: [['raw_meat', 1, 1, 1], ['hide', 1, 1, 0.8]] },
   sika: { name: '花鹿', hp: 40, dmg: 0, speed: 5.1, sight: 10, range: 0, cd: 1, scale: 1, xp: 11, drops: [['raw_meat', 2, 4, 1], ['hide', 2, 3, 1], ['leather', 1, 1, 0.25]] },

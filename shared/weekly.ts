@@ -25,7 +25,7 @@ const WEEK = 7 * 864e5;
 export const weekOf = (ms: number) => Math.floor((ms + 8 * 36e5 - 4 * 864e5) / WEEK);
 export const weekEnd = (week: number) => (week + 1) * WEEK + 4 * 864e5 - 8 * 36e5;
 export const weekRule = (week: number) => RULES[week * 3 % RULES.length];
-export const ruleOf = (s: SaveData): Rule | undefined => (s.week === undefined ? undefined : s.rush ? rushRule(s.week) : s.arena ? undefined : weekRule(s.week));
+export const ruleOf = (s: SaveData): Rule | undefined => (s.week === undefined || s.mode ? undefined : s.rush ? rushRule(s.week) : s.arena ? undefined : weekRule(s.week));
 /** 首領連戰的規則：不含只和小怪、樓層有關的兩種 */
 const DUELS = RULES.filter((r) => !r.more && !r.boons);
 export const rushRule = (week: number) => DUELS[(week * 5 + 2) % DUELS.length];

@@ -45,10 +45,13 @@ export const EXTREMES: Record<Extreme, { name: string; icon: string; ready: stri
 };
 /** 每 4 天一輪，第 5 天起才會出現；季節決定種類，同一時間對每個存檔都一樣 */
 export const EXTREME_SPAN = 4;
+/** 抽到地震時真的發生的機率；沒發生就平安度過，不換成其他極端天氣 */
+export const QUAKE_ODDS = 1 / 3;
 const KINDS: Extreme[][] = [['acid', 'quake', 'acid'], ['sand', 'sand', 'quake'], ['acid', 'sand', 'quake'], ['freeze', 'freeze', 'quake']];
 export function extremeOf(span: number): { k: Extreme; at: number; end: number } | null {
   if (span < 1 || roll(span * 37 + 5) >= 0.7) return null;
   const at = (span * EXTREME_SPAN + Math.floor(roll(span * 53 + 9) * EXTREME_SPAN)) * DAY + Math.floor(roll(span * 71 + 3) * 4) * BLOCK, list = KINDS[seasonAt(at)], k = list[Math.floor(roll(span * 97 + 1) * list.length)];
+  if (k === 'quake' && roll(span * 113 + 7) >= QUAKE_ODDS) return null;
   // 地震在時段中間發生，只有一瞬間
   return k === 'quake' ? { k, at: at + 120, end: at + 121 } : { k, at, end: at + BLOCK };
 }

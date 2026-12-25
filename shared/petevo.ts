@@ -12,6 +12,8 @@ export const EVOS: Record<PetKind, Evo> = {
   cat: { name: '影豹阿咪', icon: '🐆', form: '暗影豹', color: '#b98aff', cost: { rift_shard: 4, cloth: 20, amethyst2: 1, token: 120 }, move: '影襲', cd: 14, text: '瞬間閃到最多 5 個敵人身邊，各造成 2.5 倍傷害' },
   hawk: { name: '雷鷹小灰', icon: '🦅', form: '雷光鷹', color: '#ffe26a', cost: { rift_shard: 4, silver_bar: 6, topaz2: 1, token: 120 }, move: '落雷', cd: 15, text: '召來三道落雷，各造成 3.5 倍傷害並麻痺 1 秒' },
   bear: { name: '岩甲大福', icon: '🐻', form: '岩甲巨熊', color: '#ffb06a', cost: { rift_shard: 4, iron_bar: 20, ruby2: 1, token: 120 }, move: '震地', cd: 18, text: '重踏地面，周圍敵人受 2.5 倍傷害並暈眩 1.5 秒' },
+  griffin: { name: '蒼穹疾風', icon: '🦅', form: '蒼穹獅鷲', color: '#8fe8ff', cost: { rift_shard: 6, hide: 30, topaz2: 1, token: 180 }, move: '風暴俯衝', cd: 14, text: '捲起暴風，周圍敵人受 3 倍傷害並暈眩 1 秒' },
+  drake: { name: '焚天小焰', icon: '🐉', form: '焚天飛龍', color: '#ff8a3a', cost: { rift_shard: 6, titan_bar: 6, ruby2: 1, token: 180 }, move: '烈焰吐息', cd: 16, text: '噴出火海，最多 6 個敵人受 3 倍傷害並燃燒' },
 };
 export const EVO_LV = 10;
 export const evoOf = (p: Pick<Pet, 'kind' | 'evo'> | undefined): Evo | null => (p?.evo ? EVOS[p.kind ?? 'dog'] : null);

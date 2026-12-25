@@ -19,7 +19,7 @@ import { ENEMIES, MAP_IDS, isAnimal, isBoss, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 事件次數；沒有其他存檔欄位可推算的成就用 */
-export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue'] as const;
+export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'guild'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
 export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number }
@@ -43,7 +43,7 @@ export function discover(s: SaveData) {
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
 export const STUDY: Record<EnemyType, number> = { frostbit: 40, icefang: 25, snowbeast: 2, overlord: 2, miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10, rabbit: 20, sika: 15, wolf: 25, leopard: 8, hippo: 5,
-  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2 };
+  jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2, listener: 30, conductor: 2, roc: 1, wyrm: 1 };
 export const TIPS: Record<EnemyType, string> = {
   frostbit: '被抓到會失溫。穿暖一點，或把牠引到燒著的暖爐附近再打。', icefang: '先繞圈再撲上來。背靠牆，等牠撲空立刻反擊。', snowbeast: '冰錐會落在腳下，看到圓圈就離開；撞過來時往旁邊翻滾。生命過半後會吐寒氣，別站在正面。',
   overlord: '裂空斬與審判之刃都朝正面，保持側移；生命低於一半後會瞬移到你身後，並連放三圈脈衝，用翻滾穿過去。',
@@ -57,6 +57,8 @@ export const TIPS: Record<EnemyType, string> = {
   finner: '成群從岸邊撲上來，退到舷梯或倉庫門口，一次面對一隻。', crab: '甲殼擋下正面一半的傷害，繞到背後或趁牠暈眩時打。', jelly: '在遠處噴毒液，躲到貨櫃後面再靠近，血很少。', kraken: '潛入船底後會從你腳下浮出，看到圓圈就離開；打斷手臂就不能橫掃。半血後連放兩道巨浪，各翻一次。',
   pirate: '成群守在沉船邊，用誘餌鬧鐘引開再逐一背刺最省力。', captain: '拔刀衝刺走直線，火砲齊射落在你周圍，看到圓圈就離開；半血後會喚起兩圈巨浪，各翻一次。',
   jester: '跳得快又愛成群，在鬼屋的轉角一次引一隻。', mirror: '長得和你一樣。受重傷時會打破鏡子，從你背後再出現，馬上轉身。', ringmaster: '笑臉丟東西，怒臉衝過來但比較怕痛，哭臉會換位置而且很耐打。看準怒臉時全力輸出。',
+  listener: '眼睛早就瞎了，只靠聲音找人。潛行從旁邊繞過去；開槍會讓整條隧道的同類一起趕來。', conductor: '「列車衝撞」走直線，往旁邊閃；提燈橫掃前先繞到側面。把他引到軌道上，讓末班車替你出力。',
+  roc: '守著草原西北角的巢。睡著時潛行可以靠近；抱走蛋之後不要回頭打，直接跑到地圖邊緣。', wyrm: '守著採石場東北角的巢。噴火打前方扇形，貼著岩石繞路能拖慢牠；離開地圖就安全了。',
   mutant: '生命低於一半就會變異：回血、變大也變快。用高傷害武器一口氣打倒最安全。', chimera: '酸液噴吐打前方扇形，繞到側面；半血後放出兩圈脈衝，各翻一次。穿防護衣就不會中毒。',
   raider: '動作快又會成群包夾，退到轉角逐一解決。', gunner: '會在遠處開槍，躲到樹或牆後面再繞近；身上常有彈藥。', raidlord: '耐打的老大，先清掉周圍的手下。',
   eden: '科技世界的主線首領。雷射走直線，看到標示就橫移；半血後連放兩圈電磁脈衝，各翻一次。', mora: '魔法世界的主線首領。影步會落在你腳下，看到圓圈馬上離開；打斷手臂就不能再放星屑。',
@@ -217,6 +219,15 @@ export const ACHS: Ach[] = [
   A('rogue', '挑戰', 's', '😈', '噩夢初醒', '通關 1 次噩夢試煉', 1, tally('rogue'), { line: 'rogue', item: ['adrenaline', 2] }),
   A('rogue2', '挑戰', 'g', '🌙', '夢魘獵手', '通關 10 次噩夢試煉', 10, tally('rogue'), { line: 'rogue', item: ['gene1', 2], title: '夢魘獵手' }),
 
+  A('egg', '收藏', 's', '🥚', '虎口拔牙', '從巢穴帶回 1 顆蛋', 1, tally('egg'), { line: 'egg', item: ['decoy', 3] }),
+  A('egg2', '收藏', 'g', '🪺', '巢穴常客', '從巢穴帶回 8 顆蛋', 8, tally('egg'), { line: 'egg', item: ['topaz2', 1] }),
+  A('escort', '村莊', 's', '🧡', '一路平安', '完成 3 次護送', 3, tally('escort'), { line: 'escort', item: ['medkit', 3] }),
+  A('escort2', '村莊', 'g', '🚚', '金牌鏢師', '完成 20 次護送', 20, tally('escort'), { line: 'escort', item: ['pill_guard', 1] }),
+  A('guild', '村莊', 's', '🏰', '眾志成城', '領取 3 次公會任務獎勵', 3, tally('guild'), { item: ['blueprint', 4] }),
+  A('flame', '挑戰', 's', '🔥', '薪火相傳', '在守住火種累計撐過 10 夜', 10, tally('flame'), { line: 'flame', item: ['adrenaline', 2] }),
+  A('flame2', '挑戰', 'g', '🌄', '長夜將盡', '在守住火種累計撐過 60 夜', 60, tally('flame'), { line: 'flame', item: ['gene1', 1] }),
+  A('express', '挑戰', 's', '🚂', '準點發車', '在末日列車累計抵達 10 站', 10, tally('express'), { line: 'express', item: ['ammo_rifle', 40] }),
+  A('express2', '挑戰', 'g', '🎩', '終點站見', '在末日列車累計抵達 60 站', 60, tally('express'), { line: 'express', item: ['gene1', 1] }),
   A('jackpot', '挑戰', 'b', '🎰', '手氣正旺', '拉霸機開出大獎', 1, tally('jackpot'), { title: '幸運兒' }),
   A('fall', '挑戰', 'b', '🩹', '跌倒專家', '累計倒下 10 次', 10, (s) => s.stats.deaths, { item: ['medkit', 5], title: '打不死的', hide: true }),
   A('alive', '挑戰', 'g', '🍀', '毫髮無傷', '一次都沒有倒下，達到等級 15', 15, (s) => (s.stats.deaths ? 0 : s.player.level), { item: ['gene1', 1], title: '不倒翁', hide: true }),

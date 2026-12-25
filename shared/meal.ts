@@ -1,3 +1,4 @@
+import { mutByItem } from './mutate.ts';
 import type { SaveData } from './save.ts';
 
 /** 料理的限時加成：同時只有一種，再吃別的會換掉，吃一樣的重新計時 */
@@ -36,6 +37,10 @@ export const MEALS: Record<string, Meal> = {
   bone_broth: { stat: 'melee', v: 0.3, min: FEAST, text: '近戰傷害 +30%' },
   twin_platter: { stat: 'ranged', v: 0.28, min: FEAST, text: '弓與槍械傷害 +28%' },
   star_feast: { stat: 'xp', v: 0.4, min: FEAST, text: '獲得的經驗 +40%' },
+  // 作物突變
+  dew_salad: { stat: 'regen', v: 2.5, min: FEAST, text: '自然恢復速度 +250%' },
+  frost_sorbet: { stat: 'guard', v: 0.28, min: FEAST, text: '受到的傷害 −28%' },
+  bolt_curry: { stat: 'melee', v: 0.38, min: FEAST, text: '近戰傷害 +38%' },
   // 萬界交易的丹藥
   pill_spirit: { stat: 'regen', v: 3, min: FEAST, text: '自然恢復速度 +300%' },
   pill_power: { stat: 'melee', v: 0.4, min: FEAST, text: '近戰傷害 +40%' },
@@ -43,10 +48,12 @@ export const MEALS: Record<string, Meal> = {
   pill_guard: { stat: 'guard', v: 0.35, min: FEAST, text: '受到的傷害 −35%' },
   sashimi: { stat: 'ranged', v: 0.2, min: FEAST, text: '弓與槍械傷害 +20%' },
 };
-export interface MealState { id: string; until: number }
+export interface MealState { id: string; until: number; /** 變種果實當配菜增加的比例 */ plus?: number }
 export const mealNow = (s: SaveData): (Meal & MealState) | null => (s.meal && s.time < s.meal.until && MEALS[s.meal.id] ? { ...MEALS[s.meal.id], ...s.meal } : null);
-export const mealBonus = (s: SaveData, stat: string) => { const m = mealNow(s); return m?.stat === stat ? m.v : 0; };
+export const mealBonus = (s: SaveData, stat: string) => { const m = mealNow(s); return m?.stat === stat ? m.v * (1 + (m.plus ?? 0)) : 0; };
 /** 吃下去有沒有意義：沒有相同加成，或剩不到一小時 */
 export const mealWorth = (s: SaveData, id: string) => { const m = mealNow(s); return !!MEALS[id] && (m?.id !== id || m.until - s.time < 60); };
-export function eatMeal(s: SaveData, id: string) { if (MEALS[id]) s.meal = { id, until: Math.round(s.time) + MEALS[id].min }; }
-export const validMeal = (x: unknown) => { const m = x as MealState; return typeof m === 'object' && m !== null && typeof m.id === 'string' && Object.hasOwn(MEALS, m.id) && Number.isFinite(m.until) && m.until >= 0; };
+/** 配菜有沒有用：正在吃料理，而且還沒加過同樣或更好的 */
+export const sideWorth = (s: SaveData, id: string) => { const m = mealNow(s), f = mutByItem(id); return !!m && !!f && (m.plus ?? 0) < f.plus; };
+export function eatMeal(s: SaveData, id: string) { if (sideWorth(s, id)) s.meal!.plus = mutByItem(id)!.plus; if (MEALS[id]) s.meal = { id, until: Math.round(s.time) + MEALS[id].min }; }
+export const validMeal = (x: unknown) => { const m = x as MealState; return typeof m === 'object' && m !== null && typeof m.id === 'string' && Object.hasOwn(MEALS, m.id) && Number.isFinite(m.until) && m.until >= 0 && (m.plus === undefined || (Number.isFinite(m.plus) && m.plus >= 0 && m.plus <= 1)); };

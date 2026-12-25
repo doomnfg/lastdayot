@@ -1,3 +1,4 @@
+import type { GuildAct, GuildOp, GuildPage } from '../../shared/guild.ts';
 import { upgradeSave } from '../../shared/save.ts';
 import { brief, dropKeep, markSent, readKeep, writeKeep } from './keep.ts';
 import type { Keep } from './keep.ts';
@@ -80,6 +81,10 @@ export const newRun = newWriter;
 export const market = {
   read: (p: number) => call<Market>('GET', `/api/players/${p}/market`),
   deal: (p: number, d: Deal) => call<{ gain: [ItemId, number] | null }>('POST', `/api/players/${p}/market`, d),
+};
+export const guilds = {
+  read: (p: number) => call<GuildPage>('GET', `/api/players/${p}/guild`),
+  act: (p: number, d: GuildOp | GuildAct) => call<{ gain: [ItemId, number][] }>('POST', `/api/players/${p}/guild`, d),
 };
 export const homes = {
   list: (p: number) => call<Homes>('GET', `/api/players/${p}/homes`),

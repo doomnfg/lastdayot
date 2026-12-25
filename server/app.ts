@@ -1,3 +1,4 @@
+import { guildDo, guildPage, parseGuild } from '../shared/guild.ts';
 import { existsSync } from 'node:fs';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
@@ -131,6 +132,14 @@ export function buildApp(store: Store, distDir?: string, now: () => number = Dat
       const { week, dmg, run } = req.body, cur = weekOf(now()), day = raidDay(now());
       if (week !== cur && week !== cur - 1) return rep.code(400).send({ error: '這一週的首領已經離開' });
       return store.hit(req.params.id, week, dmg, day, run) ? store.raid(req.params.id, cur, day) : rep.code(409).send({ error: '今天的挑戰次數已用完' });
+    });
+    const guildNow = () => ({ at: now(), week: weekOf(now()), day: raidDay(now()) });
+    r.get<{ Params: P }>('/guild', { schema: { params } }, (req) => guildPage(store.query, req.params.id, guildNow()));
+    r.post<{ Params: P; Body: Record<string, unknown> }>('/guild', { schema: { params, body: { type: 'object' } } }, async (req, rep) => {
+      const d = parseGuild(req.body);
+      if (typeof d === 'string') return rep.code(400).send({ error: d });
+      const out = await guildDo(store.query, req.params.id, d, guildNow());
+      return out.ok ? { gain: out.gain } : rep.code(409).send({ error: out.why });
     });
     r.get<{ Params: P }>('/market', { schema: { params } }, (req) => store.market(req.params.id, raidDay(now())));
     r.post<{ Params: P; Body: Record<string, unknown> }>('/market', { schema: { params, body: { type: 'object' } } }, (req, rep) => {

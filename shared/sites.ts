@@ -5,7 +5,7 @@ import { rng } from './worldgen.ts';
 import type { Decor, World } from './worldgen.ts';
 import type { BoxType } from './zones.ts';
 
-export type SiteId = 'snowcamp' | 'subway' | 'mall' | 'prison' | 'harbor' | 'funpark' | 'institute' | 'festhall';
+export type SiteId = 'snowcamp' | 'subway' | 'mall' | 'prison' | 'harbor' | 'funpark' | 'institute' | 'festhall' | 'tunnel';
 const quarter = Math.PI / 2;
 interface Kit {
   wall: (x: number, z: number, w: number, d: number) => void;
@@ -30,6 +30,21 @@ function subway({ wall, deco, boxes }: Kit) {
     ['luggage', 20, 30.4, 2], ['luggage', 26, 30.4, 2], ['luggage', 30.4, 22.5, 3], ['luggage', -5.5, -11.3, 0], ['cabinet', -30.6, 23, 1], ['cabinet', -30.6, 27, 1], ['cabinet', -20, 30.6, 2],
     ['crate', -22, -30.4, 0], ['crate', -26, -30.4, 0], ['crate', -30.4, -20, 1], ['crate', 28, -30.4, 0],
     ['military', 24, -30.5, 0], ['military', 30.5, -20, 3], ['military', -5, -30.5, 0], ['military', 5, -30.5, 0], ['medcab', 30.7, -15, 3], ['skillchest', 0, -30.4, 0]]);
+}
+/** 地鐵隧道：兩條軌道貫穿東西，中間是維修房間，北側廢棄月台是首領的地盤 */
+function tunnel({ wall, deco, boxes }: Kit) {
+  wall(0, -33.2, 66.8, 0.4); wall(0, 33.2, 66.8, 0.4); wall(-33.2, 0, 0.4, 66.8); wall(33.2, 0, 0.4, 66.8);
+  /** 沿 x 或 z 方向的牆，在 gaps 各留一個門洞 */
+  const row = (z: number, gaps: number[], half = 1.8) => { let x = -33; for (const g of [...gaps, 99]) { const e = Math.min(33, g - half); if (e > x) wall((x + e) / 2, z, e - x, 0.4); x = g + half; } };
+  const col = (x: number, z0: number, z1: number, gaps: number[]) => { let z = z0; for (const g of [...gaps, 99]) { const e = Math.min(z1, g - 1.8); if (e > z) wall(x, (z + e) / 2, 0.4, e - z); z = g + 1.8; } };
+  row(21.7, [-22, 0, 22]); row(14.3, [-26, -9, 9, 26]); row(-10.3, [-25, -8, 8, 25]); row(-17.7, [-22, 0, 22]);
+  for (const s of [-1, 1]) { col(s * 11, 21.7, 33.2, []); col(s * 17, -10.3, 14.3, [2]); col(s * 12, -33.2, -17.7, [-25]); wall(s * 6, -22, 1.4, 1.4); }
+  col(0, -10.3, 14.3, [2]);
+  boxes([['crate', -30, 32.3, 2], ['crate', -24, 32.3, 2], ['luggage', -14, 32.4, 2], ['crate', 30, 32.3, 2], ['cabinet', 24, 32.5, 2], ['luggage', 14, 32.4, 2],
+    ['cabinet', -32.5, 8, 1], ['luggage', -32.4, -4, 1], ['medcab', -14, -9.8, 0], ['crate', -3.6, 13.4, 2], ['military', 14, -9.6, 0], ['crate', 3.6, 13.4, 2], ['cabinet', 32.5, 8, 3], ['medcab', 32.6, -4, 3],
+    ['military', -30, -32.4, 0], ['military', -16, -32.4, 0], ['military', 30, -32.4, 0], ['armory', 16, -32.5, 0], ['military', -7, -32.4, 0], ['skillchest', 0, -32.3, 0], ['luggage', 7, -32.4, 0]]);
+  for (const [x, z] of [[-3.2, 30.8], [3.2, 30.8], [-15.4, 5], [15.4, -5], [-10.6, -31.6], [10.6, -31.6]]) deco('light', x, z);
+  deco('barrel', -31, -9); deco('barrel', 31, -9); deco('barrel', -15.6, 13); deco('desk', -7, -4.5); deco('console', 7, -4.5); deco('bunk', 25, 3.5); deco('bunk', -25, 3.5);
 }
 /** 購物中心：中庭噴水池，兩側各三間店面，北端是舞台 */
 function mall({ wall, deco, boxes }: Kit) {
@@ -195,13 +210,13 @@ function snowcamp({ wall, deco, boxes }: Kit) {
     ['cabinet', -25, 12.8, 0], ['crate', -28, 13.2, 0], ['cabinet', -28.4, 20, 1], ['cabinet', 25, 12.8, 0], ['crate', 28, 13.2, 0], ['medcab', 28.4, 20, 3],
     ['military', -9, -37, 0], ['military', 9, -37, 0], ['military', 0, -37, 0], ['skillchest', 4.5, -37, 0], ['crate', -4.5, -37, 0]]);
 }
-export const LAIR: Record<SiteId, { x: number; z: number }> = { snowcamp: { x: 0, z: -30 }, subway: { x: 0, z: -24 }, mall: { x: 0, z: -24.5 }, prison: { x: 0, z: -24 }, harbor: { x: -16, z: -26 }, funpark: { x: 0, z: -25 }, institute: { x: 0, z: -24 }, festhall: HALL_BOSS[0] };
+export const LAIR: Record<SiteId, { x: number; z: number }> = { tunnel: { x: 0, z: -26 }, snowcamp: { x: 0, z: -30 }, subway: { x: 0, z: -24 }, mall: { x: 0, z: -24.5 }, prison: { x: 0, z: -24 }, harbor: { x: -16, z: -26 }, funpark: { x: 0, z: -25 }, institute: { x: 0, z: -24 }, festhall: HALL_BOSS[0] };
 /** 建築範圍 [左, 上, 右, 下]；野外的資源與車輛不會長在裡面 */
-const AREA: Record<SiteId, [number, number, number, number]> = { snowcamp: [-14.5, -38, 14.5, 29], subway: [-32, -32, 32, 32], mall: [-28, -32, 28, 8], prison: [-31, -33, 31, 24], harbor: [-38, -38, 38, 26], funpark: [-32, -35, 32, 25], institute: [-34, -34, 34, 34], festhall: [-34, -34, 34, 34] };
+const AREA: Record<SiteId, [number, number, number, number]> = { tunnel: [-34, -34, 34, 34], snowcamp: [-14.5, -38, 14.5, 29], subway: [-32, -32, 32, 32], mall: [-28, -32, 28, 8], prison: [-31, -33, 31, 24], harbor: [-38, -38, 38, 26], funpark: [-32, -35, 32, 25], institute: [-34, -34, 34, 34], festhall: [-34, -34, 34, 34] };
 export function buildSite(w: World, used: { x: number; z: number; r: number }[], id: SiteId, seed: number) {
   w.lair = { ...LAIR[id] };
   if (id === 'festhall') w.belts = BELTS;
-  ({ snowcamp, subway, mall, prison, harbor, funpark, institute, festhall })[id]({
+  ({ tunnel, snowcamp, subway, mall, prison, harbor, funpark, institute, festhall })[id]({
     seed, locks: (l, n) => { w.locks = l; w.notes = n; },
     sea: (list) => { w.sea = list.map(([x0, z0, x1, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 })); },
     wall: (x, z, ww, d) => w.walls.push({ x, z, w: ww, d }), deco: (t, x, z, rot = 0) => w.decor.push({ t, x, z, rot }),
@@ -219,6 +234,8 @@ export const SITE_LOOK: Record<SiteId, SiteLook> = {
   festhall: hallLook(HALLS.xmas),
   snowcamp: { wall: ['#6b4a2f', '#f0f6fa', '#4e3522'], alt: { area: [-14, -39, 14, -20], wall: ['#8fc4dc', '#f4fbff', '#5a8aa4'] }, slabs: [[0, 16.5, 27.6, 20.6, '#b7a58c', 0.02], [0, 17, 9, 9, '#8a7a68', 0.03], [0, 30, 5, 12, '#b9b4aa', 0.025], [0, 0, 4.6, 42, '#c2c4c4', 0.015],
     ...[-1, 1].flatMap((s) => [-5, 17].map((z) => [s * 24, z, 10, 9.8, '#6d5138', 0.03] as [number, number, number, number, string, number])), [0, -29.5, 25.4, 16.4, '#9fc2d2', 0.03], [0, -30, 9, 9, '#c4e2ee', 0.04]] },
+  tunnel: { wall: ['#6a675f', '#4a4842', '#55524b'], slabs: [[0, 0, 66, 66, '#4b4943', 0.02], [0, 27.4, 21.6, 11, '#5b584f', 0.03], [0, -25.4, 23.6, 15.2, '#4a3c38', 0.03],
+    ...[18, -14].flatMap((t) => [[0, t, 66, 7, '#2a2927', 0.03], ...[-1.3, 1.3].map((d) => [0, t + d, 66, 0.18, '#9a9c9e', 0.06]), [0, t + 3.1, 66, 0.22, '#e0b84a', 0.05], [0, t - 3.1, 66, 0.22, '#e0b84a', 0.05]] as [number, number, number, number, string, number][])] },
   subway: { wall: ['#c9c8ba', '#3f6f8a', '#3f6f8a'], slabs: [[0, 0, 62, 62, '#77756c', 0.02], [0, 21.5, 62, 19, '#8d8a7e', 0.03], [0, 0, 62, 8, '#3a3836', 0.03], [0, 4.2, 62, 0.4, '#e0b84a', 0.05], [0, -4.2, 62, 0.4, '#e0b84a', 0.05],
     ...[-1.9, -0.7, 0.7, 1.9].map((z) => [0, z, 62, 0.14, '#9a9c9e', 0.06] as [number, number, number, number, string, number]), [0, -21.6, 24, 19, '#5a4a44', 0.03]] },
   mall: { wall: ['#e6ded0', '#c8527a', '#b9ad98'], slabs: [[0, 23, 60, 26, '#4b4b4c', 0.02], [0, 12, 12, 8, '#8f887c', 0.03], [0, -12, 56, 40, '#cfc6b4', 0.03], [0, -12, 22, 40, '#e0d8c8', 0.035], [0, -4, 8, 8, '#b98a9c', 0.04], [0, -25.5, 14, 11, '#8a3f5c', 0.04],

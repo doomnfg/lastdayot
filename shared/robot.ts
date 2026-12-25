@@ -1,6 +1,7 @@
 import { addItem, count, removeItem, roomFor } from './inventory.ts';
 import { recipeById } from './recipes.ts';
-import { advanceJob } from './rules.ts';
+import { MUT_IDS, MUTS } from './mutate.ts';
+import { advanceJob, tookMuts } from './rules.ts';
 import { payStores, putStores, stores } from './stock.ts';
 import type { Building, SaveData } from './save.ts';
 import { CROPS, isCrop } from './crops.ts';
@@ -23,7 +24,7 @@ export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
     if (b.t !== 'robot' || !b.box) continue;
     const from = b.last ?? s.time, fields = gardensOf(s, b);
     // 先前放不下的作物，箱子有空位時補放
-    for (const { out } of ALL) {
+    for (const out of [...ALL.map((r) => r.out), ...MUT_IDS.map((k) => MUTS[k].out)]) {
       const held = count(b.box, out), rest = held && putStores(s, out, held);
       if (rest < held) { removeItem(b.box, out, held - rest); changed.add(b); }
     }
@@ -40,6 +41,12 @@ export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
           const room = stores(s).reduce((a, x) => a + roomFor(x.slots, CROP.out, x.mul), 0) + roomFor(b.box, CROP.out);
           const k = Math.min(g.job.out, Math.floor(room / CROP.n));
           if (!k) continue;
+          const mut = g.job.mut;
+          if (mut) { // 變種果實放不下時先不收成
+            if (MUT_IDS.some((m) => mut[m] && stores(s).reduce((a, x) => a + roomFor(x.slots, MUTS[m].out, x.mul), 0) + roomFor(b.box!, MUTS[m].out) < mut[m]!)) continue;
+            for (const m of MUT_IDS) if (mut[m]) addItem(b.box, MUTS[m].out, putStores(s, MUTS[m].out, mut[m]!));
+            delete g.job.mut; tookMuts(s, mut);
+          }
           addItem(b.box, CROP.out, putStores(s, CROP.out, k * CROP.n));
           for (let i = 0; i < k; i++) if (roll() < ROBOT_SEED) putStores(s, 'seeds', addItem(b.box, 'seeds', 1));
           s.stats.crafted[CROP.out] = (s.stats.crafted[CROP.out] ?? 0) + CROP.n * k;

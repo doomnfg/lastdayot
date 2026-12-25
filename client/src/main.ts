@@ -1,3 +1,7 @@
+import { guildModal, syncGuild } from './guild.ts';
+import { claimMode, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
+import type { ModeId } from '../../shared/modes.ts';
+import { modePanel, modeResult } from './modes.ts';
 import { flushPosts, homesPage, visitBar } from './homes.ts';
 import { addPlan } from './plans.ts';
 import { visitSave } from '../../shared/homes.ts';
@@ -37,7 +41,7 @@ import { besideRanks, rankBox } from './rank.ts';
 import { codeKey, codeLock, GIFTS, redeem } from '../../shared/code.ts';
 import type { Gift } from '../../shared/code.ts';
 import { weeklyPanel, weeklyResult } from './weekly.ts';
-import { claimTiers, trialSave, rushRule, weekRule } from '../../shared/weekly.ts';
+import { claimTiers, trialSave, rushRule, weekOf, weekRule } from '../../shared/weekly.ts';
 import type { SaveData } from '../../shared/save.ts';
 import type { GhostRow, GhostRun } from '../../shared/ghost.ts';
 import type { Board } from '../../shared/weekly.ts';
@@ -306,13 +310,14 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   ui.onWeekly = () => void openWeekly(player);
   ui.onRaid = () => void openRaid(player);
   ui.onRush = () => void openRush(player);
-  ui.onRogue = openRogue;
+  ui.onRogue = openRogue; ui.onMode = openMode;
   ui.onMarket = () => {
     const g = game!;
     if (g.s.week !== undefined) return;
     g.keys.clear(); g.paused = true;
     void marketPage(g, player, () => ui.save(), () => { closeModal(); g.paused = false; });
   };
+  ui.onGuild = () => { const g = game!; if (g.s.week !== undefined || real) return; g.keys.clear(); g.paused = true; void guildModal(g, player, () => ui.save(), () => { closeModal(); g.paused = false; }); };
   ui.onPosts = () => { const g = game!; if (!real && g.s.posts?.length) void flushPosts(g.s, player, () => { if (game === g) ui.save(); }); };
   ui.onHomes = () => {
     const g = game!;
@@ -348,6 +353,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
   if (note) ui.toast(note);
   sy.save(game!.s);
+  if (game!.s.guild && !net.off) { const g = game!; void syncGuild(g, player, () => { if (mine() === g) sync?.save(g.s); }).catch(() => { /* 下次開啟公會時再送 */ }); }
 }
 // ---------- 參觀避難所 ----------
 function visitHome(g: Game, player: number, v: HomeView) {
@@ -436,6 +442,28 @@ async function endRush(player: number, week: number) {
     if (board) for (const [id, n] of claimRush(g.s, week, kills)) g.give(id, n);
     ui.save();
   });
+}
+// ---------- 守住火種與末日列車 ----------
+function openMode(id: ModeId) {
+  const g = game!, week = weekOf(Date.now());
+  if (g.s.week !== undefined || real) return;
+  g.keys.clear(); g.paused = true;
+  modePanel(id, g.s, week, trialLock(g), () => {
+    sync?.save(g.s); real = g; closeModal();
+    const t = new Game(modeSave(id, week), view, ui); t.trial.end = () => endMode(id, week); use(t);
+    ui.toast(MODES[id].tips[0]);
+  }, () => { closeModal(); g.paused = false; });
+}
+function endMode(id: ModeId, week: number) {
+  const t = game!, g = real!, score = id === 'flame' ? t.flame.nights : t.express.score, sec = Math.round(t.trial.at), old = modeBest(g.s, id);
+  t.paused = true; menuOpen = false; ui.closePanel();
+  const why = t.p.hp <= 0 ? '你倒下了。' : id === 'flame' ? (t.flame.fuel <= 0 ? '營火熄滅了。' : '你決定在這裡結束。') : t.express.hp <= 0 ? '車頭被拆毀了。' : score > EXPRESS.stops ? '荒野的盡頭，太陽升起來了。' : '你決定在這裡下車。';
+  // 先記下成績再顯示，關掉網頁也不會失去；背包放不下的會掉在避難所
+  const prize = claimMode(g.s, week, id, score);
+  if (score) count1(g.s, id, score);
+  for (const [k, n] of prize) g.give(k, n);
+  sync?.save(g.s);
+  modeResult(id, score, sec, why, score > old, prize, () => { t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false; g.checkCodex(); ui.save(); });
 }
 // ---------- 世界首領 ----------
 async function openRaid(player: number) {
@@ -533,7 +561,7 @@ function tdResult(s: TD.TdState) {
 function menu() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true;
-  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
+  modal(`<div class="card"><h2>暫停</h2><div class="stack"><button class="main" id="resume">繼續遊戲</button><button id="mute"></button><button id="quality"></button><button id="diff"></button><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button><button id="gd">🏰 公會</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rd">🐲 世界首領</button><button id="padset">🎮 操作與字體</button><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="rank">🏅 排行榜</button><button id="code">🗝️ 輸入密語</button><button id="quit">存檔並回到標題</button></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu); $('manual').onclick = () => manualPage(menu);
   $('padset').onclick = () => padMenu(menu, true); $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
@@ -546,12 +574,14 @@ function menu() {
   $('hm').hidden = !!real; $('hm').onclick = () => { closeMenu(); ui.onHomes(); };
   $('wk').textContent = game.s.visit ? '結束參觀' : real ? '結束挑戰並送出成績' : '🏆 每週挑戰';
   $('wk').onclick = () => { if (real) game!.trial.end(); else { closeMenu(); ui.onWeekly(); } };
+  $('gd').hidden = !!real; $('gd').onclick = () => { closeMenu(); ui.onGuild(); };
   $('mk').hidden = !!real; $('mk').onclick = () => { closeMenu(); ui.onMarket(); };
+  document.querySelectorAll<HTMLElement>('[data-md]').forEach((b) => { b.hidden = !!real; b.onclick = () => { closeMenu(); openMode(b.dataset.md as ModeId); }; });
   $('rg').hidden = !!real; $('rg').onclick = () => { closeMenu(); ui.onRogue(); };
   $('bs').hidden = !!real; $('bs').onclick = () => { closeMenu(); ui.onRush(); };
   $('rd').hidden = !!real; $('rd').onclick = () => { closeMenu(); ui.onRaid(); };
   $('diff').onclick = diffMenu;
-  if (net.off || !navigator.onLine) for (const id of ['bs', 'mk', 'hm', 'rd', 'rank', ...(real ? [] : ['wk'])]) { const b = $(id) as HTMLButtonElement; b.disabled = true; b.append('（需要連線）'); }
+  if (net.off || !navigator.onLine) for (const id of ['bs', 'gd', 'mk', 'hm', 'rd', 'rank', ...(real ? [] : ['wk'])]) { const b = $(id) as HTMLButtonElement; b.disabled = true; b.append('（需要連線）'); }
   $('resume').onclick = closeMenu;
   $('quit').onclick = () => {
     // 等 Server 確認後離開；連不上時進度仍留在瀏覽器暫存

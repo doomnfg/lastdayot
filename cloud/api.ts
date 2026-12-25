@@ -1,3 +1,5 @@
+import { guildDo, guildErase, guildPage, parseGuild } from '../shared/guild.ts';
+import type { Query } from '../shared/guild.ts';
 import { SAVE_SLOTS, validateSave } from '../shared/save.ts';
 import { cleanName } from '../shared/name.ts';
 import { boardOf, contestAll, contestSet, weekOf } from '../shared/weekly.ts';
@@ -48,10 +50,10 @@ async function route(c: Ctx): Promise<Response> {
   const adm = /^\/api\/admin\/codes(?:\/(\d+))?$/.exec(path);
   if (adm) return codes(c, me, adm[1]);
   if (path === '/api/admin/bosslog') return bossRead(c, me);
-  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes|ghosts|bosslog)$/.exec(path);
+  const own = /^\/api\/players\/(\d+)\/(raid|code|market|homes|ghosts|bosslog|guild)$/.exec(path);
   if (own) {
     if (Number(own[1]) !== me.id) throw new Fail(403, '不能存取其他玩家的資料');
-    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : own[2] === 'homes' ? homes(c, me) : own[2] === 'ghosts' ? ghosts(c, me) : own[2] === 'bosslog' ? bossAdd(c, me) : code(c);
+    return own[2] === 'raid' ? raid(c, me) : own[2] === 'market' ? market(c, me) : own[2] === 'guild' ? guild(c, me) : own[2] === 'homes' ? homes(c, me) : own[2] === 'ghosts' ? ghosts(c, me) : own[2] === 'bosslog' ? bossAdd(c, me) : code(c);
   }
 
   const hit = /^\/api\/players\/(\d+)\/(saves|weekly|rush)(?:\/(\d+)(?:\/(backups|restore))?)?$/.exec(path);
@@ -89,6 +91,7 @@ async function account(c: Ctx, me: Me): Promise<Response> {
     return json({ id: me.id, name });
   }
   if (c.req.method === 'DELETE') {
+    await guildErase(query(c), me.id, guildNow(c));
     await db.batch(['ranks WHERE player_id', 'save_backups WHERE player_id', 'saves WHERE player_id', 'weekly WHERE player_id', 'rush WHERE player_id', 'ghosts WHERE player_id', 'bosslog WHERE player_id', 'market WHERE seller', 'likes WHERE host', 'likes WHERE guest', 'gifts WHERE host', 'gifts WHERE guest', 'raid WHERE player_id', 'sessions WHERE player_id', 'players WHERE id'].map((t) => db.prepare(`DELETE FROM ${t} = ?`).bind(me.id)));
     return empty(await logout(c));
   }
@@ -185,6 +188,18 @@ async function raid(c: Ctx, me: Me): Promise<Response> {
   } else if (c.req.method !== 'GET') throw new Fail(405, '不支援的操作');
   const { results } = await db.prepare(RAID_READ).bind(cur - 2, cur).all<RaidRow>();
   return json(raidStatus(results, me.id, cur, day));
+}
+const query = (c: Ctx): Query => async (sql, args) => (await c.env.DB.prepare(sql).bind(...args).all<Awaited<ReturnType<Query>>[number]>()).results;
+const guildNow = (c: Ctx) => ({ at: c.now, week: weekOf(c.now), day: raidDay(c.now) });
+/** 公會：讀取頁面，或執行一項操作 */
+async function guild(c: Ctx, me: Me): Promise<Response> {
+  if (c.req.method === 'GET') return json(await guildPage(query(c), me.id, guildNow(c)));
+  if (c.req.method !== 'POST') throw new Fail(405, '不支援的操作');
+  const d = parseGuild(await body(c.req));
+  if (typeof d === 'string') throw new Fail(400, d);
+  const out = await guildDo(query(c), me.id, d, guildNow(c));
+  if (!out.ok) throw new Fail(409, out.why);
+  return json({ gain: out.gain });
 }
 /** 玩家市集：讀取清單，或送出一筆交易 */
 async function market(c: Ctx, me: Me): Promise<Response> {

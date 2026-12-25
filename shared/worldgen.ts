@@ -17,6 +17,7 @@ import type { Belt } from './hall.ts';
 import { FESTS } from './festival.ts';
 import type { FestId } from './festival.ts';
 import { isle } from './isle.ts';
+import { NEST_GUARD, nestIn, NEST_R } from './nest.ts';
 import { isBoss, MINE } from './zones.ts';
 import { hideAway } from './secret.ts';
 import type { Tunnel } from './secret.ts';
@@ -38,7 +39,7 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number; /** 隱藏地點的殘牆，不畫在小地圖上 */ hid?: true }
-export interface World { /** 怪物屋，見 den.ts */ den?: Den; /** 迷宮商人的位置 */ shop?: { x: number; z: number }; /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; /** 密道的兩端 */ tunnels?: Tunnel[]; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
+export interface World { /** 稀有寵物的巢穴，見 nest.ts */ nest?: { x: number; z: number }; /** 怪物屋，見 den.ts */ den?: Den; /** 迷宮商人的位置 */ shop?: { x: number; z: number }; /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; /** 密道的兩端 */ tunnels?: Tunnel[]; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
 /** 醫院內部的範圍（2F） */
 const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
@@ -56,7 +57,7 @@ export function seaAt(w: World, x: number, z: number): { x: number; z: number } 
 }
 /** 電梯位置與出電梯時的位置；三層相同 */
 export const LIFT: Rect = { x: 0, z: -27.3, w: 4, d: 3 };
-export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : { x: 0, z: ZONES[z].up && !ZONES[z].isle && ZONES[z].layout !== 'cave' ? LIFT.z + 2.8 : ZONES[z].half - 5 });
+export const arrival = (z: ZoneId) => (z === 'home' ? { x: 0, z: 3 } : z === 'tunnel' ? { x: 0, z: 28 } : { x: 0, z: ZONES[z].up && !ZONES[z].isle && ZONES[z].layout !== 'cave' ? LIFT.z + 2.8 : ZONES[z].half - 5 });
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
@@ -315,10 +316,11 @@ export function generate(zone: ZoneId, seed: number, fest: FestId = 'xmas'): Wor
     w.pond = { x: -14 + R() * 6, z: -10 + R() * 6, r: 6 };
     used.push(w.pond);
   }
+  const nest = nestIn(zone); if (nest) { w.nest = { x: nest.x, z: nest.z }; used.push({ ...w.nest, r: NEST_R }); w.enemies.push({ id: NEST_GUARD, t: nest.guard, x: nest.x + 2.6, z: nest.z + 1.4 }); }
   if (def.layout === 'hospital') hospital(w, used);
   if (def.layout === 'ward') ward(w, used);
   if (def.layout === 'base' || def.layout === 'bunker' || def.layout === 'lab') base(w, used, def.layout);
-  if (def.layout === 'snowcamp' || def.layout === 'subway' || def.layout === 'mall' || def.layout === 'prison' || def.layout === 'harbor' || def.layout === 'funpark' || def.layout === 'institute' || def.layout === 'festhall') buildSite(w, used, def.layout, seed);
+  if (def.layout === 'snowcamp' || def.layout === 'tunnel' || def.layout === 'subway' || def.layout === 'mall' || def.layout === 'prison' || def.layout === 'harbor' || def.layout === 'funpark' || def.layout === 'institute' || def.layout === 'festhall') buildSite(w, used, def.layout, seed);
   if (def.layout === 'island') isle(w, R, used);
   if (def.layout === 'station') {
     // 商店建築：南側留出入口，東側留後門
@@ -373,6 +375,7 @@ export function generate(zone: ZoneId, seed: number, fest: FestId = 'xmas'): Wor
           && (!w.pond || Math.hypot(w.pond.x - x, w.pond.z - z) > w.pond.r + 1) && seaGap(w, x, z) > 0.9
           && (!w.stairs || Math.hypot(STAIRS.x - x, STAIRS.z - z) > 3.5) && (def.layout !== 'ward' || Math.abs(x) < WARD.x - 1 && z > WARD.top + 1 && z < WARD.low - 1 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > 2.2))
           && (!w.lift || Math.hypot(w.lift.x - x, w.lift.z - z) > 4 && w.decor.every((d) => Math.hypot(d.x - x, d.z - z) > (d.t === 'tank' ? 4 : 2)))
+          && (!w.nest || Math.hypot(w.nest.x - x, w.nest.z - z) > 12)
           && (!w.lair || Math.hypot(w.lair.x - x, w.lair.z - z) > 6 && (t !== 'mannequin' || Math.abs(x) < 26 && z < 6 && z > -30)
             && w.decor.every((d) => { const q = DECOR_SIZE[d.t]; return !q || Math.abs(d.x - x) > q[0] / 2 + 1 || Math.abs(d.z - z) > q[1] / 2 + 1; }));
         if (clear && Math.hypot(x - spawn.x, z - spawn.z) > 15) { w.enemies.push({ id: `${t}${i}`, t, x, z }); break; }
@@ -414,7 +417,7 @@ export function openSpot(z: ZoneId, w: World, seed: number, clear: number): { x:
   const R = rng(seed >>> 0), h = ZONES[z].half - 7, start = arrival(z);
   for (let k = 0; k < 600; k++) {
     const x = (R() * 2 - 1) * h, y = (R() * 2 - 1) * h, far = (o: { x: number; z: number }, d: number) => Math.hypot(o.x - x, o.z - y) > d;
-    if (!sealed(w, x, y) && far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && seaGap(w, x, y) > 1.5 && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.stairs || far(STAIRS, 5)) && (!w.lair || far(w.lair, 9))
+    if (!sealed(w, x, y) && far(start, 16) && w.nodes.every((o) => far(o, NODES[o.t].solid ? 2.4 : 1.4)) && w.boxes.every((o) => far(o, 3.6)) && w.pumps.every((o) => far(o, 3)) && (!w.pond || far(w.pond, w.pond.r + 3)) && seaGap(w, x, y) > 1.5 && w.decor.every((o) => far(o, 3)) && (!w.lift || far(w.lift, 6)) && (!w.stairs || far(STAIRS, 5)) && (!w.lair || far(w.lair, 9)) && (!w.nest || far(w.nest, 8))
       && [...w.walls, ...(w.seal ? [w.seal] : [])].every((q) => Math.abs(q.x - x) > q.w / 2 + clear || Math.abs(q.z - y) > q.d / 2 + clear)) return { x, z: y };
   }
   return null;

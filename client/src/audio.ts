@@ -145,6 +145,7 @@ const raw = {
   groan: () => tone('sawtooth', 105, 62, 0.6, 0.06, 0, { a: 0.09, vib: [7, 60] }),
   snort: () => { noise(0.18, 0.25, 700); tone('sawtooth', 130, 75, 0.22, 0.12); },
   howl: () => { tone('triangle', 330, 620, 0.35, 0.1, 0, { a: 0.06, wet: 0.5 }); tone('triangle', 620, 400, 0.8, 0.1, 0.33, { wet: 0.5, vib: [5, 25] }); },
+  flame: () => { noise(0.45, 0.24, 500, 0, 1800, 'bandpass'); noise(0.3, 0.14, 300, 0.05); },
   roar: () => { tone('sawtooth', 130, 46, 1.1, 0.2, 0, { a: 0.06, vib: [22, 90] }); noise(0.8, 0.32, 700, 0, 200, 'lowpass', { a: 0.05, wet: 0.3 }); },
   scream: () => { tone('sawtooth', 700, 1500, 0.9, 0.12, 0, { vib: [18, 70] }); tone('square', 930, 1750, 0.8, 0.045, 0.05); noise(0.6, 0.15, 5000); },
   bark: () => { tone('sawtooth', 420, 180, 0.09, 0.12); noise(0.06, 0.12, 1600); tone('sawtooth', 390, 170, 0.09, 0.09, 0.15); },

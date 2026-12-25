@@ -177,3 +177,16 @@ describe('幽靈競速', () => {
     await req('DELETE', '/api/me', a.sid); expect((await req('GET', '/api/admin/bosslog', b.sid)).body).toEqual([]);
   });
 });
+describe('正式站公會', () => {
+  it('創立、共用倉庫與任務和本機版相同；不能冒用別人，刪帳號後倉庫保留', async () => {
+    const a = await player(), b = await player('g2', '小華'), run = (c: string) => c.repeat(24), url = (p: typeof a) => `/api/players/${p.id}/guild`, act = (p: typeof a, d: object) => req('POST', url(p), p.sid, d), read = async (p: typeof a) => (await req('GET', url(p), p.sid)).body;
+    for (let i = 0; i < 2; i++) expect((await act(a, { op: 'create', run: run('a'), name: '晨星' })).code).toBe(200);
+    expect((await act(b, { op: 'join', id: (await read(b)).list[0].id })).code).toBe(200);
+    for (let i = 0; i < 2; i++) expect((await act(a, { op: 'put', run: run('b'), item: 'parts', n: 9 })).code).toBe(200);
+    for (let i = 0; i < 2; i++) expect((await act(b, { op: 'take', run: run('c'), item: 'parts', n: 4 })).body).toEqual({ gain: [['parts', 4]] });
+    expect((await act(b, { op: 'take', run: run('d'), item: 'parts', n: 6 })).code).toBe(409); expect((await act(b, { op: 'take', run: 'x', item: 'parts', n: 1 })).code).toBe(400);
+    expect((await req('POST', url(a), b.sid, { op: 'leave' })).code).toBe(403); expect((await req('GET', url(a))).code).toBe(401);
+    expect((await req('DELETE', '/api/me', a.sid)).code).toBe(204); expect((await read(b)).mine).toMatchObject({ lead: true, items: [['parts', 5]], members: [{ name: '小華' }] });
+    expect((await env.DB.prepare('SELECT count(*) n FROM guild_log WHERE player_id = ?').bind(a.id).first<{ n: number }>())!.n).toBe(0);
+  });
+});

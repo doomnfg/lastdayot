@@ -14,7 +14,7 @@ import { irand, rng } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 // ---------- 寵物 ----------
-export type PetKind = 'dog' | 'cat' | 'hawk' | 'bear';
+export type PetKind = 'dog' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake';
 export type PetGear = 'pet_vest' | 'pet_plate';
 export interface Pet {
   hp: number; food: number; level: number; xp: number;
@@ -34,7 +34,7 @@ export interface Pet {
 type Feed = [ItemId, number, number];
 export interface PetDef {
   name: string; icon: string; /** 還沒馴服時的稱呼 */ wild: string; zone: ZoneId; /** 在地圖上的位置；狗在水塘邊 */ at: { x: number; z: number }; need: number; lv: number;
-  /** 吃的東西：[物品, 飽足, 回血] */ foods: Feed[]; eats: string; hp: number; dmg: number; speed: number; trait: string;
+  /** 吃的東西：[物品, 飽足, 回血] */ foods: Feed[]; eats: string; hp: number; dmg: number; speed: number; trait: string; /** 只能從偷來的蛋孵出，不會在野外遇到 */ egg?: true;
 }
 const MEAT: Feed[] = [['raw_meat', 30, 15], ['cooked_meat', 45, 30], ['jerky', 35, 20], ['canned', 35, 20]];
 const FISH: Feed[] = [['raw_fish', 30, 15], ['mackerel', 30, 15], ['squid', 30, 15], ['cooked_fish', 45, 30]];
@@ -43,7 +43,20 @@ export const PETS: Record<PetKind, PetDef> = {
   cat: { name: '阿咪', icon: '🐈', wild: '流浪貓', zone: 'mall', at: { x: -7, z: 16 }, need: 3, lv: 8, foods: FISH, eats: '魚或魷魚', hp: 0.7, dmg: 0.6, speed: 6, trait: '開新箱子時，有機率叼來一件稀有物資' },
   hawk: { name: '小灰', icon: '🦅', wild: '受傷的老鷹', zone: 'gas', at: { x: -20, z: 12 }, need: 3, lv: 10, foods: [...MEAT.slice(0, 3), ...FISH.slice(0, 2)], eats: '肉或生魚', hp: 0.6, dmg: 0.9, speed: 8, trait: '偵查：小地圖顯示所有敵人，飛行不受障礙阻擋' },
   bear: { name: '大福', icon: '🐻', wild: '落單的小熊', zone: 'quarry', at: { x: 18, z: 18 }, need: 5, lv: 14, foods: [...FISH, ...MEAT.slice(0, 2), ['berries', 8, 3]], eats: '魚、肉或莓果', hp: 2.6, dmg: 1.4, speed: 4.9, trait: '坦克：生命很高，會把附近敵人的注意力引到自己身上' },
+  griffin: { name: '疾風', icon: '🪽', wild: '獅鷲', zone: 'savanna', at: { x: 0, z: 0 }, need: 1, lv: 12, foods: [...MEAT, ...FISH], eats: '肉或魚', hp: 1.5, dmg: 1.5, speed: 8, trait: '順風：跟在身邊時移動速度 +12%，飛行不受障礙阻擋', egg: true },
+  drake: { name: '小焰', icon: '🐲', wild: '幼龍', zone: 'quarry', at: { x: 0, z: 0 }, need: 1, lv: 16, foods: [...MEAT, ['charcoal', 25, 10]], eats: '肉或木炭', hp: 2, dmg: 1.8, speed: 5.6, trait: '龍息：攻擊會點燃敵人，持續造成傷害', egg: true },
 };
+/** 獅鷲的順風與幼龍的燃燒 */
+export const RARE_PET = { swift: 0.12, burn: 0.35, burnSec: 3 };
+export const KENNEL = 5;
+/** 孵出新寵物：第一隻直接跟著你，其他先在避難所休息 */
+export function adopt(s: SaveData, k: PetKind): boolean {
+  if (ownsPet(s, k)) return false;
+  const p: Pet = { level: 1, xp: 0, hp: 1, food: 80, mode: 'follow', downUntil: 0, pack: Array(PET_PACK).fill(null), ...(k === 'dog' ? {} : { kind: k }) };
+  p.hp = petMaxHp(p);
+  if (s.pet) (s.kennel ??= []).push(p); else s.pet = p;
+  return true;
+}
 export const PET_KINDS = Object.keys(PETS) as PetKind[];
 export const isPet = (x: unknown): x is PetKind => typeof x === 'string' && Object.hasOwn(PETS, x);
 /** 進化後換成新的名字與圖示 */
@@ -67,7 +80,7 @@ export const allPets = (s: SaveData): Pet[] => [...(s.pet ? [s.pet] : []), ...(s
 export const ownsPet = (s: SaveData, k: PetKind) => allPets(s).some((p) => (p.kind ?? 'dog') === k);
 export const tamed = (s: SaveData, k: PetKind) => (k === 'dog' ? s.tame : s.tames?.[k] ?? 0);
 /** 這張地圖上還沒馴服的動物 */
-export const strayAt = (s: SaveData, z: ZoneId) => PET_KINDS.find((k) => PETS[k].zone === z && !ownsPet(s, k)) ?? null;
+export const strayAt = (s: SaveData, z: ZoneId) => PET_KINDS.find((k) => !PETS[k].egg && PETS[k].zone === z && !ownsPet(s, k)) ?? null;
 
 const petFoodIn = (s: SaveData, k: PetKind) => PETS[k].foods.find(([id]) => count(s.inv, id) > 0);
 /** 餵食野外的動物；回傳錯誤，或 null 表示成功（餵夠次數就會加入） */
@@ -161,7 +174,7 @@ export const validPet = (x: unknown, slots: (v: unknown) => boolean): boolean =>
 export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v: unknown) => boolean): boolean => {
   if (tames !== undefined && !(typeof tames === 'object' && tames !== null && Object.entries(tames).every(([a, n]) => isPet(a) && Number.isInteger(n) && whole(n, 0, 99)))) return false;
   if (k === undefined) return true;
-  if (!Array.isArray(k) || k.length > 3 || !k.every((p) => validPet(p, slots))) return false;
+  if (!Array.isArray(k) || k.length > KENNEL || !k.every((p) => validPet(p, slots))) return false;
   const kinds = [...(pet ? [pet as Pet] : []), ...(k as Pet[])].map((p) => p.kind ?? 'dog');
   return new Set(kinds).size === kinds.length;
 };

@@ -36,6 +36,7 @@ describe('極端天氣', () => {
   const first = (k: string) => { for (let i = 1; i < 400; i++) { const e = extremeOf(i); if (e?.k === k) return e; } throw new Error(k); };
   it('四種都會出現，預報與實際一致', () => {
     for (const k of ['acid', 'sand', 'freeze'] as const) { const e = first(k); expect(weatherAt(e.at)).toBe(k); expect(nextExtreme(e.at - 1)).toEqual(e); }
+    let n = 0; for (let d = 0; d < 6000; d++) n += Number(quakeIn(d * 1440, (d + 1) * 1440) !== null); expect(6000 / n).toBeGreaterThan(40); expect(6000 / n).toBeLessThan(70);
     const q = first('quake'); expect(quakeIn(q.at - 1, q.at)).toBe(q.at); expect(quakeIn(q.at, q.at + 10)).toBeNull();
   });
   it('酸雨在戶外扣血但不致死，室內與防毒面具不受影響', () => {

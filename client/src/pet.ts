@@ -1,5 +1,5 @@
 import { inert } from '../../shared/dummy.ts';
-import { hurtPet, petDamage, petDef, petGuard, petMaxHp } from '../../shared/events.ts';
+import { hurtPet, RARE_PET, petDamage, petDef, petGuard, petMaxHp } from '../../shared/events.ts';
 import { EVO, evoOf } from '../../shared/petevo.ts';
 import { petKnows, PX } from '../../shared/petskill.ts';
 import { isItem, item } from '../../shared/items.ts';
@@ -21,7 +21,7 @@ export class PetUnit {
   private far = 0;
   private g: Game;
   constructor(g: Game, x: number, z: number) {
-    const p = g.s.pet!; this.actor = new Actor(p.kind ?? 'dog'); this.actor.barding(p.kind ?? 'dog', p.gear); const evo = evoOf(p); if (evo) this.actor.evolve(p.kind ?? 'dog', evo.color, EVO.size); this.fly = p.kind === 'hawk';
+    const p = g.s.pet!; this.actor = new Actor(p.kind ?? 'dog'); this.actor.barding(p.kind ?? 'dog', p.gear); const evo = evoOf(p); if (evo) this.actor.evolve(p.kind ?? 'dog', evo.color, EVO.size); this.fly = p.kind === 'hawk' || p.kind === 'griffin';
     this.g = g; this.x = x; this.z = z;
     g.view.world.add(this.actor.root);
     this.actor.root.position.set(x, 0, z);
@@ -48,6 +48,8 @@ export class PetUnit {
     this.ult = e.cd; this.actor.attack(); g.ui.float(`${e.icon} ${e.move}！`, x, z, 'gain');
     if (k === 'dog') { sfx.howl(); g.howl = EVO.howlSec; g.powers.wave(e.color, EVO.r, x, z); for (const o of near(EVO.r)) daze(o, 2); }
     else if (k === 'cat') { sfx.dash(); let at = { x, z }; for (const o of near(8, 5)) { g.powers.bolt(at.x, at.z, o.x, o.z, e.color); at = { x: o.x, z: o.z }; g.damage(o, dmg * 2.5, false, true); } const q = resolve(g.cs, at.x + 0.7, at.z + 0.7, 0.3); this.x = q.x; this.z = q.z; }
+    else if (k === 'griffin') { sfx.dash(); g.powers.wave(e.color, 6, x, z); for (const o of near(6)) { daze(o, 1); g.damage(o, dmg * 3, false, true); } }
+    else if (k === 'drake') { sfx.flame(); g.powers.wave(e.color, 5, x, z); for (const o of near(9, 6)) { g.powers.bolt(x, z, o.x, o.z, e.color); o.burn = Math.max(o.burn, 4); o.burnD = Math.max(o.burnD, dmg * 0.5); g.damage(o, dmg * 3, false, true); } }
     else if (k === 'hawk') { sfx.thunder(); for (const o of near(10, 3)) { g.powers.wave(e.color, 1.6, o.x, o.z); g.powers.bolt(o.x - 1.4, o.z - 3.4, o.x, o.z, e.color); daze(o, 1); g.damage(o, dmg * 3.5, false, true); } }
     else { sfx.quake(); g.view.shake = Math.max(g.view.shake, 0.9); g.powers.wave(e.color, 5, x, z); for (const o of near(5)) { daze(o, 1.5); g.damage(o, dmg * 2.5, false, true); } }
   }
@@ -85,7 +87,7 @@ export class PetUnit {
     } else if (pick) { this.want = null; this.actor.attack(); g.petPick(pick); }
     else if (foe) {
       this.dir = Math.atan2(dx, dz);
-      if (this.cd <= 0) { this.cd = pet.kind === 'bear' ? 1.3 : 0.9; this.actor.attack(); if (pet.kind === 'hawk') sfx.bow(); else sfx.bark(); if (petKnows(pet, 'pounce') && Math.random() < PX.pounce * (isBoss(foe.t) ? 0.5 : 1)) { foe.stun = Math.max(foe.stun, PX.stun); g.ui.float('撲倒！', foe.x, foe.z, 'gain'); } g.damage(foe, petDamage(g.s), false, true); }
+      if (this.cd <= 0) { this.cd = pet.kind === 'bear' ? 1.3 : 0.9; this.actor.attack(); if (pet.kind === 'hawk' || pet.kind === 'griffin') sfx.bow(); else if (pet.kind === 'drake') { sfx.flame(); g.powers.bolt(this.x, this.z, foe.x, foe.z, '#ff8a3a'); foe.burn = Math.max(foe.burn, RARE_PET.burnSec); foe.burnD = Math.max(foe.burnD, petDamage(g.s) * RARE_PET.burn); } else sfx.bark(); if (petKnows(pet, 'pounce') && Math.random() < PX.pounce * (isBoss(foe.t) ? 0.5 : 1)) { foe.stun = Math.max(foe.stun, PX.stun); g.ui.float('撲倒！', foe.x, foe.z, 'gain'); } g.damage(foe, petDamage(g.s), false, true); }
     }
     // 卡在障礙後面時直接回到身邊
     this.far = pet.mode === 'follow' && Math.hypot(g.p.x - this.x, g.p.z - this.z) > 7 ? this.far + dt : 0;

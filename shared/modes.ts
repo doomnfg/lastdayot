@@ -1,0 +1,115 @@
+import { newStack } from './inventory.ts';
+import type { ItemId } from './items.ts';
+import { maxHp } from './rules.ts';
+import type { SaveData } from './save.ts';
+import { trialSave } from './weekly.ts';
+import { openSpot, rng } from './worldgen.ts';
+import type { World } from './worldgen.ts';
+import type { EnemyType, ZoneId } from './zones.ts';
+
+/** 使用臨時角色的長局模式：守住火種與末日列車 */
+export type ModeId = 'flame' | 'express';
+type Loot = [ItemId, number][];
+export interface ModeDef { name: string; icon: string; zone: ZoneId; unit: string; text: string; tips: string[]; tiers: { d: number; items: Loot }[] }
+export const MODES: Record<ModeId, ModeDef> = {
+  flame: {
+    name: '守住火種', icon: '🔥', zone: 'forest', unit: '夜', text: '森林中央的營火不能熄滅。白天砍柴、搜刮補給、救回受困的倖存者；夜裡擋住撲向火光的怪物，一夜比一夜難。',
+    tips: ['站在火邊按 E 把身上的原木丟進火裡；怪物打到營火也會讓火變小', '救回來的人會輪流擔任弓手、伐木工與醫護，一直幫忙到最後', '每 5 夜有一隻首領。火熄了或你倒下就結束，撐過的夜數照樣算成績'],
+    tiers: [
+      { d: 1, items: [['token', 15], ['medkit', 1]] }, { d: 3, items: [['token', 30], ['parts', 4]] }, { d: 5, items: [['token', 50], ['skill_book', 1]] },
+      { d: 7, items: [['token', 70], ['blueprint', 3]] }, { d: 10, items: [['token', 110], ['gene1', 1], ['ruby2', 1]] }, { d: 15, items: [['token', 200], ['skill_book', 2], ['gene2', 1]] },
+    ],
+  },
+  express: {
+    name: '末日列車', icon: '🚂', zone: 'gas', unit: '站', text: '開著老火車橫越荒野。白天靠站搜煤，入夜後列車開動，守住車頭不讓怪物拆掉；五站之後，在終點打一場決戰。',
+    tips: ['煤要搬回車頭投進爐膛，一次最多扛 3 份，扛著會變慢；沒煤時列車會慢下來', '車頭壞掉或你倒下就結束。站在車頭旁可以用 1 份煤的蒸汽修理', '在車站待太久會引來愈來愈多怪物，煤夠了就拉汽笛出發'],
+    tiers: [
+      { d: 1, items: [['token', 15], ['canned', 5]] }, { d: 2, items: [['token', 25], ['ammo_9mm', 40]] }, { d: 3, items: [['token', 40], ['skill_book', 1]] },
+      { d: 4, items: [['token', 60], ['parts', 6]] }, { d: 5, items: [['token', 90], ['blueprint', 4]] }, { d: 6, items: [['token', 160], ['skill_book', 2], ['gene1', 1], ['sapphire2', 1]] },
+    ],
+  },
+};
+export const MODE_IDS = Object.keys(MODES) as ModeId[];
+/** 最佳成績永久保留；獎勵每週每階一次 */
+export interface ModeLog { week: number; got: Partial<Record<ModeId, number>>; best: Partial<Record<ModeId, number>> }
+export const modeGot = (s: Pick<SaveData, 'modes'>, week: number, id: ModeId) => (s.modes?.week === week ? s.modes.got[id] ?? 0 : 0);
+export const modeBest = (s: Pick<SaveData, 'modes'>, id: ModeId) => s.modes?.best[id] ?? 0;
+/** 記錄成績並領取還沒領過的獎勵 */
+export function claimMode(s: Pick<SaveData, 'modes'>, week: number, id: ModeId, n: number): Loot {
+  const from = modeGot(s, week, id), list = MODES[id].tiers, to = Math.max(from, list.filter((t) => n >= t.d).length), sum = new Map<ItemId, number>();
+  s.modes = { week, got: { ...(s.modes?.week === week ? s.modes.got : {}), [id]: to }, best: { ...s.modes?.best, [id]: Math.max(modeBest(s, id), n) } };
+  for (const t of list.slice(from, to)) for (const [k, c] of t.items) sum.set(k, (sum.get(k) ?? 0) + c);
+  return [...sum];
+}
+export const validModes = (x: unknown) => {
+  const m = x as ModeLog, map = (o: unknown, hi: (id: ModeId) => number) => typeof o === 'object' && o !== null && Object.entries(o).every(([k, n]) => MODE_IDS.includes(k as ModeId) && Number.isInteger(n) && n >= 0 && n <= hi(k as ModeId));
+  return typeof m === 'object' && m !== null && Number.isInteger(m.week) && m.week >= 0 && map(m.got, (id) => MODES[id].tiers.length) && map(m.best, () => 9999);
+};
+/** 臨時角色；裝備固定，不會寫回玩家的存檔 */
+export function modeSave(id: ModeId, week: number): SaveData {
+  const s = trialSave(week, { name: '', icon: '', text: '' });
+  s.mode = id; s.time = 7 * 60;
+  const put = (k: ItemId, n = 1) => { const i = s.inv.indexOf(null); if (i >= 0) s.inv[i] = { ...newStack(k), n }; };
+  if (id === 'flame') { put('iron_hatchet'); put('wood', 20); }
+  put('ammo_9mm', 99);
+  const at = id === 'flame' ? { x: 0, z: 4 } : { x: 0, z: 4.5 };
+  Object.assign(s.player, { zone: MODES[id].zone, ...at }); s.player.hp = maxHp(s);
+  return s;
+}
+const EMPTY = (): World => ({ nodes: [], boxes: [], enemies: [], walls: [], pumps: [], decor: [] });
+
+// ---------- 守住火種 ----------
+export const FLAME = {
+  /** 火的上限與開局量 */ max: 100, start: 70, /** 一塊原木增加的火勢 */ log: 4, /** 白天、夜晚每秒消耗 */ day: 0.35, night: 0.75, /** 每過一夜消耗增加 */ up: 0.04, burnMax: 1.6,
+  /** 白天與夜晚的秒數 */ light: 48, dark: 52, /** 敵人打到營火時，傷害換算成火勢 */ hit: 0.16, /** 火勢低於此值時警告 */ low: 25,
+  alive: 18, boss: 5, trees: 34, crates: 3, /** 伐木工每秒添柴、醫護每秒治療、弓手傷害 */ chop: 0.32, heal: 2.2, bow: 15, helpers: 8,
+};
+export const flameBurn = (night: number, dark: boolean) => Math.min(FLAME.burnMax, (dark ? FLAME.night : FLAME.day) + FLAME.up * night);
+/** 第 n 夜（從 1 起算）的敵人，依出場順序 */
+export function flameWave(n: number, R: () => number = Math.random): EnemyType[] {
+  const pool: EnemyType[] = ['walker', 'walker', 'walker', ...(n >= 2 ? ['runner', 'crawler'] as EnemyType[] : []), ...(n >= 3 ? ['bloater', 'runner'] as EnemyType[] : []), ...(n >= 4 ? ['stalker', 'screamer'] as EnemyType[] : []), ...(n >= 6 ? ['brute', 'breaker'] as EnemyType[] : []), ...(n >= 8 ? ['mutant', 'brute'] as EnemyType[] : [])];
+  return [...Array.from({ length: Math.min(34, 7 + n * 3) }, () => pool[Math.floor(R() * pool.length)]), ...(n % FLAME.boss ? [] : [FLAME_BOSSES[(n / FLAME.boss - 1) % FLAME_BOSSES.length]])];
+}
+export const FLAME_BOSSES: EnemyType[] = ['butcher', 'warden', 'titan', 'chimera'];
+export const flamePower = (n: number, boss: boolean) => (boss ? { hp: 0.35 + 0.05 * n, dmg: 0.6 + 0.03 * n } : { hp: 0.8 + 0.13 * n, dmg: 0.65 + 0.06 * n });
+export type Helper = 'bow' | 'axe' | 'med';
+export const HELPERS: Record<Helper, { name: string; icon: string; text: string }> = { bow: { name: '弓手', icon: '🏹', text: '射擊靠近火光的怪物' }, axe: { name: '伐木工', icon: '🪓', text: '持續為營火添柴' }, med: { name: '醫護', icon: '⛑️', text: '在火邊時持續治療你' } };
+export const helperOf = (i: number): Helper => (['bow', 'axe', 'bow', 'med'] as const)[i % 4];
+/** 白天受困的倖存者與看守的喪屍 */
+export const captors = (day: number): EnemyType[] => Array.from({ length: Math.min(5, 2 + Math.floor(day / 3)) }, (_, i) => (i % 3 === 2 ? 'runner' : 'walker'));
+
+// ---------- 末日列車 ----------
+export const EXPRESS = {
+  /** 途中的站數，最後一站是終點 */ stops: 5, /** 列車甲板的範圍 */ deck: { x0: -16, x1: 8.6, z: 2.3 }, engine: { x: 12.6, z: 0, w: 7.4, d: 3.2 }, hp: 900,
+  /** 煤的上限、開局量與每份的量 */ coal: 100, start: 25, load: 12, carry: 3, slow: 0.06, /** 至少多少才能出發 */ need: 45,
+  /** 行駛時每秒耗煤、有煤與沒煤時每秒前進的路程 */ burn: 1.5, fast: 2, crawl: 0.75, leg: 100, /** 一份煤修理的耐久 */ fix: 130, /** 車站安全的秒數 */ calm: 45,
+  piles: 8, crates: 3, alive: 15,
+};
+export function rideWave(leg: number, R: () => number = Math.random): EnemyType[] {
+  const pool: EnemyType[] = leg % 2 ? ['walker', 'runner', 'runner', 'crawler', ...(leg >= 3 ? ['stalker', 'brute'] as EnemyType[] : [])] : ['raider', 'gunner', 'raider', 'runner', ...(leg >= 4 ? ['soldier', 'breaker'] as EnemyType[] : [])];
+  return Array.from({ length: 9 + leg * 4 }, () => pool[Math.floor(R() * pool.length)]);
+}
+export const stopFoes = (leg: number): EnemyType[] => Array.from({ length: 4 + leg }, (_, i) => (i % 4 === 3 ? 'runner' : i % 5 === 4 ? 'bloater' : 'walker'));
+export const expressPower = (leg: number, boss: boolean) => (boss ? { hp: 1.1, dmg: 0.95 } : { hp: 0.75 + 0.16 * leg, dmg: 0.6 + 0.08 * leg });
+
+export function modeWorld(id: ModeId, week: number): World {
+  const w = EMPTY(), R = rng((week + 1) * 7919 + (id === 'flame' ? 1 : 2));
+  if (id === 'flame') {
+    w.start = { x: 0, z: 4 };
+    w.decor.push({ t: 'torch', x: 0, z: 0.2, rot: 0 }, { t: 'tent', x: -6.5, z: -4, rot: 0.6 }, { t: 'logs', x: 5, z: -4.5, rot: 0.4 });
+    w.nodes = plantTrees(w, FLAME.trees, 0, R);
+    for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 12 + R() * 20; w.nodes.push({ id: `fr${i}`, t: i % 2 ? 'rock' : 'bush', x: Math.sin(a) * r, z: Math.cos(a) * r, rot: R() * 6, s: 1 }); }
+  } else w.start = { x: 0, z: 4.5 };
+  return w;
+}
+/** 補種樹木；離營火 9 公尺以上，不和現有的樹重疊 */
+export function plantTrees(w: World, n: number, day: number, R: () => number = Math.random) {
+  const out: World['nodes'] = [];
+  for (let i = 0, t = 0; i < n && t < n * 12; t++) {
+    const a = R() * 6.28, r = 9.5 + R() * 17, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if ([...w.nodes, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < 2.2) || w.decor.some((o) => Math.hypot(o.x - x, o.z - z) < 3.5)) continue;
+    out.push({ id: `ft${day}_${i++}`, t: 'tree', x, z, rot: R() * 6, s: 0.9 + R() * 0.3 });
+  }
+  return out;
+}
+export const spotIn = (w: World, z: ZoneId, seed: number, r: number) => openSpot(z, w, seed, r);

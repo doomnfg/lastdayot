@@ -7,6 +7,8 @@ import { CREW_MAX } from '../../shared/crew.ts';
 import { DEPOT } from '../../shared/depot.ts';
 import { ENCHANTER } from '../../shared/enchanter.ts';
 import { HORDE_EVERY } from '../../shared/events.ts';
+import { ESCORT } from '../../shared/escort.ts';
+import { GUILD } from '../../shared/guild.ts';
 import { EVENT_LV } from '../../shared/happen.ts';
 import { INN_PRICE } from '../../shared/inn.ts';
 import { JOB_LV } from '../../shared/job.ts';
@@ -90,6 +92,7 @@ export const CHAPTERS: Chapter[] = [
   { id: 'village', tab: '河谷村', title: '河谷村：交易、修裝備、休息', lead: '村裡不能動武，很安全。做村長任務與捐贈可以累積聲望，聲望愈高折扣愈多、商品也愈多。', items: [
     { icon: '🌀', name: '萬界交易', text: '行商墨白每天帶四個世界的客人來，用膠帶、罐頭、木柴這類普通材料，換丹藥、異世界武器或基因優化液。', at: '河谷村大門進來不遠' },
     { icon: '🏛️', name: '村公所', text: '村長有八個連續任務，也能每天捐贈物資換聲望，並發起村莊防衛戰。', at: '村子北側', when: open('chief'), ...zone('village') },
+    { icon: '🧡', name: '護送任務', text: `陪一家人、醫師或商隊穿過危險地區。離太遠隊伍會停下來等你，伏擊時先保護他們，受傷可以用繃帶包紮。`, at: '村公所', lv: ESCORT.lv, when: `每天 ${ESCORT.daily} 趟` },
     { icon: '🏪', name: '雜貨店', text: '每天換一批商品，也收購你多出來的物資。', at: '村子西側', when: open('store') },
     { icon: '⚒️', name: '鐵匠馬卡斯', text: '修理裝備與強化，最高 +3，不會失敗。要先完成村長的「修好打鐵爐」才能強化。', at: '鐵匠鋪', when: open('smith') },
     { icon: '✨', name: `附魔師${ENCHANTER.name}`, text: '替武器、防具與盾牌附魔，也能強化與打洞。想知道她哪天來，去問馬卡斯。', at: '鐵匠鋪前面', when: `每 ${ENCHANTER.every} 天隨機來 1 天，${hour(ENCHANTER.open)}–${hour(ENCHANTER.close)}` },
@@ -114,6 +117,8 @@ export const CHAPTERS: Chapter[] = [
     { icon: '⛽', name: '廢棄加油站', text: '武器、零件與物資，有巨屍看守。', ...zone('gas') },
     { icon: '🏔️', name: '雪嶺營地', text: '終年寒冬，先穿暖。替營地的暖爐添木材或木炭取暖，捐物資讓營地升級，每級都有獎勵與加成。圍牆裡很安全，北邊冰洞有雪嶺巨獸。', ...zone('snowcamp') },
     { icon: '🚇', name: '地鐵站', text: '漆黑的月台擠滿變種鼠，記得帶光源。', ...zone('subway') },
+    { icon: '🚉', name: '地鐵隧道', text: '從地鐵站軌道盡頭的隧道口走進去。沒有光源什麼都看不到；奔跑、開槍會累積聲響，滿了就湧出一群怪物，潛行不會發出聲響。聽到汽笛請離開軌道。', at: '地鐵站', ...zone('tunnel') },
+    { icon: '🥚', name: '偷蛋與孵化', text: '巨鷹王與岩龍守著巢穴。潛行靠近，趁牠睡著時偷蛋，再跑到地圖邊緣；抱著蛋不能騎乘或傳送，被守護者打中 3 次蛋就會破。把蛋放進孵化箱，24 小時後孵出獅鷲或幼龍。', at: '猛獸草原、採石場', lv: BUILDS.incubator.lv },
     { icon: '🛍️', name: '購物中心', text: '代幣與名牌跑鞋，小心會動的假人。', ...zone('mall') },
     { icon: '⚓', name: '漁港與出海', text: `海釣稀有魚。修好漁船、等級 ${SAIL.lv} 後可以出海到孤島尋寶。`, ...zone('harbor') },
     { icon: '🏚️', name: '監獄、遊樂園、研究所', text: `給後期的你。監獄與遊樂園等級 ${ZONES.prison.lv}、研究所等級 ${ZONES.institute.lv}，都有首領與門鎖謎題。`, lv: ZONES.prison.lv },
@@ -129,6 +134,8 @@ export const CHAPTERS: Chapter[] = [
     { icon: '📜', name: '回家捲軸', text: '站著不動 3 秒，直接回避難所。移動或受傷會中斷，捲軸不會消失。異世界與挑戰中不能用。', at: '河谷村雜貨店、迷宮寶箱與迷宮商人' },
     { icon: '🌌', name: '異世界傳送門', text: '隨機出現在各地，顏色代表難度：灰 D、綠 C、藍 B、紫 A、金 S。要打倒首領才能出來，還會得到異界結晶，可以做異次元背包、儲物櫃、界門羅盤與異世界家具。部分房間有魚池，能釣到異世界的魚。', at: '世界地圖', lv: REALM_LV },
     { icon: '🎲', name: '噩夢試煉（肉鴿）', text: '從 1 級開始，攻擊自動施放，每升一級三選一強化。', at: '世界地圖或選單' },
+    { icon: '🔥', name: '守住火種', text: '森林中央的營火不能熄滅。白天砍柴、搜刮、救回倖存者，晚上擋住撲向火光的怪物，每 5 夜會來一隻首領。', at: '世界地圖或選單' },
+    { icon: '🚂', name: '末日列車', text: '在車站找煤炭送進爐子，再守住行駛中的列車。煤用完了列車會變慢，所以出發前盡量多裝；抵達第 5 站要打倒末班車長。', at: '世界地圖或選單' },
     { icon: '👹', name: '首領連戰', text: '連續挑戰九隻首領，打完還能無限挑戰。', at: '選單' },
     { icon: '🏆', name: '每週挑戰', text: '每週規則不同，大家用同樣的裝備比誰走得深。', at: '選單' },
     { icon: '🐲', name: '世界首領', text: '所有玩家一起打同一隻首領，累積傷害排名。', at: '選單', when: '每天 3 場' },
@@ -166,6 +173,7 @@ export const CHAPTERS: Chapter[] = [
   ] },
   { id: 'friends', tab: '和朋友玩', title: '和其他玩家互動', lead: '這些功能都在遊戲內的選單。', items: [
     { icon: '🛡️', name: '合作防守', text: '在「參觀避難所」按朋友的「求援」，對方的角色分身會在下一次屍潮當天傍晚到場幫忙。守住後你多拿獎勵，朋友也會收到謝禮。朋友不用在線上。', at: '選單「參觀避難所」' },
+    { icon: '🏰', name: '公會', text: `最多 ${GUILD.members} 人。共用倉庫可以放取物資，每人每天取出 ${GUILD.takes} 次；每週三個任務由全體一起累積，有出力的人都能領獎。公會每級讓成員獲得的經驗 +${GUILD.xp * 100}%。`, at: '選單或世界地圖', when: `創立需要代幣 ${GUILD.cost}` },
     { icon: '🏪', name: '玩家市集', text: '用代幣買賣全新、沒有改造過的物品，上架最多保留 3 天。', at: '選單' },
     { icon: '🏘️', name: '參觀避難所', text: '看看別人的家，可以按讚與送禮。不想公開也能關閉。', at: '選單' },
     { icon: '🏅', name: '排行榜', text: '綜合生存、等級、迷宮等多種排名，登入頁也看得到。', at: '選單' },

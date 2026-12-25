@@ -1,3 +1,4 @@
+import { EGG_IDS } from '../shared/nest.ts';
 import { BADGE_SHOP } from '../shared/bounty.ts';
 import { PILL } from '../shared/crosstrade.ts';
 import { HERD, HERD_IDS } from '../shared/ranch.ts';
@@ -15,6 +16,7 @@ import type { CraftOrder as R_Order } from '../shared/rules.ts';
 import { addOrder, craftRoom, advanceJob, buildAt, canBuild, collectJob, craft, demolish, die, gainXp, healSlot, hurtPlayer, maxHp as R_maxHp, placeBuild, repair, startJob, tickNeeds, useItem } from '../shared/rules.ts';
 import type { Building } from '../shared/save.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
+import { MUT_IDS, MUTS } from '../shared/mutate.ts';
 import { bonus, effect, learn, missing, skillPoints, SKILL_IDS, SKILLS } from '../shared/skills.ts';
 import { enterZone, generate, openBox, rollLoot } from '../shared/worldgen.ts';
 import { ENEMIES, LOOT, NODES, ZONE_IDS, ZONES } from '../shared/zones.ts';
@@ -38,6 +40,8 @@ describe('內容完整性', () => {
     const got = new Set<string>(['empty_bottle', 'dirty_water', 'serum', 'home_scroll', 'rift_shard', ...REALM_FISH, ...REALM_IDS.map((w) => REALMS[w].gear), ...GEM_IDS, 'hunter_badge', ...BADGE_SHOP.map((o) => o.id), ...Object.values(PILL), ...FEST_IDS.flatMap((id) => [FESTS[id].coin, FESTS[id].food, FESTS[id].hat])]); // 血清在「黎明」結局後由診所販售
     [...CATCH, ...SEA_CATCH].forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
     const has = (c: object) => Object.keys(c).every((k) => got.has(k));
+    EGG_IDS.forEach((x) => got.add(x)); // 巢穴偷來的蛋
+    for (const k of MUT_IDS) got.add(MUTS[k].out); // 作物突變
     for (const k of HERD_IDS) if (HERD[k].out) got.add(HERD[k].out!); // 野外引誘回來的動物
     for (let pass = 0; pass < 20; pass++) {
       for (const z of ZONE_IDS) {
@@ -290,7 +294,7 @@ describe('世界', () => {
         expect(generate(z, seed)).toEqual(w);
         const want = Object.values(ZONES[z].nodes).reduce((a, b) => a + b, 0);
         expect(w.nodes.length).toBeGreaterThanOrEqual(want * 0.9);
-        expect(w.enemies).toHaveLength(Object.values(ZONES[z].enemies).reduce((a, b) => a + b, 0));
+        expect(w.enemies.filter((e) => e.id !== 'nestguard')).toHaveLength(Object.values(ZONES[z].enemies).reduce((a, b) => a + b, 0));
         expect(new Set([...w.nodes, ...w.boxes].map((n) => n.id)).size).toBe(w.nodes.length + w.boxes.length);
       }
     }

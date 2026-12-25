@@ -18,10 +18,10 @@ export interface SkillDef { name: string; icon: string; group: '戰鬥' | '採�
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** 每級效果；數值集中在此，說明文字與實際計算共用 */
 const PER = { melee: 0.1, ranged: 0.08, stealth: 0.12, harvest: 0.12, care: 0.15, scavenge: 0.3, vitality: 12, stomach: 0.08, swift: 0.04, hands: 0.15, thrift: 0.08, beast: 0.15,
-  heavy: 0.03, execute: 0.1, salvo: 0.06, assassin: 0.12, deft: 0.05, fortune: 0.02, mend: 0.15, runner: 0.07, vigor: 10, medic: 0.08, artisan: 2 };
+  appetite: 10, heavy: 0.03, execute: 0.1, salvo: 0.06, assassin: 0.12, deft: 0.05, fortune: 0.02, mend: 0.15, runner: 0.07, vigor: 10, medic: 0.08, artisan: 2 };
 /** 上限提高後，超過原本上限的等級每級加得較少：[原本上限, 之後每級] */
 const LATE: Partial<Record<keyof typeof PER, [number, number]>> = {
-  melee: [5, 0.06], ranged: [5, 0.05], harvest: [5, 0.04], vitality: [5, 8], stomach: [5, 0.02], thrift: [5, 0.02], vigor: [5, 6],
+  melee: [5, 0.06], ranged: [5, 0.05], harvest: [5, 0.04], vitality: [5, 8], stomach: [5, 0.02], thrift: [5, 0.02], vigor: [5, 6], appetite: [5, 6],
   stealth: [3, 0.07], care: [3, 0.025], scavenge: [3, 0.05], swift: [3, 0.03], hands: [3, 0.025], beast: [3, 0.1],
 };
 /** 某技能學到 r 級的總效果 */
@@ -43,6 +43,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   thrift: { name: '精打細算', icon: '♻️', group: '製作', max: 10, desc: (r) => `製作時 ${pct(effect('thrift', r))} 機率不耗材料` },
   beast: { name: '馴獸師', icon: '🐾', group: '製作', max: 5, desc: (r) => `寵物傷害 +${pct(effect('beast', r))}` },
   vigor: { name: '體能鍛鍊', icon: '🫁', group: '生存', max: 10, desc: (r) => `體力上限 +${effect('vigor', r)}，奔跑更久、能連續翻滾更多次` },
+  appetite: { name: '飲食鍛鍊', icon: '🍱', group: '生存', max: 10, desc: (r) => `食物與水分上限 +${effect('appetite', r)}，出門能撐更久` },
   // 進階技能
   heavy: { name: '重擊', icon: '🔨', group: '戰鬥', max: 5, need: { melee: 5 }, desc: (r) => `近戰攻擊 ${pct(effect('heavy', r))} 機率造成雙倍傷害` },
   execute: { name: '處決', icon: '🗡️', group: '戰鬥', max: 3, need: { melee: 8, heavy: 3 }, desc: (r) => `對生命低於 ${pct(EXECUTE_AT)} 的敵人傷害 +${pct(effect('execute', r))}` },

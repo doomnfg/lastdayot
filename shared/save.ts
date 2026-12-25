@@ -1,3 +1,9 @@
+import { validGops, validGuild } from './guild.ts';
+import type { GuildMark, GuildOp } from './guild.ts';
+import { validModes } from './modes.ts';
+import type { ModeId, ModeLog } from './modes.ts';
+import { validEscort } from './escort.ts';
+import type { EscortRun } from './escort.ts';
 import { validAuto } from './line.ts';
 import { validStable } from './mount.ts';
 import type { Stable } from './mount.ts';
@@ -32,6 +38,8 @@ import { validCamp } from './camp.ts';
 import { ZONES } from './zones.ts';
 import type { ZoneId } from './zones.ts';
 import { validKennel, validPet } from './events.ts';
+import { validHatch } from './nest.ts';
+import type { Hatch } from './nest.ts';
 import type { Horde, Pet, PetKind } from './events.ts';
 import type { Quests } from './quests.ts';
 import type { Worker } from './crew.ts';
@@ -81,6 +89,8 @@ import type { RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { validDream } from './dream.ts';
+import { validMuts } from './mutate.ts';
+import type { MutCount } from './mutate.ts';
 import { validMeal } from './meal.ts';
 import type { MealState } from './meal.ts';
 import { isCrop } from './crops.ts';
@@ -119,7 +129,7 @@ export interface Building {
   tag?: BoxTag;
   /** 儲物箱已升級的次數 */
   lv?: number;
-  job?: { r: string; left: number; start: number; out: number };
+  job?: { r: string; left: number; start: number; out: number; /** 等著採收的變種果實 */ mut?: MutCount };
   /** 集雨器裡已裝滿的水瓶；等待裝水的空瓶記在 job.left，桶裡的水記在 job.out */
   full?: number;
   /** 畜欄：動物、飼料與上次繁殖的時間 */
@@ -130,6 +140,8 @@ export interface Building {
   crop?: string;
   /** 熔爐與組裝機自動製作的配方，見 line.ts */
   auto?: string;
+  /** 孵化箱裡的蛋，見 nest.ts */
+  egg?: Hatch;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
 export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
@@ -212,6 +224,15 @@ export interface SaveData {
   deals?: Deal[];
   /** 首領連戰本週已領取的獎勵階段 */
   rushed?: { week: number; tier: number };
+  /** 守住火種與末日列車的成績 */
+  modes?: ModeLog;
+  /** 正在進行的模式；只存在於臨時角色 */
+  mode?: ModeId;
+  /** 公會與未完成的公會操作 */
+  guild?: GuildMark;
+  gops?: GuildOp[];
+  /** 進行中的護送任務 */
+  escort?: EscortRun;
   /** 世界首領獎勵的領取記錄 */
   raid?: RaidGot;
   /** 自動採集只採這些素材；沒有就是全部 */
@@ -336,7 +357,7 @@ export function validateSave(d: unknown): string | null {
   if (!num(d.time, 0) || !num(d.nextId, 1) || !num(d.goal, 0)) return '時間或流水號錯誤';
   const p = d.player;
   if (!obj(p) || !zone(p.zone) || !num(p.x, -100, 100) || !num(p.z, -100, 100) || !num(p.hp, 0, 1000)
-    || !num(p.food, 0, 100) || !num(p.water, 0, 100) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
+    || !num(p.food, 0, 300) || !num(p.water, 0, 300) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
   // 4 格為舊版存檔
   if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
   if (!slots(d.inv, 200, bagMul(d as unknown as SaveData)) || !bagFits(d as unknown as SaveData)) return 'inv 錯誤';
@@ -356,9 +377,10 @@ export function validateSave(d: unknown): string | null {
     if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (!validAuto(b as { t: unknown })) return '自動製作設定錯誤';
+    if (!validHatch(b as { t: unknown })) return '孵化箱內容錯誤';
     if (b.job !== undefined) {
       const j = b.job;
-      if (!obj(j) || typeof j.r !== 'string' || !(recipeById.has(j.r) || j.r === 'rain') || !num(j.left, 0) || !num(j.start, 0) || !num(j.out, 0)) return '設施工作錯誤';
+      if (!obj(j) || typeof j.r !== 'string' || !(recipeById.has(j.r) || j.r === 'rain') || !num(j.left, 0) || !num(j.start, 0) || !num(j.out, 0) || !validMuts(j.mut)) return '設施工作錯誤';
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
@@ -434,7 +456,11 @@ export function validateSave(d: unknown): string | null {
   if (d.posts !== undefined && !validPosts(d.posts)) return '禮物紀錄錯誤';
   if (d.hide !== undefined && d.hide !== true) return '參觀設定錯誤';
   if (p.zone === 'abyss' && (d.summon as SummonLog | undefined)?.now === undefined) return '祭場錯誤';
-  if (d.arena !== undefined || d.rush !== undefined || d.visit !== undefined) return '挑戰角色不能存檔';
+  if (d.modes !== undefined && !validModes(d.modes)) return '模式紀錄錯誤';
+  if (d.guild !== undefined && !validGuild(d.guild)) return '公會資料錯誤';
+  if (d.gops !== undefined && !validGops(d.gops)) return '公會操作錯誤';
+  if (d.escort !== undefined && !validEscort(d.escort)) return '護送任務錯誤';
+  if (d.mode !== undefined || d.arena !== undefined || d.rush !== undefined || d.visit !== undefined) return '挑戰角色不能存檔';
   if (d.uniq !== undefined && !validUnique(d.uniq)) return '獨特技能資料錯誤';
   if (d.rogue !== undefined && !validRogue(d.rogue)) return '噩夢試煉紀錄錯誤';
   if (d.deals !== undefined && !validDeals(d.deals)) return '市集交易錯誤';

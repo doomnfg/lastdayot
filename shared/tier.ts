@@ -40,7 +40,7 @@ export const HARSH: Record<number, { foe: Harsh; boss: Harsh }> = {
 /** 比走路快、比奔跑慢，跑得掉但走不掉 */
 export const TOP_SPEED = 5.2;
 /** 建議等級；沒列出的以地圖的開放等級為準 */
-const ADVISE: Partial<Record<ZoneId, number>> = { quarry: 2, savanna: 5, hospital: 5, hospital_2f: 7, mine: 5, mine_b2: 8, mine_b3: 11, gas: 7, cave: 10, base: 12, base_b1: 13, base_b2: 14, island: 14 };
+const ADVISE: Partial<Record<ZoneId, number>> = { quarry: 2, savanna: 5, hospital: 5, hospital_2f: 7, mine: 5, mine_b2: 8, mine_b3: 11, gas: 7, cave: 10, base: 12, base_b1: 13, base_b2: 14, island: 14, tunnel: 13 };
 export const adviseLv = (z: ZoneId) => ADVISE[z] ?? ZONES[z].lv ?? 1;
 /** 低於建議等級時，每差一級敵人的生命與傷害提高的比例與上限 */
 export const UNDER = { each: 0.06, max: 0.6 };

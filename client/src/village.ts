@@ -1,3 +1,4 @@
+import { escortRows } from './escort.ts';
 import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
 import { SIDES } from '../../shared/events.ts';
 import { armorVal, blockVal, canUpgrade, FORGE_MAX, gearName } from '../../shared/forge.ts';
@@ -34,7 +35,7 @@ function chief(s: SaveData, cost: CostText) {
   const story = q ? row(q.kill ? '⚔️' : '📜', `${q.name}（${v.story + 1}/${V.STORY.length}）`, [q.text, q.bring ? `交付：${cost(q.bring)}` : `獵殺：${V.storyText(s, q)}`, `獎勵：${gifts(q)}`],
     v.on ? btn('vclaim', '', ready ? '回報' : '進行中', ready, ready) : btn('vstart', '', '接下', true, true)) : '<p>村長的任務全數完成，村民都很感謝你。</p>';
   const day = V.villageDay(s), give = V.donationsOf(day, V.shopLv(s, 'chief')).map(([id, n, rep], i) => { const done = !!V.usedToday(s, `give:${i}`); return row(item(id).icon, `${item(id).name}${times(n)}`, [`${cost({ [id]: n })}・聲望 +${rep}`], btn('vgive', i, done ? '已捐贈' : '捐贈', !done && stock(s, id) >= n), done); }).join('');
-  return `${repHead(s)}<div class="scroll"><h3>村莊任務</h3>${story}<h3>村莊防衛戰</h3>${siege(s, cost)}<h3>今天缺少的物資</h3>${give}</div>`;
+  return `${repHead(s)}<div class="scroll"><h3>村莊任務</h3>${story}<h3>村莊防衛戰</h3>${siege(s, cost)}<h3>護送任務</h3>${escortRows(s)}<h3>今天缺少的物資</h3>${give}</div>`;
 }
 /** 店鋪的投資等級與下一級回饋 */
 function investRow(s: SaveData, id: ShopId, cost: CostText) {
@@ -57,7 +58,7 @@ function goods(s: SaveData, shop: 'store' | 'clinic', open: boolean) {
   }).join('');
 }
 function store(s: SaveData, cost: CostText, open: boolean) {
-  const buys = V.buysOf(V.villageDay(s)).map(([id, n, t], i) => { const left = V.buyLimit(s) - V.usedToday(s, `sell:${i}`); return row(item(id).icon, `${item(id).name}${times(n)}`, [`${cost({ [id]: n })}・換 🪙 ${t}・還收 ${left} 次`], btn('vsell', i, left ? '賣出' : '收夠了', open && left > 0 && stock(s, id) >= n), !left); }).join('');
+  const buys = V.buysOf(V.villageDay(s)).map(([id, n, t], i) => { const left = V.buyMax(s, i) - V.usedToday(s, `sell:${i}`); return row(item(id).icon, `${item(id).name}${times(n)}`, [`${cost({ [id]: n })}・換 🪙 ${t}・還收 ${left} 次`], btn('vsell', i, left ? '賣出' : '收夠了', open && left > 0 && stock(s, id) >= n), !left); }).join('');
   return `<div class="scroll"><h3>販售</h3>${goods(s, 'store', open)}<h3>收購</h3>${buys}</div>`;
 }
 /** 裝備中的排前面；沒有可處理的裝備時顯示提示 */
