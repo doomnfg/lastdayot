@@ -5,11 +5,10 @@ import { advanceJob, tookMuts } from './rules.ts';
 import { payStores, putStores, stores } from './stock.ts';
 import type { Building, SaveData } from './save.ts';
 import { CROPS, isCrop } from './crops.ts';
+import { reap } from './farm.ts';
 
 /** 照顧範圍（格），以機器人為中心的正方形 */
 export const ROBOT_RANGE = 3;
-/** 收成時留下一顆種子的機率 */
-export const ROBOT_SEED = 0.5;
 const ALL = Object.keys(CROPS).map((id) => recipeById.get(id)!);
 /** 機器人目前要種的作物 */
 export const cropOf = (b: Building) => recipeById.get(isCrop(b.crop) ? b.crop : 'garden:carrot')!;
@@ -48,8 +47,10 @@ export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
             delete g.job.mut; tookMuts(s, mut);
           }
           addItem(b.box, CROP.out, putStores(s, CROP.out, k * CROP.n));
-          for (let i = 0; i < k; i++) if (roll() < ROBOT_SEED) putStores(s, 'seeds', addItem(b.box, 'seeds', 1));
-          s.stats.crafted[CROP.out] = (s.stats.crafted[CROP.out] ?? 0) + CROP.n * k;
+          const more = reap(s, k, roll);
+          if (more.seeds) putStores(s, 'seeds', addItem(b.box, 'seeds', more.seeds));
+          const twin = more.twin * CROP.n, got = twin - (twin && addItem(b.box, CROP.out, putStores(s, CROP.out, twin)));
+          s.stats.crafted[CROP.out] = (s.stats.crafted[CROP.out] ?? 0) + CROP.n * k + got;
           g.job.out -= k; changed.add(g);
           if (g.job.left || g.job.out) continue; // 玩家排隊的份數繼續種
           start = Math.max(from, g.job.start); // 成熟的時間點，但不早於上次執行

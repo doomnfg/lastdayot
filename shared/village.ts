@@ -107,7 +107,7 @@ type Good = [ItemId, number, number];
 export interface Offer { id: ItemId; n: number; price: number; stock: number; /** 需要的聲望等級 */ rank: number }
 /** 依聲望等級分層：每天由各層抽出固定種類數 */
 export const STORE: { pick: number; stock: number; goods: Good[] }[] = [
-  { pick: 5, stock: 3, goods: [['water', 3, 5], ['canned', 3, 6], ['bandage', 3, 6], ['seeds', 5, 5], ['cloth', 6, 5], ['nails', 20, 5], ['arrow', 20, 6], ['tape', 3, 6], ['rope', 5, 5], ['scrap_shot', 16, 6]] },
+  { pick: 5, stock: 3, goods: [['water', 3, 5], ['canned', 3, 6], ['bandage', 3, 6], ['empty_bottle', 5, 5], ['cloth', 6, 5], ['nails', 20, 5], ['arrow', 20, 6], ['tape', 3, 6], ['rope', 5, 5], ['scrap_shot', 16, 6]] },
   { pick: 2, stock: 2, goods: [['repair_kit', 1, 9], ['gunpowder', 5, 9], ['small_bag', 1, 12], ['painkiller', 3, 10], ['iron_bar', 4, 9]] },
   { pick: 2, stock: 2, goods: [['medkit', 1, 9], ['ammo_9mm', 25, 15], ['shell', 12, 14], ['machete', 1, 28]] },
   { pick: 2, stock: 1, goods: [['parts', 3, 16], ['ammo_rifle', 10, 19], ['scope', 1, 30], ['silencer', 1, 30], ['ext_mag', 1, 30], ['whetstone', 1, 22], ['large_bag', 1, 40]] },
@@ -119,6 +119,7 @@ const CLINIC: Offer[] = [
 ];
 /** 雜貨店每天都有的貨 */
 export const ALWAYS: Offer = { id: 'home_scroll', n: 1, price: 12, stock: 3, rank: 0 };
+export const SEED_BAG: Offer = { id: 'seeds', n: 10, price: 10, stock: 5, rank: 0 };
 /** 雜貨店投資後追加的貨品 */
 const EXTRA: Good[] = [['leather_cap', 1, 14], ['leather_vest', 1, 26], ['leather_gloves', 1, 16], ['boots', 1, 18], ['helmet', 1, 34], ['combat_gloves', 1, 32], ['steel_boots', 1, 34], ['iron_shield', 1, 32], ['pistol', 1, 48]];
 /** 診所投資後追加的醫護服，每級兩件 */
@@ -138,7 +139,7 @@ export function offersOf(shop: 'store' | 'clinic', day: number, lv = 0, dawn = f
   if (shop === 'clinic') return [...CLINIC, ...MEDIC.slice(0, lv * 2), ...(dawn ? [{ id: 'serum' as const, n: 1, price: 20, stock: 2, rank: 0 }] : [])];
   const R = rng(day * 4177 + 53);
   const more = picks(rng(day * 7759 + 29), EXTRA, lv * 2).map(([id, n, price]) => ({ id, n, price, stock: 1, rank: 1 }));
-  return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock, rank }))), ALWAYS, ...more];
+  return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock, rank }))), ALWAYS, SEED_BAG, ...more];
 }
 /** 每天固定五種，另外永遠收購變種果實 */
 const fruits = (): Good[] => MUT_IDS.map((k) => [MUTS[k].out, 1, MUTS[k].price]);

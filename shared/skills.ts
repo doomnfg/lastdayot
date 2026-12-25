@@ -17,7 +17,7 @@ import { talentBonus } from './talent.ts';
 export interface SkillDef { name: string; icon: string; group: '戰鬥' | '採集' | '生存' | '製作'; max: number; desc: (rank: number) => string; /** 進階技能的前置技能與等級，全部滿足才能學 */ need?: Partial<Record<string, number>> }
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** 每級效果；數值集中在此，說明文字與實際計算共用 */
-const PER = { melee: 0.1, ranged: 0.08, stealth: 0.12, harvest: 0.12, care: 0.15, scavenge: 0.3, vitality: 12, stomach: 0.08, swift: 0.04, hands: 0.15, thrift: 0.08, beast: 0.15,
+const PER = { melee: 0.1, ranged: 0.08, stealth: 0.12, harvest: 0.12, care: 0.15, scavenge: 0.3, farmer: 0.08, vitality: 12, stomach: 0.08, swift: 0.04, hands: 0.15, thrift: 0.08, beast: 0.15,
   appetite: 10, heavy: 0.03, execute: 0.1, salvo: 0.06, assassin: 0.12, deft: 0.05, fortune: 0.02, mend: 0.15, runner: 0.07, vigor: 10, medic: 0.08, artisan: 2 };
 /** 上限提高後，超過原本上限的等級每級加得較少：[原本上限, 之後每級] */
 const LATE: Partial<Record<keyof typeof PER, [number, number]>> = {
@@ -27,6 +27,8 @@ const LATE: Partial<Record<keyof typeof PER, [number, number]>> = {
 /** 某技能學到 r 級的總效果 */
 export const effect = (id: keyof typeof PER, r: number) => { const [cap, more] = LATE[id] ?? [Infinity, 0]; return PER[id] * Math.min(r, cap) + more * Math.max(0, r - cap); };
 export type SkillId = keyof typeof PER;
+/** 農業專家多收一份的機率，是留種加成的幾倍 */
+export const FARM_TWIN = 1.25;
 /** 處決技能的生命門檻 */
 export const EXECUTE_AT = 0.3;
 export const SKILLS: Record<SkillId, SkillDef> = {
@@ -36,6 +38,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   harvest: { name: '豐收', icon: '🌲', group: '採集', max: 10, desc: (r) => `砍樹、挖礦、採草與撿拾時，${pct(effect('harvest', r))} 機率獲得雙倍資源` },
   care: { name: '愛惜裝備', icon: '🔧', group: '採集', max: 5, desc: (r) => `${pct(effect('care', r))} 機率不損耗工具與武器` },
   scavenge: { name: '拾荒者', icon: '🔍', group: '採集', max: 5, desc: (r) => `開新箱子時 ${pct(effect('scavenge', r))} 機率多一份物資` },
+  farmer: { name: '農業專家', icon: '🌾', group: '採集', max: 5, desc: (r) => `菜圃收成時留下種子的機率 +${pct(effect('farmer', r))}，並有 ${pct(effect('farmer', r) * FARM_TWIN)} 機率多收一份作物，農作機器人也適用` },
   vitality: { name: '強健體魄', icon: '❤️', group: '生存', max: 10, desc: (r) => `生命上限 +${effect('vitality', r)}` },
   stomach: { name: '省吃儉用', icon: '🍖', group: '生存', max: 10, desc: (r) => `食物與水分消耗 -${pct(effect('stomach', r))}` },
   swift: { name: '疾行', icon: '👟', group: '生存', max: 5, desc: (r) => `移動速度 +${pct(effect('swift', r))}` },

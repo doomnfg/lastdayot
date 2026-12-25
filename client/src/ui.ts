@@ -117,6 +117,7 @@ import { bagHere, gatesOf, isGate } from '../../shared/maze.ts';
 import { b2Open, LIFT_FLOORS, mineTo } from '../../shared/worldgen.ts';
 import { cropOf, gardensOf } from '../../shared/robot.ts';
 import { CROPS, cropRate, isCrop, seasonText } from '../../shared/crops.ts';
+import { seedOdds, twinOdds } from '../../shared/farm.ts';
 import { MUT_IDS, MUTS } from '../../shared/mutate.ts';
 import { mealNow, MEALS } from '../../shared/meal.ts';
 import { MACHINES, spin, TIERS as WINS } from '../../shared/slots.ts';
@@ -1006,7 +1007,7 @@ export class UI implements Hooks {
       if (b) {
         const out = R.collectJob(g.s, b);
         if (typeof out === 'string') { sfx.error(); this.toast(out, 'bad'); }
-        else { sfx.pick(); if (out.n) this.toast(`取得 ${item(out.id).name} ×${out.n}`, 'good'); if (out.mut) { sfx.secret(); this.toast(`作物突變！多得${MUT_IDS.filter((k) => out.mut![k]).map((k) => `${item(MUTS[k].out).name} ×${out.mut![k]}`).join('、')}`, 'good'); } g.jobChanged(b); }
+        else { sfx.pick(); if (out.n) this.toast(`取得 ${item(out.id).name} ×${out.n}${out.twin ? `（多收 ${out.twin}）` : ''}${out.seeds ? `、種子 ×${out.seeds}` : ''}`, 'good'); if (out.mut) { sfx.secret(); this.toast(`作物突變！多得${MUT_IDS.filter((k) => out.mut![k]).map((k) => `${item(MUTS[k].out).name} ×${out.mut![k]}`).join('、')}`, 'good'); } g.jobChanged(b); }
       }
     } else if (act === 'rainin' || act === 'rainout') {
       const b = g.panel?.build;
@@ -1207,6 +1208,7 @@ export class UI implements Hooks {
     while (n < free && canPay(this.g.s, r.cost, n + 1)) n++;
     return n;
   }
+  private seedNote() { const p = (n: number) => `${Math.round(n * 100)}%`, t = twinOdds(this.g.s); return `每收成 1 份有 ${p(seedOdds(this.g.s))} 機率留下 1 顆種子${t ? `，${p(t)} 機率多收一份` : ''}。`; }
   /** 作物的季節與需時、料理的加成 */
   private recipeNote(r: Recipe) {
     if (r.at === 'garden') { const t = this.g.s.time, se = W.seasonOf(t), v = cropRate(r.id, W.seasonAt(t), se.grow), fit = CROPS[r.id]?.good.includes(W.seasonAt(t)); return `<small class="${fit ? 'good' : v < 1 ? 'no' : ''}">${seasonText(r.id)}・目前約 ${Math.round(r.time / v / 6) / 10} 小時一份</small>`; }
@@ -1393,7 +1395,7 @@ export class UI implements Hooks {
     }
     const pet = p?.pet && g.s.pet;
     const petHead = pet ? this.petHead(pet) : '';
-    const botHead = b?.t === 'robot' ? `<div class="job">照顧 3 格內的菜圃：<b>${gardensOf(g.s, b).length}</b> 塊・種子 <b>${count(b.box!, 'seeds')}</b>・儲物箱種子 <b>${stores(g.s).reduce((a, x) => a + count(x.slots, 'seeds'), 0)}</b><p class="note">自動播種與收成，你離家或睡覺時也會繼續；身上沒有種子時會從儲物箱拿。作物會放進避難所的儲物箱，箱子滿了才留在機器人身上；收成時有一半機率留下種子。</p><div class="crops">種植：${Object.keys(CROPS).map((id) => `<button data-act="botcrop" data-v="${id}" class="${cropOf(b).id === id ? 'on' : ''}" title="${seasonText(id)}">${item(id.slice(7)).icon} ${item(id.slice(7)).name}</button>`).join('')}</div><button data-act="seedin">放入所有種子</button></div>` : '';
+    const botHead = b?.t === 'robot' ? `<div class="job">照顧 3 格內的菜圃：<b>${gardensOf(g.s, b).length}</b> 塊・種子 <b>${count(b.box!, 'seeds')}</b>・儲物箱種子 <b>${stores(g.s).reduce((a, x) => a + count(x.slots, 'seeds'), 0)}</b><p class="note">自動播種與收成，你離家或睡覺時也會繼續；身上沒有種子時會從儲物箱拿。作物會放進避難所的儲物箱，箱子滿了才留在機器人身上；${this.seedNote()}</p><div class="crops">種植：${Object.keys(CROPS).map((id) => `<button data-act="botcrop" data-v="${id}" class="${cropOf(b).id === id ? 'on' : ''}" title="${seasonText(id)}">${item(id.slice(7)).icon} ${item(id.slice(7)).name}</button>`).join('')}</div><button data-act="seedin">放入所有種子</button></div>` : '';
     const dp = p?.depot ? this.depotHead() : '';
     if (p?.depot && !p.slots) return `<h2>${p.title}</h2>${dp}`;
     const store = b && BUILDS[b.t].storage && !p?.depot ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
@@ -1412,7 +1414,7 @@ export class UI implements Hooks {
       }
       else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out || (isMaker(b.t) && count(b.box ?? [], r.out)) ? '' : 'disabled'}>取出成品</button></div>`; }
       const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">${inRealm(g.s) ? '離開房間後仍會繼續煮。傳送門關閉時' : '離開地圖後仍會繼續煮。這張地圖重生時'}，營火和還沒取出的食物會一起消失。</p>` : '';
-      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
+      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'garden' ? `<p class="note">${this.seedNote()}</p>` : ''}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
     }
     // 兩處都列出全部配方；工作台都能做，依等級混排並多一個「手工」分頁；徒手時先排能動手的
     const bench = b || p?.bench, tab = this.tab === '手工' && !bench ? '全部' : this.tab;

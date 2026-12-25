@@ -24,8 +24,9 @@ import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { fallRealm } from './realm.ts';
 import { planHint, planKnown } from './learn.ts';
+import { reap } from './farm.ts';
 import { bonus, extra } from './skills.ts';
-import { benches, canPay, isNook, pay, snapshot, sources, stock } from './stock.ts';
+import { benches, canPay, isNook, pay, putStores, snapshot, sources, stock } from './stock.ts';
 import { carryBag, wornBag } from './bagup.ts';
 import { MODS } from './mods.ts';
 import { STAMINA } from './fight.ts';
@@ -294,7 +295,8 @@ export function startJob(s: SaveData, b: Building, r: Recipe, n = 1): string | n
 }
 /** 記錄採收的變種果實 */
 export function tookMuts(s: SaveData, mut: MutCount) { for (const k of MUT_IDS) if (mut[k]) s.stats.crafted[MUTS[k].out] = (s.stats.crafted[MUTS[k].out] ?? 0) + mut[k]!; }
-export function collectJob(s: SaveData, b: Building): { id: string; n: number; mut?: MutCount } | string {
+/** 取出成品；菜圃另外算留下的種子與多收的作物，背包放不下時放進儲物箱 */
+export function collectJob(s: SaveData, b: Building, roll = Math.random): { id: string; n: number; mut?: MutCount; seeds?: number; twin?: number } | string {
   advanceJob(b, s.time);
   const j = b.job;
   if (b.t === 'rain') {
@@ -310,7 +312,7 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number; m
   const at = j && (b.t === 'furnace' || b.t === 'assembler') ? b.box?.findIndex((x) => x?.id === recipeById.get(j.r)!.out) ?? -1 : -1;
   if (!j || (!j.out && at < 0)) return '還沒有成品';
   const r = recipeById.get(j.r)!, mut = j.mut;
-  let n = 0;
+  let n = 0, done = 0;
   if (mut) { // 變種果實先放，放不下就先不收成
     const backup = structuredClone(s.inv);
     if (MUT_IDS.some((k) => mut[k] && giveItem(s, MUTS[k].out, mut[k]!))) { s.inv = backup; return '背包已滿'; }
@@ -319,13 +321,16 @@ export function collectJob(s: SaveData, b: Building): { id: string; n: number; m
   while (j.out) {
     const backup = structuredClone(s.inv);
     if (giveItem(s, r.out, r.n)) { s.inv = backup; break; }
-    j.out--; n += r.n;
+    j.out--; n += r.n; done++;
   }
+  const more = b.t === 'garden' ? reap(s, done, roll) : { seeds: 0, twin: 0 }, put = (id: string, k: number) => (k ? k - putStores(s, id, giveItem(s, id, k)) : 0);
+  const seeds = put('seeds', more.seeds), twin = put(r.out, more.twin * r.n);
+  n += twin;
   if (n) s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
   if (at >= 0) { const had = count(b.box!, r.out); quickMove(b.box!, at, s.inv, bagMul(s)); n += had - count(b.box!, r.out); }
   if (!n && !mut) return '背包已滿';
   if (!j.left && !j.out) delete b.job;
-  return { id: r.out, n, ...(mut ? { mut } : {}) };
+  return { id: r.out, n, ...(mut ? { mut } : {}), ...(seeds ? { seeds } : {}), ...(twin ? { twin } : {}) };
 }
 
 // ---- 建築 ----
