@@ -46,7 +46,7 @@ import { enchanterAct, enchanterPanel } from './enchanter.ts';
 import { fisherAct, fisherPanel } from './fisher.ts';
 import { peddlerAct, peddlerPanel } from './peddler.ts';
 import { snowAct, snowPanel } from './snow.ts';
-import { boatAct, boatPanel, span, tripAct, tripNews, tripRow, tripState, voyageHtml, woundChips } from './sea.ts';
+import { boatAct, boatLook, boatPanel, span, tripAct, tripNews, tripRow, tripState, voyageHtml, woundChips } from './sea.ts';
 import { away, injured } from '../../shared/trips.ts';
 import { CURES, cureSlot, WOUNDS } from '../../shared/wounds.ts';
 import type { WoundId } from '../../shared/wounds.ts';
@@ -68,7 +68,11 @@ import { MODS, modsFor, weaponOf } from '../../shared/mods.ts';
 import { bossOf, RAID_SEC } from '../../shared/raid.ts';
 import { canSocket, drill, GEM_IDS, gemText, HOLES, isGem, socket, unsocket } from '../../shared/gem.ts';
 import type { ModId } from '../../shared/mods.ts';
-import { turretAmmo } from './crew.ts';
+import { ownBow, turretAmmo } from './crew.ts';
+import { careRow, yardAct, yardPanel } from './yard.ts';
+import { BLOOD, bloodIn, hordeNight, isBlood } from '../../shared/blood.ts';
+import { ARM, ARM_IDS, ARM_KINDS, ARM_STEPS, armDmg, armHits, armKind, armLv } from '../../shared/armsman.ts';
+import { CLV, crewLv, crewNeed, perkLeft, PERK_IDS, PERKS, pickPerk } from '../../shared/crewlv.ts';
 import * as TD from '../../shared/td.ts';
 import type { Diff } from '../../shared/td.ts';
 import { armorVal, BAG_STEP, blockVal, gearName, isBag } from '../../shared/forge.ts';
@@ -547,6 +551,7 @@ export class UI implements Hooks {
           <section class="skact"><h3>主動技能<button id="skjob">${s.job ? '職業（G）' : '選擇職業（G）'}</button></h3>${mine.map((id, i) => `<p><b>${POWERS[id].icon}</b><span>${POWERS[id].name}<small>${'ZXV'[i]} 鍵・冷卻 ${coolOf(s, id)} 秒・熟練度 ${rankOf(masteryOf(s, id))} 級</small></span></p>`).join('') || '<p class="none">選擇職業後會有主動技能</p>'}</section>
           <section class="skact"><h3>天賦<button id="sktalent">${t ? '查看（T）' : '免費抽取（T）'}</button></h3>${t ? `<p><b>${TALENTS[t.id].icon}</b><span><em class="g${t.g}">${t.g}</em> ${TALENTS[t.id].name}<small>${talentText(t)}</small></span></p>` : '<p class="none">尚未抽取</p>'}</section>
           ${s.gene ? `<section class="skact"><h3>基因優化<small>${([1, 2, 3] as const).map((x) => `${GENE_TIERS[x].name} ${geneUsed(s, x)}/${GENE_TIERS[x].max}`).join('・')}</small></h3>${GENE_STATS.filter((k) => geneValue(s, k)).map((k) => `<p><b>${GENES[k].icon}</b><span>${GENES[k].name}<small>${GENES[k].text(geneValue(s, k))}</small></span></p>`).join('')}</section>` : ''}
+          <section class="skact arms"><h3>武器大師<small>用同類武器命中敵人就會熟練</small></h3>${ARM_IDS.map((k) => { const lv = armLv(s, k), a = ARM_KINDS[k], n = armHits(s, k), to = ARM_STEPS[lv]; return `<p><b>${a.icon}</b><span>${a.name} ${lv} 級<small>傷害 +${Math.round(armDmg(s, k) * 100)}%${to ? `・${n}/${to}` : '・已滿級'}</small><small>${lv >= ARM.move ? '✅' : `🔒 ${ARM.move} 級`}「${a.move}」${a.text}</small></span></p>`; }).join('')}</section>
           <section class="skown"><h3>已學會<small>${got.length} 種</small></h3><div>${got.map(cell).join('') || '<p class="none">從右邊選一個技能開始</p>'}</div><button id="skreset" class="${armed === 'reset' ? 'danger' : ''}" ${Object.keys(s.skills).length ? '' : 'disabled'}>${armed === 'reset' ? '確定全部重置？' : '重新分配技能點'}</button></section>
         </div>
         <div class="sklist">${BOOKS.filter(([k]) => !tab || tab === k).map(([k, , c]) => `<h3 class="${c}">${k}${k === '獨特' ? '<small>完成試煉才能領悟，不用技能點</small>' : ''}</h3>${body(k)}`).join('')}</div>
@@ -939,7 +944,8 @@ export class UI implements Hooks {
     }
     const ped = this.g.panel?.peddler ? peddlerAct(this.g.s, this.g.zone, act, v) : null;
     if (ped) { if (ped.err) { sfx.error(); this.toast(ped.err, 'bad'); } else { sfx.pick(); this.toast(ped.msg, ped.rob ? 'bad' : 'good'); this.save(); } this.stale = true; if (ped.rob) this.g.rob(ped.rob); return; }
-    const fish = fisherAct(this.g.s, act, v) ?? bountyAct(this.g.s, act, v) ?? crossAct(this.g.s, act, v) ?? snowAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v) ?? tripAct(this.g.s, act, v);
+    if (act === 'boatlook') { boatLook(v); sfx.pick(); this.stale = true; return; }
+    const fish = fisherAct(this.g.s, act, v) ?? bountyAct(this.g.s, act, v) ?? crossAct(this.g.s, act, v) ?? snowAct(this.g.s, act, v) ?? boatAct(this.g.s, act, v, part) ?? tripAct(this.g.s, act, v);
     if (fish) { if (fish.err) { sfx.error(); this.toast(fish.err, 'bad'); } else { sfx.buy(); this.toast(fish.msg, 'good'); this.save(); } this.stale = true; return; }
     if (act === 'pittab') { pitPick.tab = v as 'bet' | 'duel'; this.stale = true; return; }
     if (act === 'pitchip') { pitPick.chip = Number(v); this.stale = true; return; }
@@ -974,6 +980,8 @@ export class UI implements Hooks {
     if (act === 'pktab') { if (this.g.panel) { this.g.panel.poker = true; this.bondOn = false; } this.stale = true; return; }
     if (act === 'cslot' && this.roll) return;
     if (this.casino.act(act, v)) { if (act === 'cslot' || act === 'cgame') { this.endSpin(); this.lastSpin = null; } return; }
+    const ya = yardAct(this.g.s, this.g.panel?.build, act, v);
+    if (ya) { if (ya.err) { sfx.error(); this.toast(ya.err, 'bad'); } else { sfx.craft(); this.toast(ya.msg!, 'good'); this.g.jobChanged(this.g.panel!.build!); } this.stale = true; return; }
     const bd = bondAct(this.g.s, act, v), out = bd ?? festAct(this.g.s, act, v) ?? villageAct(this.g.s, act, v);
     if (bd?.said) this.said = bd.said;
     if (out) {
@@ -1032,6 +1040,12 @@ export class UI implements Hooks {
     } else if (act === 'geargive' || act === 'geartake') {
       const [id, at, from, k] = v.split(':').map(Number), w = g.s.crew.find((x) => x.id === id), err = !w ? '找不到這位倖存者' : act === 'geargive' ? giveGear(g.s, w, at, from, k) : takeGear(g.s, w, at);
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.pick(); this.gearAt = ''; this.save(); }
+    } else if (act === 'crewperk') {
+      const [id, k] = v.split(':'), w = g.s.crew.find((x) => x.id === Number(id)), err = w ? pickPerk(w, k) : '找不到這位倖存者';
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); this.toast(`${CREW_NAMES[w!.who]}學會「${PERKS[k as keyof typeof PERKS].name}」`, 'good'); this.save(); }
+    } else if (act === 'crewgo') {
+      const w = g.s.crew.find((x) => x.id === Number(v));
+      if (w && !w.trip && !injured(g.s, w)) { const on = !w.out; for (const x of g.s.crew) delete x.out; if (on) w.out = true; sfx.pick(); this.toast(on ? `${CREW_NAMES[w.who]}會在你離開避難所時一起出發` : `${CREW_NAMES[w.who]}留在避難所`); this.save(); }
     } else if (act === 'crewout') {
       const id = Number(v), w = g.s.crew.find((x) => x.id === id);
       if (this.ask !== id) this.ask = id;
@@ -1144,9 +1158,17 @@ export class UI implements Hooks {
   }
   /** 正在挑選裝備的倖存者與部位 */
   private gearAt = '';
+  /** 等級、專長與同行 */
+  private growRow(w: Worker) {
+    if (away(w)) return '';
+    const lv = crewLv(w), n = perkLeft(w), from = crewNeed(lv), to = crewNeed(lv + 1), xp = w.xp ?? 0, max = lv >= CLV.max;
+    return `<div class="bar" style="--c:#5f8fc8"><i style="width:${max ? 100 : (xp - from) / (to - from) * 100}%"></i><span>等級 ${lv}${max ? '（最高）' : `・經驗 ${xp}/${to}`}</span></div>${w.perk?.length ? `<small>${w.perk.map((k) => `${PERKS[k].icon} ${PERKS[k].name}：${PERKS[k].text}`).join('・')}</small>` : ''}
+      ${n > 0 ? `<div class="job got"><small>可以選 ${n} 項專長，選了不能更換</small><div class="row">${PERK_IDS.filter((k) => !w.perk?.includes(k)).map((k) => `<button data-act="crewperk" data-v="${w.id}:${k}" title="${PERKS[k].text}">${PERKS[k].icon} ${PERKS[k].name}<small>${PERKS[k].text}</small></button>`).join('')}</div></div>` : ''}
+      <div class="row"><button class="${w.out ? 'on' : ''}" data-act="crewgo" data-v="${w.id}" ${injured(this.g.s, w) ? 'disabled' : ''}>🤝 ${w.out ? '同行中（點一下取消）' : '帶出門'}</button></div>`;
+  }
   /** 守衛的武器與防具；換了工作仍可收回 */
   private gearRow(w: Worker) {
-    if (away(w) || (w.job !== 'guard' && !w.gear)) return '';
+    if (away(w) || (w.job !== 'guard' && !w.gear && !w.out)) return '';
     const s = this.g.s, g = gearOf(w), a = crewArm(w), u = this.g.defense.units.find((x) => x.w === w), at = this.gearAt.startsWith(`${w.id}:`) ? Number(this.gearAt.split(':')[1]) : -1;
     const num = (n: number) => Math.round(n * 10) / 10, ammo = a?.ammo ? stores(s).reduce((n, x) => n + count(x.slots, a.ammo!), 0) : 0;
     const cell = (i: number) => { const st = g[i], n = i === RIGHT ? '武器' : EQUIP_NAME[EQUIP_ORDER[i]]; return `<button class="cg ${at === i ? 'on' : ''}" data-act="gearpick" data-v="${w.id}:${i}" title="${st ? gearName(st) : n}" aria-label="${n}：${st ? gearName(st) : '未配發'}">${st ? `${item(st.id).icon}${st.u ? `<i>+${st.u}</i>` : ''}` : `<small>${n}</small>`}</button>`; };
@@ -1157,7 +1179,7 @@ export class UI implements Hooks {
       list = `<div class="cglist">${now ? `<div><span>${item(now.id).icon} ${gearName(now)}<small>${text(now, at)}・使用中</small></span><button data-act="geartake" data-v="${w.id}:${at}">收回</button></div>` : ''}
         ${l.slice(0, 30).map((p) => `<div><span>${item(p.st.id).icon} ${gearName(p.st)}<small>${text(p.st, at)}・${p.from ? '儲物箱' : '背包'}</small></span><button data-act="geargive" data-v="${w.id}:${at}:${p.from}:${p.i}">配發</button></div>`).join('') || `<p>背包與儲物箱裡沒有可以配發的${n}（已鎖定的不會列出）。</p>`}</div>`;
     }
-    return `<div class="cgear"><div class="row">${CREW_SLOTS.map(cell).join('')}<span>${u ? (u.rest > 0 ? `倒地，${Math.ceil(u.rest)} 秒後恢復` : `血量 ${Math.ceil(u.hp)}/${crewHp(s)}`) : `血量 ${crewHp(s)}`}・減傷 ${Math.round(crewGuard(w) * 100)}%<br>${a ? `傷害 ${num(a.dmg)}${a.pellets > 1 ? `×${a.pellets}` : ''}・射程 ${num(a.range)}・每 ${num(a.cd)} 秒${a.ammo ? `・箱子裡有${item(a.ammo).name} ${ammo}` : ''}` : '使用自備的弓，不需要箭'}</span></div>${list}</div>`;
+    return `<div class="cgear"><div class="row">${CREW_SLOTS.map(cell).join('')}<span>${u ? (u.rest > 0 ? `倒地，${Math.ceil(u.rest)} 秒後恢復` : `血量 ${Math.ceil(u.hp)}/${crewHp(s, w)}`) : `血量 ${crewHp(s, w)}`}・減傷 ${Math.round(crewGuard(w) * 100)}%<br>${a ? `傷害 ${num(a.dmg)}${a.pellets > 1 ? `×${a.pellets}` : ''}・射程 ${num(a.range)}・每 ${num(a.cd)} 秒${a.ammo ? `・箱子裡有${item(a.ammo).name} ${ammo}` : ''}` : `使用自備的弓，不需要箭・傷害 ${num(ownBow(w).dmg)}`}</span></div>${list}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -1177,6 +1199,7 @@ export class UI implements Hooks {
     if (wp) t.push(`傷害 ${one(wp.dmg)}${wp.pellets ? `×${wp.pellets}` : ''}`, `射程 ${one(wp.range)}`);
     if (wp) t.push(`間隔 ${Math.round(wp.cd * 100) / 100} 秒`);
     if (wp && !wp.ammo) { const k = STANCES[stanceOf(st.id, d.weapon)]; t.push(`${k.icon} ${k.name}：${k.text}`, `重擊（${hint('按住 U')}）：${k.heavy}`); }
+    if (wp) { const k = armKind(st.id, wp), lv = armLv(this.g.s, k), a = ARM_KINDS[k]; t.push(`${a.name}熟練 ${lv} 級（傷害 +${Math.round(armDmg(this.g.s, k) * 100)}%）${lv >= ARM.move ? `・${a.move}：${a.text}` : ''}`); }
     if (st.m) t.push(`配件：${st.m.map((m) => MODS[m as ModId].short).join('、')}`);
     if (st.h) t.push(`寶石孔 ${st.g?.length ?? 0}/${st.h}`);
     if (isGem(st.id)) t.push(`鑲在武器：${gemText(st.id, 'machete')}`, `鑲在防具：${gemText(st.id, 'helmet')}`);
@@ -1372,7 +1395,7 @@ export class UI implements Hooks {
       const warn = [boxes ? '' : '需要儲物箱存放成果與食物', boxes && !food ? '箱子裡沒有倖存者能吃的食物' : '', g.s.crew.some((w) => w.job === 'cook') && !hasFire(g.s) ? '烹飪需要營火或廚房' : ''].filter(Boolean);
       const rows = g.s.crew.map((w) => `<div class="crew ${away(w) ? 'away' : ''}"><div class="row"><b>${CREW_NAMES[w.who]}${w.sp ? `<small class="sp">專長 ${JOBS[w.sp].icon}</small>` : ''}</b><span class="${w.food <= 0 || injured(g.s, w) ? 'no' : ''}">${tripState(g.s, w) ?? (w.food <= 0 ? '太餓，停止工作' : JOBS[w.job].desc)}</span></div>
         <div class="bar" style="--c:#b57f35"><i style="width:${w.food}%"></i><span>飽足 ${Math.ceil(w.food)}</span></div>
-        ${tripRow(g.s, w, this.tripFor === w.id)}${this.gearRow(w)}
+        ${tripRow(g.s, w, this.tripFor === w.id)}${this.growRow(w)}${this.gearRow(w)}
         <div class="row" ${away(w) ? 'hidden' : ''}>${(Object.keys(JOBS) as Job[]).map((j) => `<button data-act="crewjob" data-v="${w.id}:${j}" class="${w.job === j ? 'on' : ''}">${JOBS[j].icon} ${JOBS[j].name}</button>`).join('')}<button data-act="crewout" data-v="${w.id}">${this.ask === w.id ? '確定請離？' : '請離'}</button></div></div>`).join('');
       return `<h2>${p.title} ${g.s.crew.length}/${CREW_MAX}</h2><p class="note">成果與食物都使用避難所的儲物箱，每人一天約吃掉 48 點飽足。</p>${warn.map((x) => `<p class="note bad">⚠ ${x}</p>`).join('')}<div class="scroll">${rows || '<p>目前沒有倖存者。</p>'}</div>`;
     }
@@ -1403,6 +1426,7 @@ export class UI implements Hooks {
     if (p?.slots && !isNook(b?.t)) return `<h2>${b && tagTitle(b) ? `${tagTitle(b)}<small class="was">${p.title}</small>` : p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${b && !p.depot ? this.lineHead(b) : ''}${dp}<div class="grid scroll${p.slots.length > 5 ? ' two' : ''}" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button><button class="main" id="stowhit" data-act="stowhit" hidden></button>' : ''}${b && canTag(b) ? '<button data-act="boxtag">🏷️ 標籤</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>${pet ? this.petRest() : ''}`;
     if (p?.mount) return `<h2>${p.title}</h2>${mountPanel(g.s)}`;
     if (b?.t === 'incubator') return `<h2>${p!.title}</h2>${hatchPanel(g.s, b)}`;
+    const yd = b && yardPanel(g.s, b); if (yd) return `<h2>${p!.title}</h2>${yd}`;
     if (b?.t === 'dummy') return `<h2>${p!.title}</h2>${dummyPanel(g.dummies.log)}`;
     if (b && b.t !== 'workbench') {
       const j = b.job;
@@ -1414,7 +1438,7 @@ export class UI implements Hooks {
       }
       else if (j) { const r = recipeById.get(j.r)!; head = `<div class="job">${item(r.out).icon} ${item(r.out).name}：排隊 ${R.jobSize(b)}/${R.jobMax(b.t)}（剩餘 ${j.left}・完成 ${j.out}）<div class="bar" style="--c:var(--accent)"><i id="jobbar"></i><span id="jobtext"></span></div><button data-act="collect" ${j.out || (isMaker(b.t) && count(b.box ?? [], r.out)) ? '' : 'disabled'}>取出成品</button></div>`; }
       const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">${inRealm(g.s) ? '離開房間後仍會繼續煮。傳送門關閉時' : '離開地圖後仍會繼續煮。這張地圖重生時'}，營火和還沒取出的食物會一起消失。</p>` : '';
-      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'garden' ? `<p class="note">${this.seedNote()}</p>` : ''}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
+      return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'garden' ? `<p class="note">${this.seedNote()}</p>${careRow(g.s, b)}` : ''}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
     }
     // 兩處都列出全部配方；工作台都能做，依等級混排並多一個「手工」分頁；徒手時先排能動手的
     const bench = b || p?.bench, tab = this.tab === '手工' && !bench ? '全部' : this.tab;
@@ -1527,7 +1551,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('vitals').innerHTML += woundChips(g.s);
     const vit = $('vitals'), rows = `${vit.childElementCount}:${innerWidth}:${document.body.classList.contains('touch')}`; // 數值列數會變，地點與動態要接在它下方
     if (vit.dataset.rows !== rows) { vit.dataset.rows = rows; document.body.style.setProperty('--vh', `${vit.offsetHeight}px`); }
-    $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.sky()}${this.news()}`;
+    $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.sky()}${this.moon()}${this.news()}`;
     $('goal').innerHTML = g.s.goal < R.GOALS.length ? `<small>目標 ${g.s.goal + 1}/${R.GOALS.length}</small>${R.GOALS[g.s.goal].text}` : '<small>目標全數完成</small>繼續活下去';
     const step = nextStep(g.s, g.clue && { x: g.clue.x - g.p.x, z: g.clue.z - g.p.z }); if (step) $('goal').innerHTML += `<div class="way">📍 ${step.text}</div>`;
     const ch = chapterOf(g.s), ready = plotReady(g.s);
@@ -1606,6 +1630,11 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     return own.length ? `<div class="boonbar">${own.map(([id, n]) => `<span class="${id === 'phoenix' && s.maze.run!.used ? 'used' : ''}">${BOONS[id].icon}${BOONS[id].name}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '';
   }
   /** 畫面上方的屍潮與商人動態 */
+  /** 血月預告：當天與前一天才顯示 */
+  private moon() {
+    const s = this.g.s; if (s.week !== undefined || s.mode || s.visit || s.arena || s.rush) return '';
+    const n = bloodIn(s.time); return isBlood(s.time) ? `<div class="alarm" style="background:#7a1018ee">🩸 血月之夜・${s.player.zone === 'home' && hordeNight(s) ? '今晚有屍潮，避難所不受影響' : `敵人變強、掉落 ×${BLOOD.drop}`}</div>` : n <= 1 ? `<div class="festbar" style="color:#ff8a80">🩸 血月：${n ? '明晚' : '今晚'} 20:00</div>` : '';
+  }
   private news() {
     const s = this.g.s, h = s.horde, d = h.next - R.dayOf(s.time), sg = this.g.siege;
     if (sg) return `<div class="alarm">${sg.raid ? '支援村莊' : '村莊防衛'} 第 ${sg.wave + 1}/${sg.waves} 波・${sg.rest ? `${sg.rest} 秒後來襲` : `剩餘 ${sg.left}`}・評分 ${sg.grade}</div><div class="parts">${[sg.gate, ...sg.houses].map((x) => `<span class="${x.hp <= 0 ? 'down' : x.hp < x.max / 2 ? 'low' : ''}">${x.name}<i style="width:${x.hp / x.max * 100}%"></i></span>`).join('')}</div>`;

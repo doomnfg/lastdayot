@@ -131,6 +131,8 @@ export class View {
   /** 天氣轉換的程度，避免突然變化 */
   private haze = { near: 42, far: 78, dim: 1 };
   /** 極端天氣的染色：酸雨偏綠、沙塵暴偏黃、寒流偏藍 */
+  /** 血月 */
+  blood = false; private bloodK = 0;
   private stain = { c: new THREE.Color('#fff'), k: 0 };
   private rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b4cfe2', transparent: true, opacity: 0.5 }));
   private snow = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: '#ffffff', size: 0.22, transparent: true, opacity: 0.9 }));
@@ -412,6 +414,8 @@ export class View {
     if (this.stain.k > 0.01) this.c1.lerp(this.c2.copy(this.stain.c).multiplyScalar(0.25 + this.haze.dim * Math.min(1, this.sun.intensity / 3)), this.stain.k);
     (this.scene.background as THREE.Color).copy(this.c1); this.scene.fog!.color.copy(this.c1);
     this.sun.color.set(a[4]).lerp(this.c2.set(b[4]), k); if (tone) this.sun.color.lerp(this.c2.set(tone.sun), 0.4 * this.tone.depth);
+    this.bloodK += ((this.blood ? 1 : 0) - this.bloodK) * 0.04;
+    if (this.bloodK > 0.01) { this.c1.lerp(this.c2.set('#4a0a10'), 0.75 * this.bloodK); (this.scene.background as THREE.Color).copy(this.c1); this.scene.fog!.color.copy(this.c1); this.sun.color.lerp(this.c2.set('#ff4a3a'), 0.85 * this.bloodK); this.sun.intensity += 1.3 * this.bloodK; }
     const ang = ((h - 6) / 14) * Math.PI, day = h > 5.5 && h < 20.2;
     this.sun.position.set(this.focus.x + (day ? Math.cos(ang) * 22 : -12), day ? 12 + Math.max(0, Math.sin(ang)) * 22 : 30, this.focus.z + 9);
     this.torch.intensity = 26 * THREE.MathUtils.clamp((1.3 - mix(1)) / 1, 0, 1);

@@ -72,7 +72,8 @@ describe('出海', () => {
   const ready = () => { const s = save(); s.boat = { fix: [...B.PART_IDS], hull: 100, n: 0 }; return s; };
   it('三個零件都修好才能出海', () => {
     const s = save(); s.inv.fill(null); s.player.level = 14; expect(B.setSail(s, 'out')).toContain('修好');
-    for (const k of B.PART_IDS) { expect(B.fixPart(s, k)).not.toBeNull(); for (const [id, n] of Object.entries(B.PARTS[k].cost)) giveItem(s, id, n!); expect(B.fixPart(s, k)).toBeNull(); }
+    for (const k of B.PART_IDS) { expect(B.fixPart(s, k)).toBeTypeOf('string'); const c = Object.entries(B.PARTS[k].cost); giveItem(s, c[0][0], 2); expect(B.fixPart(s, k)).toEqual({ n: 2, done: false }); expect(B.partPut(s, k, c[0][0])).toBe(2); expect(validateSave(s)).toBeNull();
+      for (const [id, n] of c) giveItem(s, id, n!); expect(B.fixPart(s, k, c[1][0])).toEqual({ n: c[1][1], done: false }); expect(B.fixPart(s, k)).toMatchObject({ done: true }); expect(B.partPut(s, k, c[0][0])).toBe(c[0][1]); expect(s.dep).toBeUndefined(); }
     expect(B.seaworthy(s)).toBe(true); expect(validateSave(s)).toBeNull(); s.boat!.hull = 10; expect(B.setSail(s, 'out')).toContain('耐久');
   });
   it('走完整趟：每個事件的兩種選擇都不會壞掉，存檔隨時有效', () => {

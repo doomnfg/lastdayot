@@ -36,6 +36,11 @@ import { validTier } from './tier.ts';
 import { EQUIP_ORDER, item, RIGHT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
+import { validYard } from './yard.ts';
+import type { Brew, Tree } from './yard.ts';
+import { validArms } from './armsman.ts';
+import type { ArmKind } from './armsman.ts';
+import { validCrewLv } from './crewlv.ts';
 import { validCamp } from './camp.ts';
 import { ZONES } from './zones.ts';
 import type { ZoneId } from './zones.ts';
@@ -155,6 +160,8 @@ export interface Building {
   fuel?: number; day?: boolean;
   /** 熔爐與組裝機自動製作的配方，見 line.ts */
   auto?: string;
+  /** 種下的果樹、釀酒桶、剩餘的肥料次數，以及是否在灑水器與蜂箱範圍內，見 yard.ts */
+  tree?: Tree; brew?: Brew; rich?: number; wet?: true; bees?: true;
   /** 孵化箱裡的蛋，見 nest.ts */
   egg?: Hatch;
 }
@@ -288,6 +295,8 @@ export interface SaveData {
   branch?: BranchId;
   /** 各職業技能的熟練度 */
   mastery?: Partial<Record<PowerId, Mastery>>;
+  /** 各類武器的命中次數，見 armsman.ts */
+  arms?: Partial<Record<ArmKind, number>>;
   /** 角色天賦 */
   talent: TalentState;
   /** 異世界傳送門與神秘職業 */
@@ -394,13 +403,14 @@ export function validateSave(d: unknown): string | null {
     if (b.lv !== undefined && !(Number.isInteger(b.lv) && num(b.lv, 0, def.storage?.length ?? 0))) return '儲物箱等級錯誤';
     const up = b.lv ? def.storage![(b.lv as number) - 1] : undefined;
     if (b.box !== undefined && !slots(b.box, b.t === 'robot' ? OLD_ROBOT : up?.slots ?? def.slots ?? 0, def.endless ? Infinity : up?.mul)) return '儲物箱內容錯誤';
-    if (b.full !== undefined && !(b.t === 'rain' && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
+    if (b.full !== undefined && !((b.t === 'rain' || b.t === 'hive') && Number.isInteger(b.full) && num(b.full, 0, 100))) return '集雨器內容錯誤';
     if (b.last !== undefined && !num(b.last, 0)) return '機器人時間錯誤';
     if (!validTag(b as { t: unknown })) return '儲物箱標籤錯誤';
     if (!validPen(b as { t: unknown })) return '畜欄內容錯誤';
     if (!validPower(b as { t: unknown })) return '發電機內容錯誤';
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (!validAuto(b as { t: unknown })) return '自動製作設定錯誤';
+    if (!validYard(b as { t: unknown })) return '果園內容錯誤';
     if (!validHatch(b as { t: unknown })) return '孵化箱內容錯誤';
     if (b.job !== undefined) {
       const j = b.job;
@@ -438,7 +448,7 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
   if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
-    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
+    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validCrewLv(w) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
@@ -508,6 +518,7 @@ export function validateSave(d: unknown): string | null {
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
+  if (!validArms(d.arms)) return '武器熟練度錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';

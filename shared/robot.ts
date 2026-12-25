@@ -47,7 +47,7 @@ export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
             delete g.job.mut; tookMuts(s, mut);
           }
           addItem(b.box, CROP.out, putStores(s, CROP.out, k * CROP.n));
-          const more = reap(s, k, roll);
+          const more = reap(s, k, roll, !!g.bees);
           if (more.seeds) putStores(s, 'seeds', addItem(b.box, 'seeds', more.seeds));
           const twin = more.twin * CROP.n, got = twin - (twin && addItem(b.box, CROP.out, putStores(s, CROP.out, twin)));
           s.stats.crafted[CROP.out] = (s.stats.crafted[CROP.out] ?? 0) + CROP.n * k + got;

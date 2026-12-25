@@ -13,7 +13,7 @@ export const cellarSize = (s: Pick<SaveData, 'builds'>) => { const b = hatchOf(s
 /** 樓梯下來的位置（世界座標）；擴建時不變 */
 export const LADDER = { x: CELLAR_X * 2 + 1, z: 1 };
 /** 需要陽光、雨水或室外視野的設施 */
-const OUTDOOR: BuildType[] = ['garden', 'rain', 'robot', 'turret', 'spikes', 'fence', 'spotlight', 'siren', 'generator', 'cellar', 'pen', 'beacon', 'altar'];
+const OUTDOOR: BuildType[] = ['garden', 'rain', 'robot', 'turret', 'spikes', 'fence', 'spotlight', 'siren', 'generator', 'cellar', 'pen', 'beacon', 'altar', 'grove', 'sprinkler', 'hive'];
 /** 地下室的格子能不能蓋；null 為可以 */
 export function cellarLock(s: SaveData, t: BuildType, x: number, z: number, edge: 0 | 1, dir: 0 | 1): string | null {
   const n = cellarSize(s), cx = x - CELLAR_X;

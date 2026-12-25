@@ -1,3 +1,5 @@
+import { sellDrink } from '../../shared/yard.ts';
+import { barRows } from './yard.ts';
 import { escortRows } from './escort.ts';
 import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
 import { SIDES } from '../../shared/events.ts';
@@ -90,7 +92,7 @@ function tavern(s: SaveData, open: boolean) {
   const tipRow = row('🗺️', '藏匿箱的下落', [wait ? `在${ZONES[tip.z].name}，到了會標在小地圖上（橘色「藏匿箱」）。` : sold ? '明天 6:00 後再來打聽。' : '得知野外一個裝滿好東西的箱子位置。'], btn('vtip', '', wait ? '已得知' : sold ? '沒有消息' : `打聽 🪙${p(V.TIP_PRICE)}`, open && !wait && !sold && have >= p(V.TIP_PRICE)));
   const intelRow = row('🧟', '下次屍潮的動向', [info ? `${days <= 0 ? '今晚' : `${days} 天後`}從${SIDES[info.side]}側來襲，三波共 ${w.reduce((a, b) => a + b, 0)} 隻（${w.join('、')}）。` : '得知來襲方向與每波數量，方便提前布防。'], btn('vintel', '', info ? '已得知' : `打聽 🪙${p(V.INTEL_PRICE)}`, open && !info && have >= p(V.INTEL_PRICE)));
   const hire = h ? row('🍺', CREW_NAMES[h.who], [`專長：${JOBS[h.sp].icon} ${SP_TEXT[h.sp]}`, locked ? `聲望「${V.RANKS[V.HIRE_RANK].name}」開放` : '雇用後住進避難所，需要一張空床；明天換人。'], btn('vhire', '', `雇用 🪙${p(V.HIRE_PRICE)}`, open && !locked && have >= p(V.HIRE_PRICE), true), locked) : '<p>今天沒有人找工作，明天再來看看。</p>';
-  return `<div class="scroll"><h3>打聽消息</h3>${tipRow}${intelRow}<h3>找工作的人</h3>${hire}</div>`;
+  return `<div class="scroll"><h3>打聽消息</h3>${tipRow}${intelRow}<h3>找工作的人</h3>${hire}${barRows(s, open)}</div>`;
 }
 export function villagePanel(s: SaveData, id: ShopId, cost: CostText): string {
   const d = V.SHOPS[id], open = V.shopOpen(id, s.time), o = d.open;
@@ -103,6 +105,7 @@ export function villageAct(s: SaveData, act: string, v: string): { err?: string;
   const done = (err: string | null, msg = '成交！') => (err ? { err, msgs: [] } : { msgs: [msg] });
   const [a, b] = v.split(':');
   if (act === 'vbuy') return done(V.buy(s, a as 'store' | 'clinic', Number(b)));
+  if (act === 'vbar') return done(sellDrink(s, v));
   if (act === 'vsell') return done(V.sell(s, Number(v)));
   if (act === 'vheal') return done(V.heal(s), '傷口處理好了，生命已補滿');
   if (act === 'vfix') { const st = gearAt(s, v); return done(V.smithRepair(s, st), st ? `${item(st.id).name}修好了` : ''); }

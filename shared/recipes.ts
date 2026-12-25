@@ -30,6 +30,9 @@ export const RECIPES: Recipe[] = [
   r('hand', 1, 'antidote', 1, 1.5, { berries: 5, charcoal: 1, water: 1 }),
   r('hand', 1, 'herb_salve', 1, 1.5, { herb: 3, cloth: 1 }),
   { id: 'hand:herb_antidote', at: 'hand', lv: 1, out: 'antidote', n: 1, time: 1.5, cost: { herb: 2, water: 1 } },
+  r('hand', 2, 'compost', 1, 1.2, { raw_meat: 1, fiber: 4 }),
+  { id: 'hand:compost_veg', at: 'hand', lv: 2, out: 'compost', n: 1, time: 1.2, cost: { carrot: 3, fiber: 3 } },
+  { id: 'hand:honey_salve', at: 'hand', lv: 1, out: 'herb_salve', n: 2, time: 1.5, cost: { honey: 1, herb: 3, cloth: 1 } },
   r('hand', 3, 'molotov', 1, 1.2, { empty_bottle: 1, alcohol: 1, cloth: 1 }),
   r('hand', 1, 'sandals', 1, 1.5, { fiber: 6, rope: 1 }),
   r('hand', 1, 'torch', 1, 1.2, { wood: 2, cloth: 1 }),
@@ -229,6 +232,7 @@ export const RECIPES: Recipe[] = [
   r('kitchen', 3, 'cherry_jam', 1, 30, { cherry: 8, empty_bottle: 1, wood: 1 }),
   r('kitchen', 4, 'mango_ice', 1, 20, { mango: 3, milk: 1, water: 1 }),
   r('kitchen', 6, 'coconut_curry', 1, 45, { coconut: 2, raw_meat: 2, chili: 2, potato: 2, wood: 1 }),
+  r('kitchen', 4, 'honey_cake', 1, 35, { honey: 2, wheat: 3, egg: 1 }),
   r('kitchen', 3, 'jerky', 2, 40, { raw_meat: 2, charcoal: 1 }),
   r('furnace', 1, 'charcoal', 1, 15, { wood: 2 }),
   r('furnace', 2, 'iron_bar', 1, 25, { iron_ore: 2, wood: 1 }),
@@ -252,7 +256,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
+  | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -285,6 +289,10 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   furnace: { name: '熔爐', icon: '🏭', kind: 'furniture', group: '設施', slots: 1, cost: { stone: 20, wood: 6 }, lv: 2, hp: 200, solid: true, desc: '冶煉鐵錠與木炭。有 1 格儲存空間，成品會自動放進去。' },
   spikes: { name: '尖刺陷阱', icon: '🔺', kind: 'furniture', group: '結構', cost: { wood: 8, rope: 1 }, lv: 2, hp: 60, solid: false, desc: '踩上去的喪屍會受傷。' },
   garden: { name: '菜圃', icon: '🌱', kind: 'furniture', group: '設施', cost: { wood: 8, fiber: 6 }, lv: 2, hp: 80, solid: false, desc: '播下種子，種出胡蘿蔔。' },
+  grove: { name: '果樹園', icon: '🌳', kind: 'furniture', group: '設施', cost: { wood: 6, stone: 4, fiber: 4 }, lv: 3, hp: 120, solid: true, desc: '種下樹苗，兩天後開始結果，之後每天都能摘。' },
+  sprinkler: { name: '灑水器', icon: '💦', kind: 'furniture', group: '設施', cost: { iron_bar: 3, copper_bar: 2, parts: 1 }, lv: 5, hp: 100, solid: true, desc: '3 格內的菜圃與果樹生長時間 −20%。' },
+  hive: { name: '蜂箱', icon: '🐝', kind: 'furniture', group: '設施', cost: { plank: 6, nails: 6, cloth: 2 }, lv: 4, hp: 100, solid: true, desc: '放在菜圃或果樹 3 格內會產蜂蜜，附近的收成也會變多。' },
+  cask: { name: '釀酒桶', icon: '🍷', kind: 'furniture', group: '設施', cost: { plank: 10, iron_bar: 2 }, lv: 4, hp: 140, solid: true, desc: '把水果做成果汁或果酒。酒放得愈久愈好，放在地下室更快。' },
   robot: { name: '農作機器人', icon: '🤖', kind: 'furniture', group: '設施', slots: 5, fullRefund: true, cost: { farm_robot: 1 }, lv: 5, hp: 160, solid: true, desc: '自動替 3 格內的菜圃播種與收成，作物放進儲物箱。先在工作台製作。' },
   recycler: { name: '物品分解機', icon: '♻️', kind: 'furniture', group: '設施', slots: 6, cost: { iron_bar: 6, scrap: 8, plank: 4 }, lv: 4, hp: 200, solid: true, desc: '把不要的武器、裝備與製作品拆回材料，最多退回一半。' },
   turret: { name: '自動砲塔', icon: '🔫', kind: 'furniture', group: '設施', slots: 6, cost: { iron_bar: 8, parts: 4, scrap: 8 }, lv: 6, hp: 260, solid: true, desc: '自動射擊附近的喪屍，要放入 9mm 子彈。' },

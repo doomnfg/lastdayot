@@ -9,10 +9,11 @@ import type { Building } from '../../shared/save.ts';
 import { ENEMIES, isMeek } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Enemy, Game } from './game.ts';
-import { damaged } from '../../shared/rules.ts';
+import { damaged, maxHp } from '../../shared/rules.ts';
 import { LIGHT } from '../../shared/power.ts';
 import { below } from '../../shared/cellar.ts';
-import { crewArm, crewGuard, crewHp, gearOf, spendAmmo, TOUGH } from '../../shared/crewgear.ts';
+import { crewMul, hasPerk } from '../../shared/crewlv.ts';
+import { crewArm, crewGuard, crewHp, gearOf, SHARP, spendAmmo, TOUGH } from '../../shared/crewgear.ts';
 import type { Arm } from '../../shared/crewgear.ts';
 import { item } from '../../shared/items.ts';
 import { outfitOf } from '../../shared/look.ts';
@@ -52,6 +53,18 @@ function post(g: Game): { x: number; z: number } | null {
 /** 依目標移動預估落點，回傳射擊角度 */
 export const aimAt = (x: number, z: number, e: Enemy) => Math.atan2(e.x - x, e.z - z);
 
+/** 自備的弓：沒有配發武器或沒有子彈時使用 */
+export const ownBow = (w: Worker) => ({ dmg: GUARD_DMG * (w.sp === 'guard' ? 1.5 : 1) * crewMul(w), range: GUARD_RANGE + (hasPerk(w, 'sharp') ? SHARP.range : 0), cd: 1.3 * (hasPerk(w, 'sharp') ? SHARP.cd : 1) });
+export const downSec = (w: Worker) => TOUGH.down * (hasPerk(w, 'quick') ? 0.5 : 1);
+/** 專長「救護員」：定時替附近的玩家與守衛補血；回傳下次的秒數 */
+export function medicTick(g: Game, w: Worker, at: { x: number; z: number }, left: number): number {
+  if (left > 0 || !hasPerk(w, 'medic')) return left;
+  const p = g.p, max = maxHp(g.s), near = Math.hypot(p.x - at.x, p.z - at.z) < 8; let any = false;
+  if (near && p.hp > 0 && p.hp < max) { p.hp = Math.min(max, p.hp + max * 0.04); any = true; }
+  if (p.zone === 'home') for (const u of g.defense.units) { const m = crewHp(g.s, u.w); if (u.rest <= 0 && u.hp < m && Math.hypot(u.x - at.x, u.z - at.z) < 8) { u.hp = Math.min(m, u.hp + m * 0.04); any = true; } }
+  if (any) { g.powers.wave('#8fe0a0', 2.2, at.x, at.z); g.ui.dirty(); }
+  return 8;
+}
 /** 在避難所走動的倖存者；採集與烹飪的成果由 shared/crew.ts 計算 */
 export class CrewUnit {
   w: Worker;
@@ -69,6 +82,7 @@ export class CrewUnit {
   private dry = false; private dryT = 0; private told = false;
   private bar: THREE.Group;
   private wait = 0;
+  private care = 8;
   private cd = 0;
   private aim = 0;
   /** 正在修補的建築與花費的時間 */
@@ -78,7 +92,7 @@ export class CrewUnit {
   constructor(g: Game, w: Worker) {
     this.w = w; this.g = g;
     const q = resolve(g.cs, Math.random() * 10 - 5, 4 + Math.random() * 6, 0.4);
-    this.x = q.x; this.z = q.z; this.hp = crewHp(g.s); this.bar = g.lifeBar('#6fbf6a');
+    this.x = q.x; this.z = q.z; this.hp = crewHp(g.s, w); this.bar = g.lifeBar('#6fbf6a');
     this.actor = new Actor(`crew${w.who % 4}` as 'crew0');
     g.view.world.add(this.actor.root);
   }
@@ -90,7 +104,7 @@ export class CrewUnit {
     if (this.rest > 0) return;
     const g = this.g, n = Math.max(1, Math.round(dmg * (1 - crewGuard(this.w))));
     this.hp -= n; this.calm = TOUGH.calm; this.actor.hit(); g.ui.float(`-${n}`, this.x, this.z, 'hurt');
-    if (this.hp <= 0) { this.hp = 0; this.rest = TOUGH.down; g.ui.toast(`${CREW_NAMES[this.w.who]}倒下了，${TOUGH.down} 秒後恢復`, 'bad'); }
+    if (this.hp <= 0) { this.hp = 0; this.rest = downSec(this.w); g.ui.toast(`${CREW_NAMES[this.w.who]}倒下了，${downSec(this.w)} 秒後恢復`, 'bad'); }
   }
   /** 換上配發的防具；沒有配發過就維持原本的打扮 */
   private dress() {
@@ -111,12 +125,12 @@ export class CrewUnit {
   }
   private strike(g: Game, a: Arm | null, foe: Enemy, dir: number) {
     const x = this.x + Math.sin(dir) * 0.5, z = this.z + Math.cos(dir) * 0.5;
-    if (!a) { this.cd = 1.3; this.aim = 0.6; sfx.bow(); g.shoot(x, z, dir, 24, GUARD_RANGE / 22, GUARD_DMG * (this.w.sp === 'guard' ? 1.5 : 1), true, 'arrow', false); return; }
+    if (!a) { const b = ownBow(this.w); this.cd = b.cd; this.aim = 0.6; sfx.bow(); const s = g.shoot(x, z, dir, 24, b.range / 22, b.dmg, true, 'arrow', false); s.aid = []; s.who = this.w; return; }
     this.cd = a.cd;
-    if (!a.ammo) { this.actor.attack(); sfx.swing(); g.aidHit(foe, a.dmg, a.marks); return; }
+    if (!a.ammo) { this.actor.attack(); sfx.swing(); g.aidHit(foe, a.dmg, a.marks, this.w); return; }
     if (!spendAmmo(g.s, a)) { this.dryT = 0; return; }
     this.aim = 0.6; const arrow = a.ammo === 'arrow', v = arrow ? 24 : 42; if (arrow) sfx.bow(); else sfx.turret();
-    for (let k = 0; k < a.pellets; k++) g.shoot(x, z, dir + (a.pellets > 1 ? (k / (a.pellets - 1) - 0.5) * 0.42 : (Math.random() - 0.5) * a.spread), v, a.range / v, a.dmg, true, arrow ? 'arrow' : 'bullet', false).aid = a.marks;
+    for (let k = 0; k < a.pellets; k++) Object.assign(g.shoot(x, z, dir + (a.pellets > 1 ? (k / (a.pellets - 1) - 0.5) * 0.42 : (Math.random() - 0.5) * a.spread), v, a.range / v, a.dmg, true, arrow ? 'arrow' : 'bullet', false), { aid: a.marks, who: this.w });
   }
   private drawBar(g: Game, max: number) {
     const b = this.bar, k = Math.max(0.001, this.hp / max); b.visible = this.hp < max;
@@ -136,14 +150,15 @@ export class CrewUnit {
   update(g: Game, dt: number) {
     const w = this.w, r = this.actor.root, idle = injured(g.s, w);
     this.cd -= dt; this.aim -= dt; this.wait -= dt;
-    this.dress(); const max = crewHp(g.s); this.drawBar(g, max);
+    this.dress(); const max = crewHp(g.s, w); this.drawBar(g, max);
     if (this.rest > 0) {
       if ((this.rest -= dt) <= 0) { this.hp = max; this.calm = 0; g.ui.toast(`${CREW_NAMES[w.who]}重新站起來了`, 'good'); }
       r.rotation.x = -1.2; r.position.set(this.x, 0.15, this.z); this.actor.update(dt, 0); return;
     }
     r.rotation.x = 0;
     if ((this.calm -= dt) <= 0 && this.hp < max) this.hp = Math.min(max, this.hp + TOUGH.regen * dt);
-    const arm = w.job === 'guard' ? this.arm(g, dt) : null, reach = arm ? arm.range + (arm.ammo ? 0 : 0.5) : GUARD_RANGE;
+    const arm = w.job === 'guard' ? this.arm(g, dt) : null, reach = arm ? arm.range + (arm.ammo ? 0 : 0.5) : ownBow(w).range;
+    if (!idle && w.job === 'guard') this.care = medicTick(g, w, this, this.care - dt);
     this.actor.hold(idle ? '' : w.job === 'guard' ? arm?.id ?? 'bow' : w.job === 'gather' ? 'hatchet' : w.job === 'mend' ? 'iron_hammer' : '');
     const foe = !idle && w.job === 'guard' && w.food > 0 ? foeNear(g, this.x, this.z, reach) : null;
     const hunt = !foe && !idle && w.job === 'guard' && w.food > 0 && !this.shut ? prey(g, this.x, this.z) : null;

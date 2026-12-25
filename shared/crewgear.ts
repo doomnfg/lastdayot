@@ -1,8 +1,9 @@
 import { FX } from './affix.ts';
 import type { Worker } from './crew.ts';
+import { CLV, crewLv, crewMul, hasPerk } from './crewlv.ts';
 import { armorVal } from './forge.ts';
 import type { Slot, Stack } from './inventory.ts';
-import { count } from './inventory.ts';
+import { count, removeItem } from './inventory.ts';
 import { EQUIP_ORDER, HANDS, item, RIGHT } from './items.ts';
 import { weaponOf } from './mods.ts';
 import { guardOf } from './rules.ts';
@@ -21,20 +22,24 @@ export function canWear(id: string, i: number): boolean {
   const d = item(id);
   return i === RIGHT ? !!d.weapon && (d.equip ?? 'right') === 'right' : CREW_SLOTS.includes(i) && d.equip === EQUIP_ORDER[i];
 }
-export const crewHp = (s: SaveData) => TOUGH.hp + s.player.level * TOUGH.lv;
+export const crewHp = (s: SaveData, w?: Worker) => Math.round((TOUGH.hp + s.player.level * TOUGH.lv + (w ? (crewLv(w) - 1) * CLV.hp : 0)) * (w && hasPerk(w, 'iron') ? 1.4 : 1));
 /** 防具減傷比例，算法與玩家相同 */
-export const crewGuard = (w: Worker) => guardOf(gearOf(w));
+export const crewGuard = (w: Worker) => Math.min(0.85, guardOf(gearOf(w)) + (hasPerk(w, 'iron') ? 0.12 : 0));
+/** 專長「神射手」 */
+export const SHARP = { range: 3, cd: 0.85 };
 export interface Arm { id: string; dmg: number; range: number; cd: number; ammo?: string; pellets: number; spread: number; /** 詞綴與附魔 */ marks: string[] }
 /** 手上武器的戰鬥數值；沒有配發武器時回傳 null，使用自備的弓 */
 export function crewArm(w: Worker): Arm | null {
   const st = w.gear?.[RIGHT], x = st && weaponOf(st);
   if (!st || !x) return null;
-  return { id: st.id, dmg: x.dmg * (w.sp === 'guard' ? 1.5 : 1), range: Math.min(REACH, x.range), cd: Math.max(x.ammo ? PACE.far : PACE.near, x.cd * PACE.mul), ammo: x.ammo, pellets: x.pellets ?? 1, spread: x.spread ?? 0, marks: [...(st.a ?? []), ...(st.e ? [`e:${st.e}`] : [])] };
+  const sharp = hasPerk(w, 'sharp');
+  return { id: st.id, dmg: x.dmg * (w.sp === 'guard' ? 1.5 : 1) * crewMul(w), range: Math.min(REACH, x.range) + (sharp && x.ammo ? SHARP.range : 0), cd: (sharp ? SHARP.cd : 1) * Math.max(x.ammo ? PACE.far : PACE.near, x.cd * PACE.mul), ammo: x.ammo, pellets: x.pellets ?? 1, spread: x.spread ?? 0, marks: [...(st.a ?? []), ...(st.e ? [`e:${st.e}`] : [])] };
 }
 
-/** 開一槍：從儲物箱扣一發，「省彈」有機率不扣。箱子裡沒有子彈時回傳 false */
-export function spendAmmo(s: SaveData, a: Arm, roll = Math.random()): boolean {
+/** 開一槍：從儲物箱扣一發（同行時 bag 為 true，改用你背包裡的），「省彈」有機率不扣。箱子裡沒有子彈時回傳 false */
+export function spendAmmo(s: SaveData, a: Arm, roll = Math.random(), bag = false): boolean {
   if (!a.ammo) return true;
+  if (bag) return count(s.inv, a.ammo) > 0 && ((a.marks.includes('thrift') && roll < FX.thrift) || removeItem(s.inv, a.ammo, 1));
   if (a.marks.includes('thrift') && roll < FX.thrift) return stores(s).some((x) => count(x.slots, a.ammo!) > 0);
   return payStores(s, { [a.ammo]: 1 });
 }

@@ -3,11 +3,13 @@ import { touch } from './touch.ts';
 import { modal } from './ui.ts';
 import { binds, BINDS, keyLabel, keyName, keyOf, rebind, setBinds, usable } from './binds.ts';
 import { codeOf } from './keys.ts';
+import { GAMEPAD_HELP } from './gamepad.ts';
 
 /** 操作與字體設定；live 表示遊戲中，才能看著按鈕調整位置 */
 export function padMenu(back: () => void, live: boolean, cls = '') {
   const opts = (k: string, l: [unknown, string][], now: unknown) => `<div class="opts">${l.map(([v, n]) => `<button data-set="${k}" data-v="${v}" class="${v === now ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   const m = modal(`<div class="card padcard"><h2>🎮 操作與字體</h2><h3>字體大小</h3>${opts('text', TEXTS, pad.text)}${touch.on ? `<h3>慣用手</h3>${opts('left', [[false, '右手（搖桿在左）'], [true, '左手（搖桿在右）']], pad.left)}<h3>按鈕大小</h3>${opts('size', SIZES, pad.size)}${canBuzz ? `<h3>震動</h3>${opts('buzz', [[true, '開'], [false, '關']], pad.buzz)}` : ''}` : '<p>慣用手、按鈕大小與位置，請在手機或平板上設定。</p>'}
+    <details class="padhelp"><summary>手把操作說明</summary><p>接上藍牙或 USB 手把，按任一按鈕就能使用。</p><dl>${GAMEPAD_HELP.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></details>
     <div class="row"><button id="pdkeys">⌨️ 自訂鍵盤按鍵</button>${touch.on && live ? '<button id="pdmove">移動按鈕位置</button>' : ''}<button class="main" id="pdok">返回</button></div></div>`, cls);
   m.querySelectorAll<HTMLElement>('[data-set]').forEach((b) => { b.onclick = () => {
     Object.assign(pad, { [b.dataset.set!]: JSON.parse(b.dataset.v!) }); savePad(); buzz(20); padMenu(back, live, cls);

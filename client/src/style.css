@@ -766,3 +766,24 @@ body.photo > *:not(#view):not(#photo) { visibility: hidden !important; }
 #photo.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: shot 0.35s ease-out; }
 @keyframes shot { from { opacity: 0.75; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #photo.flash::after { animation: none; } }
+
+/* 血月 */
+body.blood #hud::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, #8a0a1466 100%); }
+/* 倖存者專長 */
+.crew .job.got button small { display: block; opacity: .8; font-size: 11px; }
+
+/* 手把游標與說明 */
+#padcur { position: fixed; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 9999; pointer-events: none; border: 3px solid #ffd86a; border-radius: 50%; box-shadow: 0 0 0 2px #000a, inset 0 0 0 2px #000a; }
+#padcur[hidden] { display: none; }
+.padhelp { margin: 10px 0; text-align: left; }
+.padhelp summary { cursor: pointer; padding: 8px 0; }
+.padhelp dl { margin: 0; display: grid; gap: 4px; }
+.padhelp dl div { display: grid; grid-template-columns: 8.5em 1fr; gap: 8px; }
+.padhelp dt { color: var(--accent); }
+.padhelp dd { margin: 0; }
+
+/* 漁船修理圖 */
+.boatart { max-height: 300px; } #window .boatart { margin: 4px 0 8px; } #window .bar:has(+ .scroll .boatart), #window .bar:has(~ .scroll .boatart) { flex-shrink: 0; }
+@media (max-height: 820px) and (min-width: 700px) { #window .boatart { max-height: 158px; } #window .boatart ~ .opts { margin: 4px 0; } #window .boatart ~ .opts button { padding: 4px 8px; } #window .boatart ~ .opts small { display: inline; margin-left: 4px; } #window .boatart ~ .deposit { gap: 6px; margin: 4px 0 6px; } #window .boatart ~ .deposit .part { gap: 2px; padding: 5px 4px; } }
+.boattabs button small { display: block; font-size: 12px; opacity: .85; } .boattabs button.done { opacity: 1; border-color: var(--good); color: var(--good); }
+.chips { display: flex; gap: 8px; } .chip { display: inline-flex; align-items: center; gap: 3px; } .chip svg { width: 22px; height: 22px; }

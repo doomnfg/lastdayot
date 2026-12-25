@@ -2,7 +2,7 @@ import type { ItemId } from './items.ts';
 import type { FruitTree, NodeDef, NodeType, ZoneId } from './zones.ts';
 
 /** 果樹：徒手摘果，摘完留下沒有果子的樹，可以再砍成木材；地圖重生時重新結果 */
-const T = (name: string, fruit: ItemId, lo: number, hi: number): NodeDef => ({ name, hp: 1, r: 0.45, solid: true, xp: 3, drops: [[fruit, lo, hi], ['seeds', 1, 1, 0.25]] });
+const T = (name: string, fruit: ItemId, lo: number, hi: number): NodeDef => ({ name, hp: 1, r: 0.45, solid: true, xp: 3, drops: [[fruit, lo, hi], ['seeds', 1, 1, 0.25], ['sapling', 1, 1, 0.12]] });
 export const TREES: Record<FruitTree, NodeDef> = {
   apple_tree: T('蘋果樹', 'apple', 3, 5), orange_tree: T('橘子樹', 'orange', 3, 5), peach_tree: T('桃子樹', 'peach', 3, 4), pear_tree: T('梨子樹', 'pear', 3, 4),
   cherry_tree: T('櫻桃樹', 'cherry', 5, 8), mango_tree: T('芒果樹', 'mango', 2, 4), banana_tree: T('香蕉樹', 'banana', 4, 6), coconut_tree: T('椰子樹', 'coconut', 2, 3),

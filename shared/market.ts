@@ -22,6 +22,7 @@ const VALUE: Partial<Record<ItemId, number>> = {
   ammo_9mm: 0.55, ammo_rifle: 1.8, shell: 0.5, decoy: 3, grenade: 4,
   ruby1: 12, emerald1: 12, sapphire1: 12, topaz1: 12, amethyst1: 12, ruby2: 38, emerald2: 38, sapphire2: 38, topaz2: 38, amethyst2: 38, ruby3: 115, emerald3: 115, sapphire3: 115, topaz3: 115, amethyst3: 115,
   apple: 0.4, orange: 0.4, peach: 0.45, pear: 0.45, cherry: 0.25, mango: 0.6, banana: 0.4, coconut: 0.8,
+  sapling: 4, honey: 1.2, juice: 1.5, wine1: 3, wine2: 5, wine3: 10,
   dew_fruit: 3, frost_fruit: 5, bolt_fruit: 20,
   egg: 0.6, milk: 0.9, wool: 1, mark_might: 30, mark_mask: 30, mark_iron: 30, mark_tide: 30, mark_gene: 30,
   small_bag: 6, large_bag: 38, huge_bag: 60, pistol: 45, smg: 75, shotgun: 70, rifle: 90, machete: 16, helmet: 18, plate_vest: 65, whetstone: 20, scope: 25, ext_mag: 25, silencer: 25, repair_kit: 5,

@@ -44,6 +44,12 @@ export const MEALS: Record<string, Meal> = {
   cherry_jam: { stat: 'xp', v: 0.15, min: LONG, text: '獲得的經驗 +15%' },
   mango_ice: { stat: 'swift', v: 0.16, min: LONG, text: '移動速度 +16%' },
   coconut_curry: { stat: 'ranged', v: 0.25, min: FEAST, text: '弓與槍械傷害 +25%' },
+  // 蜂蜜與酒
+  honey_cake: { stat: 'harvest', v: 0.28, min: LONG, text: '採集時多 28% 機率獲得雙倍資源' },
+  juice: { stat: 'runner', v: 0.15, min: LONG, text: '奔跑與翻滾消耗的體力 −15%' },
+  wine1: { stat: 'cozy', v: 0.6, min: LONG, text: '體溫流失減少 60%' },
+  wine2: { stat: 'melee', v: 0.24, min: LONG, text: '近戰傷害 +24%' },
+  wine3: { stat: 'melee', v: 0.34, min: FEAST, text: '近戰傷害 +34%' },
   // 作物突變
   dew_salad: { stat: 'regen', v: 2.5, min: FEAST, text: '自然恢復速度 +250%' },
   frost_sorbet: { stat: 'guard', v: 0.28, min: FEAST, text: '受到的傷害 −28%' },

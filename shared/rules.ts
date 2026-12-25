@@ -24,7 +24,7 @@ import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
 import { fallRealm } from './realm.ts';
 import { planHint, planKnown } from './learn.ts';
-import { reap } from './farm.ts';
+import { reap, RICH, WET } from './farm.ts';
 import { bonus, extra } from './skills.ts';
 import { benches, canPay, isNook, pay, putStores, snapshot, sources, stock } from './stock.ts';
 import { carryBag, wornBag } from './bagup.ts';
@@ -255,20 +255,23 @@ export function advanceJob(b: Building, now: number) {
   }
   const j = b.job;
   if (!j?.left) return;
-  const k = progress(j, j.left, jobTime(b, j.r), paceOf(b.t, j.r), now, b.t === 'garden' ? (a, z) => { const m = mutateOf(a, z, b.id); if (m) { j.mut ??= {}; j.mut[m] = (j.mut[m] ?? 0) + 1; } } : undefined);
+  const k = progress(j, j.left, cropTime(b, j.r), paceOf(b.t, j.r), now, b.t === 'garden' ? (a, z) => { const m = mutateOf(a, z, b.id); if (m) { j.mut ??= {}; j.mut[m] = (j.mut[m] ?? 0) + 1; } } : undefined);
   j.left -= k; j.out += k;
+  if (b.rich && k) { b.rich = Math.max(0, b.rich - k); if (!b.rich) delete b.rich; }
 }
+/** 第 k 份需要的時間；菜圃會因為灑水器與肥料變快 */
+const cropTime = (b: Building, id: string) => (k: number) => jobTime(b, id) * (b.t === 'garden' ? (b.wet ? WET : 1) * (k < (b.rich ?? 0) ? RICH : 1) : 1);
 /** 完成了幾份（最多 max），並把起點移到最後一份完成的時間；集雨器與菜圃的速度隨天氣、季節改變 */
-function progress(j: { start: number }, max: number, time: number, pace: Pace, now: number, each?: (start: number, end: number) => void): number {
+function progress(j: { start: number }, max: number, time: number | ((k: number) => number), pace: Pace, now: number, each?: (start: number, end: number) => void): number {
   let k = 0;
-  while (k < max) { const end = finishAt(j.start, time, pace); if (end > now) break; each?.(j.start, end); j.start = end; k++; }
+  while (k < max) { const end = finishAt(j.start, typeof time === 'number' ? time : time(k), pace); if (end > now) break; each?.(j.start, end); j.start = end; k++; }
   return k;
 }
 /** 目前這份的進度（0–1），以及這份與全部還要幾分鐘 */
 export function jobProgress(b: Building, now: number): { f: number; next: number; all: number } {
-  const j = b.job!, len = j.r === 'rain' ? RAIN_TIME : jobTime(b, j.r), pace = paceOf(b.t, j.r);
+  const j = b.job!, at = j.r === 'rain' ? () => RAIN_TIME : cropTime(b, j.r), len = at(0), pace = paceOf(b.t, j.r);
   let end = j.start;
-  for (let i = 0; i < j.left; i++) end = finishAt(end, len, pace);
+  for (let i = 0; i < j.left; i++) end = finishAt(end, at(i), pace);
   return { f: Math.max(0, Math.min(1, workDone(j.start, now, pace) / len)), next: finishAt(j.start, len, pace) - now, all: end - now };
 }
 /** 熔爐做好的成品自動移到自己的儲存格，格子放不下的留在爐裡；回傳移動的數量 */
@@ -323,7 +326,7 @@ export function collectJob(s: SaveData, b: Building, roll = Math.random): { id: 
     if (giveItem(s, r.out, r.n)) { s.inv = backup; break; }
     j.out--; n += r.n; done++;
   }
-  const more = b.t === 'garden' ? reap(s, done, roll) : { seeds: 0, twin: 0 }, put = (id: string, k: number) => (k ? k - putStores(s, id, giveItem(s, id, k)) : 0);
+  const more = b.t === 'garden' ? reap(s, done, roll, !!b.bees) : { seeds: 0, twin: 0 }, put = (id: string, k: number) => (k ? k - putStores(s, id, giveItem(s, id, k)) : 0);
   const seeds = put('seeds', more.seeds), twin = put(r.out, more.twin * r.n);
   n += twin;
   if (n) s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + n;
@@ -425,6 +428,9 @@ export function demolish(s: SaveData, b: Building): string | null {
   if (b.herd?.length) return '畜欄裡還有動物';
   if (b.t === 'cellar' && s.builds.some((o) => below(o.x))) return '請先清空地下室';
   if (b.egg) return '孵化箱裡還有蛋';
+  if (b.tree) return '請先移走果樹';
+  if (b.brew) return '請先取出桶子裡的酒';
+  if (b.t === 'hive' && b.full) return '請先取出蜂蜜';
   if (b.box?.some(Boolean)) return isNook(b.t) ? `請先清空${BUILDS[b.t].name}的儲存格` : `請先清空${b.t === 'recycler' || b.t === 'pen' ? BUILDS[b.t].name : '儲物箱'}`;
   if (b.t !== 'rain' && b.job) return '請先取出成品';
   if (b.t === 'rain' && (b.full || b.job?.left)) return '請先取出集雨器裡的瓶子';

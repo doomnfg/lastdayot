@@ -44,6 +44,7 @@ describe('內容完整性', () => {
     EGG_IDS.forEach((x) => got.add(x)); // 巢穴偷來的蛋
     for (const k of MUT_IDS) got.add(MUTS[k].out); // 作物突變
     for (const k of HERD_IDS) if (HERD[k].out) got.add(HERD[k].out!); // 野外引誘回來的動物
+    ['honey', 'juice', 'wine1', 'wine2', 'wine3'].forEach((x) => got.add(x)); // 蜂箱與釀酒桶
     for (let pass = 0; pass < 20; pass++) {
       for (const z of ZONE_IDS) {
         for (const t of [...Object.keys(ZONES[z].nodes), ...(ORCHARD[z] ?? []).map(([k]) => k)] as (keyof typeof NODES)[]) {

@@ -10,6 +10,7 @@ import { irand, rng } from './worldgen.ts';
 import type { ZoneId } from './zones.ts';
 import { finishTrip } from './trips.ts';
 import type { Slot, Stack } from './inventory.ts';
+import type { PerkId } from './crewlv.ts';
 
 export const JOBS = {
   guard: { name: '守衛', icon: '🏹', desc: '在避難所巡邏並迎擊喪屍，可以配發武器與防具' },
@@ -20,7 +21,7 @@ export const JOBS = {
 } as const;
 export type Job = keyof typeof JOBS;
 /** who：姓名編號；last：上次結算的遊戲時間 */
-export interface Worker { /** 配發的裝備，格子與玩家的裝備欄相同，見 crewgear.ts */ gear?: Slot[]; id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[] }
+export interface Worker { /** 配發的裝備，格子與玩家的裝備欄相同，見 crewgear.ts */ gear?: Slot[]; id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 打倒敵人的經驗與選過的專長，見 crewlv.ts */ xp?: number; perk?: PerkId[]; /** 跟著你出門 */ out?: true; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[] }
 export const CREW_MAX = 4;
 export const CREW_NAMES = ['阿哲', '小雨', '老周', '美玲', '建宏', '怡君', '阿土', '淑芬', '志明', '雅婷', '大頭', '小安'];
 export const RECRUIT_COST: Cost = { bandage: 2, water: 1 };
@@ -65,7 +66,7 @@ export function runCrew(s: SaveData, roll = Math.random): boolean {
     if (w.hurt !== undefined && w.hurt <= s.time) { delete w.hurt; moved = true; }
     while (w.last + 60 <= s.time) {
       w.last += 60; moved = true;
-      const job = (w.hurt ?? 0) > w.last ? 'rest' : w.job;
+      const job = (w.hurt ?? 0) > w.last || (w.out && s.player.zone !== 'home') ? 'rest' : w.job;
       w.food = Math.max(0, w.food - (job === 'rest' ? 1 : 2));
       while (w.food < 60) {
         const f = CREW_FOOD.find((id) => stores(s).some((x) => count(x.slots, id)));

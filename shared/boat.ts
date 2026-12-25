@@ -2,6 +2,7 @@ import { addStack, count, newStack, removeItem } from './inventory.ts';
 import type { Slot, Stack } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import type { Cost } from './recipes.ts';
+import { clearPut, isFull, putIn, putOf } from './put.ts';
 import { maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
 import { pay } from './stock.ts';
@@ -23,11 +24,18 @@ export interface Boat { fix: PartId[]; /** 船身耐久 0–100 */ hull: number;
 export const boatOf = (s: SaveData): Boat => (s.boat ??= { fix: [], hull: 60, n: 0 });
 export const seaworthy = (s: SaveData) => PART_IDS.every((k) => s.boat?.fix.includes(k));
 
-export function fixPart(s: SaveData, k: PartId): string | null {
+/** 分次放入的紀錄代號 */
+export const boatKey = (k: PartId) => `boat:${k}`;
+export const partPut = (s: SaveData, k: PartId, id: string) => (s.boat?.fix.includes(k) ? (PARTS[k].cost as Record<string, number>)[id] ?? 0 : putOf(s, boatKey(k))[id] ?? 0);
+/** 把身上的材料放進這個部位，有多少放多少；不指定就全部都放，放滿後修好 */
+export function fixPart(s: SaveData, k: PartId, only?: string): { n: number; done: boolean } | string {
   const b = boatOf(s);
+  if (!Object.hasOwn(PARTS, k)) return '沒有這個部位';
   if (b.fix.includes(k)) return '已經修好了';
-  if (!pay(s, PARTS[k].cost)) return '身上的材料不足';
-  b.fix.push(k); return null;
+  const key = boatKey(k), { cost } = PARTS[k], n = putIn(s, key, cost, only);
+  if (!n) return '身上沒有還缺的材料';
+  const done = isFull(s, key, cost); if (done) { clearPut(s, key); b.fix.push(k); }
+  return { n, done };
 }
 export function patch(s: SaveData): string | null {
   const b = boatOf(s);

@@ -47,7 +47,7 @@ export function dispatch(s: SaveData, w: Worker, i: number, seed = Math.floor(Ma
   const err = tripLock(s, w, i);
   if (err) return err;
   const t = TRIPS[i];
-  w.food -= tripFood(t);
+  delete w.out; w.food -= tripFood(t);
   w.trip = { i, to: Math.round(s.time) + t.hours * 60, seed };
   return null;
 }

@@ -12,6 +12,7 @@ import { rushChoice, rushPanel, rushResult } from './rush.ts';
 import { marketPage } from './market.ts';
 import { actionOf, keyBar } from './binds.ts';
 import { initTouch, touch } from './touch.ts';
+import { initGamepad } from './gamepad.ts';
 import { newSave, SAVE_SLOTS } from '../../shared/save.ts';
 import { clock, dayOf, maxHp } from '../../shared/rules.ts';
 import { generate } from '../../shared/worldgen.ts';
@@ -747,6 +748,11 @@ addEventListener('mouseup', () => game?.keys.release('Mouse'));
 $('view').addEventListener('mousedown', (e) => { if (e.button !== 1 || touch.on) return; e.preventDefault(); if (game && !game.paused && !td && !game.buildTool) { game.mouse = { x: e.clientX, y: e.clientY }; game.keys.press('KeyU'); } });
 addEventListener('mouseup', (e) => { if (e.button === 1) game?.keys.release('KeyU'); });
 /** 操作列與提示改用玩家設定的按鍵 */
+initGamepad({
+  game: () => game, turn: (dx, dy) => view.turn(dx, dy), keepTurn: () => view.keepTurn(), resetTurn: () => view.resetTurn(),
+  mode: () => ($('modal').firstElementChild ? 'menu' : td ? (td instanceof RogueGame ? 'rogue' : 'menu') : !game || game.paused || ui.open ? 'menu' : game.buildTool ? 'build' : 'play'),
+  told: (on) => { if (game) ui.toast(on ? '已連接手把，按鍵說明在「操作與字體」' : '手把已中斷連線'); },
+});
 function showKeys() { $('keys').textContent = keyBar(); game?.keys.clear(); }
 addEventListener('ldid:keys', showKeys); showKeys();
 // 按住右鍵拖曳轉動鏡頭；只點一下仍是取消投擲或離開建造

@@ -1,3 +1,4 @@
+import { BAR } from '../shared/yard.ts';
 import { PILL } from '../shared/crosstrade.ts';
 import { describe, expect, it, test } from 'vitest';
 import { CROPS } from '../shared/crops.ts';
@@ -62,7 +63,7 @@ test('新魚種都釣得到，季節與夜晚影響機率；作物與料理都�
   for (let i = 0; i < 20000; i++) { const a = catchFish(R(), R()).id, b = catchFish(R(), R(), { sea: true }).id; got.pond.set(a, (got.pond.get(a) ?? 0) + 1); got.sea.set(b, (got.sea.get(b) ?? 0) + 1); }
   for (const f of POND_FISH) { expect(got.pond.get(f), f).toBeGreaterThan(20); expect(got.sea.has(f)).toBe(false); } for (const f of SEA_FISH) expect(got.sea.get(f), f).toBeGreaterThan(20);
   expect(rareMul('trout', { season: 3 })).toBe(3); expect(rareMul('trout', { season: 1 })).toBe(1); expect(rareMul('saury', { season: 2 })).toBe(4); expect(rareMul('catfish', { night: true })).toBe(3); expect(rareMul('eel', { bait: true, night: true })).toBe(8);
-  const used = new Set(RECIPES.flatMap((r) => Object.keys(r.cost))), made = new Set<string>(RECIPES.map((r) => r.out));
+  const used = new Set(RECIPES.flatMap((r) => Object.keys(r.cost))), made = new Set<string>([...RECIPES.map((r) => r.out), ...BAR.map(([id]) => id)]); // 飲料由釀酒桶製作
   for (const id of [...POND_FISH, 'saury', 'octopus', 'lobster', 'puffer', ...Object.keys(CROPS).map((k) => k.slice(7))]) expect(used.has(id), id).toBe(true);
   for (const id of Object.keys(MEALS)) expect(made.has(id) || Object.values(PILL).includes(id as never), id).toBe(true); // 丹藥只能向萬界行商換
 });

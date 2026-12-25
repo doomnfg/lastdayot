@@ -2,38 +2,66 @@ import * as B from '../../shared/boat.ts';
 import { count } from '../../shared/inventory.ts';
 import type { Stack } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
-import type { ItemId } from '../../shared/items.ts';
 import type { Cost } from '../../shared/recipes.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { stock } from '../../shared/stock.ts';
 import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
 import type { Worker } from '../../shared/crew.ts';
 import * as T from '../../shared/trips.ts';
+import { partTiles } from './station.ts';
 import { cureSlot, WOUNDS, woundsOf } from '../../shared/wounds.ts';
 
 /** 漁船與派遣的畫面 */
-const costText = (s: SaveData, c: Cost) => Object.entries(c).map(([id, n]) => { const have = stock(s, id); return `<span class="${have < n! ? 'no' : ''}">${item(id as ItemId).name} ${have}/${n}</span>`; }).join('・');
 const enough = (s: SaveData, c: Cost) => Object.entries(c).every(([id, n]) => stock(s, id) >= n!);
 export const span = (min: number) => { const m = Math.max(1, Math.ceil(min)), h = Math.floor(m / 60); return h ? `${h} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分`; };
 const hullBar = (n: number) => `<div class="bar ${n < 30 ? 'low' : ''}" style="--c:#3f86ab"><i style="width:${n}%"></i><span><b>船身耐久</b>${n} / 100</span></div>`;
 
+/** 漁船修理圖：放入的材料變成實體，還缺的只畫虛線 */
+export function boatArt(s: SaveData): string {
+  const on = (yes: boolean, color: string) => (yes ? `fill="${color}" stroke="#0008"` : 'class="gap"'), f = (n: number) => n.toFixed(1);
+  const each = (k: B.PartId, id: string, draw: (i: number, n: number, yes: boolean) => string) => { const n = (B.PARTS[k].cost as Record<string, number>)[id], got = B.partPut(s, k, id); return Array.from({ length: n }, (_, i) => draw(i, n, i < got)).join(''); };
+  // 船殼：五排木板，愈往下愈短；左右兩端是斜的
+  const ROWS = 5, H = 15, TOP = 132, L = (y: number) => 22 + (y - TOP) * 0.75, R = (y: number) => 400 - (y - TOP) * 0.45;
+  const hull = each('hull', 'plank', (i, n, yes) => {
+    const per = n / ROWS, r = Math.floor(i / per), c = i % per, y = TOP + r * H, x = (q: number, yy: number) => f(L(yy) + (R(yy) - L(yy)) * q / per);
+    return `<path d="M${x(c, y)} ${y}L${x(c + 1, y)} ${y}L${x(c + 1, y + H - 1)} ${y + H - 1}L${x(c, y + H - 1)} ${y + H - 1}z" ${on(yes, i % 2 ? '#94683e' : '#805631')}/>`;
+  }) + each('hull', 'nails', (i, n, yes) => { const per = n / ROWS, y = TOP + Math.floor(i / per) * H + H / 2 - 0.5; return `<circle cx="${f(L(y) + (R(y) - L(y)) * (i % per + 0.5) / per)}" cy="${y}" r="2.8" ${on(yes, '#f0d9a0')}/>`; })
+    + each('hull', 'tape', (i, n, yes) => `<rect x="-17" y="-4.5" width="34" height="9" rx="1.5" transform="translate(${f(96 + 250 * i / (n - 1))} ${[162, 178, 155, 170][i % 4]}) rotate(${[-24, 18, 28, -16][i % 4]})" ${on(yes, '#c9ced3')}/>`);
+  // 船帆：桅杆兩側的三角帆由下往上一條條縫起來，繩索從桅頂拉到甲板
+  const strip = (x: number, wide: number, i: number, n: number, yes: boolean) => { const y1 = 122 - 100 * i / n, y0 = 122 - 100 * (i + 1) / n + 0.8, w = (y: number) => wide * (y - 22) / 100; return `<path d="M${x} ${f(y1)}L${f(x + w(y1))} ${f(y1)}L${f(x + w(y0))} ${f(y0)}L${x} ${f(y0)}z" ${on(yes, i % 2 ? '#e6dcc4' : '#f6eedb')}/>`; };
+  const sail = each('sail', 'rope', (i, n, yes) => { const half = n / 2, x = i < half ? 30 + i * 9 : 244 + (i - half) * 7; return `<path d="M151 14L${x} 131" ${yes ? 'stroke="#d8b068" stroke-width="2" fill="none"' : 'class="gap"'}/>`; })
+    + each('sail', 'cloth', (i, n, yes) => (i < 8 ? strip(156, 84, i, 8, yes) : strip(146, -74, i - 8, n - 8, yes)));
+  // 引擎：廢金屬外殼、齒輪與鐵錠排氣管
+  const engine = each('engine', 'scrap', (i, n, yes) => { const per = n / 2, w = 116 / per; return `<rect x="${f(274 + w * (i % per))}" y="${i < per ? 120 : 68}" width="${f(w - 2)}" height="11" rx="1.5" ${on(yes, '#8b6a52')}/>`; })
+    + each('engine', 'iron_bar', (i, _, yes) => `<rect x="362" y="${56 - i * 11}" width="18" height="10" rx="2" ${on(yes, '#aeb8bf')}/>`)
+    + each('engine', 'parts', (i, n, yes) => { const per = n / 2, x = f(290 + (i % per) * 28), y = i < per ? 109 : 90; return `<circle cx="${x}" cy="${y}" r="7" ${yes ? 'fill="#e0a83e" stroke="#0008" stroke-width="1.5"' : 'class="gap"'}/><circle cx="${x}" cy="${y}" r="2.4" ${yes ? 'fill="#3a2c16"' : 'class="gap"'}/>`; });
+  return `<svg class="railart boatart" viewBox="0 0 420 226" role="img" aria-label="漁船修理圖，已修好 ${B.boatOf(s).fix.length} 個部位"><path d="M148 12h6v120h-6z" fill="#6d4a2a"/>${sail}${engine}${hull}<path d="M-280 206q17.500-9 35 0${'t35 0'.repeat(27)}v20H-280z" fill="#235a78"/></svg>`;
+}
+/** 正在查看的部位；修好後自動換到下一個 */
+let look: B.PartId = 'hull';
 export function boatPanel(s: SaveData, onIsle: boolean): string {
   const b = B.boatOf(s), ready = B.seaworthy(s), err = B.sailLock(s, onIsle ? 'back' : 'out');
-  const parts = ready ? '' : `<h3>修理漁船 ${b.fix.length}/3</h3>` + B.PART_IDS.map((k) => {
-    const p = B.PARTS[k], done = b.fix.includes(k);
-    return `<div class="recipe ${done ? '' : enough(s, p.cost) ? '' : 'locked'}"><div class="ic">${p.icon}</div><div>${p.name}<small>${done ? '已修好 ✓' : costText(s, p.cost)}</small></div><button data-act="boatfix" data-v="${k}" ${done || !enough(s, p.cost) ? 'disabled' : ''}>${done ? '完成' : '修理'}</button></div>`;
-  }).join('');
+  if (b.fix.includes(look)) look = B.PART_IDS.find((k) => !b.fix.includes(k)) ?? 'hull';
+  const share = (k: B.PartId) => { const c = Object.entries(B.PARTS[k].cost), all = c.reduce((a, [, n]) => a + n!, 0); return Math.floor(c.reduce((a, [id]) => a + B.partPut(s, k, id), 0) / all * 100); };
+  const { cost } = B.PARTS[look], can = Object.entries(cost).some(([id, n]) => B.partPut(s, look, id) < n! && stock(s, id) > 0);
+  const parts = ready ? '' : `<div class="opts boattabs">${B.PART_IDS.map((k) => { const done = b.fix.includes(k); return `<button data-act="boatlook" data-v="${k}" class="${done ? 'done' : k === look ? 'on' : ''}" ${done ? 'disabled' : ''}>${B.PARTS[k].icon} ${B.PARTS[k].name}<small>${done ? '✓ 修好了' : `${share(k)}%`}</small></button>`; }).join('')}</div>
+    <div class="deposit"><div class="parts">${partTiles(cost, (id) => B.partPut(s, look, id), (id) => stock(s, id), `data-act="boatfix" data-v="${look}"`)}</div><button data-act="boatfix" data-v="${look}" ${can ? '' : 'disabled'}>全部放入</button></div>`;
   const full = b.hull >= 100, go = onIsle ? '返回廢棄漁港' : '航向外海孤島';
   const storm = onIsle && b.storm ? B.stormOn(s) ? '<p class="note bad">⚠ 島上正有暴風雨，現在出航一定會遇到海上風暴</p>' : s.time < b.storm ? `<p class="note">🌩️ 大約 ${span(B.stormLeft(s))}後有暴風雨</p>` : '' : '';
-  return `<h2>漁船</h2><p class="note">${ready ? '途中會遇到事件，每次要做一個選擇。船身歸零會沉船，途中撈到的東西也會全部流失。' : '把船殼、船帆與引擎都修好，就能航向外海的孤島。材料用身上的，也可以分次帶來。'}</p>${hullBar(b.hull)}${storm}<div class="scroll">${parts}
-    <div class="recipe ${full ? 'locked' : ''}"><div class="ic">🔨</div><div>修補船身（+${B.PATCH}）<small>${full ? '船身完好' : costText(s, B.PATCH_COST)}</small></div><button data-act="boatpatch" data-v="1" ${full || !enough(s, B.PATCH_COST) ? 'disabled' : ''}>修補</button></div>
+  const chips = Object.entries(B.PATCH_COST).map(([id, n]) => { const h = stock(s, id); return `<span class="chip ${h < n! ? 'no' : ''}" title="${item(id).name}">${item(id).icon}${h}/${n}</span>`; }).join('');
+  return `<h2>漁船</h2><p class="note">${ready ? '途中會遇到事件，每次要做一個選擇。船身歸零會沉船，途中撈到的東西也會全部流失。' : '把身上的材料放進船裡，虛線填滿就修好了。可以分次帶來，放進去的會留著。'}</p>${hullBar(b.hull)}${storm}<div class="scroll">${boatArt(s)}${parts}
+    ${full && !ready ? '' : `<div class="recipe ${full ? 'locked' : ''}"><div class="ic">🔨</div><div>修補船身（+${B.PATCH}）<small class="chips">${full ? '船身完好' : chips}</small></div><button data-act="boatpatch" data-v="1" ${full || !enough(s, B.PATCH_COST) ? 'disabled' : ''}>修補</button></div>`}
     ${ready ? `<div class="recipe ${err ? 'locked' : ''}"><div class="ic">⛵</div><div>${go}<small>${err ?? `航程 ${B.SAIL.minutes} 分鐘・食物 −${B.SAIL.food}・水分 −${B.SAIL.water}`}</small></div><button class="main" data-act="sail" data-v="${onIsle ? 'back' : 'out'}" ${err ? 'disabled' : ''}>出航</button></div>` : ''}</div>`;
 }
-export function boatAct(s: SaveData, act: string, v: string): { err?: string; msg: string } | null {
-  if (act === 'boatfix') { const err = B.fixPart(s, v as B.PartId); return { err: err ?? undefined, msg: B.seaworthy(s) ? '漁船修好了，可以出海了！' : `${B.PARTS[v as B.PartId].name}修好了` }; }
+export function boatAct(s: SaveData, act: string, v: string, part?: string): { err?: string; msg: string } | null {
+  if (act === 'boatfix') {
+    const r = B.fixPart(s, v as B.PartId, part); if (typeof r === 'string') return { err: r, msg: '' };
+    return { msg: B.seaworthy(s) ? '漁船修好了，可以出海了！' : r.done ? `${B.PARTS[v as B.PartId].name}修好了` : `放入${part ? item(part).name : '材料'} ×${r.n}` };
+  }
   if (act === 'boatpatch') { const err = B.patch(s); return { err: err ?? undefined, msg: '船身補好了' }; }
   return null;
 }
+export const boatLook = (k: string) => { if (Object.hasOwn(B.PARTS, k)) look = k as B.PartId; };
 const loot = (got: Stack[]) => got.map((x) => `<span>${item(x.id).icon} ${item(x.id).name}${x.n > 1 ? ` ×${x.n}` : ''}</span>`).join('');
 /** 航行中的事件 */
 export function voyageHtml(s: SaveData): string {
