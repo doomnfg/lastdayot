@@ -8,7 +8,8 @@ import { THANK_NOTE } from '../../shared/homes.ts';
 import { newRun } from './net.ts';
 import { Allies } from './ally.ts';
 import { swarmAt } from '../../shared/maze.ts';
-import { snowTree, acacia } from './models.ts';
+import { snowTree, acacia, bareGeo } from './models.ts';
+import { afterPick, isFruitTree, pickedId } from '../../shared/orchard.ts';
 import { KEEPER, stolen } from '../../shared/peddler.ts';
 import * as SN from '../../shared/snow.ts';
 import { KEEP, reviewFall } from '../../shared/fall.ts';
@@ -380,8 +381,8 @@ export class Game {
     if (tip) this.world.boxes.push(tip);
     this.stage();
     this.world.boxes = this.world.boxes.filter((b) => !boxGone(this.zone, b.id));
-    this.world.nodes = this.world.nodes.filter((n) => !gone.has(n.id) && !(z === 'home' && this.s.builds.some((b) => this.nearBuild(b, n.x, n.z, 0.5))));
-    for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(n.t === 'tree' && z === 'snowcamp' ? snowTree() : n.t === 'tree' && z === 'savanna' ? acacia() : nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
+    this.world.nodes = afterPick(this.world.nodes, gone).filter((n) => !(z === 'home' && this.s.builds.some((b) => this.nearBuild(b, n.x, n.z, 0.5))));
+    for (const n of this.world.nodes) this.put(`n${n.id}`, mesh(n.t === 'bare' ? bareGeo(n.id) : n.t === 'tree' && z === 'snowcamp' ? snowTree() : n.t === 'tree' && z === 'savanna' ? acacia() : nodeGeo(n.t)), n.x, n.z, n.rot, n.s);
     for (const b of this.world.boxes) this.drawBox(b);
     if (z === 'home') for (const b of this.s.builds) this.drawBuild(b);
     const fire = campOf(this.s); if (fire) this.drawBuild(fire);
@@ -2525,7 +2526,7 @@ export class Game {
   private interact() {
     const t = this.target;
     if (!t) return;
-    if (t.k === 'node') return this.gather(t.o);
+    if (t.k === 'node') { if (t.o.t !== 'bare' || !this.eLatch) this.gather(t.o); return; }
     if (t.k === 'dig') return this.digUp();
     if (this.eLatch) return; // 非採集動作每次按鍵只觸發一次
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return this.pryBox(t.o);
@@ -2670,7 +2671,12 @@ export class Game {
   private dugOut(n: GNode) {
     this.zone.gone.push(n.id);
     this.world.nodes.splice(this.world.nodes.indexOf(n), 1);
-    this.drop(`n${n.id}`); this.rebuild(); this.shaft.mined(n);
+    this.drop(`n${n.id}`);
+    if (isFruitTree(n.t)) { // 果子摘完，樹還在；放開按鍵再按才會開始砍
+      const left: GNode = { ...n, id: pickedId(n.id), t: 'bare' };
+      this.world.nodes.push(left); this.put(`n${left.id}`, mesh(bareGeo(left.id)), n.x, n.z, n.rot, n.s); this.eLatch = true;
+    }
+    this.rebuild(); this.shaft.mined(n);
   }
   /** 寵物撿起不需要工具的素材，放進馱袋；放不下的掉在地上 */
   petPick(n: GNode) {

@@ -44,7 +44,7 @@ export function recruit(s: SaveData, who: number, st: ZoneState): string | null 
   return null;
 }
 /** 倖存者會自己拿的食物，由上而下優先 */
-export const CREW_FOOD: ItemId[] = ['cooked_meat', 'cooked_fish', 'jerky', 'canned', 'bread', 'onigiri', 'corn', 'tomato', 'cabbage', 'carrot', 'strawberry', 'berries'];
+export const CREW_FOOD: ItemId[] = ['cooked_meat', 'cooked_fish', 'jerky', 'canned', 'bread', 'onigiri', 'corn', 'tomato', 'cabbage', 'carrot', 'strawberry', 'banana', 'mango', 'apple', 'peach', 'orange', 'pear', 'coconut', 'cherry', 'berries'];
 const COOK = ['campfire:cooked_meat', 'campfire:cooked_fish', 'campfire:water'].map((id) => recipeById.get(id)!);
 const GATHER: [ItemId, number, number, number][] = [['wood', 45, 1, 3], ['stone', 25, 1, 2], ['fiber', 20, 1, 3], ['berries', 10, 1, 2]];
 /** 離家時每小時修補的數量；在家時修一處的秒數 */

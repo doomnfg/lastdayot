@@ -17,6 +17,7 @@ import { addOrder, craftRoom, advanceJob, buildAt, canBuild, collectJob, craft, 
 import type { Building } from '../shared/save.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import { MUT_IDS, MUTS } from '../shared/mutate.ts';
+import { ORCHARD } from '../shared/orchard.ts';
 import { bonus, effect, learn, missing, skillPoints, SKILL_IDS, SKILLS } from '../shared/skills.ts';
 import { enterZone, generate, openBox, rollLoot } from '../shared/worldgen.ts';
 import { ENEMIES, LOOT, NODES, ZONE_IDS, ZONES } from '../shared/zones.ts';
@@ -45,7 +46,7 @@ describe('內容完整性', () => {
     for (const k of HERD_IDS) if (HERD[k].out) got.add(HERD[k].out!); // 野外引誘回來的動物
     for (let pass = 0; pass < 20; pass++) {
       for (const z of ZONE_IDS) {
-        for (const t of Object.keys(ZONES[z].nodes) as (keyof typeof NODES)[]) {
+        for (const t of [...Object.keys(ZONES[z].nodes), ...(ORCHARD[z] ?? []).map(([k]) => k)] as (keyof typeof NODES)[]) {
           const tool = NODES[t].tool;
           if (!tool || got.has(tool === 'axe' ? 'hatchet' : 'pickaxe')) NODES[t].drops.forEach((d) => got.add(d[0]));
         }

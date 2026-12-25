@@ -75,7 +75,7 @@ export class PetUnit {
     let tx = g.p.x, tz = g.p.z, stop = 2.1, speed = 0;
     if (foe) { tx = foe.x; tz = foe.z; stop = 0.9 + ENEMIES[foe.t].scale * 0.3; }
     const pick = foe || pet.food <= 0 ? null : this.seek(dt);
-    if (pick) { tx = pick.x; tz = pick.z; stop = 0.75; }
+    if (pick) { tx = pick.x; tz = pick.z; stop = NODES[pick.t].solid ? NODES[pick.t].r * pick.s + 0.55 : 0.75; }
     else if (foe) { /* 已指定目標 */ }
     else if (pet.mode === 'home') { tx = 1.5; tz = 4.5; stop = 1.2; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);

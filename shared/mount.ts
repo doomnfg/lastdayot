@@ -8,7 +8,7 @@ import type { ZoneId } from './zones.ts';
 export type MountKind = 'horse' | 'dire';
 export interface MountDef { name: string; wild: string; icon: string; zone: ZoneId; at: { x: number; z: number }; need: number; lv: number; foods: ItemId[]; eats: string; /** 相對步行的速度 */ speed: number; /** 騎乘時的攻擊加成 */ dmg: number; /** 鞍的高度 */ seat: number; trait: string }
 export const MOUNTS: Record<MountKind, MountDef> = {
-  horse: { name: '追風', wild: '野馬', icon: '🐎', zone: 'savanna', at: { x: 14, z: 20 }, need: 4, lv: 6, foods: ['carrot', 'corn', 'wheat', 'berries'], eats: '胡蘿蔔、玉米、小麥或莓果', speed: 2.2, dmg: 0, seat: 0.62, trait: '跑得最快' },
+  horse: { name: '追風', wild: '野馬', icon: '🐎', zone: 'savanna', at: { x: 14, z: 20 }, need: 4, lv: 6, foods: ['carrot', 'corn', 'wheat', 'apple', 'berries'], eats: '胡蘿蔔、玉米、小麥、蘋果或莓果', speed: 2.2, dmg: 0, seat: 0.62, trait: '跑得最快' },
   dire: { name: '霜牙', wild: '落單的巨狼', icon: '🐺', zone: 'snowcamp', at: { x: -14, z: 16 }, need: 6, lv: 14, foods: ['raw_meat', 'cooked_meat', 'jerky'], eats: '肉', speed: 1.95, dmg: 0.2, seat: 0.5, trait: '騎著攻擊時傷害 +20%' },
 };
 export const MOUNT_IDS = Object.keys(MOUNTS) as MountKind[];

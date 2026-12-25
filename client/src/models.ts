@@ -20,7 +20,8 @@ import type { Face } from '../../shared/face.ts';
 import { SKINS } from '../../shared/face.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildType } from '../../shared/recipes.ts';
-import type { BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
+import type { FruitTree, BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
+import { treeOf } from '../../shared/orchard.ts';
 import { isShop } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import type { Decor, Stair } from '../../shared/worldgen.ts';
@@ -109,8 +110,20 @@ const NODE_PARTS: Record<NodeType, () => Part[]> = {
   grass: () => Array.from({ length: 7 }, (_, i) => cyl(0, 0.07, 0.7 + (i % 3) * 0.18, [Math.cos(i * 2.4) * 0.22, 0.38, Math.sin(i * 2.4) * 0.22], i % 2 ? '#c0b45c' : '#a9a850', 3, [Math.sin(i) * 0.3, 0, Math.cos(i) * 0.3])),
   branch: () => [cyl(0.05, 0.07, 1, [0, 0.08, 0], '#8a6540', 5, [0, 0, Math.PI / 2]), cyl(0.03, 0.05, 0.5, [0.2, 0.1, 0.16], '#7a5836', 5, [0, 0.8, Math.PI / 2])],
   mushroom: () => [cyl(0.05, 0.08, 0.3, [0, 0.15, 0], '#d8e8e0', 6), cyl(0.05, 0.24, 0.16, [0, 0.36, 0], '#4fe0c8', 8), cyl(0.04, 0.06, 0.2, [0.25, 0.1, 0.1], '#d8e8e0', 6), cyl(0.04, 0.17, 0.12, [0.25, 0.25, 0.1], '#69f0d8', 8), cyl(0.03, 0.05, 0.14, [-0.18, 0.07, 0.2], '#d8e8e0', 6), cyl(0.03, 0.13, 0.1, [-0.18, 0.18, 0.2], '#3cc8b4', 8)],
+  apple_tree: () => FRUIT_LOOK.apple_tree(true), orange_tree: () => FRUIT_LOOK.orange_tree(true), peach_tree: () => FRUIT_LOOK.peach_tree(true), pear_tree: () => FRUIT_LOOK.pear_tree(true), cherry_tree: () => FRUIT_LOOK.cherry_tree(true), mango_tree: () => FRUIT_LOOK.mango_tree(true), banana_tree: () => FRUIT_LOOK.banana_tree(true), coconut_tree: () => FRUIT_LOOK.coconut_tree(true), bare: () => FRUIT_LOOK.apple_tree(false),
   pebble: () => [ico(0.2, [0, 0.1, 0], '#a5a59d', 0.7), ico(0.14, [0.26, 0.07, 0.1], '#8f8f88', 0.7), ico(0.12, [-0.12, 0.06, 0.24], '#b2b2aa', 0.7)],
 };
+/** 果樹的樹形：圓冠的共用一種，椰子與香蕉各有自己的樣子；fruit 為 false 時是摘完的樹 */
+const roundTree = (a: string, b: string, c: string, r: number, n: number) => (fruit: boolean): Part[] => [cyl(0.13, 0.24, 1.7, [0, 0.85, 0], '#6d4d33'), cyl(0.06, 0.1, 0.9, [0.3, 1.7, 0.1], '#6d4d33', 5, [0.1, 0, -0.7]), ico(1.05, [0, 2.45, 0], a, 0.85), ico(0.75, [0.72, 2.1, 0.32], b, 0.85), ico(0.7, [-0.68, 2.2, -0.3], b, 0.85), ico(0.68, [-0.15, 2.15, 0.75], a, 0.85), ico(0.6, [0.12, 3.05, 0.05], b, 0.85),
+  ...(fruit ? Array.from({ length: n }, (_, i) => { const t = i * 2.4, y = 1.75 + (i % 5) * 0.33, w = 1.32 - Math.abs(y - 2.15) * 0.62; return ico(r, [Math.cos(t) * w, y, Math.sin(t) * w], c); }) : [])];
+const FRUIT_LOOK: Record<FruitTree, (fruit: boolean) => Part[]> = {
+  apple_tree: roundTree('#4c8a3a', '#5c9c46', '#e0342e', 0.17, 14), orange_tree: roundTree('#3a7a3c', '#468a42', '#ff9420', 0.17, 14), peach_tree: roundTree('#7a9a4a', '#8aaa58', '#ff8a94', 0.17, 12),
+  pear_tree: roundTree('#5a9440', '#6aa44c', '#e0ea5a', 0.16, 12), cherry_tree: roundTree('#d88aa8', '#e8a4be', '#c8142e', 0.11, 20), mango_tree: roundTree('#2f6a38', '#3a7a40', '#ffb52a', 0.2, 11),
+  coconut_tree: (fruit) => [cyl(0.15, 0.24, 1.6, [0, 0.8, 0], '#8a6a48', 6, [0, 0, 0.06]), cyl(0.12, 0.17, 1.7, [-0.14, 2.3, 0], '#957452', 6, [0, 0, 0.14]), ...Array.from({ length: 7 }, (_, i) => { const a = i * 0.9, c = i % 2 ? '#5aa84c' : '#46923e'; return [box(0.36, 0.06, 1.3, [-0.28 + Math.sin(a) * 0.6, 3.25, Math.cos(a) * 0.6], c, [0.2, a, 0]), box(0.26, 0.05, 1, [-0.28 + Math.sin(a) * 1.5, 2.9, Math.cos(a) * 1.5], c, [0.75, a, 0])]; }).flat(), ...(fruit ? [0, 1.3, 2.6, 3.9, 5.2].map((a) => ico(0.25, [-0.26 + Math.sin(a) * 0.42, 3.3 + (a % 0.2), Math.cos(a) * 0.42], '#7a4a24')) : [])],
+  banana_tree: (fruit) => [cyl(0.16, 0.24, 1.9, [0, 0.95, 0], '#8a9a4a', 7), cyl(0.12, 0.16, 0.5, [0, 2.1, 0], '#a0b058', 7), ...Array.from({ length: 6 }, (_, i) => { const a = i * 1.05, c = i % 2 ? '#6fb84a' : '#5aa63e'; return [box(0.55, 0.05, 1.2, [Math.sin(a) * 0.55, 2.5, Math.cos(a) * 0.55], c, [-0.25, a, 0]), box(0.5, 0.05, 1, [Math.sin(a) * 1.45, 2.42, Math.cos(a) * 1.45], c, [0.5, a, 0])]; }).flat(), ...(fruit ? [0.5, 2.6, 4.7].flatMap((a) => [0, 1, 2].flatMap((k) => [-0.16, 0, 0.16].map((q) => cyl(0.06, 0.09, 0.36, [Math.sin(a + q * 1.4) * (0.5 + k * 0.12), 2.62 - k * 0.2, Math.cos(a + q * 1.4) * (0.5 + k * 0.12)], '#ffd83a', 5, [Math.cos(a) * -0.5, 0, Math.sin(a) * 0.5]))) ) : [])],
+};
+/** 摘完果子的樹，依代號找回原本的樹形 */
+export const bareGeo = (id: string) => { const t = treeOf(id); return geo(`n:bare:${t}`, () => FRUIT_LOOK[t](false)); };
 /** 科技與魔法世界的樹木與地景 */
 const WORLD_NODES: Partial<Record<WorldId, Partial<Record<NodeType, () => Part[]>>>> = {
   tech: {

@@ -1,3 +1,4 @@
+import { TREES } from './orchard.ts';
 import type { ItemId } from './items.ts';
 import type { SiteId } from './sites.ts';
 
@@ -15,7 +16,8 @@ export const isBeast = (t: EnemyType) => t === 'wolf' || t === 'leopard' || t ==
 export const isMeek = (t: EnemyType) => isTimid(t) || t === 'boar';
 /** 所有動物，含猛獸；不受喪屍騷動影響，也不算喪屍 */
 export const isAnimal = (t: EnemyType) => isMeek(t) || isBeast(t);
-export type NodeType = 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
+export type FruitTree = 'apple_tree' | 'orange_tree' | 'peach_tree' | 'pear_tree' | 'cherry_tree' | 'mango_tree' | 'banana_tree' | 'coconut_tree';
+export type NodeType = FruitTree | /** 摘完果子的果樹 */ 'bare' | 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
 export type BoxType = 'cellar' | 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase' | 'hiderack';
 
 export interface ZoneDef {
@@ -40,7 +42,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     nodes: { tree: 22, rock: 5, bush: 5, grass: 16, branch: 14, pebble: 14 }, boxes: { crate: 2 }, enemies: {},
   },
   forest: {
-    name: '松樹林', danger: 1, desc: '木材、纖維、莓果，有鹿和山豬可獵。水塘可以取水。', half: 40, map: [14, 38],
+    name: '松樹林', danger: 1, desc: '木材、纖維、莓果與果樹，有鹿和山豬可獵。水塘可以取水。', half: 40, map: [14, 38],
     travel: { minutes: 50, food: 4, water: 5 }, ground: ['#4c6138', '#5a7040'],
     nodes: { tree: 75, rock: 8, bush: 12, grass: 26, branch: 14, pebble: 10 }, boxes: { crate: 5 },
     enemies: { walker: 9, runner: 1, deer: 5, boar: 3 }, pond: true,
@@ -228,6 +230,8 @@ export const NODES: Record<NodeType, NodeDef> = {
   grass: { name: '長草', hp: 1, r: 0.4, solid: false, xp: 1, drops: [['fiber', 2, 4], ['seeds', 1, 1, 0.1]] },
   branch: { name: '樹枝', hp: 1, r: 0.4, solid: false, xp: 1, drops: [['wood', 1, 2]] },
   mushroom: { name: '發光蘑菇', hp: 1, r: 0.35, solid: false, xp: 2, drops: [['mushroom', 1, 3]] },
+  ...TREES,
+  bare: { name: '摘完的果樹', hp: 4, tool: 'axe', r: 0.45, solid: true, xp: 2, drops: [['wood', 1, 2]] },
   pebble: { name: '碎石', hp: 1, r: 0.3, solid: false, xp: 1, drops: [['stone', 1, 2]] },
 };
 

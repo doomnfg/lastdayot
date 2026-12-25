@@ -19,6 +19,7 @@ import type { FestId } from './festival.ts';
 import { isle } from './isle.ts';
 import { NEST_GUARD, nestIn, NEST_R } from './nest.ts';
 import { isBoss, MINE } from './zones.ts';
+import { ORCHARD } from './orchard.ts';
 import { hideAway } from './secret.ts';
 import type { Tunnel } from './secret.ts';
 import type { Rite } from './realmmap.ts';
@@ -393,7 +394,21 @@ export function generate(zone: ZoneId, seed: number, fest: FestId = 'xmas'): Wor
     }
   }
   hideAway(w, zone, seed);
+  plantFruit(w, zone, seed);
   return w;
+}
+/** 果樹最後才種，用自己的亂數，原本的資源、箱子與敵人都不會移位 */
+function plantFruit(w: World, zone: ZoneId, seed: number) {
+  let k = 0;
+  for (const [t, n] of ORCHARD[zone] ?? []) for (let i = 0; i < n; i++) {
+    for (let tries = 0; tries < 8; tries++) {
+      const p = openSpot(zone, w, seed ^ Math.imul(++k, 0x9e3779b1), 1.6);
+      if (!p || w.enemies.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 1.6)) continue;
+      // 沉船、建築殘骸等大型景物的範圍內不長樹
+      if (w.decor.some((d) => { const q = DECOR_SIZE[d.t], half = q ? Math.max(q[0], q[1]) / 2 : 1; return Math.hypot(d.x - p.x, d.z - p.z) < half + (d.t === 'wreck' ? 5 : 2); })) continue;
+      w.nodes.push({ id: `${t}${i}`, t, ...p, rot: (k * 2.4) % 6.28, s: 0.9 + (k % 4) * 0.08 }); break;
+    }
+  }
 }
 
 /** 箱中武器帶有詞綴的機率 */
