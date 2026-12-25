@@ -3,6 +3,13 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.70.1', date: '2026-12-25', title: '篩選物品整批放入箱子',
+    items: [
+      '打開儲物箱時選分類或輸入搜尋，會出現「移入篩選的物品」按鈕，一次把亮框的物品全部放進箱子。鎖定的物品不會動。',
+      '修正背包的搜尋框被按鈕擠得太窄。',
+    ],
+  },
+  {
     version: '0.70.0', date: '2026-12-25', title: '公會、地鐵隧道、偷蛋、護送、守住火種與末日列車',
     items: [
       '公會：用代幣創立或直接加入，成員共用倉庫、一起累積等級，每週有三個共同任務。公會每一級讓所有成員獲得的經驗 +2%，不需要同時在線。',

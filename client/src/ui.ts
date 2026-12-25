@@ -7,7 +7,7 @@ import { RUSH_BOSSES } from '../../shared/rush.ts';
 import { labCode, LOCKS, MASKS, noted, opened, powerStart, press } from '../../shared/lab.ts';
 import type { LockId } from '../../shared/lab.ts';
 import { foeName, recipeOpen, worldOf, WORLDS } from '../../shared/world.ts';
-import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, offhand, quickMove, slotOf, sortBag, sortSlots } from '../../shared/inventory.ts';
+import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, offhand, quickMove, stowMatches, slotOf, sortBag, sortSlots } from '../../shared/inventory.ts';
 import type { Ref, Slot } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
@@ -864,6 +864,7 @@ export class UI implements Hooks {
       el.classList.toggle('miss', on && !hit); el.classList.toggle('hit', on && hit); if (hit) n++;
     });
     const t = document.getElementById('bagn'); if (t) t.textContent = on ? `找到 ${n} 格` : '';
+    const b = document.getElementById('stowhit'), k = on ? this.g.s.inv.filter((s) => s && !s.k && matches(s, this.find, this.bagTab)).length : 0; if (b) { b.hidden = !k; b.textContent = `移入篩選的 ${k} 格`; }
   }
   private primary(r: Ref) {
     const g = this.g, st = this.arr(r.c)?.[r.i];
@@ -1063,6 +1064,10 @@ export class UI implements Hooks {
     } else if (act === 'takeall') {
       const box = g.panel?.slots;
       if (box) { let ok = true; box.forEach((s, i) => { if (s && !quickMove(box, i, g.s.inv, bagMul(g.s))) ok = false; }); return this.after(ok && !box.some(Boolean) ? null : '背包已滿'); }
+    } else if (act === 'stowhit') {
+      const box = g.panel?.slots; if (!box || !(this.find.trim() || this.bagTab)) return;
+      const r = stowMatches(g.s.inv, box, this.find, this.bagTab, this.mul()); this.sel = null;
+      if (r.moved) { sfx.pick(); this.toast(`放入 ${r.moved} 件${r.left ? `，還有 ${r.left} 件放不下` : ''}`, r.left ? 'info' : 'good'); this.save(); } else { sfx.error(); this.toast('箱子放不下了', 'bad'); }
     } else if (act === 'stash') {
       // 只放入箱中已有的種類，方便整理
       const box = g.panel?.slots;
@@ -1316,7 +1321,7 @@ export class UI implements Hooks {
     if (p?.depot && !p.slots) return `<h2>${p.title}</h2>${dp}`;
     const store = b && BUILDS[b.t].storage && !p?.depot ? this.storeHead(b) : '', gunHead = b?.t === 'turret' ? `<div class="job">9mm 子彈 <b>${turretAmmo(b)}</b> 發${turretAmmo(b) ? '' : '（無法射擊）'}<p class="note">放入 9mm 子彈就會自動射擊附近的喪屍。</p><button data-act="ammoin">放入所有 9mm 子彈</button></div>` : '';
     if (p?.slots && b?.t === 'recycler') return this.recycler(p.title, p.slots);
-    if (p?.slots && !isNook(b?.t)) return `<h2>${b && tagTitle(b) ? `${tagTitle(b)}<small class="was">${p.title}</small>` : p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${b && !p.depot ? this.lineHead(b) : ''}${dp}<div class="grid scroll${p.slots.length > 5 ? ' two' : ''}" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button>' : ''}${b && canTag(b) ? '<button data-act="boxtag">🏷️ 標籤</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>${pet ? this.petRest() : ''}`;
+    if (p?.slots && !isNook(b?.t)) return `<h2>${b && tagTitle(b) ? `${tagTitle(b)}<small class="was">${p.title}</small>` : p.title}${store && !BUILDS[b!.t].endless ? ` 等級 ${(b!.lv ?? 0) + 1}` : ''}</h2>${petHead}${botHead}${gunHead}${store}${b && !p.depot ? this.lineHead(b) : ''}${dp}<div class="grid scroll${p.slots.length > 5 ? ' two' : ''}" style="grid-template-columns:repeat(5,56px)">${p.slots.map((s, i) => this.slot(s, 'box', i)).join('')}</div><div class="row" style="margin-top:12px"><button data-act="takeall">全部拿取</button><button data-act="sort" ${p.slots.some(Boolean) ? '' : 'disabled'}>整理</button>${b ? '<button data-act="stash">放入同類物品</button><button class="main" id="stowhit" data-act="stowhit" hidden></button>' : ''}${b && canTag(b) ? '<button data-act="boxtag">🏷️ 標籤</button>' : ''}${p.box && !p.slots.some(Boolean) ? `<button class="main" data-act="salvage">拆解空箱（${SALVAGE[p.box.t].map((x) => item(x[0]).name).join('、')}）</button>` : ''}</div>${pet ? this.petRest() : ''}`;
     if (p?.mount) return `<h2>${p.title}</h2>${mountPanel(g.s)}`;
     if (b?.t === 'incubator') return `<h2>${p!.title}</h2>${hatchPanel(g.s, b)}`;
     if (b?.t === 'dummy') return `<h2>${p!.title}</h2>${dummyPanel(g.dummies.log)}`;

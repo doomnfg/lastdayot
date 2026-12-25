@@ -1,3 +1,4 @@
+import { newStack as ns70, stowMatches } from '../shared/inventory.ts';
 import { expect, it } from 'vitest';
 import { reviewFall } from '../shared/fall.ts';
 import { addItem, count } from '../shared/inventory.ts';
@@ -97,4 +98,10 @@ test('守住火種一夜比一夜難，樹木不會長在營火旁', () => {
   expect(flameWave(9).length).toBeGreaterThan(flameWave(1).length); expect(rideWave(5).length).toBeGreaterThan(rideWave(1).length);
   const w = modeWorld('flame', 3), more = plantTrees(w, 20, 2); expect(w.nodes.filter((o) => o.t === 'tree').length).toBe(FLAME.trees);
   for (const o of [...w.nodes, ...more]) if (o.t === 'tree') expect(Math.hypot(o.x, o.z)).toBeGreaterThan(9);
+});
+
+test('篩選的物品整批放入箱子：鎖定與不符合的不動，放不下的留著', () => {
+  const inv = [ns70('stone', 30), ns70('bandage', 2), { ...ns70('wood', 5), k: 1 as const }, ns70('stone', 40), ns70('fiber', 9)], box = [null, null] as (ReturnType<typeof ns70> | null)[];
+  expect(stowMatches(inv, box, '', '材料')).toEqual({ moved: 70, left: 9 }); expect(inv.map((s) => s?.id ?? null)).toEqual([null, 'bandage', 'wood', null, 'fiber']); expect(box.map((s) => s?.n)).toEqual([50, 20]);
+  expect(stowMatches(inv, [null], '繃帶', '')).toEqual({ moved: 2, left: 0 });
 });

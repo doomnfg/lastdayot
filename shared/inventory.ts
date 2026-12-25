@@ -192,6 +192,12 @@ export function matches(s: Stack, text: string, tab = ''): boolean {
   return !q || [d.name, d.cat, ...(s.a ?? []).map((a) => affix(a).name), ...(s.e ? [enchantName(s.e), '附魔'] : [])].some((x) => x.toLowerCase().includes(q));
 }
 
+/** 把背包中符合搜尋與分類的物品全部放進箱子；鎖定的不動，放不下的留在原位 */
+export function stowMatches(inv: Slot[], box: Slot[], text: string, tab: string, mul = 1): { moved: number; left: number } {
+  let moved = 0, left = 0;
+  inv.forEach((s, i) => { if (!s || s.k || !matches(s, text, tab)) return; const n = s.n; quickMove(inv, i, box, mul); const rest = inv[i]?.n ?? 0; moved += n - rest; left += rest; });
+  return { moved, left };
+}
 /** 消耗耐久；損壞時移除並回傳 true */
 export function wear(slots: Slot[], i: number, by = 1): boolean {
   const s = slots[i];
