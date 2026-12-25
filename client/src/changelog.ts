@@ -3,6 +3,13 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.72.1', date: '2026-12-25', title: '修正登入後沒有聲音',
+    items: [
+      '修正用 Google 登入，或回到標題再按「繼續」後，音樂、環境音與音效全部消失的問題。',
+      '聲音被來電或其他程式中斷後，點一下畫面或按任意鍵就會恢復。',
+    ],
+  },
+  {
     version: '0.72.0', date: '2026-12-25', title: '人物全面重做，二週目劇情',
     items: [
       '玩家、村民與人形敵人全部重做：身形改成曲面，有肩膀、手指、鞋底，手肘和膝蓋會隨走路、奔跑、揮擊、潛行與騎乘彎曲。',

@@ -35,6 +35,8 @@ export const unlockAudio = () => {
   }
   void ctx.resume();
 };
+/** 瀏覽器要等玩家操作過才准播放聲音。從哪個畫面進遊戲都一樣，被來電等中斷後也會在下一次操作時恢復 */
+for (const k of ['pointerup', 'click', 'keydown']) document.addEventListener(k, unlockAudio, { capture: true, passive: true });
 /** 切到別的分頁時安靜下來 */
 document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx?.suspend(); else void ctx?.resume(); });
 
