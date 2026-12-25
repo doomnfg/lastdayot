@@ -75,7 +75,7 @@ import { canTag, dealOut, KIND_IDS, KINDS, setTag, TAG_NAME, tagTitle } from '..
 import type { Kind } from '../../shared/tags.ts';
 import { GATHER, GATHER_IDS, gatherText, toggleGather } from '../../shared/gather.ts';
 import type { GatherId } from '../../shared/gather.ts';
-import { BAG_UP, bagSlots, bagUpLock, upgradeBag } from '../../shared/bagup.ts';
+import { BAG_UP, bagSlots, bagUpLock, upgradeBag, wornBag } from '../../shared/bagup.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { shopOpen, storyReady } from '../../shared/village.ts';
 import { villageAct, villagePanel } from './village.ts';
@@ -1141,7 +1141,7 @@ export class UI implements Hooks {
     return this.slot(s, 'equip', i, idle ? 'idle' : '', `<span class="tag">${EQUIP_NAME[EQUIP_ORDER[i]]}</span>`);
   }
   private cost(c: Cost) {
-    return Object.entries(c).map(([id, n]) => { const h = stock(this.g.s, id); return `<span class="${h < n ? 'no' : ''}">${item(id).name} ${h}/${n}</span>`; }).join('・');
+    return Object.entries(c).map(([id, n]) => { const h = stock(this.g.s, id) + wornBag(this.g.s, id); return `<span class="${h < n ? 'no' : ''}">${item(id).name} ${h}/${n}</span>`; }).join('・');
   }
   private info() {
     const st = this.sel && this.arr(this.sel.c)?.[this.sel.i];

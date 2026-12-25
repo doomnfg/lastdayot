@@ -1142,7 +1142,7 @@ export class Game {
   /** 走近門自動打開，離開後自動關上 */
   private autoDoors() {
     if (this.p.zone !== 'home') return;
-    const go = this.moving2 ? this.stride : null, friends = this.pet ? [this.pet] : [];
+    const go = this.moving2 ? this.stride : null, friends = [...this.pet ? [this.pet] : [], ...this.defense.units, ...this.allies.unit ? [this.allies.unit] : []];
     let foes: Enemy[] | null = null;
     for (const b of this.s.builds) if (b.t === 'door') {
       foes ??= this.enemies.filter((e) => !isMeek(e.t) && !inert(e.id));
@@ -2604,7 +2604,7 @@ export class Game {
     sfx.break(); this.xp(3); this.rebuild(); this.ui.save();
   }
   private doorBusy(b: Building) {
-    return [this.p, ...this.enemies, ...this.pet ? [this.pet] : []].some((o) => this.nearBuild(b, o.x, o.z, 0.38));
+    return [this.p, ...this.enemies, ...this.defense.units, ...this.pet ? [this.pet] : []].some((o) => this.nearBuild(b, o.x, o.z, 0.38));
   }
   gather(n: GNode) {
     if (this.gatherCd > 0) return;

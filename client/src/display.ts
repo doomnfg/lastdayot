@@ -1,6 +1,7 @@
 import { setArt, wantArt } from './art.ts';
 import { RES_NAME, RESOLUTIONS } from '../../shared/screen.ts';
 import { $, modal } from './ui.ts';
+import { software } from './view.ts';
 import type { QualityMode, View } from './view.ts';
 
 const QUALITY: [QualityMode, string, string][] = [['auto', '自動', '太慢時自動降低'], ['high', '高', '細緻陰影'], ['mid', '中', '一般陰影'], ['low', '低', '關閉陰影，最順暢']];
@@ -28,7 +29,7 @@ export function displayMenu(view: View, back: () => void, cls = '') {
     m.querySelectorAll<HTMLElement>('[data-res]').forEach((b) => b.classList.toggle('on', b.dataset.res === String(view.res)));
     m.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === view.mode));
     const [w, h] = view.size;
-    $('dpnow').innerHTML = `目前實際輸出 <b>${w} × ${h}</b>・<b>${view.fps}</b> FPS`;
+    $('dpnow').innerHTML = `目前實際輸出 <b>${w} × ${h}</b>・<b>${view.fps}</b> FPS${software ? '<br>⚠️ 這個瀏覽器目前沒有使用顯示卡，畫面由處理器繪製，會比較慢。請確認瀏覽器設定的「硬體加速」已開啟；虛擬機或遠端桌面通常沒有顯示卡可用。' : ''}`;
     $('dpfull').textContent = document.fullscreenElement ? '離開全螢幕' : '全螢幕';
   };
   m.querySelectorAll<HTMLElement>('[data-res]').forEach((b) => { b.onclick = () => { view.setRes(RESOLUTIONS.find((r) => String(r) === b.dataset.res)!); draw(); }; });

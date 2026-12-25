@@ -145,6 +145,13 @@ export function moveSlot(c: Carry, box: Slot[] | null, from: Ref, to: Ref, amoun
   if (to.c === 'equip' && to.i === 3 && bagMul(c) > 1) mergeAll(c.inv);
   return null;
 }
+/** 直接把身上的背包換成另一個；格數不夠時回傳 false 且不變動 */
+export function swapBag(c: Carry, st: Stack): boolean {
+  const old = c.equip[3] ?? null; c.equip[3] = st;
+  if (!resize(c)) { c.equip[3] = old; return false; }
+  if (bagMul(c) > 1) mergeAll(c.inv);
+  return true;
+}
 /** 穿上異次元背包時，把同類物品併成一疊 */
 function mergeAll(inv: Slot[]) {
   const first = new Map<string, Stack>();

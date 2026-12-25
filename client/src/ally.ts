@@ -9,12 +9,13 @@ import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
 import type { Game } from './game.ts';
 import { Actor, nameTag } from './models.ts';
+import { Walker } from './path.ts';
 import { resolve } from './physics.ts';
 
 /** 來幫忙守屍潮的朋友分身 */
 class AllyUnit {
   hp: number; x: number; z: number; actor = new Actor('player');
-  private cd = 0; private hurt = 0; private rest = 0; private aim = 0;
+  private cd = 0; private hurt = 0; private rest = 0; private aim = 0; private walk = new Walker();
   readonly a: Ally; private p: ReturnType<typeof heroPower>;
   constructor(g: Game, a: Ally) {
     this.a = a; this.p = heroPower(a.hero); this.hp = this.p.hp;
@@ -46,7 +47,7 @@ class AllyUnit {
       }
     } else if (far > 16) { const q = resolve(g.cs, g.p.x + 1.5, g.p.z + 1.5, 0.4); this.x = q.x; this.z = q.z; }
     else if (far > 3) { dx = dx0; dz = dz0; speed = far > 7 ? 5 : 3; dir = Math.atan2(dx, dz); }
-    if (speed) { const k = Math.hypot(dx, dz), q = resolve(g.cs, this.x + dx / k * speed * dt, this.z + dz / k * speed * dt, 0.34); this.x = q.x; this.z = q.z; }
+    if (speed) { const a = this.walk.step(g, this, this.x + dx, this.z + dz, speed, dt); if (a === null) speed = 0; else dir = a; }
     const turn = Math.atan2(Math.sin(dir - r.rotation.y), Math.cos(dir - r.rotation.y)); r.rotation.y += turn * Math.min(1, dt * 10);
     r.position.set(this.x, 0, this.z); this.actor.update(dt, speed, { aim: this.aim > 0 });
   }

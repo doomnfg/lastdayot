@@ -30,6 +30,8 @@ export function upgradeBag(s: SaveData, st: Slot | undefined): string | null {
   if (s.equip[BAG] === st) while (s.inv.length < capacity(s)) s.inv.push(null);
   return null;
 }
+/** 身上穿的背包也能當材料：身上是這種背包時為 1 */
+export const wornBag = (s: SaveData, id: string) => (isBag(id) && s.equip[BAG]?.id === id ? 1 : 0);
 /** 用舊背包做新背包時，把強化等級帶過去：先記下材料，扣除後呼叫回傳的函式取得少掉的等級 */
 export function carryBag(s: SaveData, cost: Cost): () => number {
   const id = Object.keys(cost).find(isBag), tally = () => sources(s).reduce((a, x) => a + x.reduce((n, st) => n + (st?.id === id ? st!.u ?? 0 : 0), 0), 0), had = id ? tally() : 0;

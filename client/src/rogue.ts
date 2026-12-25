@@ -245,7 +245,7 @@ export class RogueGame {
     const end = (o: THREE.InstancedMesh, n: number) => { o.count = n; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; };
     // 光暈排在地面與物件之間，全部只用一次繪製
     let gl = 0; const glow = (x: number, y: number, z: number, k: number, color: string) => { if (gl < 420) put(this.inst.glow, gl++, x, y, z, 0, k, color); };
-    let b = 0; const cnt = { knife: 0, pellet: 0, ball: 0 }, evoK = this.evo('knife'), evoS = this.evo('shot'), evoF = this.evo('fire'), rate = dt * 60 * [1, 0.7, 0.4, 0.25][this.view.quality]!, some = (p: number) => Math.random() < p * rate; let top = this.seen;
+    let b = 0; const cnt = { knife: 0, pellet: 0, ball: 0 }, evoK = this.evo('knife'), evoS = this.evo('shot'), evoF = this.evo('fire'), rate = dt * 60 * ([1, 0.7, 0.4][this.view.quality] ?? 0.25), some = (p: number) => Math.random() < p * rate; let top = this.seen;
     for (const p of s.shots) {
       if (p.k === 'foe') { if (b < 160) { put(this.inst.bad, b++, p.x, 0.9, p.z, 0, 1 + Math.sin(s.t * 14 + p.id) * 0.12, '#ffd8d0'); glow(p.x, 0.82, p.z, 0.62, '#ff2a3a'); if (some(0.25)) this.fx.dot(p.x, 0.9, p.z, 0, 0, 0, 0.25, 0.35, '#ff3a4a', { a: 0.6 }); } continue; }
       const turn = Math.atan2(p.vx, p.vz), [hot, main] = this.hue(p.k);

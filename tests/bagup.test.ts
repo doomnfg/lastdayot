@@ -3,7 +3,7 @@ import { BAG_UP, bagSlots, upgradeBag } from '../shared/bagup.ts';
 import { BAG_MAX, canUpgrade } from '../shared/forge.ts';
 import { addItem, capacity, count, moveSlot, newStack } from '../shared/inventory.ts';
 import { recipeById } from '../shared/recipes.ts';
-import { craft, die } from '../shared/rules.ts';
+import { craft, craftRoom, die } from '../shared/rules.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 
 const rich = (id: string) => { const s = newSave(); s.player.level = 20; s.equip[3] = newStack(id); s.inv = Array(capacity(s)).fill(null); s.builds.push({ id: 90, t: 'chest', x: 0, z: 0, dir: 0, tier: 0, hp: 100, box: Array(20).fill(null) }); for (const x of BAG_UP) for (const [k, n] of Object.entries(x.cost)) addItem(s.builds[0].box!, k, n); return s; };
@@ -30,4 +30,12 @@ test('裝滿強化過的背包後不能脫下，物品不會遺失', () => {
 test('用強化過的戰術背包製作異次元背包會保留等級', () => {
   const s = rich('huge_bag'), r = recipeById.get('workbench:dimension_bag')!, box = s.builds[0].box!; box.fill(null); for (const [k, n] of Object.entries(r.cost)) if (k !== 'tactical_bag') addItem(box, k, n);
   s.inv[0] = { id: 'tactical_bag', n: 1, u: 3 }; expect(craft(s, r, 1)).toBeNull(); const got = s.inv.find((x) => x?.id === 'dimension_bag')!; expect(got.u).toBe(3); expect(count(s.inv, 'tactical_bag')).toBe(0); expect(validateSave(s)).toBeNull();
+});
+test('身上穿的戰術背包可直接做成異次元背包；有備用的先用備用的', () => {
+  const r = recipeById.get('workbench:dimension_bag')!, ready = () => { const s = rich('tactical_bag'), box = s.builds[0].box!; box.fill(null); for (const [k, n] of Object.entries(r.cost)) if (k !== 'tactical_bag') addItem(box, k, n); s.equip[3]!.u = 1; return s; };
+  const s = ready(); expect(craftRoom(s, [], r)).toBe(1); expect(craft(s, r, 1)).toBeNull();
+  expect(s.equip[3]).toMatchObject({ id: 'dimension_bag', u: 1 }); expect(s.inv).toHaveLength(capacity(s)); expect(count(s.builds[0].box!, 'token')).toBe(0); expect(validateSave(s)).toBeNull();
+  expect(craftRoom(s, [], r)).toBe(0);
+  const t = ready(); t.inv[0] = { id: 'tactical_bag', n: 1, u: 2 }; expect(craft(t, r, 1)).toBeNull(); expect(t.equip[3]).toMatchObject({ id: 'tactical_bag', u: 1 }); expect(t.inv.find((x) => x?.id === 'dimension_bag')?.u).toBe(2);
+  const n = ready(); n.builds[0].box!.fill(null); expect(craft(n, r, 1)).toBe('材料不足'); expect(n.equip[3]?.id).toBe('tactical_bag');
 });

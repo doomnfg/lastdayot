@@ -7,7 +7,7 @@ import { ruleOf } from './weekly.ts';
 import { mutateOf, MUT_IDS, MUTS } from './mutate.ts';
 import type { MutCount } from './mutate.ts';
 import { eatMeal, mealWorth, sideWorth } from './meal.ts';
-import { addItem, bagMul, capacity, giveItem, count, offhand, payCost, quickMove, roomFor, wear } from './inventory.ts';
+import { addItem, bagMul, capacity, giveItem, count, newStack, offhand, payCost, quickMove, roomFor, swapBag, wear } from './inventory.ts';
 import type { Cost } from './recipes.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
@@ -26,7 +26,7 @@ import { fallRealm } from './realm.ts';
 import { planHint, planKnown } from './learn.ts';
 import { bonus, extra } from './skills.ts';
 import { benches, canPay, isNook, pay, snapshot, sources, stock } from './stock.ts';
-import { carryBag } from './bagup.ts';
+import { carryBag, wornBag } from './bagup.ts';
 import { MODS } from './mods.ts';
 import { STAMINA } from './fight.ts';
 import type { ModId } from './mods.ts';
@@ -157,6 +157,16 @@ export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string
 export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | null {
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
   if (!planKnown(s, r.out)) return `需要設計圖（${planHint(r.out)}掉落）`;
+  // 沒有多的背包時，直接拿身上穿的來改，做好後換上新背包
+  const old = Object.keys(r.cost).find((id) => wornBag(s, id) && !stock(s, id));
+  if (old && item(r.out).equip === 'bag') {
+    const { [old as keyof Cost]: _, ...rest } = r.cost, u = s.equip[3]!.u;
+    if (!canPay(s, rest)) return '材料不足';
+    const undo = snapshot(s); if (roll >= bonus(s, 'thrift')) pay(s, rest);
+    if (!swapBag(s, u ? { ...newStack(r.out), u } : newStack(r.out))) { undo(); return '背包太滿，請先清出空間'; }
+    s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + r.n;
+    return null;
+  }
   if (!canPay(s, r.cost)) return '材料不足';
   const undo = snapshot(s), carry = carryBag(s, r.cost);
   if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
@@ -179,7 +189,7 @@ export function craftRoom(s: SaveData, q: CraftOrder[], r: Recipe): number {
   if (s.player.level < r.lv || !planKnown(s, r.out)) return 0;
   let n = CRAFT_MAX - orderSize(q);
   for (const [id, need] of Object.entries(r.cost)) {
-    const left = q.reduce((a, o) => a + o.n * ((o.r.out === id ? o.r.n : 0) - ((o.r.cost as Record<string, number>)[id] ?? 0)), stock(s, id));
+    const left = q.reduce((a, o) => a + o.n * ((o.r.out === id ? o.r.n : 0) - ((o.r.cost as Record<string, number>)[id] ?? 0)), stock(s, id) + wornBag(s, id));
     n = Math.min(n, Math.floor(left / need));
   }
   return Math.max(0, n);

@@ -30,15 +30,16 @@ const QUALITY_KEY = 'lastdawn:quality', RES_KEY = 'lastdawn:resolution';
 const LEVELS = [
   { ratio: 2, pixels: 9e6, shadow: 2048 }, { ratio: 1, pixels: 2e6, shadow: 1024 },
   { ratio: 1, pixels: 9e5, shadow: 0 }, { ratio: 1, pixels: 4.5e5, shadow: 0 },
+  { ratio: 1, pixels: 2.6e5, shadow: 0 }, // 只有自動模式在前一級仍太慢時才會用到
 ];
 /** 沒有顯示卡加速（虛擬機、遠端桌面）時由 CPU 繪製，從低畫質開始 */
-const software = (() => {
+export const software = (() => {
   const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
   const name = gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return /Basic Render|SwiftShader|llvmpipe|Software/i.test(name);
 })();
-const startLevel = (m: QualityMode) => (m === 'high' ? 0 : m === 'mid' ? 1 : m === 'low' ? 3 : software ? 2 : 0);
+const startLevel = (m: QualityMode) => (m === 'high' ? 0 : m === 'mid' ? 1 : m === 'low' ? 3 : software ? 3 : 0);
 const savedMode = (): QualityMode => { const m = localStorage.getItem(QUALITY_KEY); return m === 'high' || m === 'mid' || m === 'low' ? m : 'auto'; };
 
 export class View {
