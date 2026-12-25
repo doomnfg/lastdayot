@@ -16,8 +16,8 @@ export const loopBonus = (s: SaveData, stat: string) => (GIFT[stat] ?? 0) * loop
 export function loopLock(s: SaveData): string | null {
   return loopOf(s) >= LOOP_MAX ? `已達最高輪迴 ${LOOP_MAX}` : Object.keys(s.after ?? {}).length ? null : '達成任一主線結局後才能輪迴';
 }
-export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、圖鑑與成就、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄';
-export const LOST = '基因優化液的已用瓶數（可以重新喝）、等級、技能、職業、背包、避難所、村莊聲望、NPC 好感、天賦庫與結局的影響';
+export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、已學會的武器與防具設計圖、已解鎖的神秘職業、圖鑑與成就、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄';
+export const LOST = '基因優化液的已用瓶數（可以重新喝）、等級、技能、目前的職業、背包、避難所、村莊聲望、NPC 好感、天賦庫與結局的影響';
 /** 產生下一輪的新存檔；不改動原本的 */
 export function nextLoop(s: SaveData): SaveData {
   const d = newSave(), n = loopOf(s) + 1, old = structuredClone(s);

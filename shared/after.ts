@@ -23,11 +23,18 @@ export const AFTER: Record<string, AfterDef> = {
   'rift:spring': { text: '村裡的孩子學會了治療術：醫療品效果 +20%。', bonus: { heal: 0.2 } },
   'rift:dusk': { text: '魔法消失了，手上的力氣卻留了下來：近戰傷害 +10%，受到的傷害 −3%。', bonus: { melee: 0.1, guard: 0.03 } },
   'rift:witch': { text: '死者向你低頭：近戰與遠程傷害 +15%；但影子也在吞噬你，受到的傷害 +5%。', bonus: { melee: 0.15, ranged: 0.15, guard: -0.05 } },
+  'cure:names': { text: '周以安住進了河谷村診所，解藥從此不缺：醫療品效果 +25%，生命上限 +20。', bonus: { heal: 0.25, vitality: 20 } },
+  'signal:chorus': { text: '信天翁號成了固定班機，每 3 天帶回外面的消息與物資。', gift: { every: 3, from: '信天翁號', note: '「副駕駛座還替你留著。韓子維。」', items: [['blueprint', 3], ['parts', 4], ['medkit', 2], ['token', 15]] } },
+  'eden:morning': { text: '伊甸每天早上都會道早安，還幫忙注意周圍：弓與槍械傷害 +12%，經驗 +12%，開新箱子時多 10% 機率多一份物資。', bonus: { ranged: 0.12, xp: 0.12, scavenge: 0.1 } },
+  'rift:lullaby': { text: '夜裡總有人輕輕唱著歌：自然恢復 +60%，醫療品效果 +15%，近戰傷害 +8%。', bonus: { regen: 0.6, heal: 0.15, melee: 0.08 } },
+  'raven:unmasked': { text: '阿辰住進避難所，會慢慢修好受損的牆與家具；路上不再有人攔路，移動消耗的食物與水分減半。' },
   'raven:home': { text: '阿辰住進避難所，會慢慢修好受損的牆與家具。可以找他聊天。' },
   'raven:debt': { text: '路上不再有人攔路，移動消耗的食物與水分減半。' },
   'raven:crown': { text: '掠奪者每天上繳代幣；但村民對你有戒心，村莊物價 +10%。', gift: { every: 1, from: '渡鴉的手下', note: '紙條上只有一隻紅色的鳥。', items: [['token', 12]] } },
 };
 export const endOf = (s: SaveData, plot: PlotId) => s.after?.[plot]?.end;
+/** 阿辰是否回家同住 */
+export const chenHome = (s: SaveData) => ['home', 'unmasked'].includes(endOf(s, 'raven') ?? '');
 export const hasEnd = (s: SaveData, key: string) => { const [p, e] = key.split(':'); return endOf(s, p as PlotId) === e; };
 const active = (s: SaveData) => Object.entries(s.after ?? {}).map(([p, a]) => ({ a: a!, d: AFTER[`${p}:${a!.end}`] }));
 export const afterBonus = (s: SaveData, stat: string) => active(s).reduce((n, { d }) => n + (d.bonus?.[stat] ?? 0), 0);
@@ -51,7 +58,7 @@ export function dueGifts(s: SaveData): Gift[] {
 /** 阿辰修補建築：每 10 分鐘恢復耐久上限的 2%；回傳是否有修到 */
 export function chenFix(s: SaveData): boolean {
   const a = s.after?.raven;
-  if (a?.end !== 'home') return false;
+  if (!a || !chenHome(s)) return false;
   const k = (s.time - a.last) / 10 * 0.02;
   if (k < 0.02) return false;
   a.last = s.time;

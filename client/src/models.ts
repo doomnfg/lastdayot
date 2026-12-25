@@ -11,6 +11,8 @@ import { HERD } from '../../shared/ranch.ts';
 import type { HerdId } from '../../shared/ranch.ts';
 import { ART, paint } from './art.ts';
 import { furnish } from './furnish.ts';
+import { armParts, CHEST, CLOTH, coatParts, crown, detail, fit, foreParts, greave, HEAD, hatParts, HIDE, HIP, METAL, NECK, packParts, shinParts, SHOULDER, thighParts, THIGH, torsoParts, UPPER, wounds } from './body.ts';
+import type { Limb } from './body.ts';
 import { blankHead, foeParts, headParts, skinOf } from './face.ts';
 import type { Face } from '../../shared/face.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,7 +24,7 @@ import type { Decor, Stair } from '../../shared/worldgen.ts';
 
 export type V3 = [number, number, number];
 /** t 與 m 的意義見 furnish.ts */
-export type Part = { g: THREE.BufferGeometry; at: V3; c: string; rot?: V3; t?: number; m?: number; /** 保留平滑法線 */ s?: true };
+export type Part = { g: THREE.BufferGeometry; at: V3; c: string; rot?: V3; t?: number; m?: number; /** 保留平滑法線 */ s?: true; /** 人物的質感，見 body.ts */ k?: number; /** 依位置調整明暗 */ f?: (x: number, y: number, z: number) => number; /** 已經合併好的幾何 */ whole?: true };
 export const box = (w: number, h: number, d: number, at: V3, c: string, rot?: V3): Part => ({ g: new THREE.BoxGeometry(w, h, d), at, c, rot });
 export const cyl = (r1: number, r2: number, h: number, at: V3, c: string, seg = 7, rot?: V3): Part => ({ g: new THREE.CylinderGeometry(r1, r2, h, seg), at, c, rot });
 export const ico = (r: number, at: V3, c: string, squash = 1, rot?: V3): Part => ({ g: new THREE.IcosahedronGeometry(r, 0).scale(1, squash, 1), at, c, rot });
@@ -46,19 +48,26 @@ function grain(g: THREE.BufferGeometry, p: Part, seed: number) {
   }
   g.setAttribute('aG', new THREE.BufferAttribute(out, 4));
 }
+/** 沒有指定質感的配件：金色與帶藍的灰色當成金屬 */
+function sheen(hex: string) {
+  const v = parseInt(hex.slice(1), 16), r = (v >> 16) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255, hi = Math.max(r, g, b), sat = (hi - Math.min(r, g, b)) / Math.max(hi, 0.01);
+  return (sat < 0.17 && b >= r - 0.02 && hi > 0.3 && hi < 0.87) || (r > 0.7 && g > r * 0.62 && g < r * 0.9 && b < r * 0.55) ? 4 : 0;
+}
 /** 將多個零件合併成帶頂點色的單一幾何，減少 draw call */
-function merge(parts: Part[], craft = false): THREE.BufferGeometry {
+function merge(parts: Part[], craft: boolean | 'body' = false): THREE.BufferGeometry {
   const list = parts.map((p, seed) => {
-    const g = p.g.index ? p.g.toNonIndexed() : p.g;
-    if (craft) grain(g, p, seed);
-    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(p.rot ?? [0, 0, 0]))).setPosition(...p.at);
+    if (p.whole) return p.g;
+    const g = p.g.index ? p.g.toNonIndexed() : p.g.clone(), body = craft === 'body';
+    if (craft === true) grain(g, p, seed);
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(p.rot ?? [0, 0, 0]))).setPosition(...p.at), raw = p.f ? g.attributes.position.clone() : null;
     g.applyMatrix4(m);
     const c = new THREE.Color(p.c), n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const v = p.s ? 1 : 0.94 + ((Math.floor(i / 3) * 7919) % 13) / 100; // 每個面略有明暗
+      const v = p.f ? p.f(raw!.getX(i), raw!.getY(i), raw!.getZ(i)) : p.s ? 1 : 0.94 + ((Math.floor(i / 3) * 7919) % 13) / 100; // 每個面略有明暗
       col.set([c.r * v, c.g * v, c.b * v], i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (body) g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(p.k ?? sheen(p.c)), 1));
     g.deleteAttribute('uv');
     if (!p.s) g.computeVertexNormals();
     return g;
@@ -66,11 +75,13 @@ function merge(parts: Part[], craft = false): THREE.BufferGeometry {
   return mergeGeometries(list);
 }
 const cache = new Map<string, THREE.BufferGeometry>();
-export const geo = (key: string, make: () => Part[], craft = false) => {
+export const geo = (key: string, make: () => Part[], craft: boolean | 'body' = false) => {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = merge(make(), craft)));
   return g;
 };
+/** 手上拿的東西，和人物用同一種有反光的材質 */
+export const HELD = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'body');
 export const MAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }));
 /** 避難所的建築使用 */
 export const CRAFT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'craft');
@@ -623,7 +634,7 @@ const glowMat = (color: string) => {
   }
   return m;
 };
-export const heldGeo = (id: string) => { const p = heldParts(id); return p.length ? geo(`h:${id}`, () => p) : null; };
+export const heldGeo = (id: string) => { const p = heldParts(id); return p.length ? geo(`h:${id}`, () => p, 'body') : null; };
 
 /** 科技與魔法世界的敵人：沿用體型，換上義體或咒文 */
 const blend = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
@@ -949,38 +960,20 @@ const headGear = (id: string, c: string): Part[] => id === 'santa_hat' ? [box(0.
   : id === 'medic_cap' ? [box(0.42, 0.15, 0.4, [0, 0.48, 0], c), box(0.14, 0.04, 0.02, [0, 0.49, 0.21], '#cf3b34'), box(0.04, 0.13, 0.02, [0, 0.49, 0.212], '#cf3b34')]
   : id === 'headlamp' ? [box(0.43, 0.07, 0.43, [0, 0.36, 0], c), cyl(0.07, 0.07, 0.08, [0, 0.36, 0.24], '#fff3b0', 8, [Math.PI / 2, 0, 0])]
   : [box(0.43, 0.13, 0.43, [0, 0.45, 0], c), box(0.32, 0.04, 0.2, [0, 0.4, 0.29], c)];
-/** 蓋在上衣外的部分；上衣本身已改成裝備的顏色 */
-const bodyGear = (id: string, c: string): Part[] => id === 'plate_vest' ? [box(0.5, 0.46, 0.4, [0, 0.03, 0], c), box(0.44, 0.03, 0.42, [0, 0.12, 0], '#5c6166'), box(0.44, 0.03, 0.42, [0, -0.06, 0], '#5c6166'), ...[-0.18, 0.18].map((x) => cyl(0.02, 0.02, 0.42, [x, 0.2, 0], '#d8d2bc', 5, [Math.PI / 2, 0, 0]))]
-  : id === 'titan_vest' ? [box(0.6, 0.56, 0.38, [0, 0.01, 0], c), box(0.3, 0.3, 0.04, [0, 0.08, 0.2], '#8ea2ee'), ...[-0.36, 0.36].map((x) => box(0.2, 0.16, 0.34, [x, 0.26, 0], '#5b70d0')), box(0.62, 0.07, 0.4, [0, -0.2, 0], '#8ea2ee')]
-  : id === 'meteor_vest' ? [box(0.64, 0.62, 0.42, [0, -0.01, 0], c), ico(0.12, [0, 0.1, 0.21], '#ff8a4a'), ...[-1, 1].flatMap((k) => [box(0.05, 0.4, 0.03, [k * 0.17, -0.04, 0.22], '#ff8a4a', [0, 0, k * 0.35]), box(0.26, 0.2, 0.4, [k * 0.38, 0.27, 0], c), cyl(0, 0.07, 0.24, [k * 0.44, 0.44, 0], '#ff8a4a', 5, [0, 0, -k * 0.4])]), box(0.66, 0.08, 0.44, [0, -0.26, 0], '#1d1826')]
-  : id === 'jade_robe' ? [box(0.62, 1, 0.38, [0, -0.19, 0], c), box(0.1, 0.96, 0.02, [0, -0.19, 0.195], '#ffffff'), box(0.65, 0.1, 0.41, [0, -0.2, 0], '#e8c860'), ico(0.05, [0, -0.2, 0.22], '#ffffff'), ...[-1, 1].map((k) => box(0.1, 0.7, 0.03, [k * 0.24, -0.36, 0.2], '#e8f8f2', [0, 0, k * 0.06]))]
-  : id === 'war_armor' ? [box(0.62, 0.6, 0.4, [0, 0, 0], c), ...[0.14, 0, -0.14].map((y) => box(0.64, 0.025, 0.42, [0, y, 0], '#e8c860')), ico(0.09, [0, 0.12, 0.2], '#e8c860'), ...[-1, 1].flatMap((k) => [box(0.24, 0.12, 0.4, [k * 0.38, 0.29, 0], '#b8322a', [0, 0, -k * 0.25]), box(0.2, 0.1, 0.36, [k * 0.41, 0.19, 0], c, [0, 0, -k * 0.25])]), box(0.62, 0.3, 0.4, [0, -0.42, 0], '#b8322a')]
-  : id === 'bone_armor' ? [box(0.6, 0.58, 0.37, [0, 0, 0], c), box(0.06, 0.52, 0.04, [0, 0, 0.2], '#ece8dc'), ...[0.16, 0.04, -0.08, -0.2].map((y, i) => box(0.46 - i * 0.05, 0.05, 0.04, [0, y, 0.2], '#ece8dc')), ico(0.06, [0, 0.24, 0.21], '#b48aff'), ...[-1, 1].flatMap((k) => [ico(0.13, [k * 0.37, 0.27, 0], '#ece8dc'), cyl(0, 0.05, 0.24, [k * 0.44, 0.42, 0], '#ece8dc', 5, [0, 0, -k * 0.5])])]
-  : id === 'dragon_mail' ? [box(0.62, 0.62, 0.4, [0, -0.01, 0], c), box(0.31, 0.63, 0.41, [0.156, -0.01, 0], '#3f8fd0'), ...[0.14, -0.02, -0.18].map((y) => box(0.63, 0.03, 0.42, [0, y, 0], '#f0d8a0')), ico(0.09, [0, 0.06, 0.21], '#ffd23a'), ...[-1, 1].flatMap((k) => [0, 1].map((i) => cyl(0, 0.08, 0.26, [k * (0.34 + i * 0.1), 0.38 - i * 0.12, 0], k < 0 ? '#ff8a3a' : '#7fd0ff', 5, [0, 0, -k * (0.5 + i * 0.5)])))]
-  : id === 'swat_vest' ? [box(0.52, 0.5, 0.4, [0, 0.03, 0], c), ...[-0.15, 0, 0.15].map((x) => box(0.11, 0.14, 0.06, [x, -0.1, 0.22], '#1c2026')), box(0.24, 0.07, 0.02, [0, 0.15, 0.21], '#e8e6df')]
-  : id === 'hazmat' ? [box(0.62, 0.86, 0.38, [0, -0.1, 0], c), box(0.08, 0.8, 0.02, [0, -0.1, 0.2], '#3a3a34'), box(0.64, 0.1, 0.4, [0, -0.26, 0], '#3a3a34'), cyl(0.12, 0.12, 0.02, [0.16, 0.12, 0.2], '#1c1c18', 3, [Math.PI / 2, 0, 0]), cyl(0.13, 0.13, 0.46, [0, 0.06, -0.3], '#8a9298', 8)]
-  : id === 'leather_vest' ? [box(0.6, 0.6, 0.36, [0, 0, 0], c), box(0.1, 0.56, 0.02, [0, 0.02, 0.185], '#d8c9a4'), box(0.12, 0.1, 0.02, [0.18, -0.1, 0.19], '#4c2f1a')]
-  : id === 'polar_coat' ? [box(0.64, 0.92, 0.42, [0, -0.15, 0], c), box(0.56, 0.16, 0.5, [0, 0.29, 0], '#8a6f55'), box(0.66, 0.09, 0.44, [0, -0.58, 0], '#8a6f55'), box(0.07, 0.8, 0.02, [0, -0.12, 0.215], '#6fb8d8'), box(0.66, 0.07, 0.44, [0, -0.26, 0], '#5a4632'), ...[-0.19, 0.19].map((x) => box(0.18, 0.16, 0.04, [x, -0.42, 0.22], '#cddde7'))]
-  : id === 'fur_coat' ? [box(0.62, 0.9, 0.4, [0, -0.14, 0], c), box(0.5, 0.14, 0.46, [0, 0.29, 0], '#e2d6c2'), box(0.64, 0.08, 0.42, [0, -0.56, 0], '#e2d6c2')]
-  : id === 'medic_coat' ? [box(0.6, 0.92, 0.37, [0, -0.15, 0], c), box(0.03, 0.88, 0.02, [0, -0.15, 0.19], '#a9b4b8'), box(0.13, 0.04, 0.02, [0.16, 0.12, 0.19], '#cf3b34'), box(0.04, 0.13, 0.02, [0.16, 0.12, 0.192], '#cf3b34')] : [];
-const bagGear = (id: string, c: string): Part[] => {
-  const straps = [-0.17, 0.17].map((x) => box(0.06, 0.6, 0.42, [x, 0.03, 0], '#3a2c1e'));
-  return id === 'small_bag' ? [box(0.38, 0.4, 0.17, [0, 0.02, -0.26], c), ...straps] : id === 'large_bag' ? [box(0.46, 0.54, 0.24, [0, 0.03, -0.3], c), box(0.34, 0.2, 0.08, [0, -0.08, -0.45], '#3f4630'), ...straps]
-    : id === 'huge_bag' ? [box(0.54, 0.72, 0.3, [0, 0.1, -0.33], c), cyl(0.1, 0.1, 0.56, [0, 0.52, -0.33], '#c9b98a', 8, [0, 0, Math.PI / 2]), ...straps]
-    : id === 'tactical_bag' ? [box(0.52, 0.76, 0.3, [0, 0.12, -0.33], c), ...[-0.14, 0.14].map((x) => box(0.2, 0.24, 0.1, [x, -0.06, -0.52], '#2c3126')), box(0.44, 0.03, 0.32, [0, 0.3, -0.34], '#22261d'), ...straps]
-    : [box(0.46, 0.62, 0.24, [0, 0.06, -0.31], c), cyl(0.15, 0.15, 0.03, [0, 0.08, -0.44], '#9ff4ff', 10, [Math.PI / 2, 0, 0]), cyl(0.09, 0.09, 0.04, [0, 0.08, -0.45], '#140a2e', 10, [Math.PI / 2, 0, 0]), ...straps];
-};
 /** 敵人的長相：活人用一般的五官，喪屍用破損的臉；同一種敵人有四種樣子 */
 const LIVING = new Set(['raider', 'gunner', 'raidlord', 'swordling', 'talisman', 'archer', 'clown', 'jester', 'ringmaster', 'fallen', 'mora']);
 const BLANK = new Set(['skeleton', 'mirror', 'mannequin', 'wraith', 'jack', 'lich', 'raven', 'siren']);
+/** 瘦骨嶙峋、大肚子與衣著完整的敵人 */
+const BONY = new Set(['skeleton', 'lich', 'wendigo']), BELLY = new Set(['bloater', 'butcher', 'conductor', 'krampus', 'foreman', 'peddler', 'snowbeast']);
+const NEAT = new Set(['swordling', 'talisman', 'archer', 'terracotta', 'fallen', 'mora', 'zero', 'wargod', 'mirror', 'mannequin', 'clown', 'jester', 'ringmaster', 'captain', 'eden', 'chrono', 'moonhare', 'nian', 'golem', 'jiangshi', 'siren', 'wraith']);
+/** 金屬手套與靴子 */
+const PLATED = new Set(['titan_gloves', 'meteor_gloves', 'war_gauntlets', 'dragon_claws', 'steel_boots', 'titan_boots', 'meteor_boots', 'war_boots', 'dragon_boots', 'bone_boots']);
 const SQUARE = new Set(['golem', 'eden', 'kraken', 'nian']);
 const VARIED = new Set(['frostbit', 'icefang', 'walker', 'runner', 'nurse', 'soldier', 'inmate', 'miner', 'raider', 'gunner', 'pirate', 'stalker', 'screamer', 'bloater', 'crawler', 'brute', 'breaker', 'ghoul', 'mutant', 'drowned', 'jester', 'swordling']);
 const HOODED = new Set(['snowbeast', 'jiangshi', 'terracotta', 'archer', 'gunner', 'miner', 'foreman', 'warden', 'soldier', 'pirate', 'captain', 'ringmaster', 'krampus', 'wargod', 'breaker', 'stalker', 'clown', 'jester', 'talisman', 'butcher']);
 const ROUGH: Face[] = [{ shape: 0, hair: 0 }, { shape: 4, hair: 1, chin: 3 }, { shape: 3, hair: 2 }, { shape: 5, hair: 5, wide: 3 }], NURSE = [7, 6, 5, 3];
 const FACES: Face[] = [{ shape: 3, hair: 1, beard: 0, brow: 1, eyes: 3, scar: 1 }, { shape: 0, hair: 4, beard: 1, eyes: 3, scar: 2 }, { shape: 4, hair: 9, eyes: 2, tattoo: 2 }, { shape: 5, hair: 6, eyes: 3, brow: 3, tattoo: 7 }];
 const TINGE = ['#8a9d72', '#c8c49a', '#5a6f80', '#a05a50'];
-/** 衣服上的血跡與破洞，位置依長相不同 */
-const stains = (v: number, f: number): Part[] => ([[0.1, 0.06, 0.1], [-0.12, -0.08, 0.085], [0.02, 0.14, 0.07], [0.14, -0.14, 0.09]] as V3[]).flatMap(([x, y, r], i) => (i === v || i === (v + 1) % 4 ? [ico(r, [x * f, y, 0.155 * f], '#6b1f1a', 0.9), ico(r * 0.45, [x * f + r, y - r * 1.1, 0.16 * f], '#571814'), ico(r * 0.4, [x * f - 0.01, y + 0.01, 0.2 * f - (r - 0.07) * 0.2], '#3a0f0e')] : [])).map((p) => { p.g.scale(1, 1, 0.22); return p; });
 function foeHead(kind: string, k: Look, v: number, zombie: boolean): Part[] {
   if (SQUARE.has(kind)) return [box(0.36, 0.38, 0.36, [0, 0.2, 0], k.skin), box(0.4, 0.14, 0.4, [0, 0.38, -0.02], k.hair), ...[-0.09, 0.09].map((x) => box(0.06, 0.06, 0.02, [x, 0.2, 0.185], '#ffd23a'))];
   if (BLANK.has(kind)) return blankHead(k.skin);
@@ -1003,7 +996,8 @@ export class Actor {
   private zombie: boolean;
   private low: boolean;
 
-  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake' | 'horse' | 'dire' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'ranger' | 'peddler' | 'cross' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId) {
+  constructor(kind: EnemyType | 'player' | 'dog' | 'stray' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake' | 'horse' | 'dire' | 'trader' | 'gambler' | 'giver' | 'chen' | 'host' | 'dealer' | 'inn' | 'fisher' | 'ranger' | 'peddler' | 'cross' | 'enchanter' | 'depot' | 'pit' | 'tenant' | 'crew0' | 'crew1' | 'crew2' | 'crew3' | HerdId | ShopId, lite = false) {
+    this.lite = lite;
     const dog = kind === 'dog' || kind === 'stray', beast = kind === 'griffin' || kind === 'drake' || kind === 'cat' || kind === 'hawk' || kind === 'bear' || kind === 'horse' || kind === 'dire';
     const merchant = kind === 'trader' || kind === 'gambler' || kind === 'giver' || kind === 'chen' || kind === 'host' || kind === 'dealer' || kind === 'inn' || kind === 'fisher' || kind === 'ranger' || kind === 'peddler' || kind === 'cross' || kind === 'enchanter' || kind === 'depot' || kind === 'pit' || kind === 'tenant' || kind.startsWith('crew') || isShop(kind);
     this.deer = kind === 'roc' || kind === 'wyrm' || kind === 'deer' || kind === 'boar' || kind === 'rabbit' || kind === 'sika' || kind === 'wolf' || kind === 'leopard' || kind === 'hippo' || kind === 'rat' || kind === 'crab' || kind === 'jelly' || kind === 'cavalry' || kind === 'pyro' || kind === 'cryo' || dog || beast || Object.hasOwn(HERD, kind);
@@ -1012,8 +1006,8 @@ export class Actor {
     // 只有會改名的敵人才換裝，主線與節慶首領維持自己的樣子
     const here = nowWorld(), odd = here !== 'doom' && kind !== 'rat' && kind !== 'crab' && kind !== 'jelly' && Object.hasOwn(WORLDS[here].names, kind) ? here : null, k0 = odd ? LOOKS[kind as keyof typeof LOOKS] : null;
     const v = VARIED.has(kind) ? Math.floor(Math.random() * 4) : 0;
-    const add = (name: string, parts: () => Part[], at: V3) => {
-      const m = mesh(geo(`a:${kind}:${name}${odd ? `:${odd}` : ''}${v ? `:${v}` : ''}`, odd ? () => [...parts(), ...(name === 'head' ? WARP_HEAD[odd] : name === 'torso' ? WARP_BODY[odd](k0?.fat ?? 1) : [])] : parts), this.mat);
+    const add = (name: string, parts: () => Part[], at: V3, own: boolean | 'body' = name === 'head' && 'body') => {
+      const m = mesh(geo(`a:${kind}:${name}${odd ? `:${odd}` : ''}${v ? `:${v}` : ''}`, odd ? () => [...parts(), ...(name === 'head' ? WARP_HEAD[odd] : name === 'torso' ? fit(WARP_BODY[odd](k0?.fat ?? 1), { f: k0?.fat ?? 1, belly: 1 }) : [])] : parts, own ? 'body' : false), this.mat);
       m.position.set(...at);
       this.parts[name] = m;
       this.root.add(m);
@@ -1179,11 +1173,30 @@ export class Actor {
       return;
     }
     const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : kind === 'giver' ? GIVER_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'ranger' ? RANGER_LOOK : kind === 'peddler' ? PEDDLER_LOOK : kind === 'cross' ? CROSS_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
-    add('torso', () => [box(0.56 * f, 0.62, 0.32 * f, [0, 0, 0], k.shirt), box(0.58 * f, 0.1, 0.34 * f, [0, -0.29, 0], '#2d2620'), ...(kind === 'player' ? [box(0.4, 0.45, 0.18, [0, 0.03, -0.25], '#7a5c38')] : kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'enchanter' ? [box(0.72, 0.5, 0.5, [0, -0.52, 0], '#4a2f78'), box(0.12, 1.1, 0.03, [0, -0.2, 0.26], '#e0b84a'), box(0.66, 0.12, 0.42, [0, 0.29, 0], '#e0b84a'), ico(0.09, [0, 0.2, 0.22], '#c98aff')] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? []), ...stains(v, f)])], [0, 1.08, 0]);
+    const own = kind === 'player', skel = BONY.has(kind), block = SQUARE.has(kind), torn = this.zombie && !skel && !block && !NEAT.has(kind), fr = { f: skel ? f * 0.84 : f, belly: BELLY.has(kind) ? 1.28 : 1 }, limb: Limb = { skin: k.skin, w: 0.5 + f * 0.5, bone: skel, rag: torn }, lv = own ? 2 : merchant ? 1 : 0;
+    const sleeve = torn && v % 2 ? null : k.shirt, boot = { c: '#3a2c22', m: HIDE, high: own || merchant || !this.zombie ? 0.17 : 0, sole: '#1d1814' };
+    const body = (name: string, parts: () => Part[], at: V3) => add(name, () => { detail(lv); return parts(); }, at, true);
+    body('torso', () => [...torsoParts(k.shirt, k.pants, k.skin, fr, { rag: torn, plain: skel || block, apron: kind === 'smith' || kind === 'store' || kind === 'tavern' || kind === 'clinic' }), ...fit((kind === 'trader' ? [box(0.75, 0.95, 0.42, [0, 0.2, -0.38], '#5f6b3f'), cyl(0.14, 0.14, 0.85, [0, 0.76, -0.38], '#a3743f', 8, [0, 0, Math.PI / 2]), cyl(0.09, 0.09, 0.18, [0.45, 0.05, -0.38], '#c9803c', 7)] : kind === 'enchanter' ? [box(0.72, 0.5, 0.5, [0, -0.52, 0], '#4a2f78'), box(0.12, 1.1, 0.03, [0, -0.2, 0.26], '#e0b84a'), box(0.66, 0.12, 0.42, [0, 0.29, 0], '#e0b84a'), ico(0.09, [0, 0.2, 0.22], '#c98aff')] : kind === 'giver' ? [box(0.1, 0.8, 0.36, [0, 0, 0], '#8a5f33', [0, 0, 0.6]), box(0.4, 0.34, 0.16, [0.36, -0.3, 0.06], '#8a5f33'), box(0.26, 0.18, 0.02, [0.36, -0.26, 0.15], '#f4f0e0')] : isShop(kind) ? SHOP_TORSO[kind] : merchant || kind === 'mannequin' ? [] : [...(FOE_TORSO[kind] ?? [])]), fr), ...(torn || kind === 'raider' || kind === 'gunner' ? wounds(v, fr) : [])], [0, HIP + CHEST, 0]);
     const npc = kind === 'player' ? {} : merchant ? NPC_FACE[kind] ?? {} : null;
-    add('head', () => [...(npc ? headParts(npc, k.hair, HATTED.has(kind), k.skin, kind === 'player') : foeHead(kind, k, v, this.zombie)), ...(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'enchanter' ? [cyl(0.46, 0.46, 0.05, [0, 0.44, 0], '#3a2560', 12), cyl(0.03, 0.27, 0.62, [0, 0.76, -0.03], '#4a2f78', 10, [-0.12, 0, 0]), cyl(0.28, 0.28, 0.08, [0, 0.5, 0], '#e0b84a', 10)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? [])], [0, 1.4, 0]);
-    for (const [n, x] of [['armL', 0.38], ['armR', -0.38]] as const) add(n, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], k.shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin)], [x * f, 1.32, 0]);
-    for (const [n, x] of [['legL', 0.15], ['legR', -0.15]] as const) add(n, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], k.pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], '#2a2320')], [x * f, 0.77, 0]);
+    add('head', () => [...(npc ? headParts(npc, k.hair, HATTED.has(kind), k.skin, kind === 'player') : foeHead(kind, k, v, this.zombie)), ...crown(kind === 'trader' ? [cyl(0.42, 0.42, 0.05, [0, 0.42, 0], '#8a6a3a', 10), cyl(0.2, 0.24, 0.2, [0, 0.52, 0], '#8a6a3a', 9)] : kind === 'enchanter' ? [cyl(0.46, 0.46, 0.05, [0, 0.44, 0], '#3a2560', 12), cyl(0.03, 0.27, 0.62, [0, 0.76, -0.03], '#4a2f78', 10, [-0.12, 0, 0]), cyl(0.28, 0.28, 0.08, [0, 0.5, 0], '#e0b84a', 10)] : kind === 'gambler' ? [cyl(0.36, 0.36, 0.05, [0, 0.44, 0], '#241c30', 10), cyl(0.23, 0.23, 0.4, [0, 0.64, 0], '#241c30', 10), cyl(0.24, 0.24, 0.07, [0, 0.52, 0], '#e0b84a', 10)] : kind === 'giver' ? [box(0.44, 0.12, 0.44, [0, 0.46, 0], '#2f6f6a'), box(0.34, 0.04, 0.2, [0, 0.42, 0.28], '#24524e')] : isShop(kind) ? SHOP_HEAD[kind] : FOE_HEAD[kind] ?? [])], [0, HIP + NECK, 0]);
+    this.parts.head.scale.setScalar(HEAD);
+    this.wide = f;
+    for (const [n, x] of [['L', 1], ['R', -1]] as const) {
+      body(`arm${n}`, () => armParts(limb, k.shirt), [x * 0.235 * f, HIP + SHOULDER, 0]);
+      body(`leg${n}`, () => thighParts(limb, k.pants, !this.zombie, x), [x * 0.1 * f, HIP, 0]);
+      const fore = () => foreParts(limb, x, own || (!sleeve && !torn) ? null : sleeve), shin = () => shinParts(limb, k.pants, boot, torn && x > 0 && v % 3 === 0, x);
+      this.joint(`fore${n}`, `arm${n}`, `a:${kind}:fore${n}${odd ? `:${odd}` : ''}${v ? `:${v}` : ''}`, fore, -UPPER, lv, -0.25); this.joint(`shin${n}`, `leg${n}`, `a:${kind}:shin${n}${odd ? `:${odd}` : ''}${v ? `:${v}` : ''}`, shin, -THIGH, lv, 0.08);
+    }
+    this.pose(0, 0, 0);
+  }
+  /** 體寬倍率；0 表示不是人形 */
+  private wide = 0;
+  private lite: boolean;
+  /** 前臂與小腿接在上一段的末端；lite 時直接併進上一段，少畫一半的零件 */
+  private joint(name: string, on: string, key: string, parts: () => Part[], y: number, lv: number, bend: number) {
+    const up = this.parts[on], make = () => { detail(lv); return parts(); };
+    if (this.lite) { up.geometry = geo(`${key}:lite`, () => { const low = merge(make(), 'body').rotateX(bend).translate(0, y, 0); return [{ g: up.geometry, at: [0, 0, 0], c: '', whole: true }, { g: low, at: [0, 0, 0], c: '', whole: true }]; }, 'body'); return; }
+    const m = mesh(geo(key, make, 'body'), this.mat); m.position.y = y; up.add(m); this.parts[name] = m; if (!lv && name.startsWith('fore')) m.castShadow = false;
   }
   private face: THREE.Mesh | null = null;
   /** 團長換上面具 */
@@ -1199,35 +1212,45 @@ export class Actor {
     // 背心類露出便服袖子，其他上衣連袖子一起換色
     const vest = w.body === 'plate_vest' || w.body === 'swat_vest' || w.body === 'leather_vest';
     const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = c.pants ?? k.pants, hair = c.hair ?? k.hair;
-    const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = geo(`w:${n}:${id}`, parts); };
-    put('torso', `${w.body}:${w.body && tint('body')}:${shirt}:${w.bag}:${w.bag && tint('bag')}`, () => [box(0.56, 0.62, 0.32, [0, 0, 0], shirt), box(0.58, 0.1, 0.34, [0, -0.29, 0], '#2d2620'), ...(w.body ? bodyGear(w.body, tint('body')) : []), ...(w.bag ? bagGear(w.bag, tint('bag')) : [])]);
+    const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = geo(`w:${n}:${id}`, parts, 'body'); };
+    detail(2);
+    const bc = w.body ? tint('body') : '', limb: Limb = { skin: k.skin }, bare = !w.body || vest;
+    put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}`, () => [...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
     // 捏臉的組合太多，不放進共用快取；換新的就釋放舊的
     this.ownHead?.dispose();
-    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head)), ...(w.head ? headGear(w.head, tint('head')) : [])]);
-    for (const n of ['armL', 'armR']) put(n, `${k.skin}:${shirt}:${w.hands && tint('hands')}`, () => [box(0.17, 0.36, 0.18, [0, -0.15, 0], shirt), box(0.15, 0.32, 0.16, [0, -0.46, 0], k.skin), ...(w.hands ? [box(0.18, 0.2, 0.19, [0, -0.54, 0], tint('hands'))] : [])]);
-    const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes';
-    for (const n of ['legL', 'legR']) put(n, `${pants}:${w.feet}:${w.feet && tint('feet')}`, () => [box(0.22, 0.62, 0.24, [0, -0.32, 0], pants), box(0.23, 0.14, 0.34, [0, -0.7, 0.04], w.feet ? tint('feet') : '#2a2320'),
-      ...(w.feet ? [box(0.25, 0.04, 0.37, [0, -0.755, 0.04], w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814'), ...(low ? [] : [box(0.25, 0.24, 0.27, [0, -0.55, 0], tint('feet'))]), ...(TOE[w.feet] ? [box(0.24, 0.1, 0.1, [0, -0.7, 0.18], TOE[w.feet])] : [])] : [])]);
+    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head)), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
+    const glove = w.hands ? { c: tint('hands'), m: PLATED.has(w.hands) ? METAL : w.hands === 'cloth_gloves' || w.hands === 'jade_wraps' || w.hands === 'medic_gloves' ? CLOTH : HIDE, long: w.hands !== 'cloth_gloves' && w.hands !== 'medic_gloves' } : null, claw = w.hands === 'bone_claws' ? '#ece8dc' : w.hands === 'dragon_claws' ? '#f0d8a0' : undefined;
+    const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes', fc = w.feet ? tint('feet') : '#3a2c22', steel = !!w.feet && PLATED.has(w.feet);
+    const boot = { c: fc, m: steel ? METAL : w.feet === 'sneakers' || w.feet === 'jade_boots' || w.feet === 'polar_boots' ? CLOTH : HIDE, high: !w.feet || low ? 0 : 0.27, sole: w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814', toe: w.feet ? TOE[w.feet] : undefined, open: w.feet === 'sandals' };
+    for (const [n, x] of [['L', 1], ['R', -1]] as const) {
+      put(`arm${n}`, `${k.skin}:${shirt}`, () => armParts(limb, shirt));
+      put(`fore${n}`, `${k.skin}:${bare ? '' : shirt}:${w.hands}:${glove?.c}`, () => foreParts(limb, x, bare ? null : shirt, glove, claw));
+      put(`leg${n}`, `${pants}`, () => thighParts(limb, pants, true, x));
+      put(`shin${n}`, `${pants}:${w.feet}:${fc}:${boot.open && k.skin}`, () => [...shinParts(limb, pants, boot, false, x), ...(steel ? greave(fc) : [])]);
+    }
   }
   /** glow：附魔武器外圍的光暈顏色 */
   hold(id: string, glow = '') {
     if (id + glow === this.heldId || !this.parts.armR) return;
     this.heldId = id + glow;
-    if (this.held) this.parts.armR.remove(this.held);
+    this.held?.removeFromParent();
     const g = heldGeo(id);
-    this.held = g ? mesh(g) : null;
-    if (this.held) { this.held.position.set(0, -0.6, 0.05); this.held.rotation.x = 0.9; this.parts.armR.add(this.held); if (glow) this.held.add(new THREE.Mesh(g!, glowMat(glow))); }
+    this.held = g ? mesh(g, HELD) : null;
+    if (this.held) { this.held.position.set(0.02, -0.355, 0.02); this.held.rotation.x = 0.9; this.held.scale.setScalar(0.88); this.held.renderOrder = 3; if (this.parts.foreR) this.parts.foreR.add(this.held); else { this.held.position.y -= UPPER; this.parts.armR.add(this.held); } if (glow) this.held.add(new THREE.Mesh(g!, glowMat(glow))); }
   }
   /** 左手：盾牌護在身前，火把舉起 */
   holdLeft(id: string) {
     if (id === this.offId || !this.parts.armL) return;
     this.offId = id;
-    if (this.off) this.parts.armL.remove(this.off);
+    this.off?.removeFromParent();
     const g = heldGeo(id);
-    this.off = g ? mesh(g) : null;
+    this.off = g ? mesh(g, HELD) : null;
     if (!this.off) return;
-    if (id === 'torch') { this.off.position.set(0, -0.6, 0.05); this.off.rotation.x = -0.1; } else { this.off.position.set(-0.02, -0.4, 0.22); this.off.rotation.x = 0.5; }
-    this.parts.armL.add(this.off);
+    // 比剪影晚畫，盾牌擋住身體時才不會把剪影透出來
+    this.off.renderOrder = 3; this.off.scale.setScalar(id === 'torch' ? 0.8 : 0.7);
+    const fore = this.parts.foreL, up = fore ? 0 : UPPER;
+    if (id === 'torch') this.off.position.set(-0.02, -0.355 - up, 0.02); else this.off.position.set(-0.04, -0.33 - up, -0.02);
+    (fore ?? this.parts.armL).add(this.off);
   }
   hit() { this.flash = 0.14; }
   /** 斷臂或斷腿的外觀 */
@@ -1251,25 +1274,41 @@ export class Actor {
     this.swing = Math.max(0, this.swing - dt);
     this.mat.emissive.setHex(this.flash > 0 ? 0xaa3322 : 0);
     const amp = speed > 0.1 ? Math.min(0.9, 0.3 + speed * 0.12) : 0, s = Math.sin(this.phase) * amp;
-    const { torso, head, armL, armR, legL, legR } = this.parts;
+    const { torso, armL, armR, legL, legR } = this.parts;
     legL.rotation.x = s; legR.rotation.x = -s;
     if (this.limp) this.root.rotation.z = Math.sin(this.phase) * 0.12;
     if (this.deer) { armL.rotation.x = -s; armR.rotation.x = s; torso.rotation.x = this.swing > 0 ? 0.35 : 0; return; }
-    const breathe = Math.sin(this.phase * 0.7) * 0.03, sneak = opt.sneak || this.low, low = sneak ? -0.34 : 0;
-    torso.position.y = 1.08 + low + breathe * 0.4; torso.rotation.x = sneak ? 0.72 : this.zombie ? 0.14 : 0;
-    head.position.set(0, 1.4 + low - (sneak ? 0.06 : 0), sneak ? 0.32 : this.zombie ? 0.05 : 0);
-    head.rotation.z = this.zombie ? Math.sin(this.phase * 0.5) * 0.12 : 0;
-    armL.position.y = armR.position.y = 1.32 + low; armL.position.z = armR.position.z = sneak ? 0.16 : 0;
-    // 蹲低：一腿在前、一腿在後，重心壓低
-    legL.position.y = legR.position.y = 0.77 + (sneak ? -0.2 : 0);
-    if (sneak) { legL.rotation.x = -0.75 + s * 0.6; legR.rotation.x = 0.7 - s * 0.6; }
-    armL.rotation.x = opt.chase ? -1.35 + s * 0.2 : -s * 0.8;
-    armR.rotation.x = opt.chase ? -1.35 - s * 0.2 : s * 0.8;
-    if (this.off) armL.rotation.x = this.offId === 'torch' ? -1.1 + s * 0.1 : -0.5 - s * 0.15;
-    if (opt.aim) { armR.rotation.x = -1.5; if (!this.off) armL.rotation.x = -1.4; if (this.held) this.held.rotation.x = 1.5; }
-    else if (this.held) this.held.rotation.x = 0.9;
-    if (this.swing > 0) armR.rotation.x = -2.3 + (1 - this.swing / 0.3) * 2.2;
+    this.pose(s, amp, dt, opt);
   }
+  /** 人形的姿勢：以髖部為基準，軀幹前傾時肩膀與頭跟著移動，手肘與膝蓋隨步伐彎曲 */
+  private pose(s: number, amp: number, dt: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean } = {}) {
+    const { torso, head, armL, armR, legL, legR, foreL, foreR, shinL, shinR } = this.parts, sneak = !!opt.sneak || this.low, w = this.wide, go = Math.cos(this.phase), breathe = Math.sin(this.phase * 0.7);
+    const want = sneak ? 0.8 : this.zombie ? 0.2 + amp * 0.16 : amp * 0.24; this.lean += (want - this.lean) * (dt ? Math.min(1, dt * 12) : 1);
+    const lean = this.lean, k = this.swing > 0 ? 1 - this.swing / 0.3 : -1, hit = k < 0 ? 0 : Math.sin(k * Math.PI), sway = this.zombie ? Math.sin(this.phase * 0.5) * 0.06 : 0;
+    const twist = s * 0.16 + (k < 0 ? 0 : (0.45 - k) * 0.7), y = HIP - (sneak ? 0.235 : 0.012 + Math.abs(s) * 0.075) + (amp ? 0 : breathe * 0.003) - (this.seated ? 0.02 : 0), z = sneak ? -0.12 : 0, sin = Math.sin(lean), cos = Math.cos(lean);
+    const up = (h: number, f = 0) => [y + h * cos - f * sin, z + h * sin + f * cos];
+    let q = up(CHEST); torso.position.set(0, q[0], q[1]); torso.rotation.set(lean + hit * 0.12, twist, sway); torso.scale.z = 1 + breathe * 0.012;
+    q = up(NECK, this.zombie ? 0.02 : 0); head.position.set(-sway * 0.5, q[0], q[1]); head.rotation.set(sneak ? 0.1 : this.zombie ? 0.12 : lean * 0.3, twist * 0.25, this.zombie ? Math.sin(this.phase * 0.5) * 0.14 : 0);
+    const x = 0.235 * w; q = up(SHOULDER);
+    armL.position.set(x * Math.cos(twist), q[0], q[1] - x * Math.sin(twist)); armR.position.set(-x * Math.cos(twist), q[0], q[1] + x * Math.sin(twist));
+    legL.position.set(0.1 * w, y, z); legR.position.set(-0.1 * w, y, z);
+    // 腿：往前擺的那一腳屈膝離地；蹲低時兩膝都彎曲
+    const bendL = sneak ? 1.5 + Math.max(0, -go) * amp * 0.7 : 0.05 + Math.max(0, -go) * amp * 1.5, bendR = sneak ? 1.5 + Math.max(0, go) * amp * 0.7 : 0.05 + Math.max(0, go) * amp * 1.5;
+    if (sneak) { legL.rotation.x = -0.92 + s * 0.7; legR.rotation.x = -0.78 - s * 0.7; } else { legL.rotation.x = s - 0.03 - amp * 0.12; legR.rotation.x = -s - 0.03 - amp * 0.12; }
+    if (this.seated) { legL.rotation.x = legR.rotation.x = -1; if (shinL) shinL.rotation.x = shinR.rotation.x = 0.95; } else if (shinL) { shinL.rotation.x = bendL; shinR.rotation.x = bendR; }
+    // 手臂
+    const hang = this.zombie ? 0.1 : 0.05; let eL = -0.24 - amp * 1.05, eR = eL;
+    armL.rotation.set(-s * 0.85 + (amp ? 0.12 : 0), 0, 0.1 + hang * w); armR.rotation.set(s * 0.85 + (amp ? 0.12 : 0), 0, -0.1 - hang * w);
+    if (sneak) { armL.rotation.x -= 0.35; armR.rotation.x -= 0.35; eL -= 0.55; eR -= 0.55; }
+    if (opt.chase) { armL.rotation.x = -1.2 + s * 0.2; armR.rotation.x = -1.35 - s * 0.2; eL = -0.42; eR = -0.2; }
+    if (this.off) { const fire = this.offId === 'torch'; armL.rotation.set((fire ? -0.75 : -0.35) - s * 0.1, 0, fire ? 0.12 : -0.05); eL = fire ? -1.15 : -1.2; }
+    if (opt.aim) { armR.rotation.set(-1.5, 0, 0.12); eR = -0.04; if (!this.off) { armL.rotation.set(-1.38, 0, -0.42); eL = -0.12; } }
+    if (k >= 0) { armR.rotation.set(-2.5 + k * 2.3, 0, 0.1 + hit * 0.25); eR = -1.25 * (1 - k) - 0.1; }
+    if (foreL) { foreL.rotation.x = eL; foreR.rotation.x = eR; } else { eL = eR = -0.25; }
+    if (this.held) this.held.rotation.x = (opt.aim ? 1.5 : 0.9) - (foreL ? eR : 0);
+    if (this.off) this.off.rotation.x = this.offId === 'torch' ? -0.35 - eL : -armL.rotation.x - eL + 0.05;
+  }
+  private lean = 0;
   /** 鳥類：身體浮在空中，雙翼拍動；dive 時俯衝 */
   private air = 2.1;
   soar(dt: number, dive: boolean) {
@@ -1295,8 +1334,10 @@ export class Actor {
     const ring = mercyRing(color); ring.scale.setScalar(kind === 'bear' ? 1.1 : 0.72); this.root.add(ring);
   }
   /** 騎在坐騎上的坐姿 */
-  sit() { const { legL, legR } = this.parts; legL.rotation.x = legR.rotation.x = -0.75; legL.rotation.z = 0.42; legR.rotation.z = -0.42; this.seated = true; }
+  sit() { const { legL, legR, shinL, shinR } = this.parts; legL.rotation.x = legR.rotation.x = -1; if (shinL) shinL.rotation.x = shinR.rotation.x = 0.95; legL.rotation.z = 0.62; legR.rotation.z = -0.62; legL.position.x = 0.2; legR.position.x = -0.2; if (shinL) { shinL.rotation.z = -0.5; shinR.rotation.z = 0.5; }
+    if (!this.seated) { this.seated = true; for (const g of (this.root.userData.ghosts ?? []) as THREE.Mesh[]) { g.userData.on = g.visible; g.visible = false; } }
+  }
   private seated = false;
-  stand() { if (this.seated) { this.seated = false; this.parts.legL.rotation.z = this.parts.legR.rotation.z = 0; } }
+  stand() { if (this.seated) { this.seated = false; for (const n of ['legL', 'legR', 'shinL', 'shinR']) if (this.parts[n]) this.parts[n].rotation.z = 0; for (const g of (this.root.userData.ghosts ?? []) as THREE.Mesh[]) g.visible = !!g.userData.on; } }
   dispose() { this.ownHead?.dispose(); this.mat.dispose(); this.root.removeFromParent(); }
 }

@@ -285,7 +285,7 @@ export class RogueGame {
   private foe(f: RFoe, dt: number) {
     let v = this.foes.get(f.id);
     if (!v) {
-      v = { a: new Actor(f.t as EnemyType), x: f.x, z: f.z }; v.a.root.scale.setScalar(ENEMIES[f.t].scale);
+      v = { a: new Actor(f.t as EnemyType, !f.boss), x: f.x, z: f.z }; v.a.root.scale.setScalar(ENEMIES[f.t].scale);
       // 小怪數量多，只有首領投射陰影
       if (!f.boss) v.a.root.traverse((o) => { o.castShadow = false; });
       this.group.add(v.a.root); this.foes.set(f.id, v);

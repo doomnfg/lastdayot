@@ -27,6 +27,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   build: { build: 0.15 }, build2: { build: 0.25, thrift: 0.05 }, line: { thrift: 0.08 }, horde2: { guard: 0.06 }, horde3: { guard: 0.08, vitality: 15 }, trip: { stomach: 0.1, regen: 0.1 }, trip2: { scavenge: 0.12, stomach: 0.12 },
   ranch: { stomach: 0.12 }, cook: { stomach: 0.1, regen: 0.15 }, fish: { fish: 0.35 }, snowcamp: { regen: 0.25, stomach: 0.12 },
   // 成長
+  echo1: { xp: 0.1, vitality: 15 }, echo5: { melee: 0.1, ranged: 0.1, vitality: 25 },
   lv20: { xp: 0.07, vitality: 10 }, lv30: { xp: 0.12, vitality: 20 }, winter: { stomach: 0.12 }, days2: { stomach: 0.18, regen: 0.2 }, uniq: { xp: 0.08, cool: 0.06 }, uniq2: { melee: 0.1, ranged: 0.1, cool: 0.1 }, talent: { vitality: 18 },
   realmjob: { cool: 0.12, xp: 0.05 }, gene: { vitality: 10, regen: 0.12 }, pet2: { regen: 0.2, stealth: 0.15 }, evo: { melee: 0.08, vitality: 12 }, ride: { swift: 0.06 }, loop: { xp: 0.12, vitality: 10 }, loop2: { xp: 0.15, melee: 0.08, ranged: 0.08 },
   // 收藏

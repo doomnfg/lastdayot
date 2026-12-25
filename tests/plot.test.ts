@@ -27,9 +27,9 @@ const rich = () => { const s = newSave(); s.inv.fill(null); s.village.rep = 60; 
 test('每條主線各有 2 到 4 種結局，而且每種都走得到', () => {
   expect(P.PLOT_IDS).toHaveLength(5);
   for (const id of P.PLOT_IDS) {
-    const d = P.PLOTS[id], seen = new Set<string>(); expect(d.endings.length).toBeGreaterThanOrEqual(2); expect(d.endings.length).toBeLessThanOrEqual(4);
+    const d = P.PLOTS[id], seen = new Set<string>(); expect(d.endings.length).toBeGreaterThanOrEqual(2); expect(d.endings.filter((e) => !e.secret).length).toBeLessThanOrEqual(4); expect(d.endings.filter((e) => e.secret)).toHaveLength(1);
     for (const c of combos(id)) { const r = play(rich(), id, c); if (typeof r === 'string') expect(r).toMatch(/^條件不足/); else seen.add(r.end!.id); }
-    expect([...seen].sort()).toEqual(d.endings.map((e) => e.id).sort());
+    expect([...seen].sort()).toEqual(d.endings.filter((e) => !e.secret).map((e) => e.id).sort());
   }
 });
 test('條件不足的選項不能選；首次結局才有大獎，重玩可累積結局', () => {

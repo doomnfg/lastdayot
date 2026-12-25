@@ -74,7 +74,30 @@ if(uArt>.1){
 }`;
 /** 角色：衣服與皮膚加上淡淡的筆觸，腳邊較暗 */
 const BODY = `
-if(uArt>.1){ vec3 w=pow(abs(normalize(vN0)),vec3(6.)); w/=w.x+w.y+w.z; float f=fbm(vP.zy*9.)*w.x+fbm(vP.xz*9.)*w.y+fbm(vP.xy*9.)*w.z; diffuseColor.rgb*=(.72+f*.5)*mix(.62,1.,smoothstep(-.1,1.1,vW.y)); }`;
+if(uArt>.1){
+  vec3 w=pow(abs(normalize(vN0)),vec3(6.)); w/=w.x+w.y+w.z; float f=fbm(vP.zy*9.)*w.x+fbm(vP.xz*9.)*w.y+fbm(vP.xy*9.)*w.z, k=floor(vK+.5), near=1.-smoothstep(.004,.016,fwidth(vP.y)); vec2 q=w.z>.5?vP.xy:(w.x>.5?vP.zy:vP.xz);
+  if(k<.5) diffuseColor.rgb*=.72+f*.5;
+  else if(k<1.5) diffuseColor.rgb*=vec3(.9,.86,.84)+f*vec3(.2,.26,.28);
+  else if(k<2.5) diffuseColor.rgb*=(.7+f*.52)*(1.+near*.045*sin(q.x*420.)*sin(q.y*420.));
+  else if(k<3.5) diffuseColor.rgb*=(.62+f*.62)*(1.+near*.3*(vn(q*85.)-.5));
+  else if(k<4.5) diffuseColor.rgb*=(.7+f*.3)*(.9+near*.22*vn(vec2(q.x*160.,q.y*14.)));
+  else diffuseColor.rgb*=(.55+f*.6)*(.72+.6*vn(vec2(q.x*95.,q.y*24.)));
+  diffuseColor.rgb*=mix(.62,1.,smoothstep(-.1,1.1,vW.y));
+}`;
+/** 角色的反光：金屬映出天空與地面，皮革與皮膚有淡淡光澤，邊緣帶一圈天光讓人物從背景浮出來 */
+const GLOSS = `
+if(uArt>.1){
+  vec3 V=normalize(vViewPosition); float k=floor(vK+.5), rim=pow(1.-clamp(dot(normal,V),0.,1.),3.); vec3 sky=vec3(.3), sun=vec3(0.); float spec=0.;
+  #if NUM_HEMI_LIGHTS > 0
+    sky=hemisphereLights[0].skyColor;
+  #endif
+  #if NUM_DIR_LIGHTS > 0
+    vec3 Ld=directionalLights[0].direction; sun=directionalLights[0].color; float nh=max(dot(normal,normalize(Ld+V)),0.); spec=pow(nh,k>3.5&&k<4.5?38.:k>2.5&&k<3.5?16.:9.)*step(0.,dot(normal,Ld));
+  #endif
+  float gl=k<.5?.03:k<1.5?.05:k<2.5?.015:k<3.5?.12:k<4.5?.62:.02;
+  if(k>3.5&&k<4.5){ vec3 r=reflect(-V,normal); float up=smoothstep(-.35,.75,r.y); outgoingLight=outgoingLight*mix(.5,1.18,up)+diffuseColor.rgb*sky*.32*smoothstep(.35,.85,r.y); }
+  outgoingLight+=sun*spec*gl*(.35+diffuseColor.rgb)*.5+sky*rim*(k>3.5&&k<4.5?.16:.1)*(.35+diffuseColor.rgb);
+}`;
 /** 避難所的牆與家具：每個零件帶有自己的木紋方向與材質（見 models.ts 的 grain） */
 const CRAFT = `
 if(uArt>.1){
@@ -107,11 +130,12 @@ const CODE = { craft: CRAFT, thing: PAINT, ground: GROUND, floor: FLOOR, body: B
 /** 讓材質支援新畫面；關閉時完全維持原本的顏色 */
 export function paint<T extends THREE.Material>(m: T, kind: keyof typeof CODE = 'thing'): T {
   m.onBeforeCompile = (sh) => {
-    const own = kind === 'craft', veil = own || kind === 'thing';
+    const own = kind === 'craft', skin = kind === 'body', veil = own || kind === 'thing';
     sh.uniforms.uArt = ART; if (veil) sh.uniforms.uSee = SEE;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;' + (own ? '\nattribute vec4 aG; varying vec4 vG;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (own ? 'vG=aG; ' : '') + 'vP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : ''}${veil ? 'uniform vec4 uSee;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${veil ? VEIL : ''}${CODE[kind]}`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;' + (own ? '\nattribute vec4 aG; varying vec4 vG;' : skin ? '\nattribute float aK; varying float vK;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (own ? 'vG=aG; ' : skin ? 'vK=aK; ' : '') + 'vP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : skin ? 'varying float vK;' : ''}${veil ? 'uniform vec4 uSee;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${veil ? VEIL : ''}${CODE[kind]}`);
+    if (skin) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `${GLOSS}\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `art:${kind}`;
   return m;

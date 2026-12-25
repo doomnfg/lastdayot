@@ -271,7 +271,7 @@ export class TdGame {
   private foe(f: Foe, dt: number) {
     let v = this.foes.get(f.id);
     if (!v) {
-      v = { actor: new Actor(f.t), bar: new THREE.Mesh(this.barGeo, this.barMat), dir: Math.PI / 2 };
+      v = { actor: new Actor(f.t, true), bar: new THREE.Mesh(this.barGeo, this.barMat), dir: Math.PI / 2 };
       v.actor.root.scale.setScalar(f.t === 'brute' ? 1.5 : f.t === 'bloater' ? 1.1 : 0.9);
       this.group.add(v.actor.root, v.bar); this.foes.set(f.id, v);
     }

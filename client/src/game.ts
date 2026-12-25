@@ -63,7 +63,7 @@ import type { LuckId } from '../../shared/realm.ts';
 import { endEvent, eventKill, eventNow, EVENTS, eventScene, rescueReward, tickEvent, eventFoes, loseEvent, SIEGE_NEAR, siegeDrain } from '../../shared/happen.ts';
 import type { Scene } from '../../shared/happen.ts';
 import { advancePlot, beatBoss, bossIn, clueIn, PLOTS, findClue, plotKill, plotReady } from '../../shared/plot.ts';
-import { chenFix, dueGifts, hasEnd } from '../../shared/after.ts';
+import { chenFix, chenHome, dueGifts, hasEnd } from '../../shared/after.ts';
 import { hallOf, questKill, questNow, questTick, rollFest, zoneName } from '../../shared/festquest.ts';
 import { LAST_HP, PRESS } from '../../shared/hall.ts';
 import { Belts } from './belts.ts';
@@ -452,7 +452,7 @@ export class Game {
   get place() { return this.s.mode ? MODES[this.s.mode].name : this.s.rush ? '首領連戰' : this.s.arena ? '世界首領競技場' : inRealm(this.s) ? this.realmName() : this.p.zone === 'maze' ? `${this.def.name}・第 ${this.s.maze.d} 層（${swarmAt(this.zone.seed, this.s.maze.d) ? '怪物廣場' : THEMES[this.world.theme ?? 0]}）` : zoneName(this.s, this.p.zone) + (tierOf(this.s, this.p.zone) === NORMAL ? '' : `・${this.tier().name}`); }
   /** tier：關卡難易度；區域還沒重生時沿用原本的選擇 */
   travel(z: ZoneId, floor = 1, tier = NORMAL) {
-    const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') ? 0.5 : 1;
+    const t = ZONES[z].travel, safe = hasEnd(this.s, 'raven:debt') || hasEnd(this.s, 'raven:unmasked') ? 0.5 : 1;
     this.p.food = Math.max(0, this.p.food - t.food * safe); this.p.water = Math.max(0, this.p.water - t.water * safe);
     W.travelCold(this.s, t.minutes);
     this.s.time += t.minutes; EV.tickPet(this.s, t.minutes);
@@ -843,7 +843,7 @@ export class Game {
       this.view.world.add(actor.root);
       this.npcs.push({ k: want, who, x: at.x, z: at.z, actor, mark });
     };
-    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && hasEnd(s, 'raven:home')) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 18, 0.6); }
+    if (z === 'home') { if (!has('giver')) add('giver', -1.5, 23, 0.6); if (!has('chen') && chenHome(s)) add('chen', 3.5, 21, 0.6); this.syncFest(); if (!has('host') && festOf(s)) add('host', -6.5, 18, 0.6); }
     else if (z === 'village') { for (const h of this.world.houses!) if (!has(h.id)) add(h.id, h.x, h.z + h.d / 2 + 1.5, 0.6); const c = this.world.casino; if (c && !has('dealer')) add('dealer', c.x + c.w / 2 - 0.6, c.z + c.d / 2 + 1.1, 0.6); const q = this.world.inn; if (q && !has('inn')) add('inn', q.x - q.w / 2 + 0.6, q.z + q.d / 2 + 1.1, 0.6); for (const d of this.world.decor) if (d.t === 'stall' && !has('fisher')) add('fisher', d.x, d.z + 1.3, 0.5); else if (d.t === 'depot' && !has('depot')) add('depot', d.x, d.z + 1.4, 0.5);
       if (!has('cross')) add('cross', TRADER.x, TRADER.z, 0.5);
       const v = has('enchanter'), here = enchanterHere(s);

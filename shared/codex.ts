@@ -1,6 +1,7 @@
 import { campLv } from './snow.ts';
 import { FIGHTERS } from './fighters.ts';
 import { POND_FISH, pondKinds, REALM_FISH, realmKinds, seaKinds } from './fishing.ts';
+import { PLOT_IDS, secretOf } from './plot.ts';
 import type { PlotId } from './plot.ts';
 import { PLOT_WORLD } from './world.ts';
 import { FEST_BOSSES } from './festival.ts';
@@ -96,6 +97,7 @@ const tally = (k: Tally) => (s: SaveData) => s.codex.tally[k] ?? 0;
 const slain = (...t: EnemyType[]) => (s: SaveData) => t.filter((k) => killsOf(s, k)).length;
 const DISHES = [...new Set(RECIPES.filter((r) => r.at === 'kitchen').map((r) => r.out))];
 const pets = (s: SaveData) => [...(s.pet ? [s.pet] : []), ...(s.kennel ?? [])];
+const fated = (s: SaveData) => PLOT_IDS.filter((id) => s.ends?.includes(`${id}:${secretOf(id).id}`)).length;
 const made = (s: SaveData, id: string) => s.stats.crafted[id] ?? 0;
 type More = { line?: string; title?: string; item?: [ItemId, number]; hide?: true };
 const A = (id: string, group: AchGroup, tier: AchTier, icon: string, name: string, desc: string, n: number, val: Ach['val'], m: More = {}): Ach => {
@@ -196,6 +198,8 @@ export const ACHS: Ach[] = [
   A('pond', '收藏', 'b', '🐟', '池塘之主', '在水塘釣到全部 6 種淡水魚', POND_FISH.length, pondKinds, { line: 'fishes', item: ['bait', 15] }),
   A('sea', '收藏', 's', '🌊', '討海人', '在漁港釣到 6 種海魚', 6, seaKinds, { line: 'fishes', title: '討海人' }),
   A('realmfish', '收藏', 'g', '🐠', '界外釣客', '釣到異世界魚池的全部 5 種魚', REALM_FISH.length, realmKinds, { line: 'fishes', item: ['rift_shard', 3], title: '界外釣客' }),
+  A('echo1', '成長', 'g', '🦋', '改變命運', '在二週目達成任一隱藏結局', 1, fated, { line: 'echo', item: ['gene2', 1], title: '逆命者' }),
+  A('echo5', '成長', 'p', '✨', '每一條路的盡頭', '達成五條主線的隱藏結局', 5, fated, { line: 'echo', item: ['gene3', 2], title: '改寫命運的人' }),
   A('worlds', '收藏', 'p', '🌍', '三個世界', '在末日、科技、魔法世界各達成一種結局', 3, (s) => new Set((s.ends ?? []).map((k) => PLOT_WORLD[k.split(':')[0] as PlotId])).size, { item: ['gene3', 1], title: '越界者' }),
   A('fest1', '收藏', 's', '🎉', '應景', '擊敗任一節慶首領', 1, slain(...FEST_BOSSES), { line: 'fest' }),
   A('fest2', '收藏', 'p', '🎊', '四季同歡', '擊敗全部 6 種節慶首領', 6, slain(...FEST_BOSSES), { line: 'fest', item: ['gene3', 1], title: '節慶之王' }),

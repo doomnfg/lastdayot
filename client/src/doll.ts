@@ -5,7 +5,7 @@ import { Actor } from './models.ts';
 /** 造型與捏臉的預覽；繪圖環境只建立一次重複使用，可拖曳旋轉 */
 let stage: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; me: Actor } | null = null;
 let timer = 0, still = 0, yaw = 0;
-const VIEW = { body: { h: 0.98, y: 1.5, z: 4.2 }, face: { h: 1.62, y: 1.68, z: 1.55 } };
+const VIEW = { body: { h: 0.96, y: 1.5, z: 4.2 }, face: { h: 1.66, y: 1.71, z: 1.24 } };
 function open3d() {
   if (stage) return stage;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 220 / 300, 0.1, 20), me = new Actor('player');

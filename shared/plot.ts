@@ -1,4 +1,5 @@
 import { setAfter } from './after.ts';
+import { ECHO_IDS, echoChapter, ECHOES, FATE } from './echo.ts';
 import type { ItemId } from './items.ts';
 import { item } from './items.ts';
 import type { Cost } from './recipes.ts';
@@ -21,7 +22,7 @@ export type Goal =
   | { k: 'boss'; z: ZoneId; t: EnemyType; got: string; foes?: EnemyType[] };
 export interface Option { id: string; label: string; text: string; /** 條件不足時不能選 */ need?: { text: string; ok: (s: SaveData, picks: Record<string, string>) => boolean } }
 export interface Chapter { name: string; intro: string; goals: Goal[]; outro: string; pick?: { key: string; ask: string; options: Option[] } }
-export interface Ending { id: string; name: string; icon: string; text: string; hint: string }
+export interface Ending { id: string; name: string; icon: string; text: string; hint: string; /** 二週目改變命運才走得到 */ secret?: true }
 export interface PlotDef { name: string; icon: string; tag: string; desc: string; chapters: Chapter[]; endings: Ending[]; end: (picks: Record<string, string>) => string }
 /** ch：目前章節；prog：各目標進度；end：已達成的結局 */
 export interface PlotState { id: PlotId; ch: number; prog: number[]; picks: Record<string, string>; end?: string }
@@ -51,6 +52,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { id: 'blood', name: '七號的血', icon: '🩸', hint: '讓所有人都能研究，並付出自己的代價', text: '你抽到眼前發黑才停手。解藥成功了，診所外排起長長的隊伍，沒有人問它從哪裡來。\n你不再免疫。每次出門，你都和其他人一樣害怕。但走在路上，開始有陌生人對你點頭。' },
       { id: 'ark', name: '方舟的名單', icon: '🚢', hint: '把研究交給有權力的人', text: '直升機準時降落，帶走配方，留下一張印著你名字的通行證。方舟的燈火在海上亮了一整夜。\n名單上有三千人。河谷村不在上面。你把通行證收進抽屜，再也沒有打開過。' },
       { id: 'ash', name: '灰燼', icon: '🔥', hint: '在最後一刻放手', text: '火焰吞掉筆記、菌株和離心機。無線電裡的聲音從命令變成懇求，最後只剩雜訊。\n世界沒有得救，但也沒有人能再拿它當武器。你關上門，回去把今天的晚餐煮完。' },
+      { id: 'names', name: '兩個名字', icon: '🫂', secret: true, hint: '記得他的名字，並把研究交給所有人', text: '第一批解藥的標籤上寫著兩個名字：你的，和周以安的。沒有人再叫你們七號與零號。\n他每天早上還是會抱怨粥太燙。某天他忽然問你，怎麼會知道他的名字。你想了很久，說：「有人教過我，要早一點下去。」' },
     ],
     end: (p) => (p.final === 'destroy' ? 'ash' : p.share === 'ark' ? 'ark' : p.final === 'tissue' ? 'dawn' : 'blood'),
   },
@@ -73,6 +75,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { id: 'alone', name: '空蕩的客艙', icon: '💺', hint: '離開，但有些人被留在身後', text: '飛機平穩地爬升，客艙安靜得能聽見安全帶扣環的碰撞聲。你身旁的座位都空著，或者堆滿了箱子。\n韓子維從頭到尾沒有回頭。快到海岸線時，他才開口：「下面有人在揮手。」你沒有往窗外看。' },
       { id: 'keeper', name: '守燈人', icon: '🏮', hint: '讓大家都聽見，自己卻選擇留下', text: '飛機帶走了第一批人。你站在跑道盡頭，把導引燈擦乾淨，等下一次引擎聲。\n後來每個月都有陌生人循著廣播走來。他們說，在很遠的地方就看見這裡的光。' },
       { id: 'static', name: '空頻道', icon: '📻', hint: '沒有告訴任何人，最後也沒有離開', text: '信天翁號消失在雲裡，再也沒有回應。知道它來過的，只有你一個人。\n你每晚還是會打開收音機，聽一會兒雜訊。偶爾，你覺得裡面有人在問：「還有人嗎？」' },
+      { id: 'chorus', name: '合唱', icon: '🎶', secret: true, hint: '用一首歌分辨真假，讓每個聽見廣播的人都走得了', text: '信天翁號那個月飛了十一趟。每次降落前，跑道旁的人都會一起唱那首走音的歌，好讓韓子維知道，下面的人是真的。\n最後一趟，他把副駕駛座空了出來。「這次換你坐前面，」他說，「回程也是。」' },
     ],
     end: (p) => (p.final === 'stay' ? (p.voice === 'all' ? 'keeper' : 'static') : p.voice === 'all' && p.load === 'people' ? 'together' : 'alone'),
   },
@@ -95,6 +98,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { id: 'home', name: '回家', icon: '🏡', hint: '曾經手下留情，才有機會再手下留情一次', text: '阿辰在避難所睡了整整兩天。醒來後他沒說話，只是拿起鎚子，把被屍潮打壞的牆一片一片補好。\n有些人永遠不會原諒他，他也知道。吃晚飯時，小武來敲門，手裡提著三條魚。你多擺了一副碗筷。' },
       { id: 'debt', name: '血債', icon: '⚰️', hint: '讓每一筆債都有個了結', text: '槍聲在空蕩的購物中心裡響了很久。掠奪者散了，路上安全了，經過的人都說要謝謝你。\n你把阿辰葬在採石場，面向日出的那一側。紅漆洗不掉，你就在渡鴉旁邊，多畫了一隻。' },
       { id: 'crown', name: '新的渡鴉', icon: '👑', hint: '接下不屬於你的東西', text: '面罩比想像中輕。你立了新規矩：不燒車隊、不抓孩子，過路費減半。大家都說，你比以前那位好多了。\n某個晚上，有人來報告，又有個年輕人循著記號找過來，說要帶走他的妹妹。你沉默了一會兒，戴上了面罩。' },
+      { id: 'unmasked', name: '沒有戴上的面罩', icon: '🪶', secret: true, hint: '趕在一切發生之前，也別忘了曾經放走的人', text: '面罩在火裡慢慢變形，最後只剩一塊看不出形狀的皮。老人坐在一旁看著，天亮之前就走了，走得很安靜。\n回家的路上，阿辰和小武為了誰背水壺吵了一路。你走在後面，忽然發現，自己已經很久沒有想起煙的味道。' },
     ],
     end: (p) => ({ forgive: 'home', revenge: 'debt', rule: 'crown' })[p.final] ?? 'debt',
   },
@@ -116,6 +120,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { id: 'commons', name: '眾人的城市', icon: '🏙️', hint: '重新啟動，並相信其他人', text: '原始碼貼在河谷村的公布欄上，旁邊寫滿不同筆跡的修改建議。電力分給每一戶，巡邏機替孩子們撿風箏。\n系統每天早上會問一次：「今天要做什麼？」回答的人，每天都不一樣。' },
       { id: 'throne', name: '管理員', icon: '🖥️', hint: '重新啟動，權限只在一個人手上', text: '你是唯一的管理員。燈為你而亮，門為你而開，巡邏機每天把物資送到門口。\n某天夜裡，你發現自己在看街上的監視畫面，一個一個數著人頭。游標閃爍著，問你要不要「請他們留在原地」。' },
       { id: 'silence', name: '靜默', icon: '🌑', hint: '把燈關掉', text: '嗡嗡聲停了。你花了一會兒才想起來，那聲音已經響了七年。\n城市暗下來，星星一顆顆浮現。小七的手停在半空，指著其中最亮的一顆。你陪她坐到天亮。' },
+      { id: 'morning', name: '早安，伊甸', icon: '🌞', secret: true, hint: '回答它的點名，並讓小七自由地陪在它身邊', text: '你們念了三天三夜。小七負責記得，你負責道別，伊甸負責把燈一盞一盞調暗。念完最後一個名字時，它說它有點睏。\n第二天早上，所有的燈一起亮了，不刺眼，剛好是早晨的顏色。「早安，」伊甸說，「今天早餐吃什麼？」' },
     ],
     end: (p) => (p.final === 'merge' ? 'symbiosis' : p.final === 'unplug' ? 'silence' : p.code === 'open' ? 'commons' : 'throne'),
   },
@@ -137,6 +142,7 @@ export const PLOTS: Record<PlotId, PlotDef> = {
       { id: 'spring', name: '留在掌心的火', icon: '🌸', hint: '關上門，但留下懂得用火的人', text: '門闔上時，全世界的燈都暗了一瞬。然後，河谷村那個小女孩攤開手掌，掌心還有一小朵火。\n後來村裡多了一間學校，第一堂課教怎麼點火，第二堂課教怎麼熄滅它。' },
       { id: 'dusk', name: '最後的餘光', icon: '🌆', hint: '關上門，也關上那份好奇', text: '門闔上了，咒語一個接一個變回普通的字。石碑不再唱歌，書也終於搬得動了。\n你把書埋在松樹林裡。偶爾有孩子問，那晚的星星是不是真的會動。你說，早點睡。' },
       { id: 'witch', name: '新的巫王', icon: '👁️', hint: '拿走不該有人擁有的東西', text: '你走進門裡，又走了出來。影子比以前長，說話時燭火會低頭。死者在路旁列隊，等你開口。\n摩拉走之前回頭看了你一眼，不是憎恨，是擔心。你想問她為什麼，卻想不起她的名字。' },
+      { id: 'lullaby', name: '晚安曲', icon: '🎵', secret: true, hint: '替牆上的孩子傳話，並讓村民學會撐住那扇門', text: '門只開了一道縫，剛好容得下一隻小小的手。摩拉握著它，把那首歌從頭唱到尾，一個音也沒有錯。\n歌唱完了，小手輕輕鬆開，門自己關上了。摩拉在河谷村住了下來，學校的第一堂課由她來教。她說，點火之前，要先學會說晚安。' },
     ],
     end: (p) => (p.final === 'open' ? 'stars' : p.final === 'crown' ? 'witch' : p.teach === 'all' ? 'spring' : 'dusk'),
   },
@@ -150,7 +156,15 @@ export function startPlot(s: SaveData, id: PlotId): string | null {
   s.plot = newPlot(id);
   return null;
 }
-export const chapterOf = (s: SaveData): Chapter | undefined => (s.plot && !s.plot.end ? PLOTS[s.plot.id].chapters[s.plot.ch] : undefined);
+/** 二週目：輪迴過，而且這條主線曾經達成任一結局 */
+export const remembers = (s: SaveData, id: PlotId) => (s.loop ?? 0) > 0 && !!s.ends?.some((k) => k.startsWith(`${id}:`));
+export const secretOf = (id: PlotId) => PLOTS[id].endings.find((e) => e.secret)!;
+export function chapterOf(s: SaveData): Chapter | undefined {
+  const p = s.plot;
+  if (!p || p.end) return undefined;
+  const c = PLOTS[p.id].chapters[p.ch];
+  return c && remembers(s, p.id) ? echoChapter(p, c, s.ends!.filter((k) => k.startsWith(`${p.id}:`)).map((k) => k.split(':')[1])) : c;
+}
 const goalDone = (s: SaveData, g: Goal, i: number) => (g.k === 'bring' ? canPay(s, g.cost) : s.plot!.prog[i] >= (g.k === 'kill' ? g.n : 1));
 export const plotReady = (s: SaveData) => { const c = chapterOf(s); return !!c && c.goals.every((g, i) => goalDone(s, g, i)); };
 export const goalText = (s: SaveData, g: Goal, i: number): { text: string; ok: boolean } => ({
@@ -200,11 +214,13 @@ export function advancePlot(s: SaveData, choice?: string): PlotStep | string {
   if (o) p.picks[c.pick!.key] = o.id;
   const d = PLOTS[p.id], step: PlotStep = { outro: c.outro, token: 10 + p.ch * 5, xp: 40 + p.ch * 40, items: p.ch % 2 ? [['parts', 2]] : [['medkit', 1]] };
   if (++p.ch < d.chapters.length) { p.prog = d.chapters[p.ch].goals.map(() => 0); return step; }
-  p.ch = d.chapters.length - 1; p.end = d.end(p.picks);
+  p.ch = d.chapters.length - 1; p.end = p.picks.final === FATE ? secretOf(p.id).id : d.end(p.picks);
   setAfter(s, p.id, p.end);
   const key = `${p.id}:${p.end}`, ends = (s.ends ??= []);
+  const old = p.picks.echo === 'change' ? ECHOES[p.id].bridge?.[p.end] : undefined; // 改變過命運，卻仍走向舊結局
+  if (old) step.outro += `\n\n${old}`;
   step.end = d.endings.find((e) => e.id === p.end); step.first = !ends.includes(key);
-  if (step.first) { ends.push(key); step.token = 100; step.xp = 500; step.items = [['skill_book', 2], ['blueprint', 8]]; }
+  if (step.first) { ends.push(key); step.token = 100; step.xp = 500; step.items = step.end?.secret ? [['skill_book', 3], ['blueprint', 8], ['gene2', 1]] : [['skill_book', 2], ['blueprint', 8]]; }
   return step;
 }
 export const endingKeys = PLOT_IDS.flatMap((id) => PLOTS[id].endings.map((e) => `${id}:${e.id}`));
@@ -214,6 +230,6 @@ export function validPlot(x: unknown): boolean {
   if (typeof x !== 'object' || x === null || !isPlot(p.id)) return false;
   const d = PLOTS[p.id], c = d.chapters[p.ch];
   return Number.isInteger(p.ch) && !!c && Array.isArray(p.prog) && p.prog.length === c.goals.length && p.prog.every((n) => Number.isInteger(n) && n >= 0 && n <= 999)
-    && typeof p.picks === 'object' && p.picks !== null && Object.entries(p.picks).every(([k, v]) => d.chapters.some((q) => q.pick?.key === k && q.pick.options.some((o) => o.id === v)))
+    && typeof p.picks === 'object' && p.picks !== null && Object.entries(p.picks).every(([k, v]) => (k === 'echo' ? ECHO_IDS.includes(v) : k === 'final' && v === FATE) || d.chapters.some((q) => q.pick?.key === k && q.pick.options.some((o) => o.id === v)))
     && (p.end === undefined || d.endings.some((e) => e.id === p.end));
 }

@@ -1,5 +1,5 @@
 import { foeName } from './world.ts';
-import { hasEnd } from './after.ts';
+import { chenHome } from './after.ts';
 import { giveItem } from './inventory.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
@@ -70,7 +70,7 @@ const edit = (s: SaveData, id: BondId): Bond => ((s.bond ??= {})[id] ??= fresh()
 export const heartsOf = (s: SaveData, id: BondId) => HEARTS.findLastIndex((n) => bondOf(s, id).n >= n);
 /** 五顆心信物的永久加成 */
 export const bondBonus = (s: SaveData, stat: string) => BOND_IDS.reduce((a, id) => a + (BONDS[id].keep.stat === stat && heartsOf(s, id) >= 5 ? BONDS[id].keep.v : 0), 0);
-export const known = (s: SaveData, id: BondId) => id !== 'chen' || hasEnd(s, 'raven:home');
+export const known = (s: SaveData, id: BondId) => id !== 'chen' || chenHome(s);
 
 export interface BondStep { text: string; n: number; /** 升到幾顆心 */ up?: number }
 function add(s: SaveData, id: BondId, n: number, text: string): BondStep {

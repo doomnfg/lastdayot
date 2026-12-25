@@ -74,7 +74,7 @@ npm run typecheck
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
 - **技能熟練度**：升級門檻、每次強化的幅度與重選費用在 `shared/mastery.ts`。
 - **世界觀**：主線決定身處末日、科技或魔法世界（`PLOT_WORLD`）；規則、敵人名稱與掉落在 `shared/world.ts`，色調與光點在 `client/src/view.ts` 的 `TONES`，樹木、地標與敵人外觀在 `client/src/models.ts` 的 `WORLD_NODES`、`landmarkGeo`、`WARP_*`。
-- **主線劇情**：五條主線的章節、抉擇、結局條件與獎勵都在 `shared/plot.ts`（`PLOTS`、`advancePlot`），畫面在 `client/src/plot.ts`。
+- **主線劇情**：五條主線的章節、抉擇、結局條件與獎勵都在 `shared/plot.ts`（`PLOTS`、`advancePlot`）；二週目的開場、回憶、改變命運的抉擇與隱藏結局在 `shared/echo.ts`，由 `chapterOf` 套用；畫面在 `client/src/plot.ts`。
 - **隨機事件**：機率、地點、陣容與獎勵在 `shared/happen.ts`。
 - **地鐵站、購物中心、監獄**：佈局與配色在 `shared/sites.ts`。
 - **異世界傳送門**：等級 3 起隨機出現在六張野外地圖，分 D 到 S 五級。等級、世界、祭壇效果與狀態在 `shared/realm.ts`，出現時機、房間產生、獎勵與隱藏任務在 `shared/realmmap.ts`，視窗在 `client/src/realm.ts`；進度存在 `realm` 欄位，入口關閉時連同裡面的遺物一起清除。
@@ -113,6 +113,7 @@ npm run typecheck
 - **新手教學**：登入頁、存檔頁與暫停選單都能打開，10 個分類、可搜尋；內容在 `client/src/manual.ts`，等級、時間與價格直接取自規則資料。
 - **背包強化**：工作台可強化任何背包，每級 +5 格、最高 +5；規則在 `shared/bagup.ts`。
 - **捏臉**：建檔時或背包的「外觀」設定，10 項選擇與 8 條微調，免費；選項在 `shared/face.ts`，模型在 `client/src/face.ts`。
+- **人物模型**：身體、衣物、護甲與背包在 `client/src/body.ts`，以一圈圈截面（`loft`）連成曲面；`k` 是質感（皮膚、布、皮革、金屬、毛皮），反光在 `client/src/art.ts` 的 `GLOSS`。姿勢與關節在 `models.ts` 的 `pose()`。敵人用較少的面，肉鴿與塔防的波次敵人不分關節（`lite`）。
 - **附魔師薇拉**：鐵匠馬卡斯（Marcus）的老朋友，每三天隨機一天 8:00–22:00 在鐵匠鋪前，提供附魔、強化與打洞。附魔種類與數值在 `shared/enchant.ts`，來訪日、費用與規則在 `shared/enchanter.ts`，面板在 `client/src/enchanter.ts`，命中效果是 `Game.enchantHit()`。附魔記在物品的 `e` 欄位（例如 `flame2`）。
 - **河谷旅店與公共工作台**：旅店在河谷村東北角，18:00 後付代幣睡到清晨，價格、規則與每日消息在 `shared/inn.ts`，夢境與增益在 `shared/dream.ts`；公共工作台在鐵匠鋪旁，使用身上的材料，租了村莊倉庫時也會用到避難所的箱櫃。
 - **村莊倉庫**：租金與天數在 `shared/depot.ts`；哪些地點用得到家裡的箱櫃由 `shared/stock.ts` 的 `pooled` 決定。

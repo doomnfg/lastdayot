@@ -169,7 +169,7 @@ export function foeParts(f: Face, hair: string, skin: string, v: number, eye: st
   fine = false; rough = true;
   const k = skull(f), rot = mix(skin, '#1a0d10', 0.62), raw = '#7a1f1c', gore = '#4a1012', bone = '#d8cfb4', ey = 0.205, ex = 0.079, my = 0.084;
   const on = (x: number, y: number, w: number, h: number, d: number, c: string, r = 0): Part => ball(w, h, d, [x, y, k.front(x, y)], c, [0, k.turn(x, y), r], 6);
-  const out: Part[] = [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, cone(0.075, 0.095, 0.12, [0, -0.01, -0.01], mix(skin, '#2a1614', 0.35), undefined, 8)];
+  const out: Part[] = [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, { ...cone(0.075, 0.095, 0.12, [0, -0.01, -0.01], mix(skin, '#2a1614', 0.35), undefined, 8), s: true, k: 1 }];
   for (const s of [-1, 1]) {
     if (v !== 1 || s > 0) out.push(ball(0.018, 0.04, 0.028, [s * k.W * 0.985, 0.185, -0.005], mix(skin, '#2a1614', 0.15), [0, s * -0.25, 0], 6));
     const low = v === 3 && s < 0 ? -0.014 : 0;
@@ -200,7 +200,7 @@ export const skinOf = (f: Face) => SKINS[pickOf(f, 'skin')][1];
 export function headParts(f: Face, hair: string, hat = false, skin = skinOf(f), detail = true): Part[] {
   fine = detail; rough = false;
   const k = skull(f), ear = mix(skin, '#b8583a', 0.12);
-  return [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, cone(0.085, 0.1, 0.12, [0, -0.01, -0.01], mix(skin, '#5a2c1c', 0.16), undefined, 12),
+  return [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true, k: 1 }, { ...cone(0.085, 0.1, 0.12, [0, -0.01, -0.01], mix(skin, '#5a2c1c', 0.16), undefined, 12), k: 1, s: true },
     ...[-1, 1].flatMap((s) => [ball(0.02, 0.042, 0.03, [s * (k.W * 0.985), 0.185, -0.005], skin, [0, s * -0.25, 0]), ball(0.008, 0.024, 0.016, [s * (k.W * 0.985 + 0.016), 0.187, 0.002], ear)]),
     ...eyeParts(f, k, skin, hair), ...noseParts(f, k, skin), ...mouthParts(f, k, skin), ...beardParts(f, k, hair, skin), ...markParts(f, k), ...extraParts(f, k), ...hairParts(pickOf(f, 'hair'), k, hair, hat)];
 }
