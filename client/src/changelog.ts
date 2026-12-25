@@ -3,6 +3,13 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.72.2', date: '2026-12-25', title: '修正怪物直接生在家裡',
+    items: [
+      '修正避難所入夜後，喪屍會直接出現在圍牆內側或角落的問題。現在一律從地圖最外圈走進來，也不會突然出現在你身旁。',
+      '修正尖叫者與首領隔著牆叫來的援軍，會出現在牆另一側的問題。',
+    ],
+  },
+  {
     version: '0.72.1', date: '2026-12-25', title: '修正登入後沒有聲音',
     items: [
       '修正用 Google 登入，或回到標題再按「繼續」後，音樂、環境音與音效全部消失的問題。',

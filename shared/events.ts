@@ -181,6 +181,16 @@ export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v:
 
 // ---------- 屍潮 ----------
 export interface Horde { next: number; n: number; wave: number; left: number; side: number }
+/** 避難所夜間敵人的出現點：沿著地圖外圈，永遠在可建造範圍之外，也不會就在玩家身旁 */
+export function edgeSpot(half: number, x: number, z: number, roll: () => number = Math.random): { x: number; z: number } {
+  const r = half - 2.5; let best = { x: r, z: r }, far = -1;
+  for (let i = 0; i < 8; i++) {
+    const a = (roll() * 2 - 1) * r, q = [{ x: a, z: -r }, { x: r, z: a }, { x: a, z: r }, { x: -r, z: a }][Math.floor(roll() * 4) % 4], d = Math.hypot(q.x - x, q.z - z);
+    if (d >= 14) return q;
+    if (d > far) { best = q; far = d; }
+  }
+  return best;
+}
 export const HORDE_EVERY = 4;
 export const HORDE_WAVES = 3;
 export const SIDES = ['北', '東', '南', '西'];

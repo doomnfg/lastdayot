@@ -2034,10 +2034,18 @@ export class Game {
     if (![2 / 3, 1 / 3].some((k) => was > max * k && e.hp <= max * k)) return;
     this.callKin(e, kin, n, `${foeName(e.t)}咆哮，${foeName(kin)}從暗處湧出！`);
   }
+  /** 召喚的落點：與召喚者在牆的同一側，四周都被擋住就在牠身旁 */
+  private beside(e: Enemy, a: number, r: number): { x: number; z: number } {
+    for (let i = 0; i < 8; i++) {
+      const b = a + i * 0.785, q = resolve(this.cs, e.x + Math.sin(b) * r, e.z + Math.cos(b) * r, 0.4);
+      if (!blocked(this.cs, e.x, e.z, q.x, q.z)) return q;
+    }
+    return { x: e.x + Math.sin(a) * 0.1, z: e.z + Math.cos(a) * 0.1 };
+  }
   private callKin(e: Enemy, kin: EnemyType, n: number, say: string) {
     sfx.roar(); this.view.shake = 1; this.ui.toast(say, 'bad');
     for (let i = 0; i < n; i++) {
-      const a = i * 6.28 / n + Math.random(), q = resolve(this.cs, e.x + Math.sin(a) * 3.5, e.z + Math.cos(a) * 3.5, 0.4);
+      const q = this.beside(e, i * 6.28 / n + Math.random(), 3.5);
       this.spawn(kin, q.x, q.z, `night${this.spawnSeq++}`);
       this.enemies.at(-1)!.mode = 'chase';
     }
@@ -2249,7 +2257,7 @@ export class Game {
     for (const o of this.enemies) if (!isAnimal(o.t) && Math.hypot(o.x - e.x, o.z - e.z) < 22) this.alert(o);
     if (this.enemies.length > 45) return;
     for (let i = 0; i < 2; i++) {
-      const a = Math.random() * 6.28, r = this.siege ? 1.2 : 5, q = resolve(this.cs, e.x + Math.sin(a) * r, e.z + Math.cos(a) * r, 0.4);
+      const q = this.beside(e, Math.random() * 6.28, this.siege ? 1.2 : 5);
       this.spawnFoe('walker', q.x, q.z, `${this.siege ? 'siege' : 'night'}s${this.spawnSeq++}`);
     }
   }
@@ -2285,9 +2293,9 @@ export class Game {
     const cap = Math.min(2 + Math.floor(R.dayOf(this.s.time) / 2), 7);
     if (this.spawnT > 0 || this.enemies.length >= cap) return;
     this.spawnT = 14 + Math.random() * 12;
-    const a = Math.random() * 6.28, r = this.def.half - 3, day = R.dayOf(this.s.time);
+    const day = R.dayOf(this.s.time), at = EV.edgeSpot(this.def.half, this.p.x, this.p.z), q = resolve(this.cs, at.x, at.z, 0.5);
     const t: EnemyType = day >= 6 && Math.random() < 0.12 ? 'bloater' : day >= 3 && Math.random() < 0.3 ? 'runner' : 'walker';
-    this.spawn(t, Math.sin(a) * r, Math.cos(a) * r, `night${this.spawnSeq++}`);
+    this.spawn(t, q.x, q.z, `night${this.spawnSeq++}`);
   }
 
   /** 三波屍潮由同一側湧入；剩餘數量存在存檔，重新載入不能略過 */
