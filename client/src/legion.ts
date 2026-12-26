@@ -112,7 +112,7 @@ export class Legion {
       if (foe && s.stuck > 1.6) { s.skip = foe; s.skipT = 4; s.foe = null; s.stuck = 0; } // 過不去就換目標
     } else s.stuck = 0;
     if (push.x || push.z) { const q = resolve(cs, s.x + push.x * Math.min(1, dt * 6), s.z + push.z * Math.min(1, dt * 6), 0.35); s.x = q.x; s.z = q.z; }
-    const lim = g.def.half - 0.8; s.x = Math.max(-lim, Math.min(lim, s.x)); s.z = Math.max(-lim, Math.min(lim, s.z));
+    const lim = g.exam.on ? 1e4 : g.def.half - 0.8; /* 考場在村莊範圍外 */ s.x = Math.max(-lim, Math.min(lim, s.x)); s.z = Math.max(-lim, Math.min(lim, s.z));
     // 待命的樣子：張望或單膝跪地
     const calm = !foe && speed < 0.5 && role !== 'fly', mood = calm ? Math.sin(this.t * 0.35 + i * 1.9) : 0;
     s.o.rotation.y = calm ? this.yaw + Math.sin(this.t * 0.8 + i * 2) * 0.7 : dir;

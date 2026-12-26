@@ -4,8 +4,10 @@ import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { isMystery } from './job.ts';
 import { dropPlans } from './learn.ts';
+import { teach } from './mentor.ts';
+import type { Taught } from './mentor.ts';
 import { gateCorpse, GATES, gatesOpen, GRADE_IDS, gradeRank, LUCK_IDS, LUCKS, REALM_GRADES, REALM_IDS, REALM_LV, realmLog, REALMS, secretDone } from './realm.ts';
-import type { LuckId, Realm, RealmGrade, RealmId, RealmLog } from './realm.ts';
+import type { LuckId, Realm, RealmGrade, RealmId } from './realm.ts';
 import { maxHp } from './rules.ts';
 import type { Bag, SaveData, ZoneState } from './save.ts';
 import { pay, stock } from './stock.ts';
@@ -214,7 +216,7 @@ const PRIZE: Record<RealmGrade, { token: [number, number]; gems: number; depth: 
   A: { token: [100, 140], gems: 2, depth: 22, rare: 2, affix: 2, items: [['rift_shard', 4], ['adrenaline', 2], ['blueprint', 4], ['skill_book', 2], ['gene2', 1]], gear: 0.4 },
   S: { token: [160, 220], gems: 3, depth: 32, rare: 2, affix: 2, items: [['rift_shard', 6], ['adrenaline', 3], ['blueprint', 6], ['skill_book', 3], ['gene3', 1]], gear: 1 },
 };
-export interface RealmPrize { items: [ItemId, number][]; /** 稀有武器的把數與詞綴數 */ rare: number; affix: number; gear?: ItemId; /** 這次解鎖的神秘職業 */ job?: typeof REALMS[keyof typeof REALMS]['job']; /** 隱藏任務達成，但職業早已解鎖 */ again?: true; /** 這次學會的套裝設計圖 */ plans: ItemId[] }
+export interface RealmPrize { items: [ItemId, number][]; /** 稀有武器的把數與詞綴數 */ rare: number; affix: number; gear?: ItemId; /** 這次解鎖的神秘職業 */ job?: typeof REALMS[keyof typeof REALMS]['job']; /** 隱藏任務達成，但職業早已解鎖：前輩改為指點技能 */ again?: Taught; /** 這次學會的套裝設計圖 */ plans: ItemId[] }
 /** 首領全部倒下：結算一次，記錄通關、隱藏任務與獎勵 */
 export function winRealm(s: SaveData, r: Rand = Math.random): RealmPrize | null {
   const log = s.realm, now = log?.now;
@@ -224,18 +226,18 @@ export function winRealm(s: SaveData, r: Rand = Math.random): RealmPrize | null 
   const out: RealmPrize = { items: [['token', irand(r, ...p.token) * mul], ...Array.from({ length: p.gems * mul }, (): [ItemId, number] => [rollGem(p.depth, r), 1]), ...p.items], rare: Math.floor(p.rare) + Number(r() < p.rare % 1), affix: p.affix, plans: [] };
   if (r() < p.gear) out.gear = def.gear;
   out.plans = dropPlans(s, now.w, now.g, r);
-  return secretDone(now) ? reward(log, out) : out;
+  return secretDone(now) ? reward(s, out, r) : out;
 }
-/** 隱藏任務的獎勵：解鎖神秘職業，已解鎖過則改發技能書與金幣 */
-function reward(log: RealmLog, out: RealmPrize): RealmPrize {
-  const { job } = REALMS[log.now!.w]; log.now!.paid = true;
-  if (log.jobs.includes(job)) { out.again = true; out.items.push(['skill_book', 2], ['token', 40]); } else { log.jobs.push(job); out.job = job; }
+/** 隱藏任務的獎勵：解鎖神秘職業，已解鎖過則由前輩指點，另給技能書與金幣 */
+function reward(s: SaveData, out: RealmPrize, r: Rand): RealmPrize {
+  const log = s.realm!, now = log.now!, { job } = REALMS[now.w]; now.paid = true;
+  if (log.jobs.includes(job)) { out.again = teach(s, now.w, now.g, r); out.items.push(...out.again.items); } else { log.jobs.push(job); out.job = job; }
   return out;
 }
 /** 首領倒下之後才找齊遺物：補發隱藏任務的獎勵，每座異世界只給一次 */
-export function lateSecret(s: SaveData): RealmPrize | null {
+export function lateSecret(s: SaveData, r: Rand = Math.random): RealmPrize | null {
   const log = s.realm, now = log?.now;
-  return now?.won && !now.paid && now.secret === 'relic' && secretDone(now) ? reward(log!, { items: [], rare: 0, affix: 0, plans: [] }) : null;
+  return now?.won && !now.paid && now.secret === 'relic' && secretDone(now) ? reward(s, { items: [], rare: 0, affix: 0, plans: [] }, r) : null;
 }
 export const prizeText = (p: RealmPrize) => p.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、');
 

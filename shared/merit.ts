@@ -8,8 +8,8 @@ import { usedToday, useToday } from './village.ts';
 /** 公會商店：用功勳換限定外觀、稱號與家具，以及每日限量的補給 */
 export type Own = 'cape0' | 'cape1' | 'cape2' | 'title0' | 'title1' | 'title2';
 export interface Ware { icon: string; name: string; text: string; cost: number; /** 需要的證件等級 */ rank: number; own?: Own; id?: ItemId; n?: number; /** 每天可換的次數 */ day?: number }
-/** 披風的底色與鑲邊 */
-export const CAPES: [string, string, string][] = [['公會披風', '#2f5f8a', '#e0b84a'], ['緋紅披風', '#8a2430', '#f0d9b0'], ['星夜披風', '#241f45', '#9fd8ff']];
+/** 披風的底色與鑲邊；前三件由公會兌換，中間四件是神秘職業前輩的贈禮（mentor.ts），最後一件是守住火種的紀念（modes.ts） */
+export const CAPES: [string, string, string][] = [['公會披風', '#2f5f8a', '#e0b84a'], ['緋紅披風', '#8a2430', '#f0d9b0'], ['星夜披風', '#241f45', '#9fd8ff'], ['青鋒披風', '#d8ece6', '#3f9a86'], ['破陣披風', '#6e1f16', '#e0b84a'], ['引魂披風', '#2c2348', '#6affb0'], ['冰火披風', '#b8432a', '#9fd8ff'], ['守火者披風', '#7a2a14', '#ffb84a']];
 export const WARES: Ware[] = [
   { icon: '🧣', name: '公會披風', text: '限定外觀，藍底金邊', cost: 30, rank: 1, own: 'cape0' },
   { icon: '🧣', name: '緋紅披風', text: '限定外觀，紅底米邊', cost: 80, rank: 3, own: 'cape1' },

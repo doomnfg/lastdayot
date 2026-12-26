@@ -9,49 +9,48 @@ import type { EnemyType, ZoneId } from './zones.ts';
 
 /** 使用臨時角色的長局模式：守住火種、末日列車與礦車追逐 */
 export type ModeId = 'flame' | 'express' | 'cart';
-type Loot = [ItemId, number][];
-export interface ModeDef { name: string; icon: string; zone: ZoneId; unit: string; text: string; tips: string[]; tiers: { d: number; items: Loot }[] }
+export interface ModeDef { name: string; icon: string; zone: ZoneId; unit: string; text: string; tips: string[] }
 export const MODES: Record<ModeId, ModeDef> = {
   flame: {
     name: '守住火種', icon: '🔥', zone: 'forest', unit: '夜', text: '森林中央的營火不能熄滅。白天砍柴、搜刮補給、救回受困的倖存者；夜裡擋住撲向火光的怪物，一夜比一夜難。',
     tips: ['站在火邊按 E 把身上的原木丟進火裡；怪物打到營火也會讓火變小', '救回來的人會輪流擔任弓手、伐木工與醫護，一直幫忙到最後', '每 5 夜有一隻首領。火熄了或你倒下就結束，撐過的夜數照樣算成績'],
-    tiers: [
-      { d: 1, items: [['token', 15], ['medkit', 1]] }, { d: 3, items: [['token', 30], ['parts', 4]] }, { d: 5, items: [['token', 50], ['skill_book', 1]] },
-      { d: 7, items: [['token', 70], ['blueprint', 3]] }, { d: 10, items: [['token', 110], ['gene1', 1], ['ruby2', 1]] }, { d: 15, items: [['token', 200], ['skill_book', 2], ['gene2', 1]] },
-    ],
   },
   express: {
     name: '末日列車', icon: '🚂', zone: 'gas', unit: '站', text: '開著老火車橫越荒野。白天靠站搜煤，入夜後列車開動，守住車頭不讓怪物拆掉；五站之後，在終點打一場決戰。',
     tips: ['煤要搬回車頭投進爐膛，一次最多扛 3 份，扛著會變慢；沒煤時列車會慢下來', '車頭壞掉或你倒下就結束。站在車頭旁可以用 1 份煤的蒸汽修理', '在車站待太久會引來愈來愈多怪物，煤夠了就拉汽笛出發', '每到一站可以加掛一節車廂：砲塔、醫療或儲煤，選同一種會升級', '出發前選下一段路：雪原、隧道或廢城，敵人、路況和抵達後的獎勵都不同'],
-    tiers: [
-      { d: 1, items: [['token', 15], ['canned', 5]] }, { d: 2, items: [['token', 25], ['ammo_9mm', 40]] }, { d: 3, items: [['token', 40], ['skill_book', 1]] },
-      { d: 4, items: [['token', 60], ['parts', 6]] }, { d: 5, items: [['token', 90], ['blueprint', 4]] }, { d: 6, items: [['token', 160], ['skill_book', 2], ['gene1', 1], ['sapphire2', 1]] },
-    ],
   },
   cart: {
     name: '礦車追逐', icon: '🛤️', zone: 'mine_b3', unit: '段', text: '修好的礦車一路衝進沒人到過的坑道，後面全是追兵。切換三條軌道閃避落石與路障，邊跑邊打退跳上來的礦工，跑得愈遠愈快。',
     tips: ['上下移動切換軌道，每按一次換一條；攻擊照常使用', '撞到落石或路障車體少一格，剩 0 格就結束；收集金礦可以修理', '每跑完一段會加速，追兵也更多'],
-    tiers: [
-      { d: 1, items: [['token', 15], ['iron_bar', 6]] }, { d: 2, items: [['token', 25], ['copper_bar', 8]] }, { d: 4, items: [['token', 45], ['silver_bar', 6]] },
-      { d: 6, items: [['token', 70], ['titan_bar', 5]] }, { d: 8, items: [['token', 110], ['skill_book', 1], ['blueprint', 2]] }, { d: 11, items: [['token', 180], ['meteor_bar', 4], ['gene1', 1]] },
-    ],
   },
 };
 export const MODE_IDS = Object.keys(MODES) as ModeId[];
+/** 每週獎勵的階段；存檔只記領到第幾階，新的階段只能加在尾端 */
+export const DEPTHS: Record<ModeId, number[]> = { flame: [1, 3, 5, 7, 10, 15, 20, 25, 30], express: [1, 2, 3, 4, 5, 6, 8, 10], cart: [1, 2, 4, 6, 8, 11, 14, 18] };
+export const topOf = (id: ModeId) => DEPTHS[id].at(-1)!;
+/** 成績的說法；列車第 6 站起是終點之後的遠荒 */
+export const depthText = (id: ModeId, n: number) => (id !== 'express' || n < 6 ? `${n} ${MODES[id].unit}` : n === 6 ? '終點獲勝' : n < 10 ? `遠荒第 ${n - 6} 站` : '遠荒決戰獲勝');
+/** 達到最高階的紀念外觀；只看最佳成績，不必另外存 */
+export const SOUVENIR: Record<ModeId, { name: string; icon: string; title: string }> = { flame: { name: '守火者披風', icon: '🧣', title: '守火者' }, express: { name: '列車長帽', icon: '🎩', title: '末班車的主人' }, cart: { name: '礦工頭燈', icon: '⛑️', title: '地底疾風' } };
+export const FLAME_CAPE = 7;
+export const HATS = ['express', 'cart'] as const;
+export const souvenirWon = (s: Pick<SaveData, 'modes'>, id: ModeId) => modeBest(s, id) >= topOf(id);
+export const wearsSouvenir = (s: Pick<SaveData, 'look'>, id: ModeId) => (id === 'flame' ? s.look?.cape === FLAME_CAPE && !s.look.robe : s.look?.hat === id);
+/** 穿上或脫下；傳承外觀會蓋住披風，穿披風時先脫下 */
+export function wearSouvenir(s: SaveData, id: ModeId): boolean {
+  if (!souvenirWon(s, id)) return false; const l = (s.look ??= { dye: {} }), on = wearsSouvenir(s, id);
+  if (id === 'flame') { if (on) delete l.cape; else { l.cape = FLAME_CAPE; delete l.robe; } } else if (on) delete l.hat; else l.hat = id;
+  return true;
+}
+export const validSouvenir = (s: Pick<SaveData, 'modes' | 'look'>) => (s.look?.cape !== FLAME_CAPE || souvenirWon(s, 'flame')) && (s.look?.hat === undefined || souvenirWon(s, s.look.hat));
 /** 最佳成績永久保留；獎勵每週每階一次 */
-export interface ModeLog { week: number; got: Partial<Record<ModeId, number>>; best: Partial<Record<ModeId, number>> }
+export interface ModeLog { week: number; got: Partial<Record<ModeId, number>>; best: Partial<Record<ModeId, number>>; /** 還沒選技能的熟練度（modeprize.ts） */ owe?: number[] }
 export const modeGot = (s: Pick<SaveData, 'modes'>, week: number, id: ModeId) => (s.modes?.week === week ? s.modes.got[id] ?? 0 : 0);
 export const modeBest = (s: Pick<SaveData, 'modes'>, id: ModeId) => s.modes?.best[id] ?? 0;
-/** 記錄成績並領取還沒領過的獎勵 */
-export function claimMode(s: Pick<SaveData, 'modes'>, week: number, id: ModeId, n: number): Loot {
-  const from = modeGot(s, week, id), list = MODES[id].tiers, to = Math.max(from, list.filter((t) => n >= t.d).length), sum = new Map<ItemId, number>();
-  s.modes = { week, got: { ...(s.modes?.week === week ? s.modes.got : {}), [id]: to }, best: { ...s.modes?.best, [id]: Math.max(modeBest(s, id), n) } };
-  for (const t of list.slice(from, to)) for (const [k, c] of t.items) sum.set(k, (sum.get(k) ?? 0) + c);
-  return [...sum];
-}
 export const validModes = (x: unknown) => {
   const m = x as ModeLog, map = (o: unknown, hi: (id: ModeId) => number) => typeof o === 'object' && o !== null && Object.entries(o).every(([k, n]) => MODE_IDS.includes(k as ModeId) && Number.isInteger(n) && n >= 0 && n <= hi(k as ModeId));
-  return typeof m === 'object' && m !== null && Number.isInteger(m.week) && m.week >= 0 && map(m.got, (id) => MODES[id].tiers.length) && map(m.best, () => 9999);
+  return typeof m === 'object' && m !== null && Number.isInteger(m.week) && m.week >= 0 && map(m.got, (id) => DEPTHS[id].length) && map(m.best, () => 9999)
+    && (m.owe === undefined || (Array.isArray(m.owe) && m.owe.length > 0 && m.owe.length <= 1000 && m.owe.every((n) => Number.isInteger(n) && n > 0 && n <= 60)));
 };
 /** 臨時角色；裝備固定，不會寫回玩家的存檔 */
 export function modeSave(id: ModeId, week: number): SaveData {
@@ -79,7 +78,7 @@ export function cartFoes(n: number, R: () => number = Math.random): EnemyType[] 
   const pool: EnemyType[] = ['miner', 'miner', 'runner', ...(n >= 3 ? ['crawler', 'stalker'] as EnemyType[] : [])];
   return Array.from({ length: 1 + Math.min(2, Math.floor(R() * (1 + n * 0.35))) }, () => pool[Math.floor(R() * pool.length)]);
 }
-export const cartPower = (n: number, big: boolean) => (big ? { hp: 0.5 + 0.06 * n, dmg: 0.5 } : { hp: 0.5 + 0.09 * n, dmg: 0.45 + 0.05 * n });
+export const cartPower = (n: number, big: boolean) => (big ? { hp: 0.5 + 0.06 * n, dmg: 0.5 } : { hp: 0.5 + 0.09 * Math.min(12, n) + 0.04 * Math.max(0, n - 12), dmg: 0.45 + 0.05 * Math.min(12, n) + 0.02 * Math.max(0, n - 12) });
 /** 三座車站都修好才能出發 */
 export const cartLock = (s: Pick<SaveData, 'rail'>) => ((s.rail?.n ?? 0) < 3 ? `先修好廢棄礦坑的三座礦車車站（${s.rail?.n ?? 0}/3）` : null);
 const EMPTY = (): World => ({ nodes: [], boxes: [], enemies: [], walls: [], pumps: [], decor: [] });
@@ -97,7 +96,7 @@ export function flameWave(n: number, R: () => number = Math.random): EnemyType[]
   return [...Array.from({ length: Math.min(34, 7 + n * 3) }, () => pool[Math.floor(R() * pool.length)]), ...(n % FLAME.boss ? [] : [FLAME_BOSSES[(n / FLAME.boss - 1) % FLAME_BOSSES.length]])];
 }
 export const FLAME_BOSSES: EnemyType[] = ['butcher', 'warden', 'titan', 'chimera'];
-export const flamePower = (n: number, boss: boolean) => (boss ? { hp: 0.35 + 0.05 * n, dmg: 0.6 + 0.03 * n } : { hp: 0.8 + 0.13 * n, dmg: 0.65 + 0.06 * n });
+export const flamePower = (n: number, boss: boolean) => (boss ? { hp: 0.35 + 0.05 * n, dmg: 0.6 + 0.03 * n } : { hp: 0.8 + 0.13 * Math.min(15, n) + 0.05 * Math.max(0, n - 15), dmg: 0.65 + 0.06 * Math.min(15, n) + 0.02 * Math.max(0, n - 15) });
 export type Helper = 'bow' | 'axe' | 'med';
 export const HELPERS: Record<Helper, { name: string; icon: string; text: string }> = { bow: { name: '弓手', icon: '🏹', text: '射擊靠近火光的怪物' }, axe: { name: '伐木工', icon: '🪓', text: '持續為營火添柴' }, med: { name: '醫護', icon: '⛑️', text: '在火邊時持續治療你' } };
 export const helperOf = (i: number): Helper => (['bow', 'axe', 'bow', 'med'] as const)[i % 4];
@@ -106,7 +105,7 @@ export const captors = (day: number): EnemyType[] => Array.from({ length: Math.m
 
 // ---------- 末日列車 ----------
 export const EXPRESS = {
-  /** 途中的站數，最後一站是終點 */ stops: 5, /** 列車甲板的範圍 */ deck: { x0: -16, x1: 8.6, z: 2.3 }, engine: { x: 12.6, z: 0, w: 7.4, d: 3.2 }, hp: 900,
+  /** 途中的站數，最後一站是終點 */ stops: 5, /** 打倒末班車長後可以繼續開進遠荒，抵達這一站再打一場決戰 */ far: 9, /** 列車甲板的範圍 */ deck: { x0: -16, x1: 8.6, z: 2.3 }, engine: { x: 12.6, z: 0, w: 7.4, d: 3.2 }, hp: 900,
   /** 煤的上限、開局量與每份的量 */ coal: 100, start: 25, load: 12, carry: 3, slow: 0.06, /** 至少多少才能出發 */ need: 45,
   /** 行駛時每秒耗煤、有煤與沒煤時每秒前進的路程 */ burn: 1.5, fast: 2, crawl: 0.75, leg: 100, /** 一份煤修理的耐久 */ fix: 130, /** 車站安全的秒數 */ calm: 45,
   piles: 8, crates: 3, alive: 15,
@@ -138,7 +137,7 @@ export function rideWave(leg: number, R: () => number = Math.random, route?: Rou
   return Array.from({ length: 9 + leg * 4 }, () => pool[Math.floor(R() * pool.length)]);
 }
 export const stopFoes = (leg: number): EnemyType[] => Array.from({ length: 4 + leg }, (_, i) => (i % 4 === 3 ? 'runner' : i % 5 === 4 ? 'bloater' : 'walker'));
-export const expressPower = (leg: number, boss: boolean) => (boss ? { hp: 1.1, dmg: 0.95 } : { hp: 0.75 + 0.16 * leg, dmg: 0.6 + 0.08 * leg });
+export const expressPower = (leg: number, boss: boolean) => (boss ? (leg > 6 ? { hp: 2, dmg: 1.25 } : { hp: 1.1, dmg: 0.95 }) : { hp: 0.75 + 0.16 * leg, dmg: 0.6 + 0.08 * leg });
 
 export function modeWorld(id: ModeId, week: number): World {
   const w = EMPTY(), R = rng((week + 1) * 7919 + (id === 'flame' ? 1 : 2));

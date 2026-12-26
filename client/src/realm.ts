@@ -47,7 +47,7 @@ const planBox = (s: SaveData, fresh: string[] = []) => {
 export function winHtml(s: SaveData, p: RealmPrize) {
   const w = REALMS[s.realm!.now!.w], d = JOBS4[w.job], plans = p.plans.length ? `${planBox(s, p.plans)}<p>已經永久學會，可以在工作台製作。</p>` : '';
   if (!p.job && !p.again) return `<div class="card realm"><h2>${w.boss}掉落了設計圖</h2>${plans}<div class="row"><button id="stay" class="main">收下</button></div></div>`;
-  if (!p.job) return `<div class="card realm"><h2>隱藏任務達成</h2><p>你已經會${d.name}的傳承，改為取得技能書 ×2 與金幣 ×40。</p>${plans}<div class="row"><button id="stay" class="main">知道了</button></div></div>`;
+  if (!p.job) return `<div class="card realm"><h2>隱藏任務達成</h2><p>你已經會${d.name}的傳承，前輩送你${p.again!.items.map(([k, n]) => `${item(k).name} ×${n}`).join('、')}${p.again!.pick ? '，並願意指點一個技能' : ''}。</p>${plans}<div class="row"><button id="stay" class="main">知道了</button></div></div>`;
   return `<div class="card wide realm"><h2>${d.icon} 神秘職業：${d.name}</h2><p>你完成了這個世界沒說出口的請求。${d.desc}</p><div class="jobs4"><section class="on">${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level)}</small><small class="cd">冷卻 ${POWERS[x].cd} 秒</small></div>`).join('')}</section></div>
     <p>${s.job ? `會取代目前的「${JOBS4[s.job].name}」${s.branch ? '並清除進階分支' : ''}，職業樹的分配會清空，熟練度保留。` : ''}現在轉職免費；之後也能在職業畫面（G）轉職，費用與一般轉職相同。</p>${plans}<div class="row"><button id="stay">之後再說</button><button id="turn" class="main">現在轉職</button></div></div>`;
 }

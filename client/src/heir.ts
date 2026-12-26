@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { JOBS4, POWERS } from '../../shared/job.ts';
+import type { PowerId } from '../../shared/job.ts';
+import { item } from '../../shared/items.ts';
+import { MARKS, mentorCape } from '../../shared/mentor.ts';
+import type { Taught } from '../../shared/mentor.ts';
+import { CAPES } from '../../shared/merit.ts';
 import { outfitOf } from '../../shared/look.ts';
 import { type RealmId, REALMS } from '../../shared/realm.ts';
 import type { SaveData } from '../../shared/save.ts';
@@ -72,7 +77,7 @@ const SHOTS: Record<Shot, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = { wide: [[
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let gl: THREE.WebGLRenderer | null = null;
 
-export interface HeirPick { s: SaveData; w: RealmId; how: 'spare' | 'relic'; /** 目前已是這個職業，只致意、不詢問 */ same: boolean; /** 先前就解鎖過，這次改發技能書 */ again: boolean; /** 接受時執行，回傳錯誤 */ take: () => string | null; end: () => void }
+export interface HeirPick { s: SaveData; w: RealmId; how: 'spare' | 'relic'; /** 目前已是這個職業，只致意、不詢問 */ same: boolean; /** 先前就解鎖過：這次由前輩指點 */ again?: Taught; /** 選技能的按鈕與說明；沒有可選的為空字串 */ lesson: () => { html: string; note: string }; learn: (id: PowerId) => { err?: string; up?: number; title: string; text: string }; /** 接受時執行，回傳錯誤 */ take: () => string | null; end: () => void }
 /** 播放傳承場景；無法建立畫面時回傳 false，由呼叫端改用文字視窗 */
 export function playHeir(o: HeirPick): boolean {
   const soft = o.w === 'xian' ? 0.4 : 1; // 亮底的場景把光柱調淡
@@ -113,15 +118,27 @@ export function playHeir(o: HeirPick): boolean {
   const speak = (who: string, words: string, s: Shot) => { name.textContent = who; name.hidden = !who; el.classList.toggle('tell', !who); full = words; shown = calm ? words.length : 0; text.textContent = words.slice(0, shown); act.innerHTML = '<small>點一下繼續 ▼</small>'; go(s); };
   const buttons = (list: [string, string, () => void][]) => { act.innerHTML = ''; for (const [label, cls, run] of list) { const x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.className = cls; x.onclick = (e) => { e.stopPropagation(); run(); }; act.append(x); } };
   const finish = () => { if (over) return; over = true; cancelAnimationFrame(id); clearInterval(tick); removeEventListener('resize', size); removeEventListener('keydown', key, true); el.remove(); own.forEach((x) => x.dispose()); r.renderLists.dispose(); o.end(); };
-  const reward = o.again ? '獲得技能書 ×2、金幣 ×40。' : '';
+  const got = o.again, reward = got ? `獲得${got.items.map(([k, n]) => `${item(k).name} ×${n}`).join('、')}。${got.n ? '' : '今天已經指點過了，明天再來。'}${got.mark === MARKS[2] ? `\n第 ${got.count} 次指點：得到「${CAPES[mentorCape(o.w)][0]}」（到職業頁穿上），稱號到圖鑑的成就頁領取。` : got.mark ? `\n第 ${got.count} 次指點，前輩多送了一份禮物。` : ''}` : '';
+  /** 前輩親自指點：選一個技能增加熟練度；離開也不會遺失 */
+  const guide = () => {
+    if (!got?.pick) return finish(); const l = o.lesson(); if (!l.html) return finish();
+    state = 'done'; burst = -1; el.classList.remove('title'); el.classList.add('ask', 'learn'); speak(t.who, '過來，我親自教你一招。', 'both'); full += `\n${l.note}`; shown = full.length; text.textContent = full;
+    act.innerHTML = `<div class="lessons">${l.html}</div>`; const later = document.createElement('button'); later.type = 'button'; later.textContent = '之後再選'; later.title = '之後從職業頁（G）選'; later.onclick = (e) => { e.stopPropagation(); finish(); }; act.append(later);
+    act.querySelectorAll<HTMLElement>('[data-learn]').forEach((b) => { b.onclick = (e) => {
+      e.stopPropagation(); const r = o.learn(b.dataset.learn as PowerId); if (r.err) { sfx.error(); text.textContent = r.err; return; }
+      el.classList.remove('ask', 'learn'); el.classList.add('title'); act.innerHTML = ''; burst = r.up ? 0 : -1; if (r.up) { sfx.rare(); go('gift'); } else sfx.quest();
+      name.hidden = false; name.textContent = r.title; full = r.text; shown = full.length; text.textContent = full;
+      window.setTimeout(() => { if (over) return; if (r.up) { sfx.fanfare(); go('me'); } buttons([['多謝前輩', 'main', finish]]); act.querySelector('button')!.focus(); }, r.up ? 1500 : 300);
+    }; }); act.querySelector('button')!.focus();
+  };
   const ending = (yes: boolean) => {
     state = 'done'; skip.hidden = true; el.classList.remove('ask'); act.innerHTML = '';
     if (yes) { burst = 0; sfx.rare(); go('gift'); } speak(t.who, yes ? t.yes : t.no, yes ? 'gift' : 'elder'); act.innerHTML = '';
-    const card = () => { if (over) return; el.classList.add('title'); name.hidden = false; name.textContent = yes ? `${job.icon} ${job.name}` : `${job.icon} ${job.name}的傳承已記下`; full = yes ? job.powers.map((x, i) => `${'ZX'[i]}　${POWERS[x].name}`).join('　・　') + (reward ? `\n${reward}` : '') : `${reward}之後可以在職業畫面（G）轉職，費用與一般轉職相同。`; shown = full.length; text.textContent = full; buttons([[yes ? '踏上這條路' : '離開', 'main', finish]]); if (yes) { sfx.fanfare(); go('me'); } act.querySelector('button')!.focus(); };
+    const card = () => { if (over) return; el.classList.add('title'); name.hidden = false; name.textContent = yes ? `${job.icon} ${job.name}` : `${job.icon} ${job.name}的傳承已記下`; full = yes ? job.powers.map((x, i) => `${'ZX'[i]}　${POWERS[x].name}`).join('　・　') + (reward ? `\n${reward}` : '') : `${reward}之後可以在職業畫面（G）轉職，費用與一般轉職相同。`; shown = full.length; text.textContent = full; buttons([[got?.pick ? '請前輩指點' : yes ? '踏上這條路' : '離開', 'main', guide]]); if (yes) { sfx.fanfare(); go('me'); } act.querySelector('button')!.focus(); };
     window.setTimeout(card, yes ? 2600 : 2200);
   };
   const ask = () => {
-    if (o.same) { state = 'done'; skip.hidden = true; speak(t.who, t.again, 'elder'); full += `\n${reward}`; shown = full.length; text.textContent = full; buttons([['收下', 'main', finish]]); act.querySelector('button')!.focus(); return; }
+    if (o.same) { state = 'done'; skip.hidden = true; speak(t.who, t.again, 'elder'); full += `\n${reward}`; shown = full.length; text.textContent = full; buttons([[got?.pick ? '請前輩指點' : '收下', 'main', guide]]); act.querySelector('button')!.focus(); return; }
     state = 'ask'; speak(t.who, t.ask, 'both'); shown = full.length; text.textContent = full; el.classList.add('ask'); skip.hidden = true;
     act.innerHTML = ''; const info = document.createElement('div'); info.className = 'info';
     info.innerHTML = `<div><b>${job.icon} ${job.name}</b>${job.powers.map((x, i) => `<span><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}<small>${POWERS[x].text(o.s.player.level)}</small></span>`).join('')}</div>${o.s.job ? `<small class="warn">會取代目前的「${JOBS4[o.s.job].name}」${o.s.branch ? '並清除進階' : ''}；職業樹的點數退回，熟練度保留。這次轉職免費。</small>` : '<small class="warn">這次轉職免費。</small>'}`;

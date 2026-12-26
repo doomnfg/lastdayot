@@ -6,8 +6,10 @@ import { box, crewActor, cyl, geo, ico, mesh, type Part } from './models.ts';
 
 /** 獸人的展示畫面與「契約」場景；兩者不會同時出現，共用一個繪圖器 */
 let gl: THREE.WebGLRenderer | null = null;
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const lights = (color: string) => { const a = new THREE.DirectionalLight('#ffe2b8', 2.4), b = new THREE.DirectionalLight(color, 1.6); a.position.set(3, 6, 5); b.position.set(-3, 4, -6); return [new THREE.HemisphereLight('#c8b8d8', '#5a3a2c', 1.5), a, b]; };
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** 同伴展示、契約與心事場景共用的繪圖器；同一時間只有一個畫面使用 */
+export const showGl = () => (gl ??= new THREE.WebGLRenderer({ antialias: true }));
+export const lights = (color: string) => { const a = new THREE.DirectionalLight('#ffe2b8', 2.4), b = new THREE.DirectionalLight(color, 1.6); a.position.set(3, 6, 5); b.position.set(-3, 4, -6); return [new THREE.HemisphereLight('#c8b8d8', '#5a3a2c', 1.5), a, b]; };
 /** 在元素裡放一個會慢慢轉身的模型；元素離開畫面時自動停止 */
 export function kinView(host: HTMLElement, who: number): void {
   const b = beastOf(who); if (!b) return; try { gl ??= new THREE.WebGLRenderer({ antialias: true }); } catch { return; }

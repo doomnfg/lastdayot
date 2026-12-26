@@ -1,7 +1,8 @@
 import { bedNear, openBed } from './beds.ts';
 import { cardPage } from './adventure.ts';
 import { guildModal, syncGuild } from './guild.ts';
-import { cartLock, claimMode, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
+import { claimMode, studyOwed } from '../../shared/modeprize.ts';
+import { cartLock, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
 import type { ModeId } from '../../shared/modes.ts';
 import { modePanel, modeResult } from './modes.ts';
 import { openPhoto } from './photo.ts';
@@ -361,7 +362,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('track').onclick = (e) => { const act = (e.target as HTMLElement).closest<HTMLElement>('[data-trk]')?.dataset.trk; if (act && !game!.paused) ui.openTrack(act); };
   $('goal').onclick = (e) => { if (game!.paused) return; game!.keys.clear(); if ((e.target as HTMLElement).closest('.plothud') || game!.s.week !== undefined || game!.s.mode) ui.openPlot(); else ui.openGoals(); };
   $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
-  $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); if (game!.s.job) ui.openSkills('job'); else ui.openJob(); } };
+  $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); if (game!.s.mentor?.owe?.length) ui.openLesson(); else if (game!.s.modes?.owe?.length) ui.openStudy(); else if (game!.s.job) ui.openSkills('job'); else ui.openJob(); } };
   $('talentbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openTalent(); } };
   $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
   if (note) ui.toast(note);
@@ -465,18 +466,18 @@ function openMode(id: ModeId) {
     sync?.save(g.s); real = g; closeModal();
     const t = new Game(modeSave(id, week), view, ui); t.trial.end = () => endMode(id, week); use(t);
     ui.toast(MODES[id].tips[0]);
-  }, () => { closeModal(); g.paused = false; });
+  }, () => { closeModal(); g.paused = false; }, { save: () => { g.dress(); ui.save(); }, study: () => { closeModal(); g.paused = false; ui.openStudy(); } });
 }
 function endMode(id: ModeId, week: number) {
   const t = game!, g = real!, score = id === 'flame' ? t.flame.nights : t[id].score, sec = Math.round(t.trial.at), old = modeBest(g.s, id);
   t.paused = true; menuOpen = false; ui.closePanel();
-  const why = t.p.hp <= 0 ? '你倒下了。' : id === 'cart' ? (t.cart.hp <= 0 ? '礦車撞散了。' : '你決定在這裡結束。') : id === 'flame' ? (t.flame.fuel <= 0 ? '營火熄滅了。' : '你決定在這裡結束。') : t.express.hp <= 0 ? '車頭被拆毀了。' : score > EXPRESS.stops ? '荒野的盡頭，太陽升起來了。' : '你決定在這裡下車。';
+  const why = t.p.hp <= 0 ? '你倒下了。' : id === 'cart' ? (t.cart.hp <= 0 ? '礦車撞散了。' : '你決定在這裡結束。') : id === 'flame' ? (t.flame.fuel <= 0 ? '營火熄滅了。' : '你決定在這裡結束。') : t.express.hp <= 0 ? '車頭被拆毀了。' : score > EXPRESS.far ? '遠荒的盡頭，太陽升起來了。' : score > EXPRESS.stops ? '末班車已經抵達終點。' : '你決定在這裡下車。';
   // 先記下成績再顯示，關掉網頁也不會失去；背包放不下的會掉在避難所
-  const prize = claimMode(g.s, week, id, score);
+  const had = studyOwed(g.s).length, prize = claimMode(g.s, week, id, score), study = studyOwed(g.s).slice(had);
   if (score) count1(g.s, id, score);
   for (const [k, n] of prize) g.give(k, n);
   sync?.save(g.s);
-  modeResult(id, score, sec, why, score > old, prize, () => { t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false; g.checkCodex(); ui.save(); });
+  modeResult(id, score, sec, why, score > old, prize, study, () => { t.leave(); real = null; use(g); g.load(); closeModal(); g.paused = false; g.checkCodex(); ui.save(); if (study.length) ui.openStudy(); });
 }
 // ---------- 世界首領 ----------
 async function openRaid(player: number) {
@@ -718,6 +719,7 @@ addEventListener('keydown', (e) => {
   if (code === 'KeyG' && ui.jobOpen && !e.repeat) return ui.closeJob();
   if (code === 'KeyM' && ui.mapOpen && !e.repeat) return ui.closeMap();
   if (game.paused) return;
+  if (code.startsWith('Arrow') && ui.open && game.panel?.crew) { ui.crew.key(code); return; }
   if (e.repeat) { if (code !== 'KeyU') game.keys.add(code); return; }
   command(code, true);
 });

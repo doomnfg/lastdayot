@@ -31,7 +31,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   // 成長
   echo1: { xp: 0.1, vitality: 15 }, echo5: { melee: 0.1, ranged: 0.1, vitality: 25 },
   lv20: { xp: 0.07, vitality: 10 }, lv30: { xp: 0.12, vitality: 20 }, winter: { stomach: 0.12 }, days2: { stomach: 0.18, regen: 0.2 }, uniq: { xp: 0.08, cool: 0.06 }, uniq2: { melee: 0.1, ranged: 0.1, cool: 0.1 }, talent: { vitality: 18 },
-  realmjob: { cool: 0.12, xp: 0.05 }, gene: { vitality: 10, regen: 0.12 }, pet2: { regen: 0.2, stealth: 0.15 }, evo: { melee: 0.08, vitality: 12 }, ride: { swift: 0.06 }, loop: { xp: 0.12, vitality: 10 }, loop2: { xp: 0.15, melee: 0.08, ranged: 0.08 },
+  realmjob: { cool: 0.12, xp: 0.05 }, mentor_xian: { cool: 0.12, swift: 0.05 }, mentor_war: { cool: 0.1, melee: 0.1 }, mentor_dead: { cool: 0.12, regen: 0.2 }, mentor_ember: { cool: 0.1, guard: 0.06 }, gene: { vitality: 10, regen: 0.12 }, pet2: { regen: 0.2, stealth: 0.15 }, evo: { melee: 0.08, vitality: 12 }, ride: { swift: 0.06 }, loop: { xp: 0.12, vitality: 10 }, loop2: { xp: 0.15, melee: 0.08, ranged: 0.08 },
   // 收藏
   item2: { scavenge: 0.12 }, item3: { scavenge: 0.16, thrift: 0.05 }, item4: { scavenge: 0.22, token: 0.12 }, legend: { thrift: 0.12, care: 0.12 }, meteor: { guard: 0.07, care: 0.08 }, sea: { fish: 0.6, token: 0.05 }, realmfish: { fish: 0.8, scavenge: 0.08 },
   charm2: { elite: 0.15, cool: 0.08, vitality: 20 }, tome2: { xp: 0.1, cool: 0.08, vitality: 10 },
@@ -39,6 +39,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   // 村莊
   bounty3: { elite: 0.06, token: 0.05 }, bounty4: { elite: 0.1, melee: 0.05, ranged: 0.05 }, family: { price: 0.08, regen: 0.15, xp: 0.05 }, wan: { price: 0.05, token: 0.08 }, aucvip: { token: 0.1 }, alms1: { stomach: 0.06 }, alms2: { stomach: 0.1 }, alms3: { stomach: 0.15 }, quest2: { xp: 0.06, price: 0.05 }, gt1: { price: 0.04, scavenge: 0.05 }, gt2: { swift: 0.05, scavenge: 0.1 }, gt3: { melee: 0.08, ranged: 0.08, xp: 0.08 }, saga: { elite: 0.1, price: 0.08 }, stall: { price: 0.08, token: 0.06 }, story: { price: 0.08 }, raid: { guard: 0.05, regen: 0.15 }, raid2: { guard: 0.07, regen: 0.25 }, siege: { guard: 0.06, vitality: 10 }, invest: { price: 0.12 }, heart: { price: 0.1, regen: 0.15 }, bounty2: { elite: 0.12, token: 0.12 }, cross: { price: 0.06, scavenge: 0.06 },
   // 挑戰
+  flame3: { stomach: 0.18 }, express3: { price: 0.06 }, cart2: { token: 0.08 }, // 紀念稱號：只給生活類加成
   pit2: { melee: 0.12, vitality: 15 }, weekly: { maze: 0.12, vitality: 12 }, td: { ranged: 0.07 }, rogue2: { ranged: 0.08, swift: 0.04 }, jackpot: { token: 0.1 }, fall: { regen: 0.15 }, alive: { guard: 0.07, swift: 0.03 },
 };
 /** 成就等級的永久加成，一級一級累加 */

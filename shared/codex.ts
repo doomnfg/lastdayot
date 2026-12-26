@@ -17,6 +17,7 @@ import { isItem, ITEMS } from './items.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
 import { GRADES } from './talent.ts';
+import { modeBest } from './modes.ts';
 import { clears } from './realm.ts';
 import { setCount, SETS } from './sets.ts';
 import { BOND_IDS, FAMILY, heartsOf } from './bond.ts';
@@ -192,6 +193,10 @@ export const ACHS: Ach[] = [
   A('uniq2', '成長', 'p', '☯️', '集大成者', '領悟全部 8 種獨特技能', 8, (s) => s.uniq?.got.length ?? 0, { line: 'uniq', item: ['gene3', 1], title: '集大成者' }),
   A('talent', '成長', 's', '✨', '天選之人', '擁有 S 級以上的天賦', 1, (s) => Number([s.talent.has, s.talent.alt, ...(s.talent.bag ?? [])].some((t) => t && GRADES.indexOf(t.g) >= 3)), { title: '天選之人' }),
   A('realmjob', '成長', 'g', '📿', '轉生', '解鎖一個神秘職業', 1, (s) => s.realm?.jobs.length ?? 0, { item: ['pill_spirit', 2], title: '轉生者' }),
+  A('mentor_xian', '成長', 'g', '⛰️', '劍心通明', '接受劍尊・清虛的指點 15 次', 15, (s) => s.mentor?.n?.xian ?? 0, { title: '清虛傳人' }),
+  A('mentor_war', '成長', 'g', '🏯', '帳下首將', '接受大將軍・破陣的指點 15 次', 15, (s) => s.mentor?.n?.war ?? 0, { title: '破陣先鋒' }),
+  A('mentor_dead', '成長', 'g', '🕯️', '執燈的人', '接受巫妖王・無名的指點 15 次', 15, (s) => s.mentor?.n?.dead ?? 0, { title: '無名的執筆人' }),
+  A('mentor_ember', '成長', 'g', '🌋', '雙龍之友', '接受炎龍與霜龍的指點 15 次', 15, (s) => s.mentor?.n?.ember ?? 0, { title: '雙龍盟友' }),
   A('gene', '成長', 's', '🧬', '基因躍進', '喝下 5 瓶基因優化液', 5, (s) => Object.values(s.gene ?? {}).reduce((a, v) => a + sum(v as unknown as Record<string, number>), 0), { item: ['gene1', 1], title: '新人類' }),
   A('pet', '成長', 'b', '🐾', '多了個伴', '馴服 1 隻寵物', 1, (s) => pets(s).length, { line: 'pet', item: ['jerky', 5] }),
   A('pet2', '成長', 'g', '🐻', '動物之友', '收服全部 4 種寵物', 4, (s) => pets(s).length, { line: 'pet', item: ['pet_plate', 1], title: '動物之友' }),
@@ -261,8 +266,11 @@ export const ACHS: Ach[] = [
   A('flame', '挑戰', 's', '🔥', '薪火相傳', '在守住火種累計撐過 10 夜', 10, tally('flame'), { line: 'flame', item: ['adrenaline', 2] }),
   A('flame2', '挑戰', 'g', '🌄', '長夜將盡', '在守住火種累計撐過 60 夜', 60, tally('flame'), { line: 'flame', item: ['gene1', 1] }),
   A('express', '挑戰', 's', '🚂', '準點發車', '在末日列車累計抵達 10 站', 10, tally('express'), { line: 'express', item: ['ammo_rifle', 40] }),
-  A('cart', '挑戰', 's', '🛤️', '礦坑飆車手', '在礦車追逐累計跑完 15 段', 15, tally('cart'), { item: ['silver_bar', 8] }),
+  A('cart', '挑戰', 's', '🛤️', '礦坑飆車手', '在礦車追逐累計跑完 15 段', 15, tally('cart'), { line: 'cart', item: ['silver_bar', 8] }),
   A('express2', '挑戰', 'g', '🎩', '終點站見', '在末日列車累計抵達 60 站', 60, tally('express'), { line: 'express', item: ['gene1', 1] }),
+  A('flame3', '挑戰', 'p', '🧣', '最後的守火者', '在守住火種單次撐過 30 夜', 30, (s) => modeBest(s, 'flame'), { line: 'flame', title: '守火者' }),
+  A('cart2', '挑戰', 'p', '⛑️', '地底疾風', '在礦車追逐單次跑完 18 段', 18, (s) => modeBest(s, 'cart'), { line: 'cart', title: '地底疾風' }),
+  A('express3', '挑戰', 'p', '🎫', '開往世界盡頭', '在末日列車贏得遠荒決戰', 10, (s) => modeBest(s, 'express'), { line: 'express', title: '末班車的主人' }),
   A('jackpot', '挑戰', 'b', '🎰', '手氣正旺', '拉霸機開出大獎', 1, tally('jackpot'), { title: '幸運兒' }),
   A('fall', '挑戰', 'b', '🩹', '跌倒專家', '累計倒下 10 次', 10, (s) => s.stats.deaths, { item: ['medkit', 5], title: '打不死的', hide: true }),
   A('alive', '挑戰', 'g', '🍀', '毫髮無傷', '一次都沒有倒下，達到等級 15', 15, (s) => (s.stats.deaths ? 0 : s.player.level), { item: ['gene1', 1], title: '不倒翁', hide: true }),

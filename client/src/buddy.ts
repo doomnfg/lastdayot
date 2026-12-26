@@ -87,7 +87,7 @@ export class Buddy implements Extra {
     for (const n of g.world.nodes) { const d = Math.hypot(n.x - this.x, n.z - this.z); if (d < bd && ok(n)) { bd = d; this.want = n; } }
     return this.want;
   }
-  /** 收進夥伴的背包；回避難所後從倖存者面板領 */
+  /** 收進夥伴的背包；回避難所後從同伴頁領 */
   keep(id: string, n: number): number {
     const box: Slot[] = [...(this.w!.bring ?? [])]; while (box.length < MATE.pack) box.push(null);
     const left = addStack(box, { ...newStack(id), n }); this.w!.bring = box.filter((x): x is Stack => !!x);
@@ -161,7 +161,7 @@ export class Mates {
   private get names() { return this.on.map((b) => crewName(b.who!.who)).join('、'); }
   /** 下指令；再下一次同樣的指令就取消 */
   command(k: Order) {
-    const g = this.g, l = this.on; if (!l.length) { g.ui.toast('沒有夥伴同行。在避難所的倖存者面板可以帶對方出門', 'bad'); return; }
+    const g = this.g, l = this.on; if (!l.length) { g.ui.toast('沒有夥伴同行。在避難所的同伴頁可以帶對方出門', 'bad'); return; }
     const free = () => { for (const b of l) b.obey(null, null); sfx.pick(); g.ui.toast(`${this.names}：自由行動`); }; let e: Enemy | null = null;
     if (k === 'focus') { e = g.lock ?? g.pointed(); if (!e) { sfx.error(); g.ui.toast('先鎖定敵人，或把游標移到敵人身上再下令集火', 'bad'); return; } if (this.order === k && this.target === e) return free(); g.powers.wave('#7fc8ff', 1.4, e.x, e.z); } else if (this.order === k) return free();
     this.target = e; for (const b of l) b.obey(k, e); sfx.pick(); g.ui.toast(`${this.names}：${ORDERS[k].name}（${ORDERS[k].text}）`);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CART, cartFoes, cartLock, cartRow, cartSpeed, claimMode, modeSave, modeWorld } from '../shared/modes.ts';
+import { claimMode } from '../shared/modeprize.ts';
+import { CART, cartFoes, cartLock, cartRow, cartSpeed, modeSave, modeWorld } from '../shared/modes.ts';
 import { validateSave, newSave } from '../shared/save.ts';
 
 describe('礦車追逐', () => {

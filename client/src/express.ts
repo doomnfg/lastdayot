@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAR, CAR_IDS, CAR_MAX, carGun, CARS, EXPRESS, expressPower, rideWave, ROUTES, routesAfter, stopFoes } from '../../shared/modes.ts';
+import { depthText, CAR, CAR_IDS, CAR_MAX, carGun, CARS, EXPRESS, expressPower, rideWave, ROUTES, routesAfter, stopFoes } from '../../shared/modes.ts';
 import type { CarId, RouteId } from '../../shared/modes.ts';
 import { maxHp } from '../../shared/rules.ts';
 import type { Weather } from '../../shared/weather.ts';
@@ -13,7 +13,7 @@ import { resolve } from './physics.ts';
 import { Roadside } from './roadside.ts';
 
 const D = EXPRESS.deck, N = EXPRESS.engine, FIRE = { x: 8.1, z: 0 };
-/** 末日列車：靠站搜煤 → 夜間行車防守，重複五次後在終點打首領 */
+/** 末日列車：靠站搜煤 → 夜間行車防守，重複五次後在終點打首領；贏了可以再開進遠荒 */
 export class ExpressRun implements Extra {
   /** 已抵達的站數；打倒終點首領再加一 */
   score = 0; coal = EXPRESS.start; hp = EXPRESS.hp; phase: 'stop' | 'ride' | 'final' = 'stop';
@@ -47,8 +47,8 @@ export class ExpressRun implements Extra {
   get hud() {
     if (!this.on) return '';
     const hp = Math.round(this.hp / EXPRESS.hp * 100), c = Math.round(this.coal), bar = (v: number, col: string) => `<div class="meter"><i style="width:${v}%;background:${col}"></i></div>`;
-    const top = this.phase === 'final' ? '終點決戰' : this.phase === 'ride' ? `${this.route ? `${ROUTES[this.route].icon} ${ROUTES[this.route].name}・` : ''}駛向第 ${this.score + 1} 站 ${Math.round(this.prog / this.leg * 100)}%` : `第 ${this.score + 1} 段路・停靠中`;
-    return `<small>末日列車・已抵達 ${this.score}/${EXPRESS.stops} 站</small>${top}<div class="quests">車頭 ${hp}%</div>${bar(hp, hp < 35 ? '#ff5a48' : '#7fd08a')}<div class="quests">煤 ${c}${this.phase === 'stop' ? `（出發需要 ${EXPRESS.need}）` : c ? '' : '<b class="no">　沒煤了，列車變慢</b>'}${this.carry ? `・扛著 ${this.carry} 份` : ''}</div>${bar(c, '#c9a25c')}${CAR_IDS.some((k) => this.cars[k]) ? `<div class="quests">${CAR_IDS.filter((k) => this.cars[k]).map((k) => `${CARS[k].icon} ${this.cars[k]} 級`).join('　')}</div>` : ''}`;
+    const top = this.phase === 'final' ? '終點決戰' : this.phase === 'ride' ? `${this.route ? `${ROUTES[this.route].icon} ${ROUTES[this.route].name}・` : ''}駛向${this.score < 6 ? `第 ${this.score + 1} 站` : `遠荒第 ${this.score - 5} 站`} ${Math.round(this.prog / this.leg * 100)}%` : `第 ${this.score + 1} 段路・停靠中`;
+    return `<small>末日列車・${this.score > EXPRESS.stops ? `遠荒 ${Math.min(this.score, EXPRESS.far) - EXPRESS.stops - 1}/${EXPRESS.far - EXPRESS.stops - 1} 站` : `已抵達 ${this.score}/${EXPRESS.stops} 站`}</small>${top}<div class="quests">車頭 ${hp}%</div>${bar(hp, hp < 35 ? '#ff5a48' : '#7fd08a')}<div class="quests">煤 ${c}${this.phase === 'stop' ? `（出發需要 ${EXPRESS.need}）` : c ? '' : '<b class="no">　沒煤了，列車變慢</b>'}${this.carry ? `・扛著 ${this.carry} 份` : ''}</div>${bar(c, '#c9a25c')}${CAR_IDS.some((k) => this.cars[k]) ? `<div class="quests">${CAR_IDS.filter((k) => this.cars[k]).map((k) => `${CARS[k].icon} ${this.cars[k]} 級`).join('　')}</div>` : ''}`;
   }
   private pick(p: { x: number; z: number; id: number }) {
     if (this.carry >= EXPRESS.carry) { sfx.error(); return; }
@@ -72,7 +72,7 @@ export class ExpressRun implements Extra {
   /** 到站後三選一：加掛或升級一節車廂 */
   private pickCar() {
     const g = this.g, open = CAR_IDS.filter((k) => this.cars[k] < CAR_MAX); if (!open.length) return;
-    g.ui.openPick(this.phase === 'final' ? '終點前的最後改裝' : `抵達第 ${this.score} 站：加掛一節車廂`, '選同一種車廂會升級，效果持續到這趟結束。', open.map((k) => { const lv = this.cars[k]; return { icon: CARS[k].icon, name: CARS[k].name, text: CARS[k].text(lv + 1), note: lv ? `升到 ${lv + 1} 級` : '新車廂', color: CARS[k].color }; }), (i) => {
+    g.ui.openPick(this.phase === 'final' ? '終點前的最後改裝' : `抵達${depthText('express', this.score)}：加掛一節車廂`, '選同一種車廂會升級，效果持續到這趟結束。', open.map((k) => { const lv = this.cars[k]; return { icon: CARS[k].icon, name: CARS[k].name, text: CARS[k].text(lv + 1), note: lv ? `升到 ${lv + 1} 級` : '新車廂', color: CARS[k].color }; }), (i) => {
       const k = open[i]; this.cars[k]++; this.fit(); sfx.forge(); g.powers.wave(CARS[k].color, 4, k === 'gun' ? -12 : k === 'med' ? -5 : 3, 0); g.ui.toast(`${CARS[k].name}${this.cars[k] > 1 ? `升到 ${this.cars[k]} 級` : '掛好了'}：${CARS[k].text(this.cars[k])}`, 'good');
     });
   }
@@ -143,7 +143,7 @@ export class ExpressRun implements Extra {
       if (this.prog >= this.leg) this.arrive();
     } else {
       g.s.time = day + 1290;
-      if (this.won) { this.won -= dt; if (this.won <= 0) { this.won = 0; g.paused = true; g.ui.closePanel(); g.trial.end(); } }
+      if (this.won) { this.won -= dt; if (this.won <= 0) { this.won = 0; if (this.score <= EXPRESS.stops + 1) this.crossroad(); else { g.paused = true; g.ui.closePanel(); g.trial.end(); } } }
     }
   }
   private arrive() {
@@ -151,9 +151,20 @@ export class ExpressRun implements Extra {
     if (this.cars.tender) { const n = CAR.tender.coal * this.cars.tender; this.coal = Math.min(EXPRESS.coal, this.coal + n); g.ui.float(`煤 +${n}`, FIRE.x, FIRE.z, 'gain'); }
     if (this.cars.med) g.give('medkit', this.cars.med);
     if (this.route === 'city') { g.give('ammo_9mm', 60); g.give('medkit', 2); }
-    if (this.score < EXPRESS.stops) { sfx.victory(); g.ui.toast(`抵達第 ${this.score} 站！趁白天搜煤和補給`, 'good'); this.stop(); this.pickCar(); return; }
+    if (this.score !== EXPRESS.stops && this.score !== EXPRESS.far) { sfx.victory(); g.ui.toast(`抵達${depthText('express', this.score)}！趁白天搜煤和補給`, 'good'); this.stop(); this.pickCar(); return; }
     this.phase = 'final'; g.rebuild(); g.spawnFoe('conductor', -6, 11, 'night_final'); g.give('medkit', 2);
-    sfx.boss(); g.view.shake = 1; g.ui.toast('終點站到了，末班車長擋在月台上！打倒他', 'bad'); this.pickCar();
+    sfx.boss(); g.view.shake = 1; g.ui.toast(this.score === EXPRESS.far ? '遠荒的盡頭，末班車長換上重甲追來了！' : '終點站到了，末班車長擋在月台上！打倒他', 'bad'); this.pickCar();
   }
-  down(e: Enemy) { if (this.on && e.id === 'night_final') { this.score++; this.won = 2.2; sfx.fanfare(); this.g.trial.at = this.g.trial.sec; this.g.ui.toast('列車抵達終點，旅程結束！', 'good'); } }
+  down(e: Enemy) { if (this.on && e.id === 'night_final') { this.score++; this.won = 2.2; sfx.fanfare(); this.g.trial.at = this.g.trial.sec; this.g.ui.toast(this.score > EXPRESS.far ? '遠荒也被你走完了，旅程結束！' : '列車抵達終點！', 'good'); } }
+  /** 打倒末班車長後：下車領獎，或繼續開進更難的遠荒 */
+  private crossroad() {
+    const g = this.g;
+    g.ui.openPick('終點站之後，鐵軌還沒有斷', '成績已經算到終點獲勝；之後倒下也不會失去。', [
+      { icon: '🏁', name: '在這裡下車', text: '結束旅程，領取目前的成績。', note: '抵達終點', color: '#ffd76a' },
+      { icon: '🌌', name: '繼續開進遠荒', text: `再走 ${EXPRESS.far - EXPRESS.stops - 1} 站，敵人更強，最後還有一場決戰。`, note: '車頭修復一半，煤與車廂保留', color: '#8a9aff' },
+    ], (i) => {
+      if (!i) { g.paused = true; g.ui.closePanel(); g.trial.end(); return; }
+      this.hp = Math.min(EXPRESS.hp, this.hp + EXPRESS.hp / 2); for (const e of [...g.enemies]) g.removeEnemy(e); g.p.hp = maxHp(g.s); sfx.horn(); this.stop(); g.ui.toast('列車開進遠荒。先搜煤，準備好再出發', 'good');
+    });
+  }
 }

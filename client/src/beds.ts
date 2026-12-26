@@ -1,3 +1,4 @@
+import { tell } from '../../shared/chat.ts';
 import * as THREE from 'three';
 import { isBeast, KIN, kinOf } from '../../shared/beast.ts';
 import { bedNo, bedOf, bedOwner, bedsIn, giveBed, ME, ownBed } from '../../shared/beds.ts';
@@ -53,7 +54,7 @@ export function openBed(ui: UI, b: Building) {
     const row = (id: number | null, icon: string, name: string, note: string) => `<button class="bedrow ${(b.by ?? null) === id ? 'on' : ''}" data-bed="${id ?? ''}"><b>${icon}</b><span>${name}<small>${note}</small></span></button>`;
     const now = (id: number, share: boolean) => { const o = ownBed(s, id); return o === b ? '就是這張床' : o ? `目前睡 ${bedNo(s, o)} 號床，選了會交換` : share ? '目前睡公用床' : '目前沒有床'; };
     const m = modal(`<div class="card bedcard"><h2>🛏️ ${bedNo(s, b)} 號床：${bedOwner(s, b) ?? '公用床'}</h2><p>指定後只有這個人會睡，其他同伴不會使用；你可以睡任何一張床。</p>${said ? `<p class="ok">${said}</p>` : ''}<div class="bedlist">${row(null, '🌙', '公用床', '沒有專屬床的同伴先到先睡')}${row(ME, '🙂', '你', now(ME, true))}${s.crew.map((w) => row(w.id, isBeast(w) ? KIN[kinOf(w)!].icon : '🧑', crewName(w.who), now(w.id, !!bedOf(s, w)))).join('')}</div><div class="row"><button class="main" id="beddone">完成</button></div></div>`);
-    m.querySelectorAll<HTMLElement>('[data-bed]').forEach((x) => { x.onclick = () => { const v = x.dataset.bed!, text = giveBed(s, b, v === '' ? null : Number(v)); sfx.pick(); for (const o of bedsIn(s)) g.drawBuild(o); ui.save(); draw(text); }; });
+    m.querySelectorAll<HTMLElement>('[data-bed]').forEach((x) => { x.onclick = () => { const v = x.dataset.bed!, text = giveBed(s, b, v === '' ? null : Number(v)); if (Number(v)) tell(s, 'bed', { id: Number(v) }); sfx.pick(); for (const o of bedsIn(s)) g.drawBuild(o); ui.save(); draw(text); }; });
     document.getElementById('beddone')!.onclick = () => ui.closeJob();
   };
   draw();

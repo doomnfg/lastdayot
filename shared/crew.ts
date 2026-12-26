@@ -11,6 +11,7 @@ import type { ZoneId } from './zones.ts';
 import { finishTrip } from './trips.ts';
 import type { Slot, Stack } from './inventory.ts';
 import type { PerkId } from './crewlv.ts';
+import type { Talk } from './chat.ts';
 import { moodCount, moodHour } from './mood.ts';
 import { beastOf, BREW, BREW_KEEP, FORAGE, isBeast, kinOf } from './beast.ts';
 
@@ -23,7 +24,7 @@ export const JOBS = {
 } as const;
 export type Job = keyof typeof JOBS;
 /** who：姓名編號；last：上次結算的遊戲時間 */
-export interface Worker { /** 配發的裝備，格子與玩家的裝備欄相同，見 crewgear.ts */ gear?: Slot[]; id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 打倒敵人的經驗與選過的專長，見 crewlv.ts */ xp?: number; perk?: PerkId[]; /** 跟著你出門 */ out?: true; /** 心情、住了幾小時、聽完幾段故事、開始時的擊倒數與上次請客的日子，見 mood.ts */ mood?: number; hours?: number; tale?: number; seek?: number; treat?: number; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[]; /** 異界獸人仍受契約約束，見 beast.ts */ pact?: true }
+export interface Worker { /** 配發的裝備，格子與玩家的裝備欄相同，見 crewgear.ts */ gear?: Slot[]; id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 打倒敵人的經驗與選過的專長，見 crewlv.ts */ xp?: number; perk?: PerkId[]; /** 跟著你出門 */ out?: true; /** 心情、住了幾小時、聽完幾段故事、開始時的擊倒數與上次請客的日子，見 mood.ts */ mood?: number; hours?: number; tale?: number; seek?: number; treat?: number; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[]; /** 異界獸人仍受契約約束，見 beast.ts */ pact?: true; /** 最近說過的話，見 chat.ts */ talk?: Talk; /** 全員改守衛之前的工作 */ was?: Job }
 /** 一般倖存者的人數上限；異界獸人另計，見 beast.ts */
 export const CREW_MAX = 4;
 export const humans = (s: Pick<SaveData, 'crew'>) => s.crew.filter((w) => !isBeast(w)).length;

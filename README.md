@@ -65,11 +65,13 @@ npm run typecheck
 - **冒險者公會**：河谷村廣場西側的公會館。連鎖劇情 `shared/saga.ts`、冒險者隊伍 `shared/rivals.ts`、功勳商店 `shared/merit.ts`、緊急委託 `shared/urgent.ts`。委託表、門檻、信用、抽成、升級考核與鑑定都在 `shared/adventure.ts`，面板在 `client/src/adventure.ts`。委託內容是固定表格，存檔只記代號與進度；`adv.board` 每天 6:00 更換，`adv.list` 是已接下的委託，不會被更換。`shared/quests.ts` 只負責讓 0.85.0 之前接下的每日任務做完。
 - **河谷城的拍賣會與居民**：拍賣規則 `shared/auction.ts`、畫面 `client/src/auction.ts`；街上的居民 `client/src/folk.ts`；世界地圖的任務地點 `shared/errands.ts`。
 - **特殊護身符（首領與拍賣會限定）**：定義、數值、掉落保底與存檔驗證 `shared/charms.ts`；拍賣日 `charmLot`（`shared/auction.ts`）；戰鬥觸發、特效與左上角標示 `client/src/charmrun.ts`；收藏頁在 `client/src/codex.ts`。只有 `Game.act()` 內造成的傷害算玩家親手。
+- **前輩的指點**：`shared/mentor.ts`；選技能的畫面在 `client/src/heir.ts` 與 `ui.openLesson`。
 - **30 級以上首領與召喚物指令**：`shared/bossgrow.ts`；`shared/orders.ts`、`client/src/legion.ts`。
 - **寶石一鍵合成、拍賣會會員與神殿祝福**：`shared/fuse.ts`、`client/src/fuse.ts`；`MEMBERS`（`shared/auction.ts`）；`shared/bless.ts`、`client/src/temple.ts`。
 - **異界強化卷軸與異界獸人（拍賣會限定）**：卷軸規則 `shared/ascend.ts`、畫面 `client/src/ascend.ts`；獸人規則 `shared/beast.ts`、契約場景與展示模型 `client/src/pact.ts`、專屬技能、全隊效果與追蹤彈 `client/src/kin.ts`。
 - **同行夥伴**：最多 2 位，規則是 `shared/crew.ts` 的 `toggleOut`，現場由 `client/src/buddy.ts` 的 `Mates` 管理；雇來的冒險者（`Merc`）另計。
 - **床位**：規則在 `shared/beds.ts`，專屬主人記在床的 `by`（0 為玩家、其他為同伴 id），沒有就是公用床；指定畫面、名牌與夜裡分床在 `client/src/beds.ts`。
+- **同伴頁**：`client/src/crewpage.ts` 是整頁的內容與操作，`client/src/crewstage.ts` 是全身模型、頭像縮圖與心事場景（全頁只有一個預覽畫面）。台詞在 `shared/voice.ts`，每人各自一份，不可共用句子；說哪一句、聊天的心情變化與待處理提示在 `shared/chat.ts`。剛發生的事用 `tell()` 記在 `save.buzz`，保留一天。
 - **魔法術士**：只有魔法世界主線能選（`shared/job.ts` 的 `jobLock`）；元素輪替與過載狀態在 `client/src/powers.ts`，不寫入存檔。
 - **自動採集**：按 Q 切換，邏輯在 `client/src/auto.ts`；有敵人靠近時先反擊，手動操作、背包滿、缺工具時停止。生命低於 50% 會自動使用補血物品（`healSlot`），用完且低於 30% 時停止。
 - **防衛戰（特殊地圖）**：塔防玩法，從世界地圖出發，三種難度，評分 S 到 C 對應不同獎勵，每種難度每天可領一次。規則、數值與獎勵在 `shared/td.ts`。中途重新整理頁面，該場不計分。
@@ -179,7 +181,7 @@ npm run typecheck
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **公會**：規則、資料表與兩邊 Server 共用的查詢都在 `shared/guild.ts`，畫面在 `client/src/guild.ts`，線上版資料表為 `cloud/migrations/0008_guild.sql`。倉庫、等級與任務進度由 `guild_log` 加總；進行中的操作記在存檔的 `gops`，以相同代號重送不會重複。
 - **首領第二階段、戰鬥統計、收藏架**：規則在 `shared/phase.ts`、`fights.ts`、`shelf.ts`，畫面在 `client/src/fightcard.ts`、`bossdex.ts`。
-- **守住火種、末日列車**：規則在 `shared/modes.ts`，畫面在 `client/src/flame.ts`、`express.ts`；使用臨時角色，結束後把獎勵寫回原存檔。
+- **守住火種、末日列車**：規則在 `shared/modes.ts`，畫面在 `client/src/flame.ts`、`express.ts`；使用臨時角色，結束後把獎勵寫回原存檔。每週獎勵在 `shared/modeprize.ts`，依原存檔的等級分四檔。
 - **礦車追逐**：規則在 `shared/modes.ts`（`CART`），畫面在 `client/src/cart.ts`。
 - **留言板、問題回報**：規則與共用 SQL 在 `shared/social.ts`，畫面在 `client/src/notes.ts`、`report.ts`；線上版部署前要先套用 `cloud/migrations/0009_social.sql`。
 - **地下室、電力、屍潮戰報**：規則在 `shared/cellar.ts`、`power.ts`、`war.ts`，畫面在 `client/src/` 的同名檔案。地下室位於避難所地圖 x 120 以右。

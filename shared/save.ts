@@ -3,7 +3,7 @@ import type { ItemId } from './items.ts';
 import { validLearned } from './learn.ts';
 import { validGops, validGuild } from './guild.ts';
 import type { GuildMark, GuildOp } from './guild.ts';
-import { validModes } from './modes.ts';
+import { validModes, validSouvenir } from './modes.ts';
 import type { ModeId, ModeLog } from './modes.ts';
 import { validEscort } from './escort.ts';
 import type { EscortRun } from './escort.ts';
@@ -51,6 +51,8 @@ import type { Academy } from './tomes.ts';
 import type { CharmState } from './charms.ts';
 import { validTrail } from './trail.ts';
 import type { TrailId } from './trail.ts';
+import { validBuzz, validTalk } from './chat.ts';
+import type { Buzz, BuzzKind } from './chat.ts';
 import { validMood } from './mood.ts';
 import type { ArmKind } from './armsman.ts';
 import { validCrewLv } from './crewlv.ts';
@@ -120,6 +122,7 @@ import type { JobTree } from './jobtree.ts';
 import { ULT2, ultCost, validUlts } from './perks.ts';
 import type { Ults } from './perks.ts';
 import { type ElderLog, type Proof, validElder } from './elders.ts';
+import { type MentorLog, validMentor } from './mentor.ts';
 import { type RoomId, validRooms } from './rooms.ts';
 import { validPresets } from './preset.ts';
 import type { Preset } from './preset.ts';
@@ -237,6 +240,8 @@ export interface SaveData {
   /** 在避難所休息的其他寵物 */
   kennel?: Pet[];
   horde: Horde;
+  /** 同伴會提起的近況，見 chat.ts */
+  buzz?: Partial<Record<BuzzKind, Buzz>>;
   quests: Quests;
   /** 冒險者公會的證件、告示板與進行中的委託 */
   adv: Adv;
@@ -346,6 +351,8 @@ export interface SaveData {
   /** 各職業技能的熟練度 */
   /** 神秘職業前輩交代的事與試煉 */
   elder?: Partial<Record<RealmId, ElderLog>>;
+  /** 前輩指點的次數與還沒選的指點 */
+  mentor?: MentorLog;
   /** 正在進行的傳承試煉 */
   proof?: Proof;
   mastery?: Partial<Record<PowerId, Mastery>>;
@@ -529,7 +536,7 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
   if (d.crew !== undefined && !(Array.isArray(d.crew) && validRoster(d.crew) && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && (num(w.who, 0, 11) || isBeast(w as { who: number }))
-    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validCrewLv(w) && validMood(w) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
+    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validCrewLv(w) && validTalk(w.talk) && (w.was === undefined || ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.was as string)) && validMood(w) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
   if ((d.crew as { out?: true }[] | undefined ?? []).filter((w) => w.out).length > 2) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
@@ -580,6 +587,7 @@ export function validateSave(d: unknown): string | null {
   if (d.hide !== undefined && d.hide !== true) return '參觀設定錯誤';
   if (p.zone === 'abyss' && (d.summon as SummonLog | undefined)?.now === undefined && !d.proof) return '祭場錯誤';
   if (d.modes !== undefined && !validModes(d.modes)) return '模式紀錄錯誤';
+  if (!validSouvenir(d as unknown as SaveData)) return '紀念外觀錯誤';
   if (d.guild !== undefined && !validGuild(d.guild)) return '公會資料錯誤';
   if (d.gops !== undefined && !validGops(d.gops)) return '公會操作錯誤';
   if (d.escort !== undefined && !validEscort(d.escort)) return '護送任務錯誤';
@@ -606,6 +614,7 @@ export function validateSave(d: unknown): string | null {
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (!validElder(d as unknown as SaveData)) return '傳承紀錄錯誤';
+  if (!validMentor(d as unknown as SaveData)) return '前輩指點紀錄錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (!validOrder(d.order)) return '召喚物指令錯誤';
   if (!validShades(d.shades) || !validSquad(d.squad)) return '影子軍團錯誤';
@@ -622,6 +631,7 @@ export function validateSave(d: unknown): string | null {
   if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';
   if (!validRooms(d.rooms)) return '家具套組錯誤';
   if (!validBeds(d as unknown as SaveData)) return '床位錯誤';
+  if (!validBuzz(d.buzz)) return '近況錯誤';
   if (d.stable !== undefined && !validStable(d.stable, (x, n) => slots(x, n))) return '坐騎錯誤';
   if (d.bounty !== undefined && !validBounty(d.bounty)) return '賞金錯誤';
   if (d.cross !== undefined && !validCross(d.cross)) return '萬界交易錯誤';

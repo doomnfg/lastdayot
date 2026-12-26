@@ -18,6 +18,7 @@ import * as SN from '../../shared/snow.ts';
 import { KEEP, reviewFall } from '../../shared/fall.ts';
 import type { Fall, Hit } from '../../shared/fall.ts';
 import { MUT_IDS, MUTS } from '../../shared/mutate.ts';
+import { tell } from '../../shared/chat.ts';
 import { depthOf, DROP, ECHO, foeName, nowWorld, setWorld, worldOf, WORLDS } from '../../shared/world.ts';
 import * as THREE from 'three';
 import { addItem, bagMul, giveItem, addStack, count, moveSlot, newStack, offhand, removeItem, slotOf, splitStacks, wear } from '../../shared/inventory.ts';
@@ -274,9 +275,9 @@ export type BuildTool = BuildType | 'upgrade' | 'demolish' | 'paint' | 'move';
 /** 點選既有建築的工具，不是放置新的 */
 const onBuilt = (t: BuildTool): t is 'upgrade' | 'demolish' | 'paint' | 'move' => t === 'upgrade' || t === 'demolish' || t === 'paint' || t === 'move';
 /** 開啟中的容器或設施 */
-export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; mount?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; casino?: boolean; inn?: boolean; /** 雪嶺營地 */ snow?: boolean; /** 迷宮商人 */ peddler?: boolean; /** 萬界交易 */ cross?: boolean; /** 我的攤位 */ stall?: boolean; /** 升格後開張的店 */ lot?: LotId; /** 漁販 */ fisher?: boolean; /** 附魔師 */ enchanter?: boolean; /** 漁船 */ boat?: boolean; /** 村莊倉庫；slots 與 build 為目前選的箱櫃 */ depot?: boolean; /** 地下競技場 */ pit?: boolean; /** 村莊的公共工作台 */ bench?: boolean; /** 酒館的牌桌分頁 */ poker?: boolean; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
+export type Panel = { title: string; slots?: Slot[]; build?: Building; bag?: Bag; pet?: boolean; mount?: boolean; trader?: boolean; bond?: BondId; fest?: boolean; slot?: number; /** 同伴頁一開始停在誰 */ who?: number; casino?: boolean; inn?: boolean; /** 雪嶺營地 */ snow?: boolean; /** 迷宮商人 */ peddler?: boolean; /** 萬界交易 */ cross?: boolean; /** 我的攤位 */ stall?: boolean; /** 升格後開張的店 */ lot?: LotId; /** 漁販 */ fisher?: boolean; /** 附魔師 */ enchanter?: boolean; /** 漁船 */ boat?: boolean; /** 村莊倉庫；slots 與 build 為目前選的箱櫃 */ depot?: boolean; /** 地下競技場 */ pit?: boolean; /** 村莊的公共工作台 */ bench?: boolean; /** 酒館的牌桌分頁 */ poker?: boolean; quest?: boolean; shop?: ShopId; crew?: boolean; box?: GBox; /** 只顯示文字的面板 */ html?: string; x: number; z: number };
 
-export interface Hooks {
+export interface Hooks { openLesson(at?: number): void;
   /** 畫面淡出後執行，再淡入 */
   fade(text: string, ms: number, go: () => void): void;
   dialog(html: string, acts: Record<string, () => void>, must?: boolean): void; closeMap(): void; freeze(): void;
@@ -877,7 +878,7 @@ export class Game {
   private dressed = '';
   /** 裝備或染色改變時更新外觀 */
   dress() {
-    const s = this.s, key = `${s.equip.map((e, i) => (i === RIGHT || i === LEFT ? 0 : e?.id))}|${s.look?.cape}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}|${JSON.stringify(s.look?.face)}|${s.look?.robe}|${s.job === 'mage' && !s.look?.plain}`;
+    const s = this.s, key = `${s.equip.map((e, i) => (i === RIGHT || i === LEFT ? 0 : e?.id))}|${s.look?.cape}|${s.look?.hat}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}|${JSON.stringify(s.look?.face)}|${s.look?.robe}|${s.job === 'mage' && !s.look?.plain}`;
     if (key !== this.dressed) { this.dressed = key; this.actor.dress(outfitOf(s)); }
   }
   /** 目前的場景，供配樂與環境音使用 */
@@ -2435,6 +2436,7 @@ export class Game {
     if (this.rush && e.id.startsWith('rush')) { this.rushDown(e); return; }
     if (e.id === 'pit') { this.duelOver = true; return; }
     const def = ENEMIES[e.t], T = this.tier(e.id), own = this.owning && !byPet;
+    if (isBoss(e.t)) tell(this.s, 'boss', { name: foeName(e.t) });
     this.removeEnemy(e);
     if (e.id.startsWith('horde')) { this.s.horde.left--; if (this.s.war) this.s.war.kills++; }
     else if (e.id.startsWith('event')) eventKill(this.s, e.id);
@@ -2883,7 +2885,7 @@ export class Game {
     const bag: Bag = { id: this.s.nextId++, zone: 'home', x: q.x, z: q.z, items, corpse: false, prize: 1 };
     this.s.bags.push(bag); this.drawBag(bag);
     sfx.victory(); this.ui.toast(`你${foe ? `擊退了${REALMS[foe].name}的軍團` : '守住了屍潮'}！獎勵寶箱就在身旁，小地圖上會閃爍標示`, 'good');
-    this.xp(50 + this.s.horde.n * 25); this.goals(); this.ui.save();
+    tell(this.s, 'horde'); this.xp(50 + this.s.horde.n * 25); this.goals(); this.ui.save();
     if (this.s.war) this.ui.openWar();
   }
 
@@ -3084,7 +3086,7 @@ export class Game {
     else if (t.k === 'note' && this.p.zone === 'festhall') { LB.readNote(this.zone, t.o.i); this.drop(`note${t.o.i}`); sfx.pick(); const n = [0, 1, 2].filter((i) => LB.noted(this.zone, i)).length; this.ui.toast(`找到${hallOf(this.s).part}（${n}/3）${n === 3 ? '，可以打開機關門了' : ''}`, 'good'); this.ui.save(); }
     else if (t.k === 'note') { LB.readNote(this.zone, t.o.i); this.drop(`note${t.o.i}`); sfx.pick(); this.ui.toast(`${LB.noteText(this.zone.seed, t.o.i)}（第 ${t.o.i + 1} 碼已記下）`, 'good'); this.ui.save(); }
     else if (t.k === 'lock') { if (LB.inRoom(t.o, this.p.x, this.p.z)) { this.zone.gone.push(`lock:${t.o.id}`); this.openedLock(t.o.id); } else if (t.o.id !== 'code' && t.o.id !== 'power') { const err = this.tryLock(t.o.id); if (err) { sfx.error(); this.ui.toast(err, 'bad'); } } else { this.keys.clear(); this.ui.openLock(t.o.id); } }
-    else if (t.k === 'crew') this.ui.openPanel({ title: '倖存者', crew: true, x: t.o.x, z: t.o.z });
+    else if (t.k === 'crew') this.ui.openPanel({ title: '同伴', crew: true, who: t.o.w.id, x: t.o.x, z: t.o.z });
     else if (t.k === 'pond' && isRod(this.handItem?.id)) this.cast();
     else if (t.k === 'pond') this.fillBottles();
     else {

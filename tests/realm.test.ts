@@ -98,7 +98,7 @@ describe('祭壇、隱藏任務與神秘職業', () => {
   it('達成隱藏任務才解鎖；殺了不該殺的或遺物不齊就沒有', () => {
     const run = (o: Partial<R.Realm>) => { const s = inside('B', { slain: undefined, relics: [], ...o }); return M.winRealm(s, rng(2))!.job; };
     expect(run({ secret: 'spare' })).toBeTruthy(); expect(run({ secret: 'spare', slain: true })).toBeUndefined(); expect(run({ secret: 'relic', relics: [0, 1] })).toBeUndefined(); expect(run({ secret: 'relic', relics: [2, 0, 1] })).toBeTruthy();
-    const s = inside('B', { secret: 'spare' }); M.winRealm(s, rng(2)); delete s.realm!.now!.won; const again = M.winRealm(s, rng(2))!; expect(again.job).toBeUndefined(); expect(again.again).toBe(true);
+    const s = inside('B', { secret: 'spare' }); M.winRealm(s, rng(2)); delete s.realm!.now!.won; const again = M.winRealm(s, rng(2))!; expect(again.job).toBeUndefined(); expect(again.again).toMatchObject({ n: 12, pick: true });
   });
   it('神秘職業未解鎖不能選；當場轉職免費，之後照一般費用；取代原職業並保留熟練度', () => {
     const s = newSave(); s.player.level = 20; for (const id of MYSTERY_IDS) expect(chooseJob(s, id)).toMatch('隱藏任務');

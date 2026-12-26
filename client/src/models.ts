@@ -1057,6 +1057,8 @@ export function crewOutfit(who: number): { face: Face; color: { shirt: string; p
 }
 export const PLAYER_LOOK: Look = { skin: '#d9a97e', shirt: '#4f6b85', pants: '#4a4436', hair: '#4a2f1d' };
 
+/** 同伴頁的待機動作 */
+export type Pose = 'look' | 'wipe' | 'belly' | 'carry' | 'wave' | 'sit';
 /** 可動角色：四肢各自為 mesh，以程式動畫擺動 */
 /** 各裝備的預設顏色 */
 const GEAR_COLOR: Record<string, string> = {
@@ -1094,6 +1096,11 @@ const headGear = (id: string, c: string): Part[] => id === 'santa_hat' ? [box(0.
   : id === 'medic_cap' ? [box(0.42, 0.15, 0.4, [0, 0.48, 0], c), box(0.14, 0.04, 0.02, [0, 0.49, 0.21], '#cf3b34'), box(0.04, 0.13, 0.02, [0, 0.49, 0.212], '#cf3b34')]
   : id === 'headlamp' ? [box(0.43, 0.07, 0.43, [0, 0.36, 0], c), cyl(0.07, 0.07, 0.08, [0, 0.36, 0.24], '#fff3b0', 8, [Math.PI / 2, 0, 0])]
   : [box(0.43, 0.13, 0.43, [0, 0.45, 0], c), box(0.32, 0.04, 0.2, [0, 0.4, 0.29], c)];
+/** 長局模式的紀念帽：列車長帽與礦工頭燈 */
+const HAT_GEAR: Record<'express' | 'cart', () => Part[]> = {
+  express: () => [cyl(0.27, 0.25, 0.16, [0, 0.46, 0], '#22304a', 14), cyl(0.32, 0.29, 0.07, [0, 0.57, 0], '#22304a', 14), cyl(0.262, 0.262, 0.05, [0, 0.41, 0], '#c8342c', 14), box(0.32, 0.035, 0.17, [0, 0.385, 0.27], '#14181f', [0.18, 0, 0]), cyl(0.055, 0.055, 0.03, [0, 0.49, 0.262], '#e0b84a', 10, [Math.PI / 2, 0, 0]), ...[-1, 1].map((k) => box(0.1, 0.03, 0.02, [k * 0.1, 0.49, 0.25], '#e0b84a', [0, k * 0.35, k * 0.2]))],
+  cart: () => [cyl(0.17, 0.27, 0.17, [0, 0.48, 0], '#e0a526', 14), cyl(0.31, 0.32, 0.04, [0, 0.39, 0.02], '#c98f1c', 14), box(0.05, 0.05, 0.46, [0, 0.55, 0], '#c98f1c'), box(0.12, 0.1, 0.08, [0, 0.47, 0.25], '#33383f'), cyl(0.05, 0.06, 0.05, [0, 0.47, 0.31], '#fff3b0', 12, [Math.PI / 2, 0, 0]), box(0.13, 0.09, 0.06, [0, 0.44, -0.27], '#33383f')],
+};
 /** 敵人的長相：活人用一般的五官，喪屍用破損的臉；同一種敵人有四種樣子 */
 const LIVING = new Set(['raider', 'gunner', 'raidlord', 'swordling', 'talisman', 'archer', 'clown', 'jester', 'ringmaster', 'fallen', 'mora']);
 const BLANK = new Set(['skeleton', 'mirror', 'mannequin', 'wraith', 'jack', 'lich', 'raven', 'siren']);
@@ -1243,7 +1250,7 @@ export class Actor {
     put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}:${o.cape ?? ''}:${o.robe ?? ''}:${w.belt}:${w.belt && tint('belt')}:${w.cloak}:${w.cloak && tint('cloak')}:${w.amulet}`, () => [...(w.belt ? beltParts(w.belt, tint('belt'), w.body) : []), ...(w.cloak && o.cape === undefined ? cloakParts(w.cloak, tint('cloak'), !!w.bag) : []), ...(w.amulet ? amuletParts(w.amulet, !!w.body) : []), ...(o.robe ? robeParts(o.robe) : []), ...(o.cape === undefined ? [] : capeParts(CAPES[o.cape])), ...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
     // 捏臉的組合太多，不放進共用快取；換新的就釋放舊的
     this.ownHead?.dispose();
-    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head), k.skin), ...(o.robe && !w.head ? robeHead(o.robe) : []), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
+    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!o.hat || !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head), k.skin), ...(o.robe && !w.head && !o.hat ? robeHead(o.robe) : []), ...(o.hat ? HAT_GEAR[o.hat]() : w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
     const glove = w.hands ? { c: tint('hands'), m: PLATED.has(w.hands) ? METAL : w.hands === 'cloth_gloves' || w.hands === 'jade_wraps' || w.hands === 'medic_gloves' ? CLOTH : HIDE, long: w.hands !== 'cloth_gloves' && w.hands !== 'medic_gloves' } : null, claw = w.hands === 'bone_claws' ? '#ece8dc' : w.hands === 'dragon_claws' ? '#f0d8a0' : undefined;
     const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes', fc = w.feet ? tint('feet') : '#3a2c22', steel = !!w.feet && PLATED.has(w.feet);
     const boot = { c: fc, m: steel ? METAL : w.feet === 'sneakers' || w.feet === 'jade_boots' || w.feet === 'polar_boots' ? CLOTH : HIDE, high: !w.feet || low ? 0 : 0.27, sole: w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814', toe: w.feet ? TOE[w.feet] : undefined, open: w.feet === 'sandals' };
@@ -1279,10 +1286,21 @@ export class Actor {
     (fore ?? this.parts.armL).add(this.off);
   }
   private brush: THREE.Mesh | null = null;
+  private ears: THREE.Mesh | null = null;
+  /** 待機動作：在 update 之後呼叫，只改手臂、頭與坐姿；t 為經過秒數 */
+  act(k: Pose, t: number) {
+    const { armL, armR, foreL, foreR, head, torso } = this.parts; if (!foreL || this.swing > 0) return; const s = Math.sin(t * 5);
+    if (k === 'look') { head.rotation.y = Math.sin(t * 0.7) * 0.4; return; }
+    if (k === 'wipe') { armL.rotation.set(-0.62, 0, -0.28); foreL.rotation.x = -1.25; armR.rotation.set(-0.7 + s * 0.09, 0, 0.3); foreR.rotation.x = -1.3 + s * 0.12; head.rotation.x = 0.16; }
+    if (k === 'belly') { armL.rotation.set(-0.28, 0, -0.42); foreL.rotation.x = -1.25; armR.rotation.set(-0.28, 0, 0.42); foreR.rotation.x = -1.25; head.rotation.x = 0.3; torso.rotation.x += 0.05; }
+    if (k === 'carry') { armR.rotation.set(-0.5, 0, -0.18); foreR.rotation.x = -2.1; if (this.held) this.held.rotation.x = 0.25; head.rotation.y = Math.sin(t * 0.6) * 0.3; }
+    if (k === 'wave') { armR.rotation.set(-0.3, 0, -2.35 + Math.sin(t * 9) * 0.26); foreR.rotation.x = -0.35; }
+    if (k === 'sit') { this.rest(0.42); armL.rotation.set(-0.7, 0, 0.08); foreL.rotation.x = -0.5; armR.rotation.set(-0.7, 0, -0.08); foreR.rotation.x = -0.5; head.rotation.x = 0.2; }
+  }
   /** 獸人的耳朵、尾巴與體型；換裝後仍保留 */
   furry(k: Kin, l: Look) {
     const put = (n: string, p: () => Part[], on: THREE.Mesh) => { const m = mesh(geo(`kin:${k}:${n}`, p), this.mat); on.add(m); return m; };
-    put('head', () => kinHead(k, l.hair), this.parts.head); put('coat', () => kinCoat(k, l.hair), this.parts.torso);
+    this.ears = put('head', () => kinHead(k, l.hair), this.parts.head); put('coat', () => kinCoat(k, l.hair), this.parts.torso);
     this.brush = put('tail', () => kinTail(k, l.hair), this.parts.torso); this.brush.position.set(0, -0.26, -0.13); this.root.scale.setScalar(KIN_SIZE[k]);
   }
   hit() { this.flash = 0.14; }
@@ -1341,6 +1359,7 @@ export class Actor {
     }
     this.pose(s, amp, dt, opt);
     if (this.brush) { this.brush.rotation.y = Math.sin(this.phase * (amp ? 1 : 1.3)) * 0.28; this.brush.rotation.x = amp * 0.4; }
+    if (this.ears) { const p = this.phase % 5.2; this.ears.rotation.z = p < 0.5 ? Math.sin(p * 25) * 0.035 : 0; }
   }
   /** 人形的姿勢：以髖部為基準，軀幹前傾時肩膀與頭跟著移動，手肘與膝蓋隨步伐彎曲 */
   private pose(s: number, amp: number, dt: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean; guard?: boolean } = {}) {

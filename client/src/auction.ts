@@ -112,11 +112,11 @@ export function openAuction(ui: UI, act: string, v: string) {
       sync();
     }
     const mine = show.lead === YOU, err = mine ? beast ? winBeast(s, beast, show.price) : winLot(s, goods!, show.price) : null; ui.dirty(); if (mine && !err) ui.save();
-    if (!st.open) { if (mine) ui.toast(err ?? `得標：${lot.name}，付了 ${money(show.price)}${beast ? '。對方先去避難所了，契約可以在倖存者面板處理' : ''}`, err ? 'bad' : 'good'); late(); return; }
+    if (!st.open) { if (mine) ui.toast(err ?? `得標：${lot.name}，付了 ${money(show.price)}${beast ? '。對方先去避難所了，契約可以在同伴頁處理' : ''}`, err ? 'bad' : 'good'); late(); return; }
     if (err) { sfx.error(); st.end(err, false); } else if (mine && beast) { sfx.fanfare(); st.end(`槌聲落下，${money(show.price)}。賽蓮請你到布幕後面。`, true); document.getElementById('aucend')!.textContent = '去見對方'; }
     else if (mine) { sfx.fanfare(); st.end(`恭喜得標！以 ${money(show.price)} 買下${lot.name}，已放進背包。`, true); } else { sfx.error(); st.end(show.lead === NONE ? '沒有人出價，' + (beast ? '這場競標取消了。' : '這件拍品收回了。') : `由${RIVALS[show.rivals[show.lead].who].name}以 ${money(show.price)} 得標。`, false); }
     if (mine && !err) st.rise(promoted(s, rank));
-    if (mine && !err && beast) { const w = s.crew.find((x) => x.who === sworn(beast.who))!; document.getElementById('aucend')!.onclick = () => { if (!playPact(w.who, (free) => { if (free) freeBeast(w); ui.save(); ui.dirty(); }, () => { ui.closeMap(); ui.toast(`${lot.name}先去避難所了，在倖存者面板可以安排工作`, 'good'); })) ui.closeMap(); }; ui.dirty(); return; }
+    if (mine && !err && beast) { const w = s.crew.find((x) => x.who === sworn(beast.who))!; document.getElementById('aucend')!.onclick = () => { if (!playPact(w.who, (free) => { if (free) freeBeast(w); ui.save(); ui.dirty(); }, () => { ui.closeMap(); ui.toast(`${lot.name}先去避難所了，在同伴頁可以安排工作`, 'good'); })) ui.closeMap(); }; ui.dirty(); return; }
     leave();
   }
 }

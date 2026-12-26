@@ -22,7 +22,7 @@ export const loopBonus = (s: SaveData, stat: string) => (GIFT[stat] ?? 0) * loop
 export function loopLock(s: SaveData): string | null {
   return loopOf(s) >= LOOP_MAX ? `已達最高輪迴 ${LOOP_MAX}` : Object.keys(s.after ?? {}).length ? null : '達成任一主線結局後才能輪迴';
 }
-export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、已學會的武器與防具設計圖、已解鎖的神秘職業、前輩教的變招與傳承外觀、圖鑑與成就、首領護身符的保底次數、寵物身上穿的裝備（放進新的背包）、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄、迷宮小村的設施與店主';
+export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、已學會的武器與防具設計圖、已解鎖的神秘職業、前輩教的變招、指點次數與傳承外觀、長局模式的最佳成績與紀念外觀、圖鑑與成就、首領護身符的保底次數、寵物身上穿的裝備（放進新的背包）、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄、迷宮小村的設施與店主';
 export const LOST = '基因優化液的已用瓶數（可以重新喝）、等級、技能、目前的職業、背包、避難所、寵物、村莊聲望、NPC 好感、天賦庫與結局的影響';
 /** 產生下一輪的新存檔；不改動原本的 */
 export function nextLoop(s: SaveData): SaveData {
@@ -33,7 +33,9 @@ export function nextLoop(s: SaveData): SaveData {
   if (!alt) delete d.talent.alt;
   Object.assign(d, { codex: old.codex, ends: old.ends, after: {}, goal: old.goal, stats: old.stats });
   if (old.look) d.look = old.look;
+  if (old.modes) d.modes = old.modes;
   if (old.elder) d.elder = Object.fromEntries(Object.entries(old.elder).filter(([, l]) => l).map(([w, l]) => [w, { n: l!.n, ...(l!.on ? { on: 1, ...(l!.prog ? { prog: l!.prog } : {}) } : {}), ...(l!.won ? { won: 1 } : {}) }]));
+  if (old.mentor) { const { n, owe } = old.mentor; d.mentor = { ...(n ? { n } : {}), ...(owe ? { owe } : {}) }; }
   carryGene(old, d);
   if (old.uniq?.got.length) d.uniq = { got: old.uniq.got };
   if (old.weak) d.weak = old.weak;
