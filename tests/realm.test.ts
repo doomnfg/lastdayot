@@ -29,8 +29,8 @@ const reach = (w: World) => {
 
 describe('傳送門', () => {
   it('等級 3 之後才出現，等級越高越容易開出高級', () => {
-    const s = newSave(); s.player.level = 2; expect(M.tickRealm(s, 1)).toBeNull(); s.time = s.realm!.next + 1; expect(M.tickRealm(s, 1)).toBeNull();
-    s.player.level = 3; expect(M.tickRealm(s, 1, rng(1))).toBe('open'); expect(validateSave(s)).toBeNull();
+    const s = newSave(); s.player.level = 2; expect(M.tickRealm(s, 1)).toEqual([]); s.time = s.realm!.next + 1; expect(M.tickRealm(s, 1)).toEqual([]);
+    s.player.level = 3; expect(M.tickRealm(s, 1, rng(1)).map((x) => x.k)).toEqual(['open']); expect(validateSave(s)).toBeNull();
     const roll = (lv: number) => { const r = rng(9); return new Set(Array.from({ length: 300 }, () => M.rollGrade(lv, r))); };
     expect([...roll(3)].sort()).toEqual(['C', 'D']); expect(roll(20).size).toBe(5); expect(roll(12).has('S')).toBe(false);
   });
@@ -41,11 +41,11 @@ describe('傳送門', () => {
     expect(new Set(all.map((x) => x.secret)).size).toBe(3);
   });
   it('快關閉時提醒一次；人在裡面不倒數；關閉後遺物消失', () => {
-    const s = make('S'), now = s.realm!.now!; s.time = now.until - 30; expect(M.tickRealm(s, 1)).toBe('soon'); expect(M.tickRealm(s, 1)).toBeNull();
-    s.player.zone = now.z; M.enterRealm(s); for (let i = 0; i < 90; i++) { s.time++; expect(M.tickRealm(s, 1)).toBeNull(); }
+    const s = make('S'), now = s.realm!.now!; s.realm!.next = 1e9; s.time = now.until - 30; expect(M.tickRealm(s, 1).map((x) => x.k)).toEqual(['soon']); expect(M.tickRealm(s, 1)).toEqual([]);
+    s.player.zone = now.z; M.enterRealm(s); for (let i = 0; i < 90; i++) { s.time++; expect(M.tickRealm(s, 1)).toEqual([]); }
     expect(now.until - s.time).toBe(30); addItem(s.inv, 'wood', 5); die(s);
     expect(s.bags[0]).toMatchObject({ zone: 'realm', d: 1, corpse: true }); expect(s.player.zone).toBe('home'); expect(validateSave(s)).toBeNull();
-    s.time = now.until; expect(M.tickRealm(s, 1)).toBe('lost'); expect(s.bags).toHaveLength(0); expect(s.realm!.now).toBeUndefined(); expect(s.realm!.next).toBeGreaterThan(s.time); expect(M.enterRealm(s)).toMatch('關閉');
+    s.time = now.until; expect(M.tickRealm(s, 1).map((x) => x.k)).toEqual(['lost']); expect(s.bags).toHaveLength(0); expect(s.realm!.now).toBeUndefined(); expect(s.realm!.next).toBeGreaterThan(s.time); expect(M.enterRealm(s)).toMatch('關閉');
   });
   it('關閉前能回去撿遺物，掉落物只在原本的房間', () => {
     const s = inside('B', { rooms: 4 }), now = s.realm!.now!; now.d = 3; addItem(s.inv, 'wood', 5); die(s); expect(now.d).toBe(1);
@@ -146,7 +146,29 @@ describe('魚池與界門羅盤', () => {
   });
   it('羅盤：付結晶開指定的傳送門，花費一定比獎勵多', () => {
     const s = newSave(); s.player.level = 12; s.realm = { next: 1e9, jobs: [], clear: {} }; expect(M.compassLock(s, 'B')).toMatch('結晶'); expect(M.compassLock(s, 'S')).toMatch('等級 17'); addItem(s.inv, 'rift_shard', 6);
-    expect(M.useCompass(s, 'B', 'dead', rng(2))).toBeNull(); expect(s.realm.now).toMatchObject({ g: 'B', w: 'dead' }); expect(count(s.inv, 'rift_shard')).toBe(0); expect(validateSave(s)).toBeNull(); expect(M.compassLock(s, 'D')).toMatch('關閉');
+    expect(M.useCompass(s, 'B', 'dead', rng(2))).toBeNull(); expect(s.realm.now).toMatchObject({ g: 'B', w: 'dead' }); expect(count(s.inv, 'rift_shard')).toBe(0); expect(validateSave(s)).toBeNull(); addItem(s.inv, 'rift_shard', 9); expect(M.useCompass(s, 'D')).toBeNull(); expect(M.useCompass(s, 'D')).toBeNull(); expect(M.compassLock(s, 'D')).toMatch('關閉'); expect(validateSave(s)).toBeNull();
     for (const g of R.GRADE_IDS) expect(M.COMPASS[g]).toBeGreaterThan(M.winRealm(inside(g), rng(1))!.items.find((x) => x[0] === 'rift_shard')![1]);
+  });
+});
+describe('同時三座傳送門', () => {
+  const three = () => { const s = newSave(); s.player.level = 20; s.realm = { next: 0, jobs: [], clear: {} }; s.time = 6000; for (let i = 0; i < 3; i++) { expect(M.tickRealm(s, 1).map((x) => x.k)).toEqual(['open']); s.realm.next = 0; } return s; };
+  it('最多三座，地圖不重複；開滿就不再出現，關閉後重新計時', () => {
+    const s = three(); expect(R.gatesOpen(s)).toHaveLength(3); expect(new Set(R.gatesOpen(s).map((x) => x.z)).size).toBe(3); expect(M.tickRealm(s, 1)).toEqual([]); expect(M.openRealm(s)).toBeNull(); expect(validateSave(s)).toBeNull();
+    const g = R.gatesOpen(s); g[1].until = s.time; const news = M.tickRealm(s, 1); expect(news).toHaveLength(1); expect(news[0]).toMatchObject({ k: 'close', gate: { id: g[1].id } }); expect(R.gatesOpen(s)).toEqual([g[0], g[2]]); expect(s.realm!.next).toBeGreaterThan(s.time);
+  });
+  it('走到哪座門就進哪座；進度與遺物各自保留，只有裡面那座暫停倒數', () => {
+    const s = three(), [a, b, c] = R.gatesOpen(s); for (const x of [a, b, c]) x.until = s.time + 500;
+    s.player.zone = b.z; expect(M.enterRealm(s)).toBeNull(); expect(s.realm!.now).toBe(b); s.realm!.next = 1e9; M.realmRoom(s).killed.push('x1');
+    s.time += 60; expect(M.tickRealm(s, 60)).toEqual([]); expect([a.until - s.time, b.until - s.time]).toEqual([440, 500]);
+    addItem(s.inv, 'wood', 5); die(s); expect(R.gateCorpse(s, b)).toBe(true); expect(R.gateCorpse(s, a)).toBe(false);
+    s.player.zone = a.z; expect(M.enterRealm(s)).toBeNull(); expect(s.realm!.now).toBe(a); expect(s.bags.some((x) => x.zone === 'realm')).toBe(false); expect(R.gateCorpse(s, b)).toBe(true); expect(validateSave(s)).toBeNull();
+    M.winRealm(s, rng(1)); expect(M.leaveRealm(s)).toBeNull(); expect(R.gatesOpen(s)).toHaveLength(2); expect(validateSave(s)).toBeNull();
+    s.player.zone = b.z; expect(M.enterRealm(s)).toBeNull(); expect(s.bags.filter((x) => x.zone === 'realm' && x.corpse)).toHaveLength(1); expect(M.realmRoom(s).killed).toEqual(['x1']); expect(validateSave(s)).toBeNull();
+    s.player.zone = 'home'; s.time = b.until; const n = M.tickRealm(s, 1); expect(n.find((x) => x.gate === b)!.k).toBe('lost'); expect(s.bags.some((x) => x.zone === 'realm')).toBe(false); expect(validateSave(s)).toBeNull();
+  });
+  it('存檔檢查：超過三座、地圖重複、物品放錯地方都會擋下', () => {
+    const bad = (f: (s: ReturnType<typeof three>) => void) => { const s = structuredClone(three()); f(s); return validateSave(s); };
+    expect(bad(() => {})).toBeNull(); expect(bad((s) => { s.realm!.more!.push({ ...s.realm!.more![0], id: 99999, z: 'mall' }); })).toBe('異世界錯誤'); expect(bad((s) => { s.realm!.more![0].z = s.realm!.now!.z; })).toBe('異世界錯誤');
+    expect(bad((s) => { s.realm!.more![0].bags = [{ id: 1, zone: 'home', x: 0, z: 0, items: [], corpse: true }]; })).toBe('異世界錯誤');
   });
 });

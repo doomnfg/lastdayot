@@ -73,9 +73,9 @@ import type { ShopId } from '../../shared/village.ts';
 import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/siege.ts';
 import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
 import { tagTitle } from '../../shared/tags.ts';
-import { inRealm, REALM_GRADES, REALMS } from '../../shared/realm.ts';
+import { gatesOpen, inRealm, REALM_GRADES, REALMS } from '../../shared/realm.ts';
 import type { RealmGrade, RealmId } from '../../shared/realm.ts';
-import { enterRealm, leaveRealm, portalSpot, prizeText, realmRoom, realmWorld, takeLuck, tickRealm, useCompass, winRealm } from '../../shared/realmmap.ts';
+import { enterRealm, focusGate, leaveRealm, portalSpot, prizeText, realmRoom, realmWorld, takeLuck, tickRealm, useCompass, winRealm } from '../../shared/realmmap.ts';
 import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
 import type { LuckId } from '../../shared/realm.ts';
 import { endEvent, eventKill, eventNow, EVENTS, eventScene, rescueReward, tickEvent, eventFoes, loseEvent, SIEGE_NEAR, siegeDrain } from '../../shared/happen.ts';
@@ -524,6 +524,7 @@ export class Game {
   gate: { x: number; z: number } | null = null;
   /** 依目前狀態顯示或收掉傳送門 */
   private syncGate() {
+    focusGate(this.s);
     const now = this.s.week === undefined ? this.s.realm?.now : undefined;
     this.drop('gate'); this.gate = null;
     if (!now || now.z !== this.p.zone) return;
@@ -531,17 +532,18 @@ export class Game {
     tag.position.y = 3.9; o.add(mesh(riftGeo(REALM_GRADES[now.g].color)), tag); this.put('gate', o, at.x, at.z);
   }
   private checkRealm(min: number) {
-    const was = this.s.realm?.now, r = tickRealm(this.s, min), now = this.s.realm?.now ?? was;
-    if (!r || !now) return;
-    const where = ZONES[now.z].name.replace(' 1F', ''), d = REALM_GRADES[now.g];
-    if (r === 'open') { sfx.portal(); this.ui.toast(`${d.hue}色的 ${now.g} 級異世界傳送門出現在${where}！${d.hours} 小時後關閉`, 'good'); }
-    else if (r === 'soon') this.ui.toast(`${where}的 ${now.g} 級傳送門將在 1 小時內關閉`, 'bad');
-    else this.ui.toast(r === 'lost' ? `傳送門關閉了，留在${REALMS[now.w].name}的遺物再也拿不回來` : `${where}的異世界傳送門關閉了`, r === 'lost' ? 'bad' : 'info');
+    const news = tickRealm(this.s, min); if (!news.length) return;
+    for (const { k: r, gate: now } of news) {
+      const where = ZONES[now.z].name.replace(' 1F', ''), d = REALM_GRADES[now.g];
+      if (r === 'open') { sfx.portal(); this.ui.toast(`${d.hue}色的 ${now.g} 級異世界傳送門出現在${where}！${d.hours} 小時後關閉`, 'good'); }
+      else if (r === 'soon') this.ui.toast(`${where}的 ${now.g} 級傳送門將在 1 小時內關閉`, 'bad');
+      else this.ui.toast(r === 'lost' ? `傳送門關閉了，留在${REALMS[now.w].name}的遺物再也拿不回來` : `${where}的異世界傳送門關閉了`, r === 'lost' ? 'bad' : 'info');
+    }
     this.syncGate(); this.ui.save();
   }
   /** 用界門羅盤打開指定的傳送門 */
   openGate(g: RealmGrade, w?: RealmId): string | null {
-    const err = useCompass(this.s, g, w), now = this.s.realm?.now;
+    const err = useCompass(this.s, g, w), now = gatesOpen(this.s).sort((a, b) => b.id - a.id)[0]; // 編號最大的就是剛打開的
     if (err || !now) return err;
     const d = REALM_GRADES[g]; sfx.portal(); this.powers.wave(d.color, 7, this.p.x, this.p.z);
     this.ui.toast(`${d.hue}色的 ${g} 級傳送門（${REALMS[now.w].name}）出現在${ZONES[now.z].name.replace(' 1F', '')}！${d.hours} 小時後關閉`, 'good'); this.ui.save(); return null;

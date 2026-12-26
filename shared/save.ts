@@ -430,7 +430,8 @@ export function validateSave(d: unknown): string | null {
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
-  for (const b of d.bags) if (!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999))) return 'bags 內容錯誤';
+  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)));
+  if (!d.bags.every(okBag)) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
   const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40)) && validTier(z.tier);
   for (const [k, z] of Object.entries(d.zones)) if (!zone(k) || !area(z) || !validCamp(k, (z as { camp?: unknown }).camp)) return 'zones 內容錯誤';
@@ -526,7 +527,7 @@ export function validateSave(d: unknown): string | null {
   if (d.bond !== undefined && !validBond(d.bond)) return '好感錯誤';
   if (d.diff !== undefined && !isDifficulty(d.diff)) return '難度錯誤';
   if (d.job !== undefined && !isJob(d.job)) return 'job 錯誤';
-  if (d.realm !== undefined && !validRealm(d.realm, (z) => area(z) && validCamp('realm', (z as { camp?: unknown }).camp))) return '異世界錯誤';
+  if (d.realm !== undefined && !validRealm(d.realm, (z) => area(z) && validCamp('realm', (z as { camp?: unknown }).camp), (l) => Array.isArray(l) && l.length <= 500 && l.every(okBag))) return '異世界錯誤';
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';

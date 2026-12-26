@@ -2,7 +2,7 @@ import { BEACON_TOP, BEAMS, beaconLv } from '../../shared/beacon.ts';
 import { item } from '../../shared/items.ts';
 import { addFeed, breed, breedLock, butcher, FEED, HERD, HERD_IDS, PEN } from '../../shared/ranch.ts';
 import type { HerdId } from '../../shared/ranch.ts';
-import { GRADE_IDS, REALM_GRADES, REALM_IDS, REALMS } from '../../shared/realm.ts';
+import { GATES, gatesOpen, GRADE_IDS, REALM_GRADES, REALM_IDS, REALMS } from '../../shared/realm.ts';
 import type { RealmGrade, RealmId } from '../../shared/realm.ts';
 import { COMPASS_WORLD, compassCost, compassLock } from '../../shared/realmmap.ts';
 import type { Cost } from '../../shared/recipes.ts';
@@ -46,8 +46,8 @@ function beaconPanel(g: Game, b: Building, cost: (c: Cost) => string): string {
 /** 界門羅盤選定的世界；沒選就隨機 */
 let pick: RealmId | undefined;
 function compassPanel(g: Game): string {
-  const s = g.s, now = s.realm?.now, have = stock(s, 'rift_shard');
-  return `<h2>界門羅盤</h2><p class="note">花異界結晶（家中箱子與背包共 <b>${have}</b> 顆），馬上在野外打開一座傳送門。${now ? `<b class="no">目前已有 ${now.g} 級傳送門在${ZONES[now.z].name.replace(' 1F', '')}，要等它關閉。</b>` : ''}</p>
+  const s = g.s, open = gatesOpen(s), have = stock(s, 'rift_shard');
+  return `<h2>界門羅盤</h2><p class="note">花異界結晶（家中箱子與背包共 <b>${have}</b> 顆），馬上在野外打開一座傳送門。同時最多 ${GATES} 座${open.length ? `，<b class="${open.length < GATES ? '' : 'no'}">目前開著 ${open.length} 座：${open.map((x) => `${ZONES[x.z].name.replace(' 1F', '')}（${x.g} 級）`).join('、')}</b>` : ''}。</p>
     <h3>要去的世界</h3><div class="crops"><button data-act="gateto" data-v="" class="${pick ? '' : 'on'}">🎲 隨機</button>${REALM_IDS.map((w) => `<button data-act="gateto" data-v="${w}" class="${pick === w ? 'on' : ''}">${REALMS[w].icon} ${REALMS[w].name}<small>結晶 +${COMPASS_WORLD}</small></button>`).join('')}</div>
     <div class="scroll">${GRADE_IDS.map((k) => {
       const d = REALM_GRADES[k], n = compassCost(k, pick), lock = compassLock(s, k, pick);

@@ -669,13 +669,13 @@ $('clock').addEventListener('pointerdown', (e) => {
   if (!z) { if (touch.on) $('clock').classList.toggle('more'); return; }
   if (!game || game.paused || e.button) return;
   clearTimeout(hop.wait);
-  if (hop.z === z && performance.now() - hop.at < 450) {
+  if (hop.z === z && e.timeStamp - hop.at < 450) {
     hop = { z: '', at: 0, wait: 0 };
     const err = game.setOut(z); if (err) { sfx.error(); ui.toast(err, 'bad'); }
     return;
   }
   const t = ZONES[z].travel;
-  hop = { z, at: performance.now(), wait: window.setTimeout(() => ui.toast(`點兩下前往${ZONES[z].name.replace(/ (1F|B1)$/, '')}：路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}`), 460) };
+  hop = { z, at: e.timeStamp, wait: window.setTimeout(() => ui.toast(`點兩下前往${ZONES[z].name.replace(/ (1F|B1)$/, '')}：路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}`), 460) };
 });
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
 

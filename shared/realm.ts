@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { MysteryId } from './job.ts';
-import type { SaveData, ZoneState } from './save.ts';
+import type { Bag, SaveData, ZoneState } from './save.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 /** 異世界：野外隨機出現的傳送門。這個檔案只放資料與狀態，地圖產生與獎勵在 realmmap.ts */
@@ -77,11 +77,18 @@ export interface Realm {
   entered?: true; won?: true; /** 祭壇用過了 */ altar?: true; luck?: LuckId;
   /** 魚池已經釣了幾次 */ fished?: number;
   secret?: SecretId; relics: number[]; /** 不該殺的敵人已經倒下 */ slain?: true; /** 已提醒快要關閉 */ warned?: true;
+  /** 不是目前這座時，留在裡面的物品先收在這裡 */ bags?: Bag[];
 }
-export interface RealmLog { /** 下一座傳送門最早出現的時間 */ next: number; now?: Realm; /** 已解鎖的神秘職業 */ jobs: MysteryId[]; clear: Partial<Record<RealmGrade, number>> }
+export interface RealmLog { /** 下一座傳送門最早出現的時間 */ next: number; /** 目前這座：人在裡面，或人在它所在的地圖 */ now?: Realm; /** 其他同時開著的傳送門 */ more?: Realm[]; /** 已解鎖的神秘職業 */ jobs: MysteryId[]; clear: Partial<Record<RealmGrade, number>> }
 export const REALM_LV = 3;
 /** 舊存檔沒有這個欄位；第一座約 3 小時後出現 */
 export const realmLog = (s: SaveData): RealmLog => (s.realm ??= { next: s.time + 180, jobs: [], clear: {} });
+/** 同時最多開幾座傳送門 */
+export const GATES = 3;
+/** 所有開著的傳送門，目前這座在最前面 */
+export const gatesOpen = (s: SaveData): Realm[] => [...(s.realm?.now ? [s.realm.now] : []), ...(s.realm?.more ?? [])];
+/** 還有沒撿的遺物留在這座傳送門裡 */
+export const gateCorpse = (s: SaveData, g: Realm) => (g === s.realm?.now ? s.bags.some((b) => b.zone === 'realm' && b.corpse) : !!g.bags?.some((b) => b.corpse));
 export const inRealm = (s: SaveData) => s.player.zone === 'realm';
 export const unlocked = (s: SaveData, j: MysteryId) => !!s.realm?.jobs.includes(j);
 /** 命運或機會的加成；只有人在異世界時有效 */

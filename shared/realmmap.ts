@@ -4,10 +4,10 @@ import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { isMystery } from './job.ts';
 import { dropPlans } from './learn.ts';
-import { GRADE_IDS, gradeRank, LUCK_IDS, LUCKS, REALM_GRADES, REALM_IDS, REALM_LV, realmLog, REALMS, secretDone } from './realm.ts';
+import { gateCorpse, GATES, gatesOpen, GRADE_IDS, gradeRank, LUCK_IDS, LUCKS, REALM_GRADES, REALM_IDS, REALM_LV, realmLog, REALMS, secretDone } from './realm.ts';
 import type { LuckId, Realm, RealmGrade, RealmId } from './realm.ts';
 import { maxHp } from './rules.ts';
-import type { SaveData, ZoneState } from './save.ts';
+import type { Bag, SaveData, ZoneState } from './save.ts';
 import { pay, stock } from './stock.ts';
 import { arrival, CAVE_CELL, hash, irand, openSpot, rng } from './worldgen.ts';
 import type { Decor, World } from './worldgen.ts';
@@ -17,9 +17,10 @@ import type { ZoneId } from './zones.ts';
 type Rand = () => number;
 /** 傳送門會出現的地圖 */
 const PLACES: ZoneId[] = ['forest', 'quarry', 'gas', 'hospital', 'mall', 'base'];
-/** 關閉後再隔幾個遊戲小時出現下一座 */
-const GAP: [number, number] = [8, 20];
-const placesFor = (s: SaveData) => PLACES.filter((z) => z !== s.event?.z && s.player.level >= Math.max(ZONES[z].lv ?? 1, ZONES[z].danger * 2 - 1));
+/** 隔幾個遊戲小時出現下一座；已經開滿時，等有一座關閉再重新計時 */
+const GAP: [number, number] = [3, 8];
+const gap = (s: SaveData, r: Rand) => s.time + (GAP[0] + r() * (GAP[1] - GAP[0])) * 60;
+const placesFor = (s: SaveData) => PLACES.filter((z) => z !== s.event?.z && !gatesOpen(s).some((g) => g.z === z) && s.player.level >= Math.max(ZONES[z].lv ?? 1, ZONES[z].danger * 2 - 1));
 
 /** 只會出現建議等級不超過目前等級 3 級的傳送門；愈接近自己等級的愈常見 */
 export function rollGrade(lv: number, r: Rand = Math.random): RealmGrade {
@@ -29,12 +30,24 @@ export function rollGrade(lv: number, r: Rand = Math.random): RealmGrade {
 }
 export function openRealm(s: SaveData, r: Rand = Math.random, g = rollGrade(s.player.level, r), world?: RealmId): Realm | null {
   const at = placesFor(s), log = realmLog(s);
-  if (!at.length) return null;
-  const d = REALM_GRADES[g];
-  return log.now = {
+  if (!at.length || gatesOpen(s).length >= GATES) return null;
+  const d = REALM_GRADES[g], gate: Realm = {
     id: s.nextId++, g, w: world ?? REALM_IDS[Math.floor(r() * REALM_IDS.length)], z: at[Math.floor(r() * at.length)], seed: Math.floor(r() * 2 ** 31), until: s.time + d.hours * 60,
     rooms: r() < 0.5 ? 1 : d.rooms, d: 1, floors: {}, relics: [], ...(gradeRank(g) >= 2 ? { secret: r() < 0.5 ? 'spare' as const : 'relic' as const } : {}),
   };
+  if (log.now) (log.more ??= []).push(gate); else log.now = gate;
+  return gate;
+}
+/** 把目前這座換成玩家所在地圖的傳送門；留在裡面的物品跟著各自的傳送門走 */
+export function focusGate(s: SaveData) {
+  const log = s.realm, more = log?.more;
+  if (!log || !more?.length || s.player.zone === 'realm') return;
+  const i = log.now?.z === s.player.zone ? -1 : more.findIndex((g) => g.z === s.player.zone), at = i >= 0 ? i : log.now ? -1 : 0;
+  if (at < 0) return;
+  const [to] = more.splice(at, 1), old = log.now;
+  if (old) { const left = s.bags.filter((b) => b.zone === 'realm'); if (left.length) old.bags = left; more.push(old); }
+  s.bags = [...s.bags.filter((b) => b.zone !== 'realm'), ...(to.bags ?? [])];
+  delete to.bags; log.now = to; if (!more.length) delete log.more;
 }
 /** 界門羅盤：各級要花的異界結晶，比打倒首領拿回的多一些；指定世界再加 */
 export const COMPASS: Record<RealmGrade, number> = { D: 2, C: 3, B: 5, A: 7, S: 10 };
@@ -42,7 +55,7 @@ export const COMPASS_WORLD = 1;
 export const compassCost = (g: RealmGrade, w?: RealmId) => COMPASS[g] + (w ? COMPASS_WORLD : 0);
 export function compassLock(s: SaveData, g: RealmGrade, w?: RealmId): string | null {
   if (s.week !== undefined || s.arena) return '挑戰中不能使用';
-  if (s.realm?.now) return '要等目前的傳送門關閉';
+  if (gatesOpen(s).length >= GATES) return `最多同時開 ${GATES} 座，要等一座關閉`;
   if (s.player.level < REALM_GRADES[g].lv - 3) return `等級 ${REALM_GRADES[g].lv - 3} 才能開啟`;
   if (!placesFor(s).length) return '附近還沒有適合開門的地方';
   return stock(s, 'rift_shard') < compassCost(g, w) ? '異界結晶不足' : null;
@@ -55,21 +68,26 @@ export function useCompass(s: SaveData, g: RealmGrade, w?: RealmId, r: Rand = Ma
   return openRealm(s, r, g, w) ? null : '傳送門沒有打開';
 }
 /** 傳送門消失：裡面的遺物與掉落物一起消失；回傳是否有遺物不見 */
-export function closeRealm(s: SaveData, r: Rand = Math.random): boolean {
-  const log = realmLog(s), lost = s.bags.some((b) => b.zone === 'realm' && b.corpse);
-  s.bags = s.bags.filter((b) => b.zone !== 'realm');
-  delete log.now; log.next = s.time + (GAP[0] + r() * (GAP[1] - GAP[0])) * 60;
+export function closeRealm(s: SaveData, r: Rand = Math.random, gate = s.realm?.now): boolean {
+  const log = realmLog(s), lost = !!gate && gateCorpse(s, gate);
+  if (gate === log.now) { s.bags = s.bags.filter((b) => b.zone !== 'realm'); delete log.now; focusGate(s); }
+  else if (log.more) { log.more = log.more.filter((g) => g !== gate); if (!log.more.length) delete log.more; }
+  if (log.next <= s.time) log.next = gap(s, r);
   return lost;
 }
-/** 每隔一段時間呼叫；min 為經過的遊戲分鐘。人在裡面時入口不倒數 */
-export function tickRealm(s: SaveData, min: number, r: Rand = Math.random): 'open' | 'soon' | 'close' | 'lost' | null {
-  if (s.week !== undefined || s.arena) return null;
-  const log = realmLog(s), now = log.now;
-  if (!now) return s.player.level >= REALM_LV && s.time >= log.next && openRealm(s, r) ? 'open' : null;
-  if (s.player.zone === 'realm') { now.until += min; return null; }
-  if (s.time >= now.until) return closeRealm(s, r) ? 'lost' : 'close';
-  if (!now.warned && now.until - s.time <= 60) { now.warned = true; return 'soon'; }
-  return null;
+export interface GateNews { k: 'open' | 'soon' | 'close' | 'lost'; gate: Realm }
+/** 每隔一段時間呼叫；min 為經過的遊戲分鐘。人在裡面的那座不倒數，其他的照常 */
+export function tickRealm(s: SaveData, min: number, r: Rand = Math.random): GateNews[] {
+  if (s.week !== undefined || s.arena) return [];
+  const log = realmLog(s), inside = s.player.zone === 'realm', out: GateNews[] = [];
+  if (inside && log.now) log.now.until += min;
+  for (const gate of gatesOpen(s)) {
+    if (inside && gate === log.now) continue;
+    if (s.time >= gate.until) out.push({ k: closeRealm(s, r, gate) ? 'lost' : 'close', gate });
+    else if (!gate.warned && gate.until - s.time <= 60) { gate.warned = true; out.push({ k: 'soon', gate }); }
+  }
+  if (!inside && s.player.level >= REALM_LV && s.time >= log.next && gatesOpen(s).length < GATES) { const gate = openRealm(s, r); if (gate) { log.next = gap(s, r); out.push({ k: 'open', gate }); } }
+  return out;
 }
 /** 傳送門在野外地圖上的位置 */
 export const portalSpot = (now: Realm, w: World) => openSpot(now.z, w, now.seed + 77, 3) ?? openSpot(now.z, w, now.seed + 77, 1.6) ?? { x: arrival(now.z).x + 5, z: arrival(now.z).z };
@@ -80,6 +98,7 @@ export function realmRoom(s: SaveData): ZoneState {
   return now.floors[now.d] ??= { seed: (now.seed ^ hash(`room${now.d}`)) >>> 0, resetAt: Number.MAX_SAFE_INTEGER, gone: [], killed: [], loot: {} };
 }
 export function enterRealm(s: SaveData): string | null {
+  focusGate(s);
   const now = s.realm?.now;
   if (!now || s.time >= now.until) return '傳送門已經關閉';
   if (s.player.zone !== now.z) return '傳送門不在這裡';
@@ -211,12 +230,17 @@ export function winRealm(s: SaveData, r: Rand = Math.random): RealmPrize | null 
 }
 export const prizeText = (p: RealmPrize) => p.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、');
 
-export function validRealm(x: unknown, area: (z: unknown) => boolean): boolean {
-  const o = x as { next: number; jobs: unknown[]; clear: Record<string, number>; now?: Realm }, int = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
+export function validRealm(x: unknown, area: (z: unknown) => boolean, bags: (b: unknown) => boolean): boolean {
+  const o = x as { next: number; jobs: unknown[]; clear: Record<string, number>; now?: Realm; more?: Realm[] }, int = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
   if (typeof o !== 'object' || o === null || !Number.isFinite(o.next) || o.next < 0 || !Array.isArray(o.jobs) || new Set(o.jobs).size !== o.jobs.length || !o.jobs.every(isMystery)
     || typeof o.clear !== 'object' || o.clear === null || !Object.entries(o.clear).every(([k, n]) => Object.hasOwn(REALM_GRADES, k) && int(n, 0, 1e7))) return false;
-  const n = o.now;
-  if (n === undefined) return true;
+  const more = o.more ?? [];
+  if (!Array.isArray(more) || more.length > GATES - (o.now ? 1 : 0)) return false;
+  const all = o.now === undefined ? more : [o.now, ...more];
+  if (!all.every((n) => validGate(n, area, int)) || new Set(all.map((n) => n.z)).size !== all.length || new Set(all.map((n) => n.id)).size !== all.length) return false;
+  return o.now?.bags === undefined && more.every((n) => n.bags === undefined || (bags(n.bags) && n.bags.every((b: Bag) => b.zone === 'realm')));
+}
+function validGate(n: Realm, area: (z: unknown) => boolean, int: (n: unknown, lo: number, hi: number) => boolean): boolean {
   const flag = (v: unknown) => v === undefined || v === true;
   return typeof n === 'object' && n !== null && int(n.id, 0, 1e9) && Object.hasOwn(REALM_GRADES, String(n.g)) && Object.hasOwn(REALMS, String(n.w)) && PLACES.includes(n.z) && int(n.seed, 0, 2 ** 32) && Number.isFinite(n.until)
     && (n.rooms === 1 || n.rooms === REALM_GRADES[n.g].rooms) && int(n.d, 1, n.rooms) && typeof n.floors === 'object' && n.floors !== null && Object.entries(n.floors).every(([k, z]) => int(Number(k), 1, n.rooms) && area(z))
