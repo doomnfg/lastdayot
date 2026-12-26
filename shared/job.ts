@@ -1,4 +1,5 @@
 import { count, removeItem } from './inventory.ts';
+import { clearTree } from './jobtree.ts';
 import { maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
 
@@ -111,6 +112,7 @@ export function chooseJob(s: SaveData, id: JobId, gift = false): string | null {
   if (cost) removeItem(s.inv, 'token', cost);
   s.job = id;
   delete s.branch;
+  clearTree(s);
   return null;
 }
 /** 急救；滿血時不浪費冷卻 */

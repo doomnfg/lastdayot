@@ -3,7 +3,7 @@ import type { WorldId } from './world.ts';
 import type { ItemId } from './items.ts';
 
 export type Cost = Partial<Record<ItemId, number>>;
-export type Station = 'hand' | 'workbench' | 'furnace' | 'campfire' | 'garden' | 'kitchen';
+export type Station = 'hand' | 'workbench' | 'gun_bench' | 'gem_bench' | 'furnace' | 'campfire' | 'garden' | 'kitchen';
 export interface Recipe {
   id: string;
   out: ItemId;
@@ -11,7 +11,7 @@ export interface Recipe {
   cost: Cost;
   at: Station;
   lv: number;
-  /** hand / workbench 為真實秒數；其他設施為遊戲分鐘 */
+  /** 手作與各種工作台為真實秒數；其他設施為遊戲分鐘 */
   time: number;
   /** 只在該世界觀開放 */
   world?: WorldId;
@@ -255,10 +255,19 @@ export const RECIPES: Recipe[] = [
   r('garden', 4, 'strawberry', 5, 270, { seeds: 1 }),
   r('garden', 4, 'pumpkin', 2, 360, { seeds: 1 }),
 ];
+const GUN_WORK = new Set(['scope', 'silencer', 'ext_mag', 'pipe_pistol', 'scrap_shot', 'ammo_9mm', 'pistol', 'shell', 'smg', 'ammo_rifle', 'rifle', 'plasma_pistol', 'plasma_rifle', 'energy_cell', 'dragon_shotgun', 'frost_smg', 'judge_rifle', 'shotgun', 'gunpowder', 'grenade', 'dynamite']);
+// 編號沿用 workbench: 開頭，舊存檔的製作排程與組裝機設定才對得上
+for (const x of RECIPES) if (x.at === 'workbench') { if (GUN_WORK.has(x.out)) x.at = 'gun_bench'; else if (/^(ruby|sapphire|emerald|topaz|amethyst)\d$/.test(x.out)) x.at = 'gem_bench'; }
+/** 需要站在旁邊製作的工作台 */
+export const DESKS = ['workbench', 'gun_bench', 'gem_bench'] as const;
+export type Desk = (typeof DESKS)[number];
+export const isDesk = (t?: string): t is Desk => DESKS.includes(t as Desk);
+/** 當場就能做好的配方；其他設施要排程等待 */
+export const quick = (r: Recipe) => r.at === 'hand' || isDesk(r.at);
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'boss_shelf' | 'greenhouse' | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
+  | 'boss_shelf' | 'greenhouse' | 'gun_bench' | 'gem_bench' | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -288,6 +297,8 @@ export const BUILDS: Record<BuildType, BuildDef> = {
     { slots: 30, mul: 2, cost: { plank: 8, nails: 8 }, lv: 3 },
     { slots: 40, mul: 3, cost: { iron_bar: 6, parts: 2 }, lv: 6 },
   ], cost: { wood: 12 }, lv: 1, hp: 150, solid: true, desc: '20 格儲存空間，可升級。' },
+  gun_bench: { name: '槍械工作台', icon: '🔫', kind: 'furniture', group: '設施', cost: { iron_bar: 12, plank: 10, parts: 6, nails: 20 }, lv: 10, hp: 220, solid: true, desc: '製作槍械、子彈、炸彈與配件，也在這裡替槍加裝或拆下配件。' },
+  gem_bench: { name: '寶石加工台', icon: '💎', kind: 'furniture', group: '設施', cost: { silver_bar: 8, iron_bar: 10, plank: 8, parts: 6 }, lv: 20, hp: 220, solid: true, desc: '替裝備打洞、鑲嵌與取下寶石，也能把三顆寶石合成更好的一顆。' },
   furnace: { name: '熔爐', icon: '🏭', kind: 'furniture', group: '設施', slots: 1, cost: { stone: 20, wood: 6 }, lv: 2, hp: 200, solid: true, desc: '冶煉鐵錠與木炭。有 1 格儲存空間，成品會自動放進去。' },
   spikes: { name: '尖刺陷阱', icon: '🔺', kind: 'furniture', group: '結構', cost: { wood: 8, rope: 1 }, lv: 2, hp: 60, solid: false, desc: '踩上去的喪屍會受傷。' },
   garden: { name: '菜圃', icon: '🌱', kind: 'furniture', group: '設施', cost: { wood: 8, fiber: 6 }, lv: 2, hp: 80, solid: false, desc: '播下種子，種出胡蘿蔔。' },

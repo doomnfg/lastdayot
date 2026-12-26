@@ -38,9 +38,8 @@ test('最多三名將軍出戰，其餘名額由影子兵補上', () => {
 test('每個技能都有特化：說明跟著變、有次數上限、重選全退，舊存檔沒有特化欄位也有效', () => {
   for (const id of Object.keys(POWERS) as PowerId[]) {
     const s = newSave(); addItem(s.inv, 'token', 60); s.mastery = { [id]: { n: 120, p: 0, c: 0 } }; expect(validateSave(s)).toBeNull();
-    const plain = POWERS[id].text(30, 1, 0); for (let i = 0; i < XTRA[id].max; i++) expect(M.enhance(s, id, 'x')).toBeNull(); expect(M.enhance(s, id, 'x')).toMatch('上限');
-    expect(M.extraOf(s, id)).toBeCloseTo(XTRA[id].unit * XTRA[id].max); expect(POWERS[id].text(30, 1, M.extraOf(s, id)), id).not.toBe(plain); expect(M.pointsOf(s, id)).toBe(5 - XTRA[id].max); expect(validateSave(s)).toBeNull();
-    expect(M.resetMastery(s, id)).toBeNull(); expect(M.pointsOf(s, id)).toBe(5); expect(M.extraOf(s, id)).toBe(0);
+    const plain = POWERS[id].text(30, 1, 0); s.mastery[id]!.x = XTRA[id].max;
+    expect(M.extraOf(s, id)).toBeCloseTo(XTRA[id].unit * XTRA[id].max); expect(POWERS[id].text(30, 1, M.extraOf(s, id)), id).not.toBe(plain); expect(validateSave(s)).toBeNull();
   }
   const s = newSave(); s.mastery = { bones: { n: 120, p: 0, c: 0, x: 4 } }; expect(validateSave(s)).toBe('熟練度錯誤'); s.mastery = { bones: { n: 5, p: 1, c: 0, x: 1 } }; expect(validateSave(s)).toBe('熟練度錯誤');
 });

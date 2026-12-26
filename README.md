@@ -77,7 +77,11 @@ npm run typecheck
 - **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
 - **天氣與季節**：規則、機率與體溫在 `shared/weather.ts`，完全由遊戲時間推算，不寫入存檔；體溫存在 `player.warm`。集雨器與菜圃的速度由 `finishAt` 依天氣、季節計算。
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
-- **技能熟練度**：升級門檻、每次強化的幅度與重選費用在 `shared/mastery.ts`。
+- **技能熟練度**：升級門檻與每次強化的幅度在 `shared/mastery.ts`。
+- **職業技能樹**：節點、變招、本領、奧義與重置費用在 `shared/jobtree.ts`；威力、冷卻、特化記在 `mastery` 的 `p`、`c`、`x`，變招為 `f`，其他在 `jtree`。轉職與改選進階呼叫 `clearTree`。
+- **終極技能、組合技與滿級效果**：表格在 `shared/perks.ts`，實際觸發在 `client/src/perks.ts`；選擇記在 `ults`。
+- **配點存檔**：`shared/preset.ts`，三個欄位，存在 `presets`，輪迴後保留。
+- **傳承場景**：`client/src/heir.ts`，獨立的 3D 舞台，四個異世界的對白在 `TALES`、佈景在 `SETS`。首領倒下後才找齊遺物由 `lateSecret` 補發。
 - **世界觀**：主線決定身處末日、科技或魔法世界（`PLOT_WORLD`）；規則、敵人名稱與掉落在 `shared/world.ts`，色調與光點在 `client/src/view.ts` 的 `TONES`，樹木、地標與敵人外觀在 `client/src/models.ts` 的 `WORLD_NODES`、`landmarkGeo`、`WARP_*`。
 - **主線劇情**：五條主線的章節、抉擇、結局條件與獎勵都在 `shared/plot.ts`（`PLOTS`、`advancePlot`）；二週目的開場、回憶、改變命運的抉擇與隱藏結局在 `shared/echo.ts`，由 `chapterOf` 套用；畫面在 `client/src/plot.ts`。
 - **隨機事件**：機率、地點、陣容與獎勵在 `shared/happen.ts`。
@@ -123,7 +127,7 @@ npm run typecheck
 - **捏臉**：建檔時或背包的「外觀」設定，10 項選擇與 8 條微調，免費；選項在 `shared/face.ts`，模型在 `client/src/face.ts`。
 - **人物模型**：身體、衣物、護甲與背包在 `client/src/body.ts`，以一圈圈截面（`loft`）連成曲面；`k` 是質感（皮膚、布、皮革、金屬、毛皮），反光在 `client/src/art.ts` 的 `GLOSS`。姿勢與關節在 `models.ts` 的 `pose()`。敵人用較少的面，肉鴿與塔防的波次敵人不分關節（`lite`）。
 - **附魔師薇拉**：鐵匠馬卡斯（Marcus）的老朋友，每三天隨機一天 8:00–22:00 在鐵匠鋪前，提供附魔、強化與打洞。附魔種類與數值在 `shared/enchant.ts`，來訪日、費用與規則在 `shared/enchanter.ts`，面板在 `client/src/enchanter.ts`，命中效果是 `Game.enchantHit()`。附魔記在物品的 `e` 欄位（例如 `flame2`）。
-- **河谷旅店與公共工作台**：旅店在公所西側，18:00 後付代幣睡到清晨，價格、規則與每日消息在 `shared/inn.ts`，夢境與增益在 `shared/dream.ts`；公共工作台在鐵匠鋪旁，使用身上的材料，租了村莊倉庫時也會用到避難所的箱櫃。
+- **河谷旅店與公共工作台**：旅店在公所西側，18:00 後付代幣睡到清晨，價格、規則與每日消息在 `shared/inn.ts`，夢境與增益在 `shared/dream.ts`；公共工作台在鐵匠鋪旁，一般、槍械、寶石三種檯面都能用，使用身上的材料，租了村莊倉庫時也會用到避難所的箱櫃。
 - **村莊倉庫**：租金與天數在 `shared/depot.ts`；哪些地點用得到家裡的箱櫃由 `shared/stock.ts` 的 `pooled` 決定。
 - **廢棄漁港與漁販**：佈局與海面在 `shared/sites.ts`（`sea`），海釣漁獲在 `shared/fishing.ts`，收購價與釣具在 `shared/fisher.ts`。
 - **地下競技場**：入口在河谷村南門右側。選手、賠率、每日場次與獎勵在 `shared/pit.ts` 與 `shared/fighters.ts`，演出與面板在 `client/src/pit.ts`；只使用遊戲內代幣，對戰倒下不會掉落物品。

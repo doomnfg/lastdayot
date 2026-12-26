@@ -1,5 +1,6 @@
 import { count, removeItem } from './inventory.ts';
 import { JOBS4 } from './job.ts';
+import { clearTree, TREE } from './jobtree.ts';
 import type { JobId, PowerId } from './job.ts';
 import { lordsOf } from './shadow.ts';
 import type { SaveData } from './save.ts';
@@ -37,7 +38,7 @@ export const BRANCH_COST = 80;
 export const branchLv = (id: BranchId) => BRANCHES[id].lv ?? BRANCH_LV;
 export const isBranch = (x: unknown): x is BranchId => typeof x === 'string' && Object.hasOwn(BRANCHES, x);
 export const branchesOf = (j: JobId) => (Object.keys(BRANCHES) as BranchId[]).filter((id) => BRANCHES[id].job === j);
-export const branchBonus = (s: SaveData, stat: string) => { const b = s.branch && BRANCHES[s.branch]; return b?.stat === stat ? b.unit : 0; };
+export const branchBonus = (s: SaveData, stat: string) => { const b = s.branch && BRANCHES[s.branch]; return b?.stat === stat ? b.unit * (1 + TREE.branch * (s.jtree?.b ?? 0)) : 0; };
 export const branchCost = (s: SaveData) => (s.branch ? BRANCH_COST : 0);
 /** 第一次免費；之後改選要付代幣。轉職會清除分支 */
 export function chooseBranch(s: SaveData, id: BranchId): string | null {
@@ -47,6 +48,7 @@ export function chooseBranch(s: SaveData, id: BranchId): string | null {
   const cost = branchCost(s);
   if (count(s.inv, 'token') < cost) return `改選分支需要 ${cost} 代幣`;
   if (cost) removeItem(s.inv, 'token', cost);
+  if (s.branch) clearTree(s);
   s.branch = id;
   if (id === 'monarch' && !s.shades?.length) s.shades = ['skeleton', 'skeleton', 'ghoul'];
   return null;

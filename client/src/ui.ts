@@ -16,8 +16,8 @@ import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, n
 import type { Ref, Slot, Stack } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
-import { BUILDS, RECIPES, recipeById } from '../../shared/recipes.ts';
-import type { BuildType, Cost, Recipe } from '../../shared/recipes.ts';
+import { BUILDS, DESKS, isDesk, quick, RECIPES, recipeById } from '../../shared/recipes.ts';
+import type { BuildType, Cost, Desk, Recipe } from '../../shared/recipes.ts';
 import { innLock, innPrice, innSkips, stayInn, rumor } from '../../shared/inn.ts';
 import { COLORS } from '../../shared/look.ts';
 import { canPaint, REACHES } from '../../shared/paint.ts';
@@ -65,7 +65,7 @@ import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/cre
 import type { Job, Worker } from '../../shared/crew.ts';
 import { CREW_SLOTS, crewArm, crewGuard, crewHp, gearOf, giveGear, picks, stripGear, takeGear } from '../../shared/crewgear.ts';
 import { stanceOf, STANCES } from '../../shared/stance.ts';
-import { MODS, modsFor, weaponOf } from '../../shared/mods.ts';
+import { MODS, modsFor, weaponOf, isFirearm } from '../../shared/mods.ts';
 import { bossOf, RAID_SEC } from '../../shared/raid.ts';
 import { canSocket, drill, GEM_IDS, gemText, HOLES, isGem, socket, unsocket } from '../../shared/gem.ts';
 import type { ModId } from '../../shared/mods.ts';
@@ -125,13 +125,14 @@ import { meetHtml, resultHtml } from './meet.ts';
 import { auctionAct, openAuction } from './auction.ts';
 import { craftShut, setCraftShut } from './display.ts';
 import { stallAct, stallPanel } from './stall.ts';
-import { chooseJob, isMystery, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS, XTRA } from '../../shared/job.ts';
+import { chooseJob, isMystery, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
 import { gateCorpse, gatesOpen, inRealm, REALM_GRADES, REALMS, unlocked } from '../../shared/realm.ts';
 import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
 import { prizeDot } from './war.ts';
 import { gateHtml, huntHtml, leaveHtml, luckHtml, luckTag, realmHud, riteHtml, winHtml } from './realm.ts';
-import type { JobId, PowerId } from '../../shared/job.ts';
-import { COOL_UP, coolOf, enhance, masteryOf, pointsOf, POWER_UP, powerMul, extraFull, extraOf, rankOf, RESET_COST, resetMastery, STEPS } from '../../shared/mastery.ts';
+import type { JobId } from '../../shared/job.ts';
+import { coolOf, extraOf, powerMul } from '../../shared/mastery.ts';
+import { treeLeft, treeUsed } from '../../shared/jobtree.ts';
 /** 剩餘的遊戲時間 */
 const leftText = (min: number) => { const m = Math.max(0, Math.floor(min)); return `${Math.floor(m / 60)} 小時 ${m % 60} 分`; };
 /** 格子上的數量，太大時以萬為單位 */
@@ -149,7 +150,8 @@ import { MUT_IDS, MUTS } from '../../shared/mutate.ts';
 import { mealHours, mealNow, MEALS } from '../../shared/meal.ts';
 import { MACHINES, spin, TIERS as WINS } from '../../shared/slots.ts';
 import type { Machine, Spin, Tier } from '../../shared/slots.ts';
-import { skillPage } from './skillpage.ts';
+import { playHeir } from './heir.ts';
+import { type Page, skillPage, turnTo } from './skillpage.ts';
 import { ENEMIES, isAnimal, isMeek, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { NodeType, ZoneId } from '../../shared/zones.ts';
 import { adviseLv, HARSH, hasTier, NORMAL, tierLocked, tierLv, TIERS, underLv } from '../../shared/tier.ts';
@@ -249,6 +251,8 @@ export class UI implements Hooks {
   alerts = { skill: false, talent: false, job: false, plot: false, prize: false };
   private stale = true;
   private tab: (typeof TABS)[number] = '全部';
+  /** 公共工作台目前選的檯面 */
+  private desk: Desk = 'workbench';
   /** 熔爐的自動製作設定是否展開；預設收合，讓製作清單直接看得到 */
   private lineOpen = false;
   private hudT = 0;
@@ -551,7 +555,8 @@ export class UI implements Hooks {
     const t = this.g.s.time, se = W.seasonOf(t), w = W.WEATHERS[W.weatherAt(t)];
     return `<p class="outlook"><b>${se.icon} ${se.name}季</b>${se.text}。<br><b>${w.icon} ${w.name}</b>${w.text}。<span>預報：${W.forecast(t).map((x) => `${R.clock(x.at)} ${W.WEATHERS[x.w].icon}${W.WEATHERS[x.w].name}`).join('、')}</span></p>`;
   }
-  openSkills() {
+  openSkills(page?: Page) {
+    if (page) turnTo(page);
     this.skillsOpen = true; this.g.paused = true;
     skillPage(this.g, { close: () => this.closeSkills(), job: () => { this.closeSkills(); this.openJob(); }, talent: () => { this.closeSkills(); this.openTalent(); }, save: () => this.save(), toast: (x, k) => this.toast(x, k) });
   }
@@ -617,7 +622,7 @@ export class UI implements Hooks {
     const draw = (err = '') => {
       const cost = jobCost(s), own = count(s.inv, 'token'), low = s.player.level < JOB_LV;
       const top = document.querySelector('#modal .card')?.scrollTop ?? 0;
-      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級可強化一次。</p>${g.powers.list.length ? `<h3 class="brhead">技能強化<small>轉職後熟練度會保留</small></h3><div class="masts">${g.powers.list.map((x, i) => this.masteryHtml(x, 'ZXV'[i])).join('')}</div>` : ''}${s.branch === 'monarch' ? this.armyHtml(ranked(shadesOf(s))) : ''}<div class="jobs4">${[...JOB_IDS, ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x), extraOf(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
+      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級得 1 點職業點數。轉職會清空職業樹的分配並退回點數，熟練度保留。</p>${s.job ? `<div class="job jbtree"><b>🎖️ 職業技能樹</b><small>已分配 ${treeUsed(s)} 點，還有 ${treeLeft(s)} 點可用</small><button id="jbtree" class="${treeLeft(s) > 0 ? 'main' : ''}">打開職業樹</button></div>` : ''}${s.branch === 'monarch' ? this.armyHtml(ranked(shadesOf(s))) : ''}<div class="jobs4">${[...JOB_IDS, ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x), extraOf(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
       m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
         const err = chooseJob(s, b.dataset.job as JobId);
         if (err) { sfx.error(); return draw(err); }
@@ -630,19 +635,10 @@ export class UI implements Hooks {
       }; });
       m.querySelectorAll<HTMLElement>('[data-lord]').forEach((b) => { b.onclick = () => { const err = pickLord(s, b.dataset.lord as EnemyType); if (err) { sfx.error(); this.toast(err, 'bad'); return; } sfx.pick(); this.save(); draw(); }; });
       m.querySelector('.card')!.scrollTop = top;
-      m.querySelectorAll<HTMLElement>('[data-up]').forEach((b) => { b.onclick = () => {
-        const [id, k] = b.dataset.up!.split(':') as [PowerId, 'p' | 'c' | 'x' | 'r'], err = k === 'r' ? resetMastery(s, id) : enhance(s, id, k);
-        if (err) { sfx.error(); return draw(err); }
-        sfx.craft(); this.save(); draw();
-      }; });
+      const tr = document.getElementById('jbtree'); if (tr) tr.onclick = () => { this.closeJob(); this.openSkills('job'); };
       $('jbdone').onclick = () => this.closeJob();
     };
     draw();
-  }
-  /** 單一技能的熟練度與強化按鈕 */
-  private masteryHtml(id: PowerId, key: string) {
-    const s = this.g.s, m = masteryOf(s, id), r = rankOf(m), left = pointsOf(s, id), next = STEPS[r], from = STEPS[r - 1] ?? 0, X = XTRA[id], used = m.p + m.c + (m.x ?? 0), amt = (v: number) => (X.pct ? `${Math.round(v * 100)}%` : `${v}`);
-    return `<div class="mastery"><b><kbd>${key}</kbd>${POWERS[id].icon} ${POWERS[id].name}</b><small>熟練度 ${r} 級<span>${next ? `${m.n}/${next}` : '已滿級'}</span></small><i><u style="width:${next ? (m.n - from) / (next - from) * 100 : 100}%"></u></i>${used ? `<small>${POWERS[id].gain} +${Math.round(m.p * POWER_UP * 100)}%・冷卻 −${Math.round(m.c * COOL_UP * 100)}%</small>${m.x ? `<small>${X.name} +${amt(extraOf(s, id))}</small>` : ''}` : ''}${left > 0 ? `<small class="cd">可強化 ${left} 次</small><div class="row"><button class="main" data-up="${id}:p">${POWERS[id].gain} +${POWER_UP * 100}%</button><button class="main" data-up="${id}:c">冷卻 −${COOL_UP * 100}%</button><button class="main wide2" data-up="${id}:x" ${extraFull(s, id) ? 'disabled' : ''}>${X.name} +${amt(X.unit)}<small>${m.x ?? 0}/${X.max}</small></button></div>` : ''}${used ? `<button data-up="${id}:r" ${count(s.inv, 'token') < RESET_COST ? 'disabled' : ''}>重選（${RESET_COST} 代幣）</button>` : ''}</div>`;
   }
   /** 職業進階：目前職業的兩個分支 */
   private branchHtml() {
@@ -650,7 +646,7 @@ export class UI implements Hooks {
     if (isMystery(s.job) && !branchesOf(s.job).length) return `<h3 class="brhead">${JOBS4[s.job].name}<small>這個神秘職業還沒有進階；舊技能的熟練度都保留著</small></h3>`;
     if (!s.job) return '';
     const cost = branchCost(s), need = branchLv(branchesOf(s.job)[0]), low = s.player.level < need, own = count(s.inv, 'token');
-    return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${need} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 代幣；轉職會清除分支` : '選一條，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small>${d.trait ? `<small class="trait">${d.trait}</small>` : ''}<div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level, powerMul(s, d.power), extraOf(s, d.power))}</small><small class="cd">冷卻 ${coolOf(s, d.power)} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
+    return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${need} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 代幣，並清空職業樹的分配` : '選一條，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small>${d.trait ? `<small class="trait">${d.trait}</small>` : ''}<div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level, powerMul(s, d.power), extraOf(s, d.power))}</small><small class="cd">冷卻 ${coolOf(s, d.power)} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
   }
   /** 影子軍團：可出戰的將軍圖鑑與影子兵 */
   private armyHtml(army: EnemyType[]) {
@@ -873,12 +869,17 @@ export class UI implements Hooks {
     return true;
   }
   openWin(p: RealmPrize) {
-    const g = this.g; this.card(winHtml(g.s, p));
-    const b = document.getElementById('turn'); if (!b) return;
-    b.onclick = () => {
-      const err = chooseJob(g.s, p.job!, true); if (err) { sfx.error(); return this.toast(err, 'bad'); }
-      g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); this.closeMap(); sfx.fanfare(); this.toast(`轉職為${JOBS4[p.job!].name}！按 Z、X 使用技能`, 'good'); g.checkCodex(); this.stale = true; this.save();
+    const g = this.g, s = g.s, now = s.realm!.now!, job = REALMS[now.w].job;
+    const rest = () => { if (p.plans.length) this.card(winHtml(s, { ...p, job: undefined, again: undefined })); else this.closeMap(); };
+    if (!p.job && !p.again) return this.card(winHtml(s, p));
+    g.keys.clear(); g.paused = true; this.mapOpen = true; this.pickMust = true;
+    const take = () => {
+      const err = chooseJob(s, job, true); if (err) return err;
+      g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); this.toast(`轉職為${JOBS4[job].name}！按 Z、X 使用技能`, 'good'); g.checkCodex(); this.stale = true; this.save(); return null;
     };
+    if (playHeir({ s, w: now.w, how: now.secret!, same: s.job === job, again: !!p.again, take, end: () => { this.pickMust = false; rest(); } })) return;
+    this.pickMust = false; this.card(winHtml(s, p)); const b = document.getElementById('turn');
+    if (b) b.onclick = () => { const err = take(); if (err) { sfx.error(); return this.toast(err, 'bad'); } this.closeMap(); sfx.fanfare(); };
   }
   closeMap() { if (this.pickMust) return; this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
@@ -1010,6 +1011,8 @@ export class UI implements Hooks {
     }
     const g = this.g, sel = this.sel, a = sel && this.arr(sel.c), st = sel && a?.[sel.i];
     if (act === 'tab') this.tab = v as (typeof TABS)[number];
+    else if (act === 'desk') { this.desk = v as Desk; this.stale = true; }
+    else if (act === 'gempick') { const [c, i] = v.split(':'); this.sel = { c: c as Ref['c'], i: Number(i) }; sfx.pick(); this.stale = true; }
     else if (act === 'bagtab') { this.bagTab = this.bagTab === v ? '' : v; }
     else if (act === 'sortbag') { sortBag(g.s.inv, bagMul(g.s)); this.sel = null; sfx.pick(); this.save(); }
     else if (act === 'lock') { if (sel) this.lock(sel); return; }
@@ -1269,7 +1272,7 @@ export class UI implements Hooks {
     if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', R.healOf(this.g.s, st.id)], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
     const c = this.sel!.c, verb = c === 'equip' ? '卸下' : c === 'box' ? '取出' : isToss(st.id) ? '準備投擲' : d.use ? '使用' : d.equip ? '裝備' : d.weapon ? '拿在右手' : '';
     const b = (a: string, l: string) => `<button data-act="${a}">${l}</button>`;
-    const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在工作台可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
+    const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在${isFirearm(st.id) ? '槍械工作台' : '工作台'}可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const lg = d.weapon?.legend;
     const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.e ? [`<span class="fx" style="color:${enchantColor(st.e)}">✦ 附魔 ${enchantName(st.e)}：${enchantText(st.e)}</span>`] : []), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
@@ -1290,16 +1293,16 @@ export class UI implements Hooks {
   }
   /** needBench：配方要到工作台才能製作，僅供查看 */
   private recipe(r: Recipe, needBench = false) {
-    const g = this.g, locked = g.p.level < r.lv, d = item(r.out), job = r.at !== 'hand' && r.at !== 'workbench';
+    const g = this.g, locked = g.p.level < r.lv, d = item(r.out), job = !quick(r);
     const room = job ? 0 : R.craftRoom(g.s, g.orders, r), b = g.panel?.build, more = job && !locked && b ? this.jobRoom(b, r) : 0;
     const plan = !planKnown(g.s, r.out);
     const btn = locked ? `<button disabled>等級 ${r.lv}</button>`
       : plan ? '<button disabled>需設計圖</button>'
-      : needBench ? '<button disabled>需工作台</button>'
+      : needBench ? `<button disabled>需${BUILDS[r.at as Desk].name}</button>`
       : job ? `<span class="row">${([['job', r.at === 'garden' ? '播種' : r.at === 'furnace' ? '放入' : '煮 1 份', 1], ['job5', '×5', 5], ['jobmax', more > 1 ? `全部 ×${more}` : '全部', 2]] as const).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${more >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`
         : `<span class="row">${([['craft', '製作', 1], ['craft5', '×5', 5], ['craftmax', '最多', 2]] as const).slice(0, d.stack > 1 ? 3 : 1).map(([a, t, n]) => `<button data-act="${a}" data-v="${r.id}" ${room >= n ? '' : 'disabled'}>${t}</button>`).join('')}</span>`;
     const lg = d.weapon?.legend;
-    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? '<span class="bench">🛠️ 工作台</span>' : ''}<button class="pin ${following(g.s, d.name) ? 'on' : ''}" data-act="follow" data-v="${r.id}" title="${following(g.s, d.name) ? '取消追蹤' : '把缺的材料釘在畫面上'}" aria-pressed="${following(g.s, d.name)}">📌</button>${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small>${plan ? `<small class="no">${item('blueprint').icon} 設計圖：打倒${planHint(r.out)}取得</small>` : ''}${this.recipeNote(r)}</div>${btn}</div>`;
+    return `<div class="recipe ${locked ? 'locked' : ''}"><div class="ic">${d.icon}</div><div class="${lg ? 'rnl' : ''}">${d.name}${r.n > 1 ? ` ×${r.n}` : ''}${needBench ? `<span class="bench">${BUILDS[r.at as Desk].icon} ${BUILDS[r.at as Desk].name}</span>` : ''}<button class="pin ${following(g.s, d.name) ? 'on' : ''}" data-act="follow" data-v="${r.id}" title="${following(g.s, d.name) ? '取消追蹤' : '把缺的材料釘在畫面上'}" aria-pressed="${following(g.s, d.name)}">📌</button>${lg ? `<small class="leg">${LEGENDS[lg].desc}</small>` : ''}<small>${this.cost(r.cost)}</small>${plan ? `<small class="no">${item('blueprint').icon} 設計圖：打倒${planHint(r.out)}取得</small>` : ''}${this.recipeNote(r)}</div>${btn}</div>`;
   }
   /** 寵物狀態、護甲與其他寵物 */
   private petHead(pet: EV.Pet) {
@@ -1357,10 +1360,11 @@ export class UI implements Hooks {
       <div class="job" style="margin-top:12px"><b>可得到</b><div>${out.map(([id, n]) => `${item(id).icon} ${item(id).name} ×${n}`).join('、') || '—'}</div>${bad.length ? `<p class="note bad">不能分解或數量太少：${[...new Set(bad.map((st) => item(st!.id).name))].join('、')}</p>` : ''}${sure ? '<p class="note bad">裡面有強化過、帶詞綴或傳說裝備，分解後無法復原。</p>' : ''}</div>
       <div class="row" style="margin-top:12px"><button class="${sure ? 'danger' : 'main'}" data-act="recycle" ${out.length ? '' : 'disabled'}>${sure ? '確定分解' : '全部分解'}</button><button data-act="takeall" ${box.some(Boolean) ? '' : 'disabled'}>全部取回</button></div>`;
   }
-  /** 工作台上方的武器改造；先在左側選取武器 */
-  private modHead() {
+  /** 武器改造；先在左側選取武器。槍械在槍械工作台，其他在工作台 */
+  private modHead(gun: boolean) {
     const st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null, fit = st ? modsFor(st.id) : [];
     if (!st || !fit.length) return '';
+    if (isFirearm(st.id) !== gun) return `<p class="note">${item(st.id).name}要在${BUILDS[gun ? 'workbench' : 'gun_bench'].name}改造。</p>`;
     return `<div class="job mods"><b>改造${item(st.id).name}</b>${fit.map((m) => { const on = st.m?.includes(m), have = stock(this.g.s, m); return `<div><span>${item(m).icon} ${MODS[m].short}<small>${MODS[m].desc}</small></span><button data-act="${on ? 'modoff' : 'modon'}" data-v="${m}" ${on || have ? '' : 'disabled'}>${on ? '拆下' : have ? `加裝（${have}）` : '尚未擁有'}</button></div>`; }).join('')}</div>`;
   }
   /** 設定儲物箱的名稱與要收的種類 */
@@ -1388,14 +1392,18 @@ export class UI implements Hooks {
     const next = BAG_UP[st.u ?? 0], lock = bagUpLock(s, st), n = bagSlots(st);
     return `<div class="job mods"><b>強化${gearName(st)}</b><div><span>${item(st.id).icon} ${next ? `增加 ${n} → ${n + BAG_STEP} 格` : `增加 ${n} 格・已達最高強化`}${next ? `<small>${lock ?? this.cost(next.cost)}</small>` : ''}</span>${next ? `<button data-act="bagup" ${lock || !canPay(s, next.cost) ? 'disabled' : ''}>強化到 +${(st.u ?? 0) + 1}</button>` : ''}</div></div>`;
   }
-  /** 工作台上方的寶石鑲嵌；先在左側選取裝備 */
+  /** 寶石加工台：選裝備、打洞、鑲嵌與取下 */
   private gemHead() {
-    const s = this.g.s, st = this.sel && this.sel.c !== 'box' ? this.arr(this.sel.c)?.[this.sel.i] : null;
-    if (!st || !canSocket(st.id)) return '';
+    const s = this.g.s, list = ([['equip', s.equip], ['inv', s.inv]] as const).flatMap(([c, a]) => a.flatMap((st, i) => (st && canSocket(st.id) ? [{ st, c, i }] : [])));
+    if (!list.length) return '<p class="note">身上沒有武器、防具或盾牌。把要加工的裝備帶在身上再來。</p>';
+    const now = list.find((x) => this.sel?.c === x.c && this.sel.i === x.i), st = now?.st;
+    const chips = `<div class="enpick">${list.map((x) => `<button data-act="gempick" data-v="${x.c}:${x.i}" class="${x === now ? 'on' : ''}" title="${gearName(x.st)}">${item(x.st.id).icon}${x.c === 'equip' ? '<i>裝備中</i>' : ''}</button>`).join('')}</div>`;
+    if (!st) return `${chips}<p class="note">先選一件裝備，再打洞或鑲嵌寶石。</p>`;
     const h = st.h ?? 0, g = st.g ?? [], next = HOLES[h], own = GEM_IDS.filter((id) => stock(s, id));
-    return `<div class="job mods gems"><b>鑲嵌${item(st.id).name}（${g.length}/${h} 孔）</b>${g.map((id, i) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemoff" data-v="${i}">取下</button></div>`).join('')}
+    const holes = HOLES.map((_, i) => `<i class="${g[i] ? 'set' : i < h ? 'open' : ''}" title="${g[i] ? item(g[i]).name : i < h ? '空的孔' : '尚未打洞'}">${g[i] ? item(g[i]).icon : i < h ? '' : '🔒'}</i>`).join('');
+    return `${chips}<div class="job mods gems"><b>${gearName(st)}</b><span class="holes">${holes}</span>${g.map((id, i) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemoff" data-v="${i}">取下</button></div>`).join('')}
       ${h > g.length ? own.length ? own.map((id) => `<div><span>${item(id).icon} ${item(id).name}<small>${gemText(id, st.id)}</small></span><button data-act="gemon" data-v="${id}">鑲入（${stock(s, id)}）</button></div>`).join('') : '<small>還沒有寶石可以鑲入。</small>' : ''}
-      ${next ? `<div><span>打第 ${h + 1} 個孔<small>${this.cost(next)}</small></span><button data-act="gemhole" ${canPay(s, next) ? '' : 'disabled'}>打孔</button></div>` : ''}</div>`;
+      ${next ? `<div><span>打第 ${h + 1} 個洞<small>${this.cost(next)}</small></span><button data-act="gemhole" ${canPay(s, next) ? '' : 'disabled'}>打洞</button></div>` : ''}</div>`;
   }
   /** 裝備預設組：換上或存下目前的裝備 */
   private setsRow() {
@@ -1474,7 +1482,7 @@ export class UI implements Hooks {
     const yd = b && yardPanel(g.s, b); if (yd) return `<h2>${p!.title}</h2>${yd}`;
     if (b?.t === 'boss_shelf') return `<h2>${p!.title}</h2>${shelfPanel(g.s, b)}`;
     if (b?.t === 'dummy') return `<h2>${p!.title}</h2>${dummyPanel(g.dummies.log)}`;
-    if (b && b.t !== 'workbench') {
+    if (b && !isDesk(b.t)) {
       const j = b.job;
       let head = '';
       if (b.t === 'rain') {
@@ -1486,13 +1494,15 @@ export class UI implements Hooks {
       const camp = b === campOf(g.s) ? `<div class="row"><button data-act="unpitch" ${j ? 'disabled' : ''}>收起營火</button></div><p class="note">${inRealm(g.s) ? '離開房間後仍會繼續煮。傳送門關閉時' : '離開地圖後仍會繼續煮。這張地圖重生時'}，營火和還沒取出的食物會一起消失。</p>` : '';
       return `<h2>${p!.title}</h2>${camp}${isNook(b.t) ? this.benchBox(b) : ''}${head}${b.t === 'garden' ? `<p class="note">${this.seedNote()}</p>${careRow(g.s, b)}` : ''}${b.t === 'assembler' ? '' : this.poolNote()}<div class="scroll">${this.lineHead(b)}${(b.t === 'assembler' ? autoList(g.s, b).map((r) => this.autoRow(b, r)) : RECIPES.filter((r) => r.at === b.t).map((r) => this.recipe(r))).join('')}</div>`;
     }
-    // 兩處都列出全部配方；工作台都能做，依等級混排並多一個「手工」分頁；徒手時先排能動手的
-    const bench = b || p?.bench, tab = this.tab === '手工' && !bench ? '全部' : this.tab;
-    const list = RECIPES.filter((r) => (r.at === 'hand' || r.at === 'workbench') && recipeOpen(this.g.s, r)).sort((x, y) => (bench ? 0 : Number(y.at === 'hand') - Number(x.at === 'hand')) || x.lv - y.lv).filter((r) => {
+    // 沒站在工作台旁時列出全部配方，先排能動手的；站在哪一種工作台，就只列那一種能做的
+    const at: Desk | undefined = isDesk(b?.t) ? b.t : p?.bench ? this.desk : undefined, tabs2 = !at || at === 'workbench', tab = (this.tab === '手工' && !at) || !tabs2 ? '全部' : this.tab;
+    const list = RECIPES.filter((r) => (at ? r.at === at || (at === 'workbench' && r.at === 'hand') : quick(r)) && recipeOpen(this.g.s, r)).sort((x, y) => (at ? 0 : Number(y.at === 'hand') - Number(x.at === 'hand')) || x.lv - y.lv).filter((r) => {
       const c = item(r.out).cat;
       return tab === '全部' || (tab === '手工' ? r.at === 'hand' : tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === tab);
     });
-    return `<h2>${b ? '工作台' : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${p?.bench ? '<p class="note">村民共用，沒有儲存格。' + (pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。') + '</p>' : ''}${b ? this.benchBox(b) : ''}${bench ? this.modHead() + this.gemHead() + this.bagHead() || '<p class="note">點左側的武器、防具或背包，可以在這裡改造、鑲寶石或強化。</p>' : ''}${this.poolNote()}<div class="tabs">${TABS.filter((t) => bench || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div><div class="scroll">${list.map((r) => this.recipe(r, !bench && r.at === 'workbench')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    const head = at === 'gem_bench' ? this.gemHead() : at === 'gun_bench' ? this.modHead(true) || '<p class="note">點左側的槍械，可以加裝或拆下配件。</p>' : at ? this.modHead(false) + this.bagHead() || '<p class="note">點左側的武器或背包，可以在這裡改造或強化。</p>' : '';
+    const shared = p?.bench ? `<div class="tabs desks">${DESKS.map((d) => `<button data-act="desk" data-v="${d}" class="${d === at ? 'on' : ''}">${BUILDS[d].icon} ${BUILDS[d].name}</button>`).join('')}</div><p class="note">村民共用，沒有儲存格。${pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。'}</p>` : '';
+    return `<h2>${b ? BUILDS[b.t].name : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${shared}${b && at === 'workbench' ? this.benchBox(b) : ''}${head}${this.poolNote()}${tabs2 ? `<div class="tabs">${TABS.filter((t) => at || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div>` : at === 'gem_bench' ? '<h3>合成</h3>' : '<h3>製作</h3>'}<div class="scroll">${list.map((r) => this.recipe(r, !at && r.at !== 'hand')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}${this.g.p.zone === 'home' ? '<button data-act="kitgo" title="照出門清單從箱子補齊，多的收回去">補貨</button><button data-act="kitset" class="mini" title="出門清單" aria-label="設定出門清單">⚙️</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
@@ -1616,9 +1626,9 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('skillbtn').textContent = gain ? '👑 技能（K）：可領悟' : pts ? `⭐ 技能（K）：${pts} 點可用` : '⭐ 技能（K）';
     $('skillbtn').classList.toggle('main', gain || pts > 0);
     $('talentbtn').hidden = this.open || !!g.buildTool || !!g.s.talent.has || busy;
-    const ups = g.powers.list.reduce((a, id) => a + pointsOf(g.s, id), 0);
+    const ups = Math.max(0, treeLeft(g.s));
     $('jobbtn').hidden = this.open || !!g.buildTool || p.level < JOB_LV || (!!g.s.job && !ups);
-    $('jobbtn').textContent = g.s.job ? `⚔️ 技能強化（G）：${ups} 次可用` : '⚔️ 選擇職業（G）';
+    $('jobbtn').textContent = g.s.job ? `🎖️ 職業樹（K）：${ups} 點可用` : '⚔️ 選擇職業（G）';
     this.powerbar(); squadBar(this.g, $('squad'), this.open || !!g.buildTool);
     const prize = prizeCount(g.s);
     $('codexbtn').hidden = this.open || !!g.buildTool || busy;

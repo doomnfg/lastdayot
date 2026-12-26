@@ -38,6 +38,7 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.got) d.got = old.got; else delete d.got;
   if (old.sign) d.sign = old.sign;
   if (old.kit) d.kit = old.kit;
+  if (old.presets) d.presets = old.presets;
   if (old.weekly) d.weekly = old.weekly;
   if (old.raid) d.raid = old.raid;
   if (old.fest) d.fest = old.fest;

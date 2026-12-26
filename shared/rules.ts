@@ -19,6 +19,7 @@ import type { Building, SaveData } from './save.ts';
 import { armorVal, blockVal } from './forge.ts';
 import { setBonus } from './sets.ts';
 import { enchantSum, gemSum } from './gem.ts';
+import { hasUlt, UV } from './perks.ts';
 import { endRun } from './boon.ts';
 import { difficultyOf } from './difficulty.ts';
 import { finishAt, HOT_FOOD, paceOf, seasonOf, warmOf, workDone } from './weather.ts';
@@ -155,7 +156,8 @@ export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string
 }
 
 /** 完成手作／工作台製作；在避難所時，背包放不下的成品放進工作台 */
-export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | null {
+/** twin：大師之手多做一份的擲骰 */
+export function craft(s: SaveData, r: Recipe, roll = Math.random(), twin = Math.random()): string | null {
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
   if (!planKnown(s, r.out)) return `需要設計圖（${planHint(r.out)}掉落）`;
   // 沒有多的背包時，直接拿身上穿的來改，做好後換上新背包
@@ -175,8 +177,10 @@ export function craft(s: SaveData, r: Recipe, roll = Math.random()): string | nu
   let left = giveItem(s, r.out, r.n);
   if (left && s.player.zone === 'home') for (const box of benches(s)) left = left && addItem(box, r.out, left);
   if (left) { undo(); return '背包已滿'; }
+  let made = r.n;
+  if (hasUlt(s, '製作', 0) && twin < UV.twin) { let more = giveItem(s, r.out, r.n); if (more && s.player.zone === 'home') for (const box of benches(s)) more = more && addItem(box, r.out, more); made += r.n - more; }
   if (u) { const st = sources(s).flat().find((x) => x?.id === r.out && !x.u); if (st) st.u = u; } // 舊背包的強化等級帶到新背包
-  s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + r.n;
+  s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + made;
   return null;
 }
 

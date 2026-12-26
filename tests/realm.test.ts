@@ -104,7 +104,7 @@ describe('祭壇、隱藏任務與神秘職業', () => {
     const s = newSave(); s.player.level = 20; for (const id of MYSTERY_IDS) expect(chooseJob(s, id)).toMatch('隱藏任務');
     s.job = 'necro'; expect(validateSave(s)).toBe('job 錯誤'); delete s.job;
     chooseJob(s, 'warrior'); s.mastery = { dash: { n: 40, p: 1, c: 0 } }; s.realm = { next: 0, jobs: ['necro'], clear: {} };
-    expect(chooseJob(s, 'necro')).toMatch('代幣'); expect(chooseJob(s, 'necro', true)).toBeNull(); expect(s.job).toBe('necro'); expect(s.mastery.dash!.p).toBe(1); expect(validateSave(s)).toBeNull();
+    expect(chooseJob(s, 'necro')).toMatch('代幣'); expect(chooseJob(s, 'necro', true)).toBeNull(); expect(s.job).toBe('necro'); expect(s.mastery.dash).toEqual({ n: 40, p: 0, c: 0 }); expect(validateSave(s)).toBeNull();
     s.inv[0] = { ...newStack('token'), n: 900 }; expect(chooseJob(s, 'warrior', true)).toBeNull(); expect(count(s.inv, 'token')).toBeLessThan(900);
     expect(new Set(R.REALM_IDS.map((w) => R.REALMS[w].job)).size).toBe(4); for (const id of MYSTERY_IDS) expect(JOBS4[id].powers).toHaveLength(2);
   });

@@ -72,7 +72,7 @@ export class Powers {
   constructor(g: Game) { this.g = g; this.aura.scale.setScalar(0.9); }
   get list(): PowerId[] { const { job, branch } = this.g.s; return job ? [...JOBS4[job].powers, ...(branch ? [BRANCHES[branch].power] : [])] : []; }
   /** 技能傷害，計入等級與熟練度 */
-  private hit(id: keyof typeof DMG) { this.g.src = POWERS[id].name; return Math.round(DMG[id](this.g.p.level) * powerMul(this.g.s, id) * (1 + artOf(this.g.s, id))); }
+  private hit(id: keyof typeof DMG) { this.g.src = POWERS[id].name; return Math.round(DMG[id](this.g.p.level) * powerMul(this.g.s, id) * (1 + artOf(this.g.s, id)) * this.g.perks.art); }
   /** 特化增加的數量、範圍或秒數 */
   private ex(id: PowerId) { return extraOf(this.g.s, id); }
   private swapped = false;
@@ -96,7 +96,7 @@ export class Powers {
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
     this.smoke(null);
     for (const b of this.bolts) this.unbolt(b);
-    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.mend = this.siphon = this.breath = this.flurry = this.myriad = 0; this.later = []; this.land(); this.reveal(true);
+    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.mend = this.siphon = this.breath = this.flurry = this.myriad = 0; this.later = []; this.land(); this.reveal(true); this.g.perks?.clear();
   }
   reset() { this.clear(); this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
   /** 出手後現身 */
@@ -224,7 +224,7 @@ export class Powers {
       sfx.build();
     }
     if (id !== 'vanish' && id !== 'aid' && id !== 'field' && id !== 'rescue') this.reveal(true);
-    g.src = null; if (!done) this.cd[i] = coolOf(g.s, id); if (fight) this.train(id); count1(g.s, 'power'); g.ui.dirty();
+    g.src = null; const spare = g.perks.cast(id, i); if (!done) this.cd[i] = spare ? 0.5 : coolOf(g.s, id); if (fight) this.train(id); count1(g.s, 'power'); g.ui.dirty();
   }
   private blade(x: number, z: number, i: number, wait: number) { const o = mesh(heldGeo('azure_sword')!); o.position.y = 1.5; this.place('blade', x, z, 5, o); const b = this.put.at(-1)!; b.i = i; b.cd = wait; }
   /** 一波騎兵，從身後往前衝 */
@@ -257,7 +257,7 @@ export class Powers {
   }
   private train(id: PowerId) {
     const up = practice(this.g.s, id);
-    if (up) { sfx.level(); this.g.ui.toast(`${POWERS[id].name}熟練度升到 ${up} 級！按 G 選擇強化`, 'good'); this.g.ui.save(); }
+    if (up) { sfx.level(); this.g.ui.toast(`${POWERS[id].name}熟練度升到 ${up} 級！職業點數 +1，按 K 到職業樹分配`, 'good'); this.g.ui.save(); }
   }
   private place(k: Kind, x: number, z: number, t: number, o: THREE.Object3D) {
     o.position.x = x; o.position.z = z; this.g.view.world.add(o); this.put.push({ k, x, z, t, cd: 0, o });
@@ -295,6 +295,10 @@ export class Powers {
     const o = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x1 + (x2 - x1) * i / n + j(i), 1.1 + j(i), z1 + (z2 - z1) * i / n + j(i)))), new THREE.LineBasicMaterial({ color, transparent: true }));
     this.g.view.world.add(o); this.bolts.push({ o, t: 0.25 });
   }
+  /** 縮短冷卻；but 為不縮短的那一格 */
+  cool(sec: number, but = -1) { this.cd = this.cd.map((c, i) => (i === but ? c : Math.max(0, c - sec))); }
+  /** 地上的圓形區域，過一段時間消失 */
+  disc(x: number, z: number, r: number, color: string, sec: number) { const o = flat(discGeo, color, 0.35); o.scale.setScalar(r); o.position.y = 0.09; this.place('fx', x, z, sec, o); }
   /** 向外擴散的光圈 */
   wave(color: string, r: number, x = this.g.p.x, z = this.g.p.z) {
     const o = flat(ringGeo, color, 0.9); o.position.set(x, 0.15, z);
@@ -313,7 +317,7 @@ export class Powers {
     this.cd = this.cd.map((c) => Math.max(0, c - dt)); this.roar = Math.max(0, this.roar - dt); this.fadeCd = Math.max(0, this.fadeCd - dt);
     if (this.roar > 0) { if (!this.aura.parent) g.view.world.add(this.aura); this.aura.position.set(p.x, 0.08, p.z); } else if (this.aura.parent) this.aura.removeFromParent();
     if (this.rush) this.dash(this.rush, dt);
-    this.states(dt);
+    this.states(dt); g.perks.update(dt);
     for (const l of [...this.later]) if ((l.t -= dt) <= 0) { const i = this.later.indexOf(l); if (i < 0) break; this.later.splice(i, 1); l.run(); }
     for (const s of [...this.put]) {
       if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.crack(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); g.moves.fx.land(s.x, s.z, 1.9, 'firework'); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }

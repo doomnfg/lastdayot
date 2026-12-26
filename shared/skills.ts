@@ -15,6 +15,8 @@ import { titleBonus } from './title.ts';
 import { geneBonus } from './gene.ts';
 import { talentBonus } from './talent.ts';
 import { trailBonus } from './trail.ts';
+import { treeBonus } from './jobtree.ts';
+import { ultBonus, ultCost } from './perks.ts';
 
 export interface SkillDef { name: string; icon: string; group: '戰鬥' | '採集' | '生存' | '製作'; max: number; desc: (rank: number) => string; /** 進階技能的前置技能與等級，全部滿足才能學 */ need?: Partial<Record<string, number>> }
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -66,10 +68,10 @@ export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 export const isSkill = (id: string): id is SkillId => Object.hasOwn(SKILLS, id);
 export const rank = (s: SaveData, id: SkillId) => s.skills[id] ?? 0;
 /** 天賦、祝福、職業進階與稱號的加成 */
-export const extra = (s: SaveData, stat: string) => talentBonus(s, stat) + boonBonus(s, stat) + branchBonus(s, stat) + bondBonus(s, stat) + afterBonus(s, stat) + loopBonus(s, stat) + festBonus(s, stat) + worldBonus(s, stat) + titleBonus(s, stat) + realmBonus(s, stat) + dreamBonus(s, stat) + mealBonus(s, stat) + beaconBonus(s, stat) + geneBonus(s, stat) + trailBonus(s, stat) + blessBonus(s, stat);
+export const extra = (s: SaveData, stat: string) => talentBonus(s, stat) + boonBonus(s, stat) + branchBonus(s, stat) + bondBonus(s, stat) + afterBonus(s, stat) + loopBonus(s, stat) + festBonus(s, stat) + worldBonus(s, stat) + titleBonus(s, stat) + realmBonus(s, stat) + dreamBonus(s, stat) + mealBonus(s, stat) + beaconBonus(s, stat) + geneBonus(s, stat) + trailBonus(s, stat) + blessBonus(s, stat) + treeBonus(s, stat) + ultBonus(s, stat);
 /** 技能、天賦與祝福的總加成；都沒有為 0 */
 export const bonus = (s: SaveData, id: SkillId) => effect(id, rank(s, id)) + extra(s, id);
-export const skillPoints = (s: SaveData) => s.player.level - 1 + s.books - Object.values(s.skills).reduce((a, b) => a + b, 0);
+export const skillPoints = (s: SaveData) => s.player.level - 1 + s.books - Object.values(s.skills).reduce((a, b) => a + b, 0) - ultCost(s.ults);
 /** 還沒滿足的前置技能 */
 export const missing = (s: SaveData, id: SkillId) => (Object.entries(SKILLS[id].need ?? {}) as [SkillId, number][]).filter(([k, n]) => rank(s, k) < n);
 export function learn(s: SaveData, id: SkillId): string | null {

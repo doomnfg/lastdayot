@@ -109,6 +109,12 @@ import type { Happening } from './happen.ts';
 import { BRANCHES, isBranch } from './branch.ts';
 import type { BranchId } from './branch.ts';
 import { validMastery } from './mastery.ts';
+import { tidyTree, validTree } from './jobtree.ts';
+import type { JobTree } from './jobtree.ts';
+import { ultCost, validUlts } from './perks.ts';
+import type { Ults } from './perks.ts';
+import { validPresets } from './preset.ts';
+import type { Preset } from './preset.ts';
 import { validShades, validSquad } from './shadow.ts';
 import type { Mastery } from './mastery.ts';
 import type { PowerId } from './job.ts';
@@ -325,6 +331,12 @@ export interface SaveData {
   squad?: EnemyType[];
   /** 各職業技能的熟練度 */
   mastery?: Partial<Record<PowerId, Mastery>>;
+  /** 職業技能樹的本領與奧義，見 jobtree.ts */
+  jtree?: JobTree;
+  /** 四個分支的終極技能，見 perks.ts */
+  ults?: Ults;
+  /** 配點存檔 */
+  presets?: (Preset | null)[];
   /** 各類武器的命中次數，見 armsman.ts */
   arms?: Partial<Record<ArmKind, number>>;
   /** 改用第二招的武器類別 */
@@ -382,6 +394,7 @@ export function upgradeSave(d: SaveData): SaveData {
   }
   while (d.inv.length < capacity(d)) d.inv.push(null);
   d.skills ??= {};
+  tidyTree(d);
   d.books ??= 0;
   d.tame ??= 0;
   d.trade ??= base.trade;
@@ -468,7 +481,8 @@ export function validateSave(d: unknown): string | null {
   if (d.books !== undefined && !(Number.isInteger(d.books) && num(d.books, 0, 9999))) return 'books 錯誤';
   if (d.skills !== undefined) {
     if (!obj(d.skills)) return 'skills 錯誤';
-    let used = 0;
+    if (!validUlts(d.ults, d.skills)) return '終極技能錯誤';
+    let used = ultCost(d.ults as Ults | undefined);
     for (const [k, n] of Object.entries(d.skills)) {
       if (!isSkill(k) || !Number.isInteger(n) || !num(n, 0, SKILLS[k].max)) return '技能等級錯誤';
       used += n as number;
@@ -571,6 +585,8 @@ export function validateSave(d: unknown): string | null {
   if (!validTrail(d.trail)) return '探索筆記錯誤';
   if (d.lordDay !== undefined && !(Number.isInteger(d.lordDay) && num(d.lordDay, 0))) return '血月紀錄錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
+  if (!validTree(d as never)) return '熟練度錯誤';
+  if (!validPresets(d.presets)) return '配點存檔錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';
   if (d.stable !== undefined && !validStable(d.stable)) return '坐騎錯誤';

@@ -1,7 +1,7 @@
 import { addItem, addStack, count, removeItem, roomFor } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { item } from './items.ts';
-import { BUILDS, RECIPES, recipeById } from './recipes.ts';
+import { BUILDS, quick, RECIPES, recipeById } from './recipes.ts';
 import type { Recipe } from './recipes.ts';
 import { advanceJob, jobTime, stowJob } from './rules.ts';
 import type { Building, SaveData } from './save.ts';
@@ -13,7 +13,7 @@ export const DIRS = [[0, 1], [-1, 0], [0, -1], [1, 0]] as const;
 /** 機器一次備料的份數、離家最多補算的時間、砲塔補到的子彈數 */
 export const LINE = { batch: 5, max: 7 * 1440, ammo: 99, loops: 4000 };
 /** 組裝機能做的東西：可以堆疊、本來在手上或工作台製作的 */
-const ASSEMBLY = RECIPES.filter((r) => (r.at === 'hand' || r.at === 'workbench') && item(r.out).stack > 1);
+const ASSEMBLY = RECIPES.filter((r) => quick(r) && r.at !== 'gem_bench' && item(r.out).stack > 1);
 const SMELT = RECIPES.filter((r) => r.at === 'furnace');
 export const isMaker = (t: Building['t']) => t === 'furnace' || t === 'assembler';
 /** 這台機器可以設定自動製作的配方 */

@@ -49,13 +49,13 @@ export function winHtml(s: SaveData, p: RealmPrize) {
   if (!p.job && !p.again) return `<div class="card realm"><h2>${w.boss}掉落了設計圖</h2>${plans}<div class="row"><button id="stay" class="main">收下</button></div></div>`;
   if (!p.job) return `<div class="card realm"><h2>隱藏任務達成</h2><p>你已經會${d.name}的傳承，改為取得技能書 ×2 與代幣 ×40。</p>${plans}<div class="row"><button id="stay" class="main">知道了</button></div></div>`;
   return `<div class="card wide realm"><h2>${d.icon} 神秘職業：${d.name}</h2><p>你完成了這個世界沒說出口的請求。${d.desc}</p><div class="jobs4"><section class="on">${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level)}</small><small class="cd">冷卻 ${POWERS[x].cd} 秒</small></div>`).join('')}</section></div>
-    <p>${s.job ? `會取代目前的「${JOBS4[s.job].name}」${s.branch ? '並清除進階分支' : ''}，舊技能的熟練度保留。` : ''}現在轉職免費；之後也能在職業畫面（G）轉職，費用與一般轉職相同。</p>${plans}<div class="row"><button id="stay">之後再說</button><button id="turn" class="main">現在轉職</button></div></div>`;
+    <p>${s.job ? `會取代目前的「${JOBS4[s.job].name}」${s.branch ? '並清除進階分支' : ''}，職業樹的分配會清空，熟練度保留。` : ''}現在轉職免費；之後也能在職業畫面（G）轉職，費用與一般轉職相同。</p>${plans}<div class="row"><button id="stay">之後再說</button><button id="turn" class="main">現在轉職</button></div></div>`;
 }
 /** 右側目標欄 */
 export function realmHud(s: SaveData, left: number) {
   const n = s.realm!.now!, w = REALMS[n.w];
   const goal = n.won ? '首領已倒下，從出口離開' : n.d === n.rooms ? `打倒${w.boss}` : left ? `清空房間：剩 ${left} 個敵人` : '前往下一個房間';
-  const tips = [n.d === 1 && n.secret ? '起點旁有一塊石碑' : '', !n.altar && n.d === altarRoom(n) ? '附近有命運的祭壇' : '', n.relics.length ? `${w.relic} ${n.relics.length}/3` : '', n.luck ? `${LUCKS[n.luck].icon} ${LUCKS[n.luck].text}` : ''].filter(Boolean);
+  const tips = [n.d === 1 && n.secret ? '起點旁有一塊石碑' : '', !n.altar && n.d === altarRoom(n) ? '附近有命運的祭壇' : '', n.relics.length ? `${w.relic} ${n.relics.length}/3${n.relics.length < 3 ? '' : n.won ? '・隱藏任務完成' : `・已找齊，打倒${w.boss}`}` : '', n.luck ? `${LUCKS[n.luck].icon} ${LUCKS[n.luck].text}` : ''].filter(Boolean);
   return `<small>${w.icon} ${w.name}・${n.g} 級${n.rooms > 1 ? `・第 ${n.d}/${n.rooms} 房` : ''}</small>${goal}${tips.length ? `<div class="quests">${tips.map((t) => `<div>${t}</div>`).join('')}</div>` : ''}`;
 }
 export const luckTag = (s: SaveData) => { const id = s.realm?.now?.luck; return id ? `<div class="boonbar"><span>${LUCKS[id].icon}${LUCKS[id].name}</span></div>` : ''; };

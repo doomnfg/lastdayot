@@ -24,7 +24,7 @@ export function toggleFollow(s: SaveData, name: string, cost: Cost): boolean {
 /** 手上與家裡箱子合計 */
 export const owned = (s: SaveData, id: string) => count(s.inv, id) + stores(s).reduce((a, x) => a + count(x.slots, id), 0);
 
-const AT: Partial<Record<Station, string>> = { hand: '隨身製作', workbench: '工作台', furnace: '熔爐', campfire: '營火', garden: '菜圃', kitchen: '廚房' };
+const AT: Partial<Record<Station, string>> = { hand: '隨身製作', workbench: '工作台', gun_bench: '槍械工作台', gem_bench: '寶石加工台', furnace: '熔爐', campfire: '營火', garden: '菜圃', kitchen: '廚房' };
 const seen = new Map<string, string>();
 const plain = (z: ZoneId) => ZONES[z].name.replace(/ (1F|B1)$/, '');
 /** 適合去找的地圖：不列樓層、村莊與異世界，危險低的在前 */

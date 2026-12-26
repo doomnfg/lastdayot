@@ -359,7 +359,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('track').onclick = (e) => { const act = (e.target as HTMLElement).closest<HTMLElement>('[data-trk]')?.dataset.trk; if (act && !game!.paused) ui.openTrack(act); };
   $('goal').onclick = (e) => { if (game!.paused) return; game!.keys.clear(); if ((e.target as HTMLElement).closest('.plothud') || game!.s.week !== undefined || game!.s.mode) ui.openPlot(); else ui.openGoals(); };
   $('codexbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openCodex(); } };
-  $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openJob(); } };
+  $('jobbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); if (game!.s.job) ui.openSkills('job'); else ui.openJob(); } };
   $('talentbtn').onclick = () => { if (!game!.paused) { game!.keys.clear(); ui.openTalent(); } };
   $('skillbtn').onclick = () => { if (!game!.paused) ui.openSkills(); };
   if (note) ui.toast(note);

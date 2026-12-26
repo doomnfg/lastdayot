@@ -76,7 +76,7 @@ export interface Realm {
   /** 1 為一張地圖直達首領 */ rooms: number; /** 目前的房間 */ d: number; floors: Record<string, ZoneState>;
   entered?: true; won?: true; /** 祭壇用過了 */ altar?: true; luck?: LuckId;
   /** 魚池已經釣了幾次 */ fished?: number;
-  secret?: SecretId; relics: number[]; /** 不該殺的敵人已經倒下 */ slain?: true; /** 已提醒快要關閉 */ warned?: true;
+  secret?: SecretId; relics: number[]; /** 不該殺的敵人已經倒下 */ slain?: true; /** 已提醒快要關閉 */ warned?: true; /** 隱藏任務的獎勵已經給過 */ paid?: true;
   /** 不是目前這座時，留在裡面的物品先收在這裡 */ bags?: Bag[];
 }
 export interface RealmLog { /** 下一座傳送門最早出現的時間 */ next: number; /** 目前這座：人在裡面，或人在它所在的地圖 */ now?: Realm; /** 其他同時開著的傳送門 */ more?: Realm[]; /** 已解鎖的神秘職業 */ jobs: MysteryId[]; clear: Partial<Record<RealmGrade, number>>; /** 異界主的報復：1 已得知，2 已經來襲過 */ hunt?: 1 | 2 }

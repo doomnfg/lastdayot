@@ -1,7 +1,7 @@
 import { addStack } from './inventory.ts';
 import type { Slot, Stack } from './inventory.ts';
 import { item } from './items.ts';
-import { RECIPES } from './recipes.ts';
+import { quick, RECIPES } from './recipes.ts';
 import type { Cost } from './recipes.ts';
 import type { SaveData } from './save.ts';
 import { snapshot, stores } from './stock.ts';
@@ -9,7 +9,7 @@ import { snapshot, stores } from './stock.ts';
 /** 分解最多退回製作材料的一半；耐久越低退得越少，最少 RATE × WORN */
 export const RATE = 0.5, WORN = 0.4;
 /** 只有製作出來的東西能分解；烹飪、冶煉與種植的成品不行 */
-const made = (id: string) => RECIPES.find((r) => r.out === id && (r.at === 'hand' || r.at === 'workbench'));
+const made = (id: string) => RECIPES.find((r) => r.out === id && quick(r));
 
 /** 一件物品的原料；做成它的裝備（例如傳說武器用到的開山刀）會再拆成材料 */
 function base(id: string): Cost | null {

@@ -9,6 +9,8 @@ export type ModId = 'scope' | 'silencer' | 'ext_mag' | 'whetstone';
 type Weapon = NonNullable<ItemDef['weapon']>;
 export interface ModDef { short: string; desc: string; fits: (id: string) => boolean; apply: (w: Weapon) => Weapon }
 const isGun = (id: string) => { const a = item(id).weapon?.ammo; return !!a && a !== 'arrow'; };
+/** 在槍械工作台改造的武器；弓、法杖與近戰武器在工作台 */
+export const isFirearm = (id: string) => isGun(id) && item(id).weapon!.ammo !== 'mana_crystal';
 export const MODS: Record<ModId, ModDef> = {
   scope: { short: '瞄準鏡', desc: '射程 +25%、傷害 +10%、散射減半', fits: (id) => !!item(id).weapon?.ammo, apply: (w) => ({ ...w, range: w.range * 1.25, dmg: w.dmg * 1.1, spread: (w.spread ?? 0) / 2 }) },
   silencer: { short: '消音器', desc: '槍聲傳播距離 −65%', fits: isGun, apply: (w) => ({ ...w, noise: (w.noise ?? 0) * 0.35 }) },

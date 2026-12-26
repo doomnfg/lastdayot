@@ -5,7 +5,7 @@ import type { ItemId } from './items.ts';
 import { isMystery } from './job.ts';
 import { dropPlans } from './learn.ts';
 import { gateCorpse, GATES, gatesOpen, GRADE_IDS, gradeRank, LUCK_IDS, LUCKS, REALM_GRADES, REALM_IDS, REALM_LV, realmLog, REALMS, secretDone } from './realm.ts';
-import type { LuckId, Realm, RealmGrade, RealmId } from './realm.ts';
+import type { LuckId, Realm, RealmGrade, RealmId, RealmLog } from './realm.ts';
 import { maxHp } from './rules.ts';
 import type { Bag, SaveData, ZoneState } from './save.ts';
 import { pay, stock } from './stock.ts';
@@ -224,9 +224,18 @@ export function winRealm(s: SaveData, r: Rand = Math.random): RealmPrize | null 
   const out: RealmPrize = { items: [['token', irand(r, ...p.token) * mul], ...Array.from({ length: p.gems * mul }, (): [ItemId, number] => [rollGem(p.depth, r), 1]), ...p.items], rare: Math.floor(p.rare) + Number(r() < p.rare % 1), affix: p.affix, plans: [] };
   if (r() < p.gear) out.gear = def.gear;
   out.plans = dropPlans(s, now.w, now.g, r);
-  if (!secretDone(now)) return out;
-  if (log.jobs.includes(def.job)) { out.again = true; out.items.push(['skill_book', 2], ['token', 40]); } else { log.jobs.push(def.job); out.job = def.job; }
+  return secretDone(now) ? reward(log, out) : out;
+}
+/** 隱藏任務的獎勵：解鎖神秘職業，已解鎖過則改發技能書與代幣 */
+function reward(log: RealmLog, out: RealmPrize): RealmPrize {
+  const { job } = REALMS[log.now!.w]; log.now!.paid = true;
+  if (log.jobs.includes(job)) { out.again = true; out.items.push(['skill_book', 2], ['token', 40]); } else { log.jobs.push(job); out.job = job; }
   return out;
+}
+/** 首領倒下之後才找齊遺物：補發隱藏任務的獎勵，每座異世界只給一次 */
+export function lateSecret(s: SaveData): RealmPrize | null {
+  const log = s.realm, now = log?.now;
+  return now?.won && !now.paid && now.secret === 'relic' && secretDone(now) ? reward(log!, { items: [], rare: 0, affix: 0, plans: [] }) : null;
 }
 export const prizeText = (p: RealmPrize) => p.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、');
 
@@ -245,6 +254,6 @@ function validGate(n: Realm, area: (z: unknown) => boolean, int: (n: unknown, lo
   const flag = (v: unknown) => v === undefined || v === true;
   return typeof n === 'object' && n !== null && int(n.id, 0, 1e9) && Object.hasOwn(REALM_GRADES, String(n.g)) && Object.hasOwn(REALMS, String(n.w)) && PLACES.includes(n.z) && int(n.seed, 0, 2 ** 32) && Number.isFinite(n.until)
     && (n.rooms === 1 || n.rooms === REALM_GRADES[n.g].rooms) && int(n.d, 1, n.rooms) && typeof n.floors === 'object' && n.floors !== null && Object.entries(n.floors).every(([k, z]) => int(Number(k), 1, n.rooms) && area(z))
-    && (n.fished === undefined || int(n.fished, 0, REALM_CASTS)) && [n.entered, n.won, n.altar, n.slain, n.warned].every(flag) && (n.luck === undefined || Object.hasOwn(LUCKS, n.luck)) && (n.secret === undefined || n.secret === 'spare' || n.secret === 'relic')
+    && (n.fished === undefined || int(n.fished, 0, REALM_CASTS)) && [n.entered, n.won, n.altar, n.slain, n.warned, n.paid].every(flag) && (n.luck === undefined || Object.hasOwn(LUCKS, n.luck)) && (n.secret === undefined || n.secret === 'spare' || n.secret === 'relic')
     && Array.isArray(n.relics) && n.relics.length <= 3 && new Set(n.relics).size === n.relics.length && n.relics.every((i) => int(i, 0, 2));
 }

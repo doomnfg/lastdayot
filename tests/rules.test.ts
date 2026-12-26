@@ -183,7 +183,7 @@ describe('家具', () => {
     expect(count(s.inv, 'empty_bottle')).toBe(1);
   });
   it('每種建築都能放置、旋轉並通過存檔驗證', () => {
-    const s = rich(15); s.builds = [];
+    const s = rich(20); s.builds = [];
     Object.entries(BUILDS).forEach(([t, d], i) => {
       if (d.kind === 'edge') return;
       for (const [id, n] of Object.entries(d.cost)) addItem(s.inv, id, n);
