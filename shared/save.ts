@@ -37,6 +37,10 @@ import { EQUIP_ORDER, item, RIGHT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
 import { validYard } from './yard.ts';
+import { validFights } from './fights.ts';
+import { validWho } from './shelf.ts';
+import type { Figure } from './shelf.ts';
+import type { FightNote } from './fights.ts';
 import type { Brew, Tree } from './yard.ts';
 import { validAlts, validArms } from './armsman.ts';
 import { validWeak } from './weak.ts';
@@ -175,6 +179,8 @@ export interface Building {
   auto?: string;
   /** 種下的果樹、釀酒桶、剩餘的肥料次數，以及是否在灑水器與蜂箱範圍內，見 yard.ts */
   tree?: Tree; brew?: Brew; rich?: number; wet?: true; bees?: true;
+  /** 溫室保溫到什麼時候（遊戲分鐘）；warm 為菜圃受到的保溫 */ heat?: number; warm?: number;
+  /** 收藏架上的首領雕像 */ who?: Figure[];
   /** 孵化箱裡的蛋，見 nest.ts */
   egg?: Hatch;
 }
@@ -221,6 +227,7 @@ export interface SaveData {
   td: TdRecord;
   /** 圖鑑與成就 */
   codex: Codex;
+  /** 最近幾場首領戰的統計 */ fights?: FightNote[];
   /** 難度；沒有記錄時為普通 */
   diff?: Difficulty;
   /** 職業；尚未選擇時沒有 */
@@ -443,6 +450,8 @@ export function validateSave(d: unknown): string | null {
     if (b.crop !== undefined && !(b.t === 'robot' && isCrop(b.crop))) return '機器人作物錯誤';
     if (!validAuto(b as { t: unknown })) return '自動製作設定錯誤';
     if (!validYard(b as { t: unknown })) return '果園內容錯誤';
+    if (!validWho(b as { t: unknown })) return '收藏架內容錯誤';
+    if ((b.heat !== undefined && !(b.t === 'greenhouse' && num(b.heat, 0))) || (b.warm !== undefined && !(b.t === 'garden' && num(b.warm, 0)))) return '溫室內容錯誤';
     if (!validHatch(b as { t: unknown })) return '孵化箱內容錯誤';
     if (b.job !== undefined) {
       const j = b.job;
@@ -510,6 +519,7 @@ export function validateSave(d: unknown): string | null {
   if (d.ally !== undefined && !validAlly(d.ally)) return '合作防守錯誤';
   if (d.snow !== undefined && !validSnow(d.snow)) return '雪嶺營地錯誤';
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (!validFights(d.fights)) return '戰鬥統計錯誤';
   if (d.stall !== undefined && !validStall(d.stall)) return '攤位錯誤';
   if (d.road !== undefined && !validRoad(d.road)) return '巧遇錯誤';
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';

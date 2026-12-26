@@ -1,9 +1,11 @@
 import { count, removeItem } from './inventory.ts';
+import { JOBS4 } from './job.ts';
 import type { JobId, PowerId } from './job.ts';
+import { lordsOf } from './shadow.ts';
 import type { SaveData } from './save.ts';
 
 /** 職業進階：等級 15 起擇一（戰士與獵人有三種），附一項被動並解鎖第三個技能（V） */
-export type BranchId = 'monk' | 'assassin' | 'berserker' | 'guardian' | 'sniper' | 'shade' | 'surgeon' | 'toxin' | 'bomber' | 'mech' | 'monarch';
+export type BranchId = 'monk' | 'assassin' | 'berserker' | 'guardian' | 'sniper' | 'shade' | 'surgeon' | 'toxin' | 'bomber' | 'mech' | 'monarch' | 'swordlord' | 'overking' | 'dragonking';
 export interface BranchDef { job: JobId; name: string; icon: string; desc: string; /** 被動加成的種類與數值 */ stat: string; unit: number; passive: string; /** 專屬特性 */ trait?: string; power: PowerId; /** 進階需要的等級，省略為 BRANCH_LV */ lv?: number }
 /** 狂戰士：生命剩 low 以下時加成最高；武鬥家：徒手每級加的傷害與出拳加速；狙擊手：far 公尺外的加成；暗殺者：擊倒後隱身的秒數與間隔 */
 export const TRAIT = { rage: 0.5, low: 0.3, fist: 1.6, haste: 0.2, far: 8, long: 0.3, fade: 2.5, wait: 8 };
@@ -21,7 +23,15 @@ export const BRANCHES: Record<BranchId, BranchDef> = {
   bomber: { job: 'engineer', name: '爆破專家', icon: '💣', desc: '呼叫砲擊轟平一塊區域。', stat: 'ranged', unit: 0.1, passive: '弓與槍械傷害 +10%', power: 'barrage' },
   mech: { job: 'engineer', name: '機甲師', icon: '🛰️', desc: '戰鬥無人機隨身護衛。', stat: 'hands', unit: 0.2, passive: '製作時間 −20%', power: 'drone' },
   monarch: { job: 'necro', name: '暗影君王', icon: '👑', desc: '倒下的敵人，都將成為我的士兵。', stat: 'summon', unit: 0.2, passive: '召喚物傷害 +20%', trait: '影子抽取：打倒的敵人有 35% 機率加入影子軍團（大型 60%），最多 10 名。首領打倒就必定收服成影子將軍，以前打倒過的也算，最多挑 3 名出戰', power: 'arise', lv: 30 },
+  swordlord: { job: 'immortal', name: '萬劍天君', icon: '⚜️', desc: '天下的劍，都聽我號令。', stat: 'art', unit: 0.2, passive: '職業技能傷害 +20%', trait: '劍意：每打倒一個敵人，身邊就多一把飛劍追擊下一個。傳承：每打倒過一種首領，職業技能傷害再 +1%', power: 'myriad', lv: 30 },
+  overking: { job: 'warlord', name: '霸王', icon: '🐎', desc: '旗幟所指，千軍萬馬踏平一切。', stat: 'art', unit: 0.2, passive: '職業技能傷害 +20%', trait: '軍魂：兵魂多 2 名，在場時受到的傷害 −20%。傳承：每打倒過一種首領，職業技能傷害再 +1%', power: 'legion', lv: 30 },
+  dragonking: { job: 'dragoon', name: '龍皇', icon: '🐲', desc: '褪去凡軀，化身為龍。', stat: 'art', unit: 0.2, passive: '職業技能傷害 +20%', trait: '冰火同爐：龍息打中被冰封或減速的敵人，傷害 ×1.5。傳承：每打倒過一種首領，職業技能傷害再 +1%', power: 'ascend', lv: 30 },
 };
+/** 神秘職業進階的特性：霸王多召喚的兵魂與減傷、龍皇的冰火倍率、傳承每種首領的加成、天君身邊最多幾把飛劍 */
+export const RISE = { souls: 2, ward: 0.2, melt: 1.5, heir: 0.01, blades: 14 };
+export const isHeir = (s: SaveData) => s.branch === 'swordlord' || s.branch === 'overking' || s.branch === 'dragonking';
+/** 進階後的職業技能傷害加成；召喚類看暗影君王，其餘看三種傳承職業 */
+export const artOf = (s: SaveData, power: PowerId) => (power === 'arise' || power === 'bones' ? branchBonus(s, 'summon') : isHeir(s) && ([...JOBS4[s.job!].powers, BRANCHES[s.branch!].power] as PowerId[]).includes(power) ? branchBonus(s, 'art') + RISE.heir * lordsOf(s).length : 0);
 export const BRANCH_LV = 15;
 export const BRANCH_COST = 80;
 export const branchLv = (id: BranchId) => BRANCHES[id].lv ?? BRANCH_LV;

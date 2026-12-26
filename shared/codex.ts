@@ -26,7 +26,7 @@ import type { EnemyType } from './zones.ts';
 export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'cart', 'guild', 'elite', 'road'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
-export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number }
+export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number; /** 各首領從滿血打到倒下的最快秒數 */ best?: Partial<Record<EnemyType, number>> }
 
 const holdings = (s: SaveData): Slot[] => [...s.inv, ...s.equip, ...s.builds.flatMap((b) => b.box ?? []), ...s.bags.flatMap((b) => b.items), ...(s.pet?.pack ?? []), ...(s.kennel ?? []).flatMap((p) => p.pack)];
 /** 舊存檔依現有物品與製作紀錄補上圖鑑 */
@@ -312,5 +312,5 @@ export function validCodex(x: unknown): boolean {
   const c = x as Codex, map = (o: unknown, keys: readonly string[]) => typeof o === 'object' && o !== null && !Array.isArray(o) && Object.entries(o).every(([k, n]) => keys.includes(k) && Number.isInteger(n) && (n as number) >= 0);
   const list = (a: unknown, ok: (s: string) => boolean) => Array.isArray(a) && new Set(a).size === a.length && a.every((v) => typeof v === 'string' && ok(v));
   const ach = (v: string) => ACHS.some((a) => a.id === v);
-  return typeof c === 'object' && c !== null && map(c.kills, Object.keys(ENEMIES)) && map(c.tally, TALLY) && list(c.items, isItem) && list(c.got, ach) && (c.title === undefined || c.got.includes(c.title)) && (c.lv === undefined || (Number.isInteger(c.lv) && c.lv >= 1 && c.lv <= ACH_RANKS.length));
+  return typeof c === 'object' && c !== null && map(c.kills, Object.keys(ENEMIES)) && map(c.tally, TALLY) && (c.best === undefined || map(c.best, Object.keys(ENEMIES))) && list(c.items, isItem) && list(c.got, ach) && (c.title === undefined || c.got.includes(c.title)) && (c.lv === undefined || (Number.isInteger(c.lv) && c.lv >= 1 && c.lv <= ACH_RANKS.length));
 }

@@ -7,6 +7,9 @@ import * as R from '../../shared/rules.ts';
 import { TIERS, tierOf } from '../../shared/tier.ts';
 import { ENEMIES, isBoss } from '../../shared/zones.ts';
 import { CHANGELOG } from './changelog.ts';
+import { noteFight, shares } from '../../shared/fights.ts';
+import type { FightNote } from '../../shared/fights.ts';
+import { fightCard } from './fightcard.ts';
 import type { Enemy, Game } from './game.ts';
 import { ApiError, bosslog } from './net.ts';
 
@@ -33,7 +36,7 @@ export const outbox = {
   },
 };
 
-interface Fight { t0: number; last: number; hits: number; base: number; mine: number; aid: number; taken: number; from: number; arms: Map<string, { n: number; up: number }>; lv: number }
+interface Fight { t0: number; last: number; hits: number; base: number; mine: number; aid: number; taken: number; from: number; arms: Map<string, { n: number; up: number }>; lv: number; /** 各來源的傷害 */ src: Map<string, { n: number; hits: number }>; hurts: number }
 /** 追蹤進行中的首領戰；擊倒或倒下時寫成一筆紀錄 */
 export class BossLog {
   private on = new Map<Enemy, Fight>();
@@ -46,17 +49,18 @@ export class BossLog {
   }
   private skip(e: Enemy) { return !isBoss(e.t) || e.id === 'pit' || e.id === 'arena' || !!this.g.s.visit; }
   /** base：親手命中時的基礎傷害，其他來源為 0；real：實際扣掉的生命 */
-  hit(e: Enemy, real: number, was: number, base: number) {
+  hit(e: Enemy, real: number, was: number, base: number, from: string) {
     if (this.skip(e)) return;
     let f = this.on.get(e);
-    if (!f) this.on.set(e, f = { t0: this.now, last: this.now, hits: 0, base: 0, mine: 0, aid: 0, taken: 0, from: was / e.max, arms: new Map(), lv: this.g.p.level });
-    f.last = this.now; const n = Math.min(real, was);
+    if (!f) this.on.set(e, f = { t0: this.now, last: this.now, hits: 0, base: 0, mine: 0, aid: 0, taken: 0, from: was / e.max, arms: new Map(), lv: this.g.p.level, src: new Map(), hurts: 0 });
+    f.last = this.now; const n = Math.min(real, was), k = f.src.get(from) ?? { n: 0, hits: 0 };
+    k.n += n; k.hits++; f.src.set(from, k);
     if (!base) { f.aid += n; return; }
     f.hits++; f.base += base; f.mine += n;
     const st = this.g.handItem, id = st?.id ?? 'fist', a = f.arms.get(id) ?? { n: 0, up: 0 };
     a.n += n; a.up = st?.u ?? 0; f.arms.set(id, a);
   }
-  hurt(real: number) { for (const f of this.on.values()) if (this.now - f.last < 20) { f.taken += real; f.last = this.now; } }
+  hurt(real: number) { for (const f of this.on.values()) if (this.now - f.last < 20) { f.taken += real; f.hurts++; f.last = this.now; } }
   won(e: Enemy) { this.end(e, true); }
   /** 玩家倒下：只算正在交手的首領 */
   lost() { for (const [e, f] of [...this.on]) if (e.hp > 0 && this.now - f.last < 20) this.end(e, false); this.on.clear(); }
@@ -74,6 +78,8 @@ export class BossLog {
     const f = this.on.get(e); this.on.delete(e);
     if (!f) return;
     const s = this.g.s, sec = Math.max(1, Math.round(this.now - f.t0)), all = f.mine + f.aid, [mode, sub] = this.where(e), arm = [...f.arms].sort((a, b) => b[1].n - a[1].n)[0], max = R.maxHp(s), pct = (n: number) => Math.max(0, Math.min(100, Math.round(n * 100)));
+    const note: FightNote = { t: e.t, win, sec, dmg: Math.round(all), hurts: f.hurts, taken: Math.round(f.taken), lv: f.lv, wp: arm && arm[0] !== 'fist' ? arm[0] : '', src: shares(f.src), day: Math.floor(s.time / 1440) + 1, full: f.from >= 0.98 };
+    const best = noteFight(s, note); if (win) fightCard(s, note, best);
     outbox.add({
       run: hex(), v: CHANGELOG[0].version, at: Date.now(), t: e.t, win, mode, sub, diff: DIFFICULTY[s.diff ?? 'normal'].name, lv: f.lv, loop: s.loop ?? 0, hp: Math.round(max), guard: pct(R.guardAll(s)), job: s.job ?? '',
       wp: arm?.[0] ?? '', up: arm?.[1].up ?? 0, atk: f.hits ? Math.round(f.base / f.hits) : 0, dps: Math.round(all / sec), aid: all ? pct(f.aid / all) : 0,

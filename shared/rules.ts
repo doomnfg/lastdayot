@@ -255,7 +255,7 @@ export function advanceJob(b: Building, now: number) {
   }
   const j = b.job;
   if (!j?.left) return;
-  const k = progress(j, j.left, cropTime(b, j.r), paceOf(b.t, j.r), now, b.t === 'garden' ? (a, z) => { const m = mutateOf(a, z, b.id); if (m) { j.mut ??= {}; j.mut[m] = (j.mut[m] ?? 0) + 1; } } : undefined);
+  const k = progress(j, j.left, cropTime(b, j.r), paceOf(b.t, j.r, b.warm), now, b.t === 'garden' ? (a, z) => { const m = mutateOf(a, z, b.id); if (m) { j.mut ??= {}; j.mut[m] = (j.mut[m] ?? 0) + 1; } } : undefined);
   j.left -= k; j.out += k;
   if (b.rich && k) { b.rich = Math.max(0, b.rich - k); if (!b.rich) delete b.rich; }
 }
@@ -269,7 +269,7 @@ function progress(j: { start: number }, max: number, time: number | ((k: number)
 }
 /** 目前這份的進度（0–1），以及這份與全部還要幾分鐘 */
 export function jobProgress(b: Building, now: number): { f: number; next: number; all: number } {
-  const j = b.job!, at = j.r === 'rain' ? () => RAIN_TIME : cropTime(b, j.r), len = at(0), pace = paceOf(b.t, j.r);
+  const j = b.job!, at = j.r === 'rain' ? () => RAIN_TIME : cropTime(b, j.r), len = at(0), pace = paceOf(b.t, j.r, b.warm);
   let end = j.start;
   for (let i = 0; i < j.left; i++) end = finishAt(end, at(i), pace);
   return { f: Math.max(0, Math.min(1, workDone(j.start, now, pace) / len)), next: finishAt(j.start, len, pace) - now, all: end - now };

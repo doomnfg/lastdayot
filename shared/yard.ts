@@ -92,11 +92,12 @@ export function takeHoney(s: SaveData, b: Building): number | string {
 }
 /** 更新灑水器與蜂箱的照顧範圍，並結算果樹與蜂蜜；回傳需要重畫的建築 */
 export function runYard(s: SaveData): Building[] {
-  const water = s.builds.filter((b) => b.t === 'sprinkler'), hives = s.builds.filter((b) => b.t === 'hive'), out: Building[] = [];
+  const water = s.builds.filter((b) => b.t === 'sprinkler'), hives = s.builds.filter((b) => b.t === 'hive'), glass = s.builds.filter((b) => b.t === 'greenhouse' && b.heat), out: Building[] = [];
   for (const b of s.builds) {
     if (b.t !== 'garden' && b.t !== 'grove') continue;
     if (water.some((w) => near(w, b))) b.wet = true; else delete b.wet;
     if (hives.some((h) => near(h, b))) b.bees = true; else delete b.bees;
+    if (b.t === 'garden') { const h = Math.max(0, ...glass.filter((x) => near(x, b)).map((x) => x.heat!)); if (h) b.warm = h; else delete b.warm; }
     if (growTree(b, s.time)) out.push(b);
   }
   for (const h of hives) {

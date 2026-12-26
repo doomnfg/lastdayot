@@ -1,7 +1,7 @@
 import type { EnemyType } from './zones.ts';
 
 /** 首領招式：出招前會在地上標示範圍，可以走開或翻滾躲過 */
-export type Shape = 'slam' | 'line' | 'cone' | 'rain' | 'ring' | 'fan' | 'blink';
+export type Shape = 'slam' | 'line' | 'cone' | 'rain' | 'ring' | 'fan' | 'blink' | 'star' | 'march' | 'cage';
 export interface Move {
   k: Shape; name: string; /** 出招距離 */ min?: number; max: number; /** 預警秒數 */ wind: number; cd: number; /** 傷害倍率 */ dmg: number;
   /** 範圍半徑、長度或數量 */ r: number; n?: number;

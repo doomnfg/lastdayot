@@ -6,6 +6,8 @@ export const REST = 0.5;
 export const RUN = { speed: 1.45, cost: 14, min: 15, gap: 0.15 };
 /** 驚險閃避：翻滾中躲過攻擊會退還體力，並在短時間內提高下一擊傷害 */
 export const PERFECT = { back: 20, sec: 2, dmg: 0.6 };
+/** 完美閃避：攻擊在翻滾開始後 early 秒內落空；敵人放慢到 slow 倍、持續 sec 秒，hold 秒內的下一擊傷害提高 */
+export const KEEN = { early: 0.16, slow: 0.25, sec: 1.4, hold: 3, dmg: 1.5 };
 
 /** 瞄準部位 */
 export const PARTS = ['body', 'head', 'arm', 'leg'] as const;

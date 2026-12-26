@@ -7,12 +7,17 @@ import { pay } from './stock.ts';
 /** 避難所的電力：每台發電機供應固定電量，全避難所共用 */
 export const POWER = { supply: 6, tank: 48 * 60 };
 /** 各設施的用電 */
-export const DRAW: Partial<Record<BuildType, number>> = { spotlight: 2, fence: 1, siren: 1 };
+export const DRAW: Partial<Record<BuildType, number>> = { spotlight: 2, fence: 1, siren: 1, greenhouse: 2 };
 /** 燃料與能發電的遊戲分鐘 */
 export const FUEL: Record<string, number> = { charcoal: 60, wood: 15, energy_cell: 120 };
 export const LIGHT = { r: 9, range: 1.3 };
 export const FENCE = { dmg: 20, stun: 0.6, odds: 0.35 };
 export const SIREN = { r: 24, warn: 60 };
+/** 溫室：每通電 1 分鐘存 gain 分鐘的熱，最多存 max 分鐘；離家時也繼續放熱 */
+export const HEAT = { gain: 6, max: 36 * 60 };
+/** 通電時蓄熱；heat 為保溫到什麼時候 */
+export function warmUp(s: SaveData, b: Building, min: number) { b.heat = Math.min(s.time + HEAT.max, Math.max(b.heat ?? 0, s.time) + min * HEAT.gain); }
+export const heatLeft = (s: SaveData, b: Building) => Math.max(0, (b.heat ?? 0) - s.time);
 export const isPower = (t?: string) => t === 'generator' || (!!t && Object.hasOwn(DRAW, t));
 
 /** 夜間與屍潮時自動運轉；day 為全天運轉 */

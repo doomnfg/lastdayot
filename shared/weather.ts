@@ -3,7 +3,7 @@ import type { Slot } from './inventory.ts';
 import type { SaveData } from './save.ts';
 import { ZONES } from './zones.ts';
 import type { ZoneId } from './zones.ts';
-import { cropRate } from './crops.ts';
+import { CROP_BOOST, cropRate } from './crops.ts';
 import { mealBonus } from './meal.ts';
 
 /** 天氣與季節完全由遊戲時間決定，不必存檔，讀檔後也不會改變 */
@@ -85,13 +85,19 @@ export const forecast = (t: number, n = 3) => Array.from({ length: n }, (_, i) =
 // ---------- 隨天氣變速的設施 ----------
 /** 變速的來源：rain 為集雨器，garden 為沒有季節偏好的作物，其餘為作物的配方代號 */
 export type Pace = string | null;
-const rate = (p: string, t: number) => (p === 'rain' ? WEATHERS[weatherAt(t)].rain : cropRate(p, seasonAt(t), seasonOf(t).grow) * (WEATHERS[weatherAt(t)].grow ?? 1));
-export const paceOf = (t: string, recipe?: string): Pace => (t === 'rain' ? t : t === 'garden' ? recipe ?? t : null);
+/** 溫室保溫中的菜圃：任何作物都當成當季，天氣只會加速、不會減速 */
+const glassRate = (t: number) => CROP_BOOST * Math.max(1, seasonOf(t).grow) * Math.max(1, WEATHERS[weatherAt(t)].grow ?? 1);
+/** p 為作物；保溫中的菜圃寫成「作物@保溫到什麼時候」 */
+const rate = (p: string, t: number): number => { const k = p.indexOf('@'); return k < 0 ? baseRate(p, t) : t < Number(p.slice(k + 1)) ? Math.max(glassRate(t), baseRate(p.slice(0, k), t)) : baseRate(p.slice(0, k), t); };
+const baseRate = (p: string, t: number) => (p === 'rain' ? WEATHERS[weatherAt(t)].rain : cropRate(p, seasonAt(t), seasonOf(t).grow) * (WEATHERS[weatherAt(t)].grow ?? 1));
+export const paceOf = (t: string, recipe?: string, warm?: number): Pace => (t === 'rain' ? t : t === 'garden' ? `${recipe ?? t}${warm ? `@${Math.round(warm)}` : ''}` : null);
+/** 速度不變的這一段到哪裡為止：下一次天氣變化，或保溫到期 */
+const until = (p: string, t: number) => { const end = (Math.floor(t / BLOCK) + 1) * BLOCK, k = p.indexOf('@'), w = k < 0 ? 0 : Number(p.slice(k + 1)); return w > t && w < end ? w : end; };
 /** 從 start 開始，完成 work 分鐘份量的時間點 */
 export function finishAt(start: number, work: number, pace: Pace): number {
   if (!pace) return start + work;
   for (let t = start; ;) {
-    const end = (Math.floor(t / BLOCK) + 1) * BLOCK, v = rate(pace, t);
+    const end = until(pace, t), v = rate(pace, t);
     if (v > 0 && (end - t) * v >= work) return t + work / v;
     work -= (end - t) * v; t = end;
   }
@@ -100,7 +106,7 @@ export function finishAt(start: number, work: number, pace: Pace): number {
 export function workDone(start: number, now: number, pace: Pace): number {
   if (!pace) return now - start;
   let sum = 0;
-  for (let t = start; t < now;) { const end = Math.min(now, (Math.floor(t / BLOCK) + 1) * BLOCK); sum += (end - t) * rate(pace, t); t = end; }
+  for (let t = start; t < now;) { const end = Math.min(now, until(pace, t)); sum += (end - t) * rate(pace, t); t = end; }
   return sum;
 }
 

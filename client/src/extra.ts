@@ -1,5 +1,6 @@
 import type { Enemy, Game } from './game.ts';
 import type { Collider } from './physics.ts';
+import type { Weather } from '../../shared/weather.ts';
 
 /** 可以按 E 互動的地點 */
 export interface Spot { x: number; z: number; r: number; hint: string; use(): void }
@@ -17,6 +18,8 @@ export interface Extra {
   readonly hud?: string;
   /** 移動速度倍率 */
   readonly pace?: number;
+  /** 這種玩法指定的天氣 */
+  readonly sky?: Weather;
   /** 腳下的高度（站在車上） */
   readonly stand?: number;
   /** 現在不能傳送或離開的原因 */

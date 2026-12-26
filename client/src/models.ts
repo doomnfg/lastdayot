@@ -90,6 +90,7 @@ export const HELD = paint(new THREE.MeshLambertMaterial({ vertexColors: true }),
 export const MAT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }));
 /** 避難所的建築使用 */
 export const CRAFT = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'craft');
+export const PLAIN = paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plain');
 export function mesh(g: THREE.BufferGeometry, mat: THREE.Material = MAT) {
   const m = new THREE.Mesh(g, mat);
   m.castShadow = m.receiveShadow = true;
@@ -183,7 +184,7 @@ const BOX_PARTS: Record<BoxType, () => Part[]> = {
   crate: () => [box(1.1, 0.75, 0.9, [0, 0.38, 0], '#9a6d3c'), box(1.16, 0.1, 0.96, [0, 0.15, 0], '#6d4b28'), box(1.16, 0.1, 0.96, [0, 0.7, 0], '#6d4b28')],
   cabinet: () => [box(1.1, 1.5, 0.6, [0, 0.75, 0], '#5d7480'), box(0.5, 1.3, 0.04, [-0.26, 0.76, 0.31], '#6f8994'), box(0.5, 1.3, 0.04, [0.26, 0.76, 0.31], '#6f8994')],
   car: () => [box(1.8, 0.6, 3.9, [0, 0.62, 0], '#8c4b38'), box(1.55, 0.6, 1.9, [0, 1.2, -0.15], '#7b3f2f'), box(1.58, 0.4, 1.6, [0, 1.22, -0.15], '#2c3438'), ...([[-0.9, 1.25], [0.9, 1.25], [-0.9, -1.25], [0.9, -1.25]] as [number, number][]).map(([x, z]) => cyl(0.36, 0.36, 0.25, [x, 0.36, z], '#1f1f1f', 10, [0, 0, Math.PI / 2])), box(1.4, 0.15, 0.05, [0, 0.7, 1.97], '#d8d2b0')],
-  medcab: () => [box(1.1, 1.5, 0.5, [0, 0.75, 0], '#dfe6e4'), box(0.5, 1.3, 0.04, [-0.26, 0.76, 0.26], '#f3f6f5'), box(0.5, 1.3, 0.04, [0.26, 0.76, 0.26], '#f3f6f5'), box(0.36, 0.11, 0.05, [0, 1.1, 0.28], '#d23c36'), box(0.11, 0.36, 0.05, [0, 1.1, 0.29], '#d23c36')],
+  medcab: () => [...[-0.46, 0.46].flatMap((x) => [-0.17, 0.17].map((z) => box(0.07, 0.16, 0.07, [x, 0.08, z], '#5f6b70'))), box(1.1, 1.3, 0.46, [0, 0.8, 0], '#eef4f2'), box(1.16, 0.08, 0.52, [0, 0.18, 0], '#2f9a8a'), box(1.16, 0.1, 0.52, [0, 1.46, 0], '#2f9a8a'), ...[-0.26, 0.26].flatMap((x) => [box(0.48, 1.12, 0.04, [x, 0.83, 0.24], '#2f9a8a'), box(0.4, 0.62, 0.03, [x, 1.05, 0.26], '#173238'), box(0.4, 0.34, 0.03, [x, 0.5, 0.26], '#eef4f2'), box(0.05, 0.22, 0.05, [x - Math.sign(x) * 0.18, 0.66, 0.28], '#d8b84e')]), ...[0.8, 1.1].flatMap((y) => [-0.38, -0.26, -0.14, 0.14, 0.26, 0.38].map((x, i) => cyl(0.045, 0.045, 0.17, [x, y + 0.02, 0.29], ['#ff9a3a', '#f4f4ee', '#4ab0e0', '#e0503a', '#7ad06a', '#f4f4ee'][(i + (y > 1 ? 2 : 0)) % 6], 7))), box(0.46, 0.46, 0.08, [0, 1.72, 0.1], '#ffffff'), box(0.34, 0.11, 0.05, [0, 1.72, 0.15], '#e02a2a'), box(0.11, 0.34, 0.05, [0, 1.72, 0.15], '#e02a2a')],
   pharma: () => [box(1.3, 1.7, 0.6, [0, 0.85, 0], '#3f7f8c'), box(0.58, 1.45, 0.04, [-0.31, 0.88, 0.31], '#bfe6ea'), box(0.58, 1.45, 0.04, [0.31, 0.88, 0.31], '#bfe6ea'), ...[0.5, 0.95, 1.4].flatMap((y) => [-0.42, -0.2, 0.2, 0.42].map((x, i) => box(0.12, 0.2, 0.03, [x, y, 0.34], ['#d23c36', '#f0c050', '#6fae6a', '#e8e4da'][i]))), box(0.2, 0.14, 0.06, [0, 0.8, 0.35], '#e0b84a')],
   sickbed: () => [...bedFrame(), box(0.94, 0.12, 1.25, [0, 0.68, 0.32], '#7fb0ae')],
   skillchest: () => [box(1.3, 0.6, 0.85, [0, 0.32, 0], '#4a3478'), box(1.36, 0.24, 0.91, [0, 0.73, 0], '#6a4aa8'), box(0.12, 0.9, 0.95, [-0.45, 0.44, 0], '#e0b84a'), box(0.12, 0.9, 0.95, [0.45, 0.44, 0], '#e0b84a'), box(0.26, 0.28, 0.08, [0, 0.62, 0.46], '#ffe07a')],
@@ -224,7 +225,7 @@ const OPEN_PARTS: Record<BoxType, () => Part[]> = {
   cabinet: () => [box(1.1, 1.5, 0.08, [0, 0.75, -0.26], '#4c616c'), box(0.06, 1.5, 0.6, [-0.52, 0.75, 0], '#5d7480'), box(0.06, 1.5, 0.6, [0.52, 0.75, 0], '#5d7480'), box(1.1, 0.06, 0.6, [0, 0.03, 0], '#5d7480'), box(1.1, 0.06, 0.6, [0, 1.47, 0], '#5d7480'),
     box(0.98, 1.38, 0.03, [0, 0.75, -0.2], '#1b2226'), box(0.98, 0.05, 0.46, [0, 0.75, 0], '#435660'), box(0.04, 1.3, 0.5, [-0.62, 0.76, 0.52], '#7f9aa6', [0, -0.4, 0]), box(0.04, 1.3, 0.5, [0.62, 0.76, 0.52], '#7f9aa6', [0, 0.4, 0])],
   car: () => [...BOX_PARTS.car(), box(1.5, 0.04, 0.95, [0, 0.94, 1.4], '#17181a'), box(0.7, 0.14, 0.5, [0, 0.98, 1.4], '#4a4d50'), box(1.6, 0.07, 1.05, [0, 1.4, 1.1], '#a05a45', [-1.05, 0, 0]), box(0.07, 0.62, 1, [1.25, 0.85, 0.25], '#a05a45', [0, 0.75, 0])],
-  medcab: () => [box(1.1, 1.5, 0.08, [0, 0.75, -0.21], '#c4cdca'), box(0.06, 1.5, 0.5, [-0.52, 0.75, 0], '#dfe6e4'), box(0.06, 1.5, 0.5, [0.52, 0.75, 0], '#dfe6e4'), box(1.1, 0.06, 0.5, [0, 0.03, 0], '#dfe6e4'), box(1.1, 0.06, 0.5, [0, 1.47, 0], '#dfe6e4'), box(0.98, 1.38, 0.03, [0, 0.75, -0.15], '#39474a'), box(0.98, 0.05, 0.38, [0, 0.75, 0], '#b4bfbc'), box(0.04, 1.3, 0.5, [-0.62, 0.76, 0.46], '#f3f6f5', [0, -0.4, 0]), box(0.04, 1.3, 0.5, [0.62, 0.76, 0.46], '#f3f6f5', [0, 0.4, 0])],
+  medcab: () => [box(1.1, 1.3, 0.06, [0, 0.8, -0.2], '#eef4f2'), ...[-0.52, 0.52].map((x) => box(0.06, 1.3, 0.46, [x, 0.8, 0], '#eef4f2')), box(1.16, 0.08, 0.52, [0, 0.18, 0], '#2f9a8a'), box(1.16, 0.1, 0.52, [0, 1.46, 0], '#2f9a8a'), box(0.98, 1.18, 0.03, [0, 0.82, -0.15], '#173238'), ...[0.6, 1].map((y) => box(0.98, 0.04, 0.36, [0, y, 0], '#9fc4be')), ...[-1, 1].map((k) => box(0.04, 1.12, 0.48, [k * 0.64, 0.83, 0.44], '#2f9a8a', [0, k * 0.4, 0])), cyl(0.045, 0.045, 0.16, [0.3, 0.27, 0.05], '#ff9a3a', 7, [0, 0, Math.PI / 2])],
   pharma: () => [box(1.3, 1.7, 0.08, [0, 0.85, -0.26], '#2f626c'), box(0.06, 1.7, 0.6, [-0.62, 0.85, 0], '#3f7f8c'), box(0.06, 1.7, 0.6, [0.62, 0.85, 0], '#3f7f8c'), box(1.3, 0.06, 0.6, [0, 0.03, 0], '#3f7f8c'), box(1.3, 0.06, 0.6, [0, 1.67, 0], '#3f7f8c'), ...[0.55, 1.1].map((y) => box(1.18, 0.05, 0.46, [0, y, 0], '#8fb8bc')), box(0.04, 1.45, 0.55, [-0.74, 0.88, 0.5], '#bfe6ea', [0, -0.4, 0]), box(0.04, 1.45, 0.55, [0.74, 0.88, 0.5], '#bfe6ea', [0, 0.4, 0])],
   sickbed: () => [...bedFrame(), box(0.5, 0.2, 0.6, [0.35, 0.68, 0.75], '#7fb0ae', [0.2, 0.5, 0.3]), box(0.7, 0.08, 0.5, [0.5, 0.1, 0.6], '#6a9c9a', [0, 0.4, 0])],
   skillchest: () => [...hollow(1.3, 0.58, 0.85, '#4a3478'), box(1.36, 0.1, 0.91, [0, 0.95, -0.52], '#6a4aa8', [-1.75, 0, 0]), box(0.12, 0.6, 0.9, [-0.45, 0.31, 0], '#e0b84a'), box(0.12, 0.6, 0.9, [0.45, 0.31, 0], '#e0b84a')],
@@ -233,6 +234,18 @@ const OPEN_PARTS: Record<BoxType, () => Part[]> = {
   military: () => [...hollow(1.4, 0.58, 0.8, '#4d5b34'), box(1.44, 0.1, 0.84, [0, 0.92, -0.52], '#65774a', [-1.75, 0, 0]), box(0.3, 0.2, 0.04, [0, 0.36, 0.42], '#d9c14a')],
 };
 export const boxGeo = (t: BoxType, opened = false) => geo(`b:${t}:${opened}`, opened ? OPEN_PARTS[t] : BOX_PARTS[t]);
+/** 箱子與器材：金屬、布料或塑膠，灰白色不套石磚的紋路 */
+export const boxMesh = (t: BoxType, opened = false) => mesh(boxGeo(t, opened), t === 'cellar' ? MAT : PLAIN);
+/** 醫院的擺設 */
+const CLINIC_DECOR: Partial<Record<Decor['t'], () => Part[]>> = {
+  seats: () => [box(2.5, 0.07, 0.1, [0, 0.36, 0], '#5f6b70'), ...[-1, 1].flatMap((k) => [box(0.08, 0.36, 0.5, [k * 1.05, 0.18, 0], '#5f6b70')]), ...[-0.84, 0, 0.84].flatMap((x) => [box(0.72, 0.08, 0.56, [x, 0.43, 0.04], '#3f86a0'), box(0.72, 0.52, 0.07, [x, 0.74, -0.26], '#4f9ab4', [-0.16, 0, 0])])],
+  plant: () => [cyl(0.3, 0.22, 0.46, [0, 0.23, 0], '#a8643c', 9), ...Array.from({ length: 8 }, (_, i) => box(0.13, 0.04, 0.72, [Math.sin(i * 0.785) * 0.28, 0.78 + (i % 2) * 0.16, Math.cos(i * 0.785) * 0.28], i % 3 ? '#4f8a4a' : '#8a8a3f', [0.75, i * 0.785, 0]))],
+  curtain: () => [cyl(0.03, 0.03, 2.2, [0, 1.72, 0], '#9aa4a8', 6, [0, 0, Math.PI / 2]), ...[-1.08, 1.08].map((x) => cyl(0.03, 0.03, 1.72, [x, 0.86, 0], '#9aa4a8', 6)), ...Array.from({ length: 9 }, (_, i) => box(0.2, 1.36, 0.04, [-0.92 + i * 0.2, 1, i % 2 ? 0.035 : -0.035], i % 2 ? '#7fc0b8' : '#96d2c8'))],
+  drip: () => [cyl(0.02, 0.025, 1.7, [0, 0.85, 0], '#9aa4a8', 6), box(0.5, 0.04, 0.05, [0, 0.04, 0], '#5f6b70'), box(0.05, 0.04, 0.5, [0, 0.04, 0], '#5f6b70'), box(0.36, 0.03, 0.03, [0, 1.68, 0], '#9aa4a8'), box(0.16, 0.26, 0.07, [0.15, 1.5, 0], '#d8f0a0')],
+  wheelchair: () => [...[-0.32, 0.32].flatMap((x) => [cyl(0.32, 0.32, 0.05, [x, 0.32, -0.08], '#24282c', 14, [0, 0, Math.PI / 2]), cyl(0.22, 0.22, 0.06, [x, 0.32, -0.08], '#8fa0a8', 10, [0, 0, Math.PI / 2]), box(0.05, 0.05, 0.5, [x, 0.72, 0.02], '#24282c')]), box(0.56, 0.08, 0.5, [0, 0.46, 0.04], '#2f5f8a'), box(0.56, 0.56, 0.07, [0, 0.78, -0.24], '#2f5f8a', [-0.12, 0, 0]), box(0.44, 0.04, 0.2, [0, 0.14, 0.46], '#5f6b70')],
+  medrack: () => [...[-1.15, 1.15].map((x) => box(0.08, 1.6, 0.6, [x, 0.8, 0], '#4f7f8a')), ...[0.14, 0.58, 1.02, 1.5].map((y) => box(2.3, 0.05, 0.6, [0, y, 0], '#6fa0aa')), ...[0.16, 0.6, 1.04].flatMap((y, r) => Array.from({ length: 8 }, (_, i) => box(0.17, 0.2 + (i * r) % 3 * 0.05, 0.4, [-0.98 + i * 0.28, y + 0.13, 0], ['#f4f4ee', '#e0503a', '#4ab0e0', '#ffb84a', '#7ad06a'][(i * 2 + r) % 5])))],
+  scanner: () => [cyl(1.15, 1.15, 0.8, [0, 1.15, -0.5], '#eef4f2', 18, [Math.PI / 2, 0, 0]), cyl(1.17, 1.17, 0.12, [0, 1.15, -0.2], '#2f9a8a', 18, [Math.PI / 2, 0, 0]), cyl(0.6, 0.6, 0.84, [0, 1.15, -0.5], '#14202a', 16, [Math.PI / 2, 0, 0]), box(2, 0.3, 0.84, [0, 0.15, -0.5], '#5f6b70'), box(0.7, 0.55, 1.7, [0, 0.28, 0.62], '#8fa0a8'), box(0.76, 0.12, 2.1, [0, 0.62, 0.42], '#3f86a0')],
+};
 
 /** 地板與家具以格子中心為原點；牆門由原點沿 +x 延伸 2 單位 */
 /** 升級後的儲物箱加上金屬包邊：第一次為鐵、第二次為金 */
@@ -283,6 +296,8 @@ function buildParts(t: BuildType, tier: number): Part[] {
     case 'turret': return [cyl(0.5, 0.62, 0.2, [0, 0.1, 0], '#4a5157', 8), cyl(0.16, 0.22, 0.75, [0, 0.55, 0], '#6d757c', 8), box(0.36, 0.3, 0.3, [0.42, 0.32, 0], '#6b7a4a')];
     case 'robot': return [cyl(0.55, 0.62, 0.16, [0, 0.08, 0], '#4d5a60', 10), cyl(0.4, 0.4, 0.04, [0, 0.18, 0], '#6fd0a0', 10), box(0.5, 0.6, 0.34, [0, 0.3, -0.52], '#d8dcd6'), box(0.3, 0.16, 0.04, [0, 0.42, -0.33], '#6fe08a'), cyl(0.025, 0.025, 0.7, [0.2, 0.9, -0.52], '#8c9498', 5), ico(0.06, [0.2, 1.27, -0.52], '#ff6a4a')];
     case 'stand': return [box(1, 0.12, 0.8, [0, 0.06, 0], '#7d5a33'), box(0.86, 0.1, 0.66, [0, 0.17, 0], '#a87b48'), box(0.8, 0.03, 0.6, [0, 0.235, 0], '#8c3b32'), ...[-0.3, 0.3].map((x) => box(0.07, 1.35, 0.07, [x, 0.85, -0.26], '#7d5a33')), box(0.78, 0.09, 0.09, [0, 1.5, -0.26], '#a87b48'), box(0.66, 0.06, 0.07, [0, 0.62, -0.26], '#a87b48'), ...[-0.4, 0.4].map((x) => cyl(0.05, 0.07, 0.12, [x, 0.28, 0.28], '#d8b84e', 8))];
+    case 'boss_shelf': return [box(1.96, 0.16, 0.92, [0, 0.08, 0], '#4a4640'), box(1.84, 0.46, 0.8, [0, 0.38, 0], '#6d675e'), box(1.94, 0.1, 0.9, [0, 0.66, 0], '#8a8378'), box(0.62, 0.14, 0.72, [0, 0.78, 0.02], '#9a9286'), ...[-0.62, 0, 0.62].map((x) => box(0.46, 0.18, 0.03, [x, 0.38, 0.41], '#c9a04a')), box(1.9, 1.5, 0.08, [0, 1.42, -0.42], '#5b2430'), ...[-0.98, 0.98].map((x) => box(0.12, 2.1, 0.14, [x, 1.05, -0.42], '#8a6a3a')), box(2.08, 0.12, 0.18, [0, 2.14, -0.42], '#c9a04a')];
+    case 'greenhouse': return [box(1.1, 0.14, 0.9, [0, 0.07, 0], '#5a646c'), box(0.86, 0.82, 0.62, [0, 0.55, 0], '#3f7a5a'), box(0.7, 0.44, 0.04, [0, 0.66, 0.32], '#1f2c30'), ...[0, 1, 2, 3].map((i) => box(0.62, 0.045, 0.03, [0, 0.52 + i * 0.09, 0.35], '#ff9a4a')), cyl(0.08, 0.08, 0.5, [0.28, 1.2, -0.1], '#8e9aa2', 8), cyl(0.15, 0.1, 0.1, [0.28, 1.48, -0.1], '#6d777e', 8), box(0.3, 0.2, 0.05, [-0.2, 1.06, 0.2], '#dfe8d8'), cyl(0.05, 0.05, 0.02, [-0.2, 1.06, 0.235], '#d8402e', 8, [Math.PI / 2, 0, 0]), ...[-0.5, 0.5].map((x) => cyl(0.05, 0.05, 0.7, [x, 0.36, 0], '#c08a4a', 7))];
     case 'trophy': return [...[-0.86, 0.86].map((x) => box(0.12, 1.85, 0.16, [x, 0.92, 0], '#7d5a33')), box(1.7, 1.24, 0.07, [0, 1.15, 0], '#a87b48'), ...[0.5, 1.8].map((y) => box(1.9, 0.1, 0.14, [0, y, 0.02], '#7d5a33')), ...[0, 1, 2, 3, 4, 5].map((i) => box(0.5, 0.48, 0.03, [-0.6 + (i % 3) * 0.6, i < 3 ? 1.42 : 0.86, 0.045], '#5a3f26')), ...[-0.5, 0.5].map((x) => box(0.5, 0.08, 0.5, [x * 1.6, 0.04, 0], '#6d4b28')), cyl(0, 0.13, 0.2, [0, 1.95, 0], '#d8b84e', 4)];
     case 'table': return [box(1.6, 0.1, 1.1, [0, 0.72, 0], '#a87b48'), ...([[-0.68, -0.42], [0.68, -0.42], [-0.68, 0.42], [0.68, 0.42]] as [number, number][]).map(([x, z]) => box(0.11, 0.7, 0.11, [x, 0.35, z], '#6d4b28')), cyl(0.2, 0.14, 0.07, [-0.35, 0.8, 0.1], '#e8e2d2', 9), cyl(0.07, 0.07, 0.16, [0.25, 0.85, -0.15], '#4f9fc9', 7)];
     case 'chair': return [box(0.6, 0.08, 0.58, [0, 0.45, 0], '#a87b48'), box(0.6, 0.65, 0.08, [0, 0.8, -0.26], '#93693c'), ...([[-0.24, -0.23], [0.24, -0.23], [-0.24, 0.23], [0.24, 0.23]] as [number, number][]).map(([x, z]) => box(0.08, 0.45, 0.08, [x, 0.22, z], '#6d4b28'))];
@@ -488,7 +503,11 @@ export const flightGeo = (k: Stair['k']) => geo(`flight:${k}`, () => k === 'up'
   : [box(2.2, 0.04, 2.6, [0, 0.03, 0], '#050506'), ...[0, 1, 2, 3].map((i) => box(2.1, 0.05, 0.44, [0, 0.16 - i * 0.03, 1.05 - i * 0.5], ['#c9d3cf', '#94a09c', '#5d6664', '#2c3130'][i])), ...[-1.2, 1.2].flatMap((x) => [box(0.1, 0.1, 2.7, [x, 1, 0], '#5f9c98'), ...[-1.2, 0, 1.2].map((z) => box(0.1, 1, 0.1, [x, 0.5, z], '#5f9c98'))]), box(2.5, 0.1, 0.1, [0, 1, -1.3], '#5f9c98'), cyl(0.3, 0, 0.45, [0, 0.55, -1.1], '#ff9a48', 4)]);
 /** 賭場：平屋頂、霓虹招牌與門口的紅毯 */
 export const bunkerWall = (w: number, d: number, lab: boolean) => geo(`bw:${w}:${d}:${lab}`, () => [box(w, 1.8, d, [0, 0.9, 0], lab ? '#9fb0b6' : '#8a8f84'), box(w + 0.08, 0.12, d + 0.08, [0, 1.82, 0], lab ? '#4f8f8a' : '#5a6048'), box(w + 0.03, 0.22, d + 0.03, [0, 0.5, 0], lab ? '#5fb0a8' : '#c2a640')]);
-export const decorGeo = (t: Decor['t']) => geo(`decor:${t}`, () => BASE_DECOR[t] ? BASE_DECOR[t]() : VILLAGE_DECOR[t] ? VILLAGE_DECOR[t]() : t === 'desk' ? [box(3, 0.85, 0.8, [0, 0.43, 0], '#8fa8a6'), box(3.1, 0.08, 0.9, [0, 0.89, 0], '#e4e0d4'), box(0.45, 0.34, 0.06, [-0.7, 1.12, 0], '#2c3438'), box(0.5, 0.04, 0.3, [0.5, 0.95, 0], '#f4f0e0')]
+export const decorGeo = (t: Decor['t']) => geo(`decor:${t}`, () => CLINIC_DECOR[t]?.() ?? plainDecor(t));
+/** 灰白色但不是石頭的擺設 */
+const SMOOTH = new Set<Decor['t']>(['desk', 'optable', 'console', 'bunk', 'light', 'tube', 'train', 'turnstile', 'tank', 'mannequin', 'heater', 'skiff', 'boat', ...Object.keys(CLINIC_DECOR) as Decor['t'][]]);
+export const decorMesh = (t: Decor['t']) => mesh(decorGeo(t), SMOOTH.has(t) ? PLAIN : MAT);
+const plainDecor = (t: Decor['t']): Part[] => (BASE_DECOR[t] ? BASE_DECOR[t]() : VILLAGE_DECOR[t] ? VILLAGE_DECOR[t]() : t === 'desk' ? [box(3, 0.85, 0.8, [0, 0.43, 0], '#8fa8a6'), box(3.1, 0.08, 0.9, [0, 0.89, 0], '#e4e0d4'), box(0.45, 0.34, 0.06, [-0.7, 1.12, 0], '#2c3438'), box(0.5, 0.04, 0.3, [0.5, 0.95, 0], '#f4f0e0')]
   : t === 'cross' ? [box(1.3, 0.42, 0.08, [0, 1.1, 0], '#d23c36'), box(0.42, 1.2, 0.08, [0, 1.1, 0.01], '#d23c36')]
   : [cyl(0.05, 0.07, 1.3, [0, 0.65, 0], '#6d4b28', 6), cyl(0.12, 0.07, 0.16, [0, 1.35, 0], '#4a4d50', 7), cyl(0, 0.14, 0.42, [0, 1.62, 0], '#ff9a2e', 6), cyl(0, 0.08, 0.3, [0, 1.58, 0.05], '#ffe07a', 5)]);
 /** 研究所的門：中間的燈條顏色代表解法 */
@@ -513,6 +532,12 @@ export const digGeo = () => geo('dig', () => [cyl(0.7, 0.9, 0.16, [0, 0.08, 0], 
 export const boothGeo = () => geo('booth', () => [box(2.4, 0.72, 0.85, [0, 0.36, 0], '#8a6236'), box(2.5, 0.08, 0.98, [0, 0.76, 0], '#b98a52'), ...[-1.15, 1.15].flatMap((x) => [box(0.08, 2.2, 0.08, [x, 1.1, -0.42], '#6d4b28'), box(0.08, 1.9, 0.08, [x, 0.95, 0.48], '#6d4b28')]), ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((x, i) => box(0.41, 0.05, 1.25, [x, 2.12, 0.02], i % 2 ? '#f0e2c0' : '#c8643a', [0.26, 0, 0])), ...[-0.75, 0, 0.75].map((x) => cyl(0.27, 0.22, 0.2, [x, 0.9, 0.08], '#a9793f', 9)), ...[0, 1, 2, 3, 4].map((i) => cyl(0.075, 0.075, 0.11, [-0.75 + Math.sin(i * 1.3) * 0.12, 1.03, 0.08 + Math.cos(i * 1.3) * 0.12], i % 2 ? '#d2553a' : '#e0a83a', 7)), box(0.3, 0.16, 0.26, [0, 1.04, 0.08], '#cfd8dc', [0, 0.4, 0]), ...[0, 1, 2].map((i) => cyl(0.05, 0.06, 0.24, [0.66 + i * 0.09, 1.08, 0.06], ['#5f9ac8', '#7ac07a', '#c87a9a'][i], 7)), box(0.7, 0.32, 0.05, [0, 0.4, 0.45], '#f0e2c0'), box(0.5, 0.05, 0.06, [0, 0.45, 0.46], '#8a4a2a'), box(0.36, 0.04, 0.06, [0, 0.35, 0.46], '#8a4a2a')]);
 /** 公會披風：從肩膀垂到膝蓋，下緣鑲邊 */
 const capeParts = ([, c, edge]: [string, string, string]): Part[] => { const d = new THREE.Color(c).multiplyScalar(0.8); const dark = `#${d.getHexString()}`; return [box(0.46, 0.09, 0.2, [0, 0.25, -0.06], c), ...[-2, -1, 0, 1, 2].map((i) => box(0.115, 0.82, 0.035, [i * 0.105, -0.15, -0.19 - Math.abs(i % 2) * 0.012], i % 2 ? dark : c, [0.12, 0, i * 0.045])), ...[-2, -1, 0, 1, 2].map((i) => box(0.12, 0.05, 0.042, [i * 0.122, -0.55, -0.24 - Math.abs(i % 2) * 0.012], edge, [0.12, 0, i * 0.045])), ...[-0.13, 0.13].map((x) => box(0.06, 0.06, 0.04, [x, 0.25, 0.1], edge))]; };
+/** 龍翼：骨架與翼膜 */
+const wingGeo = () => geo('drakewing', () => [-1, 1].flatMap((k) => [box(1.3, 0.09, 0.09, [k * 0.66, 0.42, -0.1], '#7a2418', [0, 0, k * 0.5]), box(1, 0.07, 0.07, [k * 1.55, 0.52, -0.16], '#7a2418', [0, 0, -k * 0.42]), ...[0, 1, 2, 3].map((i) => box(0.42, 0.95 - i * 0.16, 0.03, [k * (0.45 + i * 0.42), 0.12 + (i < 2 ? i * 0.16 : 0.2 - (i - 2) * 0.22), -0.13], i % 2 ? '#c84a22' : '#e0642a', [0, 0, k * (0.18 - i * 0.05)])), cyl(0, 0.06, 0.26, [k * 1.16, 0.86, -0.12], '#f0dcae', 5)]));
+const SHARD = new THREE.OctahedronGeometry(0.12).scale(0.6, 1.8, 0.6);
+const GLASS = new THREE.MeshLambertMaterial({ color: '#cfeef0', transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }), GLASS_G = new THREE.CylinderGeometry(0.98, 0.98, 1.9, 14, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2);
+/** 溫室的玻璃罩 */
+export const dome = () => { const o = new THREE.Group(), g = new THREE.Mesh(GLASS_G, GLASS); g.position.y = 0.12; g.renderOrder = 4; o.add(g, mesh(geo('domerib', () => [-0.92, 0, 0.92].flatMap((z) => Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * Math.PI; return box(0.045, 0.4, 0.045, [Math.cos(a) * 0.98, 0.12 + Math.sin(a) * 0.98, z], '#e8efe8', [0, 0, a]); }))))); return o; };
 export const mercyRing = (color = '#fff6d8') => { const o = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.82, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false })); o.position.y = 0.08; return o; };
 /** 洞穴岩壁的一格 */
 /** 隧道口：拱形的黑洞與警示牌，正面朝 +z */
@@ -529,6 +554,12 @@ export const locoGeo = () => geo('loco', () => {
   const wheel = (x: number, r: number) => [-1, 1].map((k) => cyl(r, r, 0.16, [x, r, k * 1.36], '#8a2f26', 12, [Math.PI / 2, 0, 0]));
   return [box(7.2, 0.4, 2.5, [12.5, 0.9, 0], '#22262a'), cyl(0.95, 0.95, 4.6, [13.6, 1.95, 0], '#2f3a42', 14, [0, 0, Math.PI / 2]), cyl(0.99, 0.99, 0.3, [15.9, 1.95, 0], '#c9a25c', 14, [0, 0, Math.PI / 2]), ...[12.2, 13.8].map((x) => cyl(0.99, 0.99, 0.12, [x, 1.95, 0], '#c9a25c', 14, [0, 0, Math.PI / 2])), box(2, 2, 2.6, [10, 2.1, 0], '#8a2f26'), box(2.5, 0.16, 3, [10, 3.16, 0], '#22262a'), ...[-1, 1].map((k) => box(0.9, 0.7, 0.05, [10, 2.5, k * 1.32], '#ffe9a8')), cyl(0.34, 0.24, 0.9, [15.1, 3.2, 0], '#22262a', 10), cyl(0.42, 0.34, 0.18, [15.1, 3.7, 0], '#c9a25c', 10), cyl(0.26, 0.3, 0.4, [13.4, 3, 0], '#c9a25c', 10), cyl(0.24, 0.24, 0.2, [16.15, 2.75, 0], '#fff6c8', 10, [0, 0, Math.PI / 2]), box(0.7, 0.7, 2.4, [16.4, 0.45, 0], '#5a6068', [0, 0, 0.5]), ...[10, 11.6, 13.2, 14.8].flatMap((x) => wheel(x, 0.62)), box(0.12, 1.1, 1.3, [8.98, 1.5, 0], '#14181c'), box(0.1, 0.5, 0.7, [8.92, 1.35, 0], '#ff8a2a'),
     ...[5.2, -3.4, -12].flatMap((x) => [box(8.2, 0.08, 4.9, [x, 0.02, 0], '#7a5a38'), ...Array.from({ length: 8 }, (_, i) => box(0.05, 0.02, 4.9, [x - 3.6 + i * 1.03, 0.07, 0], '#5a4028')), ...[-1, 1].map((k) => box(8.2, 0.14, 0.12, [x, 0.1, k * 2.5], '#4a4e52')), ...[-3.9, 3.9].flatMap((d) => [-1, 1].map((k) => box(0.12, 0.7, 0.12, [x + d, 0.35, k * 2.5], '#c9a25c')))]), box(1.2, 0.8, 1, [-14.8, 0.44, -1.7], '#a8763f'), box(1, 0.6, 1, [1.6, 0.34, -1.9], '#6d7d5a')];
+});
+/** 改裝車廂的設備：砲座、醫療艙、煤斗；等級愈高愈完整。靠甲板兩側，中間留走道 */
+export const carGeo = (k: 'gun' | 'med' | 'tender', lv: number) => geo(`ecar:${k}${lv}`, () => {
+  if (k === 'gun') return Array.from({ length: lv }, (_, i) => { const x = -2 + i * 2.2, z = i % 2 ? 1.85 : -1.85; return [cyl(0.34, 0.44, 0.8, [x, 0.46, z], '#5a6068', 10), box(1, 0.5, 0.1, [x, 0.36, z + Math.sign(z) * 0.44], '#6b7a4a'), cyl(0.4, 0.4, 0.1, [x, 0.88, z], '#c9a25c', 10), box(0.4, 0.26, 0.3, [x + 0.62, 0.2, z], '#6d7d5a')]; }).flat();
+  if (k === 'med') return [box(2.6, 1.7, 0.95, [0, 0.93, -1.95], '#e8ece6'), box(2.7, 0.12, 1.05, [0, 1.84, -1.95], '#b8463a'), box(0.62, 0.2, 0.04, [0, 1.15, -1.46], '#d8402e'), box(0.2, 0.62, 0.04, [0, 1.15, -1.46], '#d8402e'), ...(lv > 1 ? [box(1.6, 0.28, 0.62, [0.2, 0.34, 1.95], '#dfe8ee'), box(0.4, 0.14, 0.56, [-0.4, 0.54, 1.95], '#ffffff'), cyl(0.03, 0.03, 1.3, [1.1, 0.7, 2], '#9aa1a6', 6), box(0.18, 0.3, 0.1, [1.1, 1.36, 2], '#c8f0d8')] : []), ...(lv > 2 ? [cyl(0.2, 0.2, 0.3, [1.05, 2.05, -1.95], '#7dffa0', 10), cyl(0.2, 0.2, 0.3, [-1.05, 2.05, -1.95], '#7dffa0', 10)] : [])];
+  return [box(2.9, 0.9, 0.12, [0, 0.52, -1.42], '#4a4e52'), box(2.9, 0.9, 0.12, [0, 0.52, -2.4], '#4a4e52'), ...[-1.4, 1.4].map((x) => box(0.12, 0.9, 1.1, [x, 0.52, -1.9], '#4a4e52')), ...Array.from({ length: 5 + lv * 2 }, (_, i) => ico(0.34, [-1.1 + (i % 5) * 0.55, 0.72 + Math.floor(i / 5) * 0.26, -1.9 + (i % 2 ? 0.16 : -0.16)], i % 2 ? '#24262a' : '#33363c', 0.8)), box(2.9, 0.08, 0.14, [0, 0.98, -1.42], '#c9a25c'), ...(lv > 1 ? [cyl(0.42, 0.42, 1.5, [0.2, 0.52, 2], '#2f3a42', 12, [0, 0, Math.PI / 2]), cyl(0.45, 0.45, 0.1, [-0.2, 0.52, 2], '#c9a25c', 12, [0, 0, Math.PI / 2])] : []), ...(lv > 2 ? [cyl(0.08, 0.08, 1.2, [1.1, 0.8, 2], '#c9a25c', 7), cyl(0.2, 0.12, 0.2, [1.1, 1.45, 2], '#c9a25c', 8)] : [])];
 });
 export const railGeo = () => geo('erails', () => [-1.36, 1.36].map((z) => box(100, 0.06, 0.12, [0, 0.03, z], '#9aa1a6')));
 export const sleeperGeo = () => geo('esleep', () => [box(0.5, 0.03, 6.4, [0, 0.012, 0], '#4a3624')]);
@@ -1156,6 +1187,21 @@ export class Actor {
   private glow = 0;
   /** 變成影子：全身轉為深紫並微微發光 */
   shade() { this.mat.color.set('#4a3a7a'); this.glow = 0x1e0c46; }
+  private aura: THREE.Group | null = null;
+  /** 是否有變身的光環 */
+  get risen() { return !!this.aura; }
+  /** 收掉光環與翅膀 */
+  calm() { this.aura?.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose(); }); this.aura?.removeFromParent(); this.aura = null; this.wing?.removeFromParent(); this.wing = null; this.glow = 0; }
+  private wing: THREE.Object3D | null = null;
+  rise(color: string, wings = false) {
+    this.calm();
+    if (wings) { this.wing = mesh(wingGeo()); this.wing.position.set(0, 1.25, -0.22); this.root.add(this.wing); }
+    const c = new THREE.Color(color); this.glow = c.clone().multiplyScalar(0.22).getHex();
+    const o = this.aura = new THREE.Group(), ring = mercyRing(color), m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });
+    ring.scale.setScalar(1.35); o.add(ring);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, s = new THREE.Mesh(SHARD, m); s.position.set(Math.sin(a) * 0.95, 0.5 + (i % 3) * 0.55, Math.cos(a) * 0.95); s.rotation.set(0.5, a, 0.3); s.scale.setScalar(0.7 + (i % 2) * 0.4); o.add(s); }
+    this.root.add(o);
+  }
   /** 斷臂或斷腿的外觀 */
   private limp = false;
   maim(part: 'arm' | 'leg') {
@@ -1176,7 +1222,7 @@ export class Actor {
   fade(v: number) { if (!this.mat.transparent) { this.mat.transparent = true; this.mat.needsUpdate = true; } this.mat.opacity = v; }
   update(dt: number, speed: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean; guard?: boolean } = {}) {
     this.phase += dt * (speed > 0.1 ? 3.2 + speed * 1.7 : 1.4);
-    this.flash = Math.max(0, this.flash - dt);
+    this.flash = Math.max(0, this.flash - dt); if (this.aura) this.aura.rotation.y += dt * 1.7; if (this.wing) this.wing.scale.z = 1 + Math.sin(this.phase * 1.3) * 0.25;
     this.swing = Math.max(0, this.swing - dt);
     this.mat.emissive.setHex(this.flash > 0 ? 0xaa3322 : this.glow);
     const amp = speed > 0.1 ? Math.min(0.9, 0.3 + speed * 0.12) : 0, s = Math.sin(this.phase) * amp;
@@ -1253,5 +1299,5 @@ export class Actor {
   rest(h: number) { const { legL, legR, shinL, shinR } = this.parts; this.root.position.y = h - HIP + 0.08; for (const x of [legL, legR]) if (x) x.rotation.set(-1.5, 0, 0); for (const x of [shinL, shinR]) if (x) x.rotation.x = 1.5; }
   private seated = false;
   stand() { if (this.seated) { this.seated = false; for (const n of ['legL', 'legR', 'shinL', 'shinR']) if (this.parts[n]) this.parts[n].rotation.z = 0; for (const g of (this.root.userData.ghosts ?? []) as THREE.Mesh[]) g.visible = !!g.userData.on; } }
-  dispose() { this.ownHead?.dispose(); this.mat.dispose(); this.root.removeFromParent(); }
+  dispose() { this.aura?.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose(); }); this.ownHead?.dispose(); this.mat.dispose(); this.root.removeFromParent(); }
 }

@@ -71,6 +71,11 @@ import { canSocket, drill, GEM_IDS, gemText, HOLES, isGem, socket, unsocket } fr
 import type { ModId } from '../../shared/mods.ts';
 import { ownBow, turretAmmo } from './crew.ts';
 import { careRow, yardAct, yardPanel } from './yard.ts';
+import { shelfPanel } from './bossdex.ts';
+import { toggleFigure } from '../../shared/shelf.ts';
+import { PHASES } from '../../shared/phase.ts';
+/** 首領血條：有第二階段的分成兩段，右半先扣 */
+const duo = (f: number, color: string) => { const w = (v: number) => `style="width:${Math.max(0, Math.min(1, v)) * 100}%${v === f * 2 && color ? `;background:${color}` : ''}"`; return color ? `<div class="duo"><em><i ${w(f * 2)}></i></em><em><i ${w(f * 2 - 1)}></i></em></div>` : `<div><i style="width:${Math.max(0, f * 100)}%"></i></div>`; };
 import { BLOOD, bloodIn, hordeNight, isBlood } from '../../shared/blood.ts';
 import { ARM, ARM_KINDS, armAlt, armDmg, armKind, armLv, armName } from '../../shared/armsman.ts';
 import { endTale, friend, hearTale, TALE_XP, moodFace, moodOf, MOOD, moodWhy, TALE, taleOf, taleProg, taleReady, TALES, treat, treats } from '../../shared/mood.ts';
@@ -650,9 +655,9 @@ export class UI implements Hooks {
   /** 影子軍團：可出戰的將軍圖鑑與影子兵 */
   private armyHtml(army: EnemyType[]) {
     const s = this.g.s, own = lordsOf(s), squad = squadOf(s), list = [...ranked(own), ...LORDS.filter((t) => !own.includes(t))];
-    return `<h3 class="brhead">影子將軍 ${own.length}/${LORDS.length}<small>打倒首領就會收服；同一隻多打幾次會升星，每星傷害 +${SQUAD.up * 100}%。出戰 ${squad.length}/${SQUAD.max}，點卡片換人</small></h3><div class="lords">${list.map((t) => {
+    return `<h3 class="brhead">影子將軍 ${own.length}/${LORDS.length}<small>打倒首領就會收服；同一隻多打幾次會升星，每星傷害 +${SQUAD.up * 100}%。每名將軍約每 ${SQUAD.art} 秒會用一次自己的招牌技，傷害 ${SQUAD.power} 倍。出戰 ${squad.length}/${SQUAD.max}，點卡片換人</small></h3><div class="lords">${list.map((t) => {
       const star = starOf(s, t), n = killsOf(s, t), next = SQUAD.stars[star], on = squad.includes(t);
-      return star ? `<button data-lord="${t}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${FACE[t]}</b><strong>${foeName(t)}</strong><em>${'★'.repeat(star)}${'☆'.repeat(SQUAD.stars.length - star)}</em><small>${on ? '出戰中' : '待命'}・${next ? `擊倒 ${n}/${next}` : '滿星'}</small></button>`
+      return star ? `<button data-lord="${t}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${FACE[t]}</b><strong>${foeName(t)}</strong><em>${'★'.repeat(star)}${'☆'.repeat(SQUAD.stars.length - star)}</em><small>${on ? '出戰中' : '待命'}・${next ? `擊倒 ${n}/${next}` : '滿星'}</small><small class="art" style="color:${PHASES[t]!.color}">${PHASES[t]!.move.name}</small></button>`
         : `<div class="lack"><b>${FACE[t]}</b><strong>${foeName(t)}</strong><small>${where(t)}</small></div>`; }).join('')}</div>
       <h3 class="brhead">影子兵 ${army.length}/${SHADE.max}<small>由最強的先出戰，補滿將軍以外的名額；滿員後遇到更強的敵人會自動替換</small></h3><div class="shades">${army.map((t) => `<span class="sr${shadeRank(t)}"><b>${foeName(t)}</b><small>${SHADE_RANK[shadeRank(t)]}</small></span>`).join('') || '<small>還沒有影子兵</small>'}</div>`;
   }
@@ -797,6 +802,16 @@ export class UI implements Hooks {
       closeModal(); g.paused = false; sfx.magic(); this.toast(`獲得祝福「${BOONS[id].name}」`, 'good'); this.stale = true; this.save();
     }; });
   }
+  /** 幾選一：選完才繼續；back 為 true 時可以先不選 */
+  openPick(title: string, text: string, cards: { icon: string; name: string; text: string; note: string; color: string }[], pick: (i: number) => void, back = false) {
+    const g = this.g; g.paused = true; g.keys.clear(); this.mapOpen = true; this.pickMust = !back;
+    const m = modal(`<div class="card wide boons picks"><h2>${title}</h2><p>${text}</p><div class="pair">${cards.map((c, i) => `<button class="talent" data-i="${i}" style="--c:${c.color}"><b class="grade">${c.icon}</b><strong>${c.name}</strong><span>${c.text}</span><small>${c.note}</small></button>`).join('')}</div>${back ? '<div class="row"><button id="stay">再等一下</button></div>' : ''}</div>`);
+    const end = () => { this.pickMust = false; this.closeMap(); };
+    m.querySelectorAll<HTMLElement>('[data-i]').forEach((b) => { b.onclick = () => { end(); pick(Number(b.dataset.i)); this.stale = true; }; });
+    m.querySelector<HTMLElement>('#stay')?.addEventListener('click', end);
+  }
+  /** 正在做一定要選的選擇，不能按 Esc 關掉 */
+  pickMust = false;
   /** 航行事件：選完才能繼續 */
   openVoyage() {
     const g = this.g;
@@ -865,7 +880,7 @@ export class UI implements Hooks {
       g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(g.s)); this.closeMap(); sfx.fanfare(); this.toast(`轉職為${JOBS4[p.job!].name}！按 Z、X 使用技能`, 'good'); g.checkCodex(); this.stale = true; this.save();
     };
   }
-  closeMap() { this.mapOpen = false; closeModal(); this.g.paused = false; }
+  closeMap() { if (this.pickMust) return; this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
     const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['📴 離線・進度存在裝置', 'var(--accent)'], conflict: ['存檔衝突', 'var(--bad)'], expired: ['需要重新登入', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
     $('sync').textContent = t; $('sync').style.color = c;
@@ -982,6 +997,7 @@ export class UI implements Hooks {
     if (act === 'pktab') { if (this.g.panel) { this.g.panel.poker = true; this.bondOn = false; } this.stale = true; return; }
     if (act === 'cslot' && this.roll) return;
     if (this.casino.act(act, v)) { if (act === 'cslot' || act === 'cgame') { this.endSpin(); this.lastSpin = null; } return; }
+    if (act === 'figure') { const b = this.g.panel?.build; if (!b || this.g.s.visit) return; const err = toggleFigure(this.g.s, b, v as EnemyType); if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.pick(); this.g.drawBuild(b); this.save(); } this.dirty(); return; }
     const ya = yardAct(this.g.s, this.g.panel?.build, act, v);
     if (ya) { if (ya.err) { sfx.error(); this.toast(ya.err, 'bad'); } else { sfx.craft(); this.toast(ya.msg!, 'good'); this.g.jobChanged(this.g.panel!.build!); } this.stale = true; return; }
     const bd = bondAct(this.g.s, act, v), out = bd ?? festAct(this.g.s, act, v) ?? townAct(this.g.s, act, v) ?? villageAct(this.g.s, act, v);
@@ -1456,6 +1472,7 @@ export class UI implements Hooks {
     if (p?.mount) return `<h2>${p.title}</h2>${mountPanel(g.s)}`;
     if (b?.t === 'incubator') return `<h2>${p!.title}</h2>${hatchPanel(g.s, b)}`;
     const yd = b && yardPanel(g.s, b); if (yd) return `<h2>${p!.title}</h2>${yd}`;
+    if (b?.t === 'boss_shelf') return `<h2>${p!.title}</h2>${shelfPanel(g.s, b)}`;
     if (b?.t === 'dummy') return `<h2>${p!.title}</h2>${dummyPanel(g.dummies.log)}`;
     if (b && b.t !== 'workbench') {
       const j = b.job;
@@ -1630,11 +1647,11 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     el.hidden = !e;
     const d = g.dummies.live, dl = $('dps'); dl.hidden = !d || !!e; if (d) dl.innerHTML = `<small>${d.icon} ${d.name}</small><b>${d.dps.toFixed(1)}</b><small>每秒傷害・最高 ${d.top}・${d.hits} 擊</small>`;
     if (g.den.on) { dl.hidden = false; dl.innerHTML = `<small>怪物屋</small><b>${g.den.left ? `剩 ${g.den.left}` : '來襲中'}</b>`; }
-    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : e.title ?? foeName(e.t)}</b>${weakKnown(g.s, e.t) ? `<span title="弱點">弱點 ${weakIcons(e.t)}</span>` : ''}${e.open ? '<span>破綻！</span>' : ''}${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}<div><i style="width:${Math.max(0, e.hp / e.max * 100)}%"></i></div>`;
+    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : `${e.phase ? `${PHASES[e.t]!.pre}・` : ''}${e.title ?? foeName(e.t)}`}</b>${weakKnown(g.s, e.t) ? `<span title="弱點">弱點 ${weakIcons(e.t)}</span>` : ''}${e.open ? '<span>破綻！</span>' : ''}${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}${duo(e.hp / e.max, e.rage === undefined && e !== g.raidBoss && isBoss(e.t) && !!PHASES[e.t] ? PHASES[e.t]!.color : '')}`;
   }
   /** 季節與天氣 */
   private sky() {
-    const g = this.g, t = g.s.time, snow = g.p.zone === 'snowcamp', se = W.seasonOf(t), w = W.WEATHERS[snow ? W.weatherIn('snowcamp', t) : W.weatherAt(t)], wd = WORLDS[worldOf(g.s)], tag = g.s.plot ? `<span style="color:${wd.color}">${wd.icon} ${wd.name}</span>・` : '';
+    const g = this.g, t = g.s.time, snow = g.p.zone === 'snowcamp', se = W.seasonOf(t), w = W.WEATHERS[g.s.mode ? g.weather : snow ? W.weatherIn('snowcamp', t) : W.weatherAt(t)], wd = WORLDS[worldOf(g.s)], tag = g.s.plot ? `<span style="color:${wd.color}">${wd.icon} ${wd.name}</span>・` : '';
     return `<div class="sky">${tag}${snow ? '❄️ 雪嶺終年寒冬' : `${se.icon} ${se.name}季・剩 ${W.seasonLeft(t)} 天`}・${W.outdoor(g.p.zone) ? `${w.icon} ${w.name}` : '不受天氣影響'}</div>`;
   }
   /** 快捷欄右側的職業技能與冷卻 */
@@ -1651,7 +1668,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     list.forEach((id, i) => {
       const b = el.children[i], cd = g.powers.cd[i];
       b.querySelector('i')!.style.height = `${Math.min(100, cd / coolOf(g.s, id) * 100)}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
-      b.classList.toggle('on', (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || ((id === 'siphon' || id === 'breath' || id === 'flurry') && g.powers[id] > 0) || (id === 'vanish' && g.powers.hidden > 0));
+      b.classList.toggle('on', (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || ((id === 'siphon' || id === 'breath' || id === 'flurry' || id === 'myriad' || id === 'ascend') && g.powers[id] > 0) || (id === 'vanish' && g.powers.hidden > 0));
     });
   }
   /** 左上角：這趟迷宮已取得的祝福 */

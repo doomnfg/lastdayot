@@ -21,7 +21,7 @@ export function extract(s: SaveData, t: EnemyType, r = Math.random()): boolean {
 
 /** 影子將軍：每一種首領都能收服。以圖鑑的擊倒次數為準，進階前打倒過的也算，輪迴後保留 */
 export const LORDS = (Object.keys(ENEMIES) as EnemyType[]).filter(isBoss);
-export const SQUAD = { max: 3, /** 各星級需要的擊倒次數 */ stars: [1, 3, 6, 10, 15], /** 每多一星的傷害 */ up: 0.1, /** 每幾次出手震擊一次、半徑與倍率 */ every: 3, r: 2.8, slam: 1 };
+export const SQUAD = { max: 3, /** 各星級需要的擊倒次數 */ stars: [1, 3, 6, 10, 15], /** 每多一星的傷害 */ up: 0.1, /** 每幾次出手震擊一次、半徑與倍率 */ every: 3, r: 2.8, slam: 1, /** 招牌技的間隔秒數與倍率 */ art: 7, power: 3 };
 export const starOf = (s: SaveData, t: EnemyType) => SQUAD.stars.filter((n) => killsOf(s, t) >= n).length;
 export const lordsOf = (s: SaveData) => LORDS.filter((t) => killsOf(s, t) > 0);
 export const lordDmg = (s: SaveData, t: EnemyType) => SHADE.dmg[2] * (1 + SQUAD.up * (starOf(s, t) - 1));

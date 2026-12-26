@@ -10,12 +10,14 @@ import type { HerdId } from './ranch.ts';
 import type { Building, SaveData } from './save.ts';
 import { putShown, shownOf } from './showcase.ts';
 import type { Shown } from './showcase.ts';
+import { figuresOf, putFigures } from './shelf.ts';
+import type { Figures } from './shelf.ts';
 
 /** 參觀朋友的避難所：只公開格局與動物，不公開箱子內容。本機與線上共用 */
 export interface HomeRow { id: number; name: string; level: number; day: number; builds: number; likes: number; liked: boolean; gifted: boolean }
 export interface Parcel { id: number; from: string; item: ItemId; n: number; note: number }
 export interface Homes { homes: HomeRow[]; /** 等著領取的禮物 */ box: Parcel[]; /** 自己收到的讚 */ likes: number }
-export interface HomeView { id: number; name: string; level: number; day: number; list: PlanItem[]; lv: [number, number][]; herd: [number, HerdId[]][]; likes: number; liked: boolean; gifted: boolean; /** 分身的外觀與裝備 */ hero?: Hero; /** 展示中的物品 */ show?: Shown[] }
+export interface HomeView { id: number; name: string; level: number; day: number; list: PlanItem[]; lv: [number, number][]; herd: [number, HerdId[]][]; likes: number; liked: boolean; gifted: boolean; /** 分身的外觀與裝備 */ hero?: Hero; /** 展示中的物品 */ show?: Shown[]; /** 收藏架上的首領雕像 */ foes?: Figures[] }
 /** 送出或領取中的禮物；物品已從存檔扣下，連線中斷時下次重送 */
 export type Post = { op: 'gift'; run: string; host: number; item: ItemId; n: number; note: number; /** 守屍潮的謝禮：建立時間 */ at?: number } | { op: 'take'; run: string; id: number };
 export const NOTES = ['來串門子囉', '蓋得真漂亮！', '辛苦了，補充一下', '下次一起打首領', '小心屍潮', '謝謝你的禮物', '你的分身幫我守住了屍潮，謝謝！'];
@@ -73,14 +75,14 @@ const parse = (x?: string | null): unknown => { try { return JSON.parse(x ?? 'nu
 export function homeView(r: ListRow & { data: string; equip?: string | null; look?: string | null }): HomeView {
   const all = JSON.parse(r.data) as Building[], herd: HomeView['herd'] = [], lv: HomeView['lv'] = [];
   all.forEach((b, i) => { if (b.lv) lv.push([i, b.lv]); if (b.herd?.length) herd.push([i, b.herd.map((a) => a.k).filter((k) => Object.hasOwn(HERD, k))]); });
-  return { id: r.id, name: r.name, level: r.level, day: dayNo(r.time), list: capture(all), lv, herd, show: shownOf(all), likes: r.likes, liked: !!r.liked, gifted: !!r.gifted, hero: heroOf(r.level, parse(r.equip), parse(r.look)) };
+  return { id: r.id, name: r.name, level: r.level, day: dayNo(r.time), list: capture(all), lv, herd, show: shownOf(all), foes: figuresOf(all), likes: r.likes, liked: !!r.liked, gifted: !!r.gifted, hero: heroOf(r.level, parse(r.equip), parse(r.look)) };
 }
 /** 把朋友的避難所放進暫時的角色 */
 export function visitSave(s: SaveData, v: HomeView): SaveData {
   const b = ghosts(v.list);
   for (const [i, n] of v.lv) if (b[i]) b[i].lv = n;
   for (const [i, ks] of v.herd) if (b[i]) b[i].herd = ks.map((k) => ({ k, age: 99, prog: 0 }));
-  putShown(b, v.show);
+  putShown(b, v.show); putFigures(b, v.foes);
   s.builds = b; s.visit = { id: v.id, name: v.name }; s.time = 12 * 60; s.nextId = b.length + 10;
   return s;
 }

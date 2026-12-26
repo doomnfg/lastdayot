@@ -3,12 +3,12 @@ import { maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
 
 /** 職業：四選一，各有兩個主動技能（Z、X）。數值隨等級提高 */
-/** 神秘職業：只能在異世界完成隱藏任務解鎖；死靈法師可進階為暗影君王 */
+/** 神秘職業：只能在異世界完成隱藏任務解鎖；等級 30 可以各自進階一次 */
 export type MysteryId = 'immortal' | 'warlord' | 'necro' | 'dragoon';
 export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer' | MysteryId;
 export type PowerId = 'dash' | 'roar' | 'trap' | 'volley' | 'aid' | 'field' | 'turret' | 'pulse'
   | 'whirl' | 'bastion' | 'snipe' | 'vanish' | 'rescue' | 'gas' | 'barrage' | 'drone'
-  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze' | 'flurry' | 'shadow' | 'arise';
+  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze' | 'flurry' | 'shadow' | 'arise' | 'myriad' | 'legion' | 'ascend';
 export interface PowerDef { name: string; icon: string; /** 冷卻秒數 */ cd: number; /** 說明；k 為熟練度的威力倍率，e 為特化增加的量 */ text: (lv: number, k?: number, e?: number) => string; /** 熟練度提高的項目 */ gain: string }
 export interface JobDef { name: string; icon: string; desc: string; powers: [PowerId, PowerId] }
 export const JOB_IDS: JobId[] = ['warrior', 'hunter', 'medic', 'engineer'];
@@ -25,6 +25,7 @@ export const DMG = {
   swords: (lv: number) => 26 + lv * 4, array: (lv: number) => 13 + lv * 2, crush: (lv: number) => 70 + lv * 8, souls: (lv: number) => 18 + lv * 3,
   bones: (lv: number) => 12 + lv * 2, siphon: (lv: number) => 12 + lv * 2, breath: (lv: number) => 16 + lv * 2.5, freeze: (lv: number) => 45 + lv * 6,
   flurry: (lv: number) => 12 + lv * 2, shadow: (lv: number) => 90 + lv * 9, arise: (lv: number) => Math.round(10 + lv * 1.8),
+  myriad: (lv: number) => 30 + lv * 5, legion: (lv: number) => 100 + lv * 14, ascend: (lv: number) => 24 + lv * 4,
 };
 export const DASH = { range: 6, stun: 1.5 }, ROAR = { sec: 8, melee: 0.4, guard: 0.25, slow: 6 }, TRAP = { max: 3, sec: 60, stun: 4 }, VOLLEY = { n: 7, range: 12 };
 export const AID = { heal: 0.35 }, FIELD = { sec: 10, r: 4, heal: 0.04 }, TURRET = { sec: 25, range: 10, cd: 0.5 }, PULSE = { r: 6, stun: 3 };
@@ -36,6 +37,12 @@ export const BONES = { n: 4, sec: 28, cd: 0.8, r: 2.6, boom: 3 }, SIPHON = { sec
 export const FLURRY = { sec: 2, tick: 0.15, r: 2.8, max: 3, end: 5 }, SHADOW = { range: 11, refund: 3 };
 /** 起來吧：召喚的影子數、秒數與出手間隔 */
 export const ARISE = { n: 4, sec: 30, cd: 0.9 };
+/** 萬劍歸宗：秒數、間隔、範圍、每劍半徑、最後巨劍的倍率與半徑 */
+export const MYRIAD = { sec: 5, tick: 0.25, range: 10, r: 2, end: 8, big: 5.5 };
+/** 千軍萬馬：波數、每波騎兵數、距離、速度與間隔 */
+export const LEGION = { n: 4, wide: 3, range: 16, speed: 15, gap: 0.4, stun: 0.8 };
+/** 化身為龍：秒數、吐息間隔、範圍、半徑與減傷 */
+export const ASCEND = { sec: 12, tick: 0.4, range: 10, r: 1.9, guard: 0.3 };
 /** 急救特化：之後幾秒內慢慢恢復 */
 export const MEND = 5;
 const pct = (n: number) => `${Math.round(n * 100)}%`, pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`, sec = (n: number) => Math.round(n * 10) / 10;
@@ -66,6 +73,9 @@ export const POWERS: Record<PowerId, PowerDef> = {
   flurry: { name: '百裂拳', icon: '👊', gain: '傷害', cd: 14, text: (lv, k = 1, e = 0) => `${FLURRY.sec} 秒內連打前方最多 ${FLURRY.max + e} 個敵人，每拳 ${Math.round(DMG.flurry(lv) * k)} 傷害，可以移動；最後一拳 ${FLURRY.end} 倍傷害並擊退暈眩` },
   shadow: { name: '影襲', icon: '🥷', gain: '傷害', cd: 14, text: (lv, k = 1, e = 0) => `閃到 ${sec(SHADOW.range + e)} 公尺內敵人的背後，造成 ${Math.round(DMG.shadow(lv) * k)} 傷害，背刺加成也有效；擊倒目標時冷卻只剩 ${SHADOW.refund} 秒` },
   arise: { name: '起來吧', icon: '👤', gain: '傷害', cd: 50, text: (lv, k = 1, e = 0) => `召喚出戰的將軍與最強的影子兵，共 ${ARISE.n + e} 名，作戰 ${ARISE.sec} 秒，每擊 ${Math.round(DMG.arise(lv) * k)} 傷害，精銳 1.25 倍、將軍 1.5 倍起並會震擊周圍；期間再按一次可和最遠的影子交換位置（一次）` },
+  myriad: { name: '萬劍歸宗', icon: '⚜️', gain: '傷害', cd: 55, text: (lv, k = 1, e = 0) => `${sec(MYRIAD.sec + e)} 秒內天降飛劍，每 ${MYRIAD.tick} 秒一把落在 ${MYRIAD.range} 公尺內的敵人身上，每把 ${Math.round(DMG.myriad(lv) * k)} 範圍傷害；最後落下一把巨劍，${MYRIAD.end} 倍傷害。可以移動` },
+  legion: { name: '千軍萬馬', icon: '🐎', gain: '傷害', cd: 40, text: (lv, k = 1, e = 0) => `召來 ${LEGION.n + e} 波騎兵往前方衝鋒 ${LEGION.range} 公尺，每波對沿途敵人造成 ${Math.round(DMG.legion(lv) * k)} 傷害、擊退並暈眩` },
+  ascend: { name: '化身為龍', icon: '🐲', gain: '傷害', cd: 60, text: (lv, k = 1, e = 0) => `化龍 ${ASCEND.sec + e} 秒：每 ${ASCEND.tick} 秒輪流吐出火球與冰球，各 ${Math.round(DMG.ascend(lv) * k)} 範圍傷害；期間受到的傷害 −${pct(ASCEND.guard)}，龍息與冰封的冷卻加倍恢復` },
   freeze: { name: '冰封', icon: '🧊', gain: '傷害', cd: 24, text: (lv, k = 1, e = 0) => `凍結 ${sec(FREEZE.r + e)} 公尺內的敵人 ${FREEZE.sec} 秒（首領減半），並造成 ${Math.round(DMG.freeze(lv) * k)} 傷害` },
 };
 /** 特化：熟練度強化的第三個選項，每個技能不同；unit 為每次增加的量，max 為最多選幾次 */
@@ -77,6 +87,7 @@ export const XTRA: Record<PowerId, { name: string; unit: number; max: number; pc
   swords: { name: '飛劍數量', unit: 1, max: 3 }, array: { name: '範圍（公尺）', unit: 0.4, max: 3 }, crush: { name: '範圍（公尺）', unit: 0.5, max: 3 }, souls: { name: '兵魂數量', unit: 1, max: 2 },
   bones: { name: '骷髏數量', unit: 1, max: 3 }, siphon: { name: '目標數量', unit: 1, max: 3 }, breath: { name: '範圍（公尺）', unit: 0.8, max: 3 }, freeze: { name: '範圍（公尺）', unit: 0.6, max: 3 },
   flurry: { name: '目標數量', unit: 1, max: 2 }, shadow: { name: '距離（公尺）', unit: 1.5, max: 3 }, arise: { name: '影子數量', unit: 1, max: 3 },
+  myriad: { name: '持續秒數', unit: 0.5, max: 3 }, legion: { name: '騎兵波數', unit: 1, max: 2 }, ascend: { name: '持續秒數', unit: 1.5, max: 3 },
 };
 export const JOBS4: Record<JobId, JobDef> = {
   warrior: { name: '戰士', icon: '⚔️', desc: '貼身作戰，衝進屍群打亂陣形。', powers: ['dash', 'roar'] },

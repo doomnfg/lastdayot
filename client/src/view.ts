@@ -17,7 +17,8 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
+import { ROOMS } from '../../shared/clinic.ts';
+import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorMesh, hospitalWall, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -269,7 +270,7 @@ export class View {
       this.owned.push(pg, pm, sg, sm);
     }
     if (this.art && w.decor.length) { const o = contacts(w.decor); this.world.add(o); this.owned.push(o); }
-    for (const p of w.decor) { const o = mesh(p.t === 'fest' ? festGeo(w.fest!) : p.t === 'gifts' ? giftsGeo(HALLS[w.fest!].goods) : decorGeo(p.t)); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
+    for (const p of w.decor) { const o = p.t === 'fest' ? mesh(festGeo(w.fest!)) : p.t === 'gifts' ? mesh(giftsGeo(HALLS[w.fest!].goods)) : decorMesh(p.t); o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; this.world.add(o); }
     for (const p of w.stairs ?? []) { const o = mesh(def.layout === 'cave' ? shaftGeo(p.k) : theme ? stairGeo(p.k) : flightGeo(p.k)); o.position.set(p.x, 0, p.z); this.world.add(o); }
     if (def.layout === 'cave' || theme) {
       const at = w.walls.flatMap((r) => Array.from({ length: r.w / CAVE_CELL }, (_, i) => [r.x - r.w / 2 + (i + 0.5) * CAVE_CELL, r.z]));
@@ -347,11 +348,10 @@ export class View {
         this.world.add(o); this.owned.push(bg, bm);
       };
       const upper = def.layout === 'ward', clinic = def.layout === 'hospital' || upper;
-      if (upper) {
-        slab(0, -8, 42, 40, '#a4b3ae', 0.02); slab(0, -8, 5.6, 39.6, '#8a9e99', 0.03); slab(12, -23, 17.6, 9.6, '#a9a58e', 0.03); slab(-12, -13.5, 17.6, 8.6, '#7fa6a2', 0.03); slab(12, 6.8, 17.6, 10, '#9a8f7c', 0.03);
-      } else if (clinic) {
-        slab(0, 5, 34, 9.5, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -14, 40, 28, '#a9b8b2', 0.03);
-        slab(0, -14, 5.6, 27.6, '#8fa39e', 0.04); slab(11.5, -23, 16.6, 9.6, '#96a0a8', 0.04); slab(-11.5, -23, 16.6, 9.6, '#9fb8b4', 0.04);
+      if (clinic) {
+        if (upper) slab(0, -8, 42, 40, '#8a9e99', 0.02);
+        else { slab(0, 5, 40, 9.5, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -14, 40, 28, '#8fa39e', 0.03); }
+        for (const r of ROOMS[upper ? 'ward' : 'hospital']) { const [x0, z0, x1, z1] = r.at; slab((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 - 0.3, z1 - z0 - 0.3, r.floor, 0.04); const o = nameTag(r.name, '#d6ebe4'); o.position.set(r.x, 2.1, r.z); this.world.add(o); }
       } else { slab(0, 4, 24, 13, '#4b4b4c', 0.02); slab(0, 24, 9, 28, '#454546', 0.02); slab(0, -12, 20, 12, '#8b8272', 0.03); }
       if (!upper) for (let z = 14; z < 38; z += 4) slab(0, z, 0.3, 2, '#c9b25a', 0.03);
       for (const r of w.walls) if (!r.hid) { const o = mesh((clinic ? hospitalWall : stationWall)(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }

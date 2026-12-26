@@ -15,6 +15,7 @@ import { MEALS } from '../shared/meal.ts';
 import { LORD_MOVES } from '../shared/lord.ts';
 import { MOVES } from '../shared/moves.ts';
 import { MOVE_LOOK } from '../shared/movelook.ts';
+import { PHASES } from '../shared/phase.ts';
 import { RAID_MOVES } from '../shared/raid.ts';
 import { RECIPES } from '../shared/recipes.ts';
 import { newSave, validateSave } from '../shared/save.ts';
@@ -68,6 +69,6 @@ test('新魚種都釣得到，季節與夜晚影響機率；作物與料理都�
   for (const id of Object.keys(MEALS)) expect(made.has(id) || Object.values(PILL).includes(id as never), id).toBe(true); // 丹藥只能向萬界行商換
 });
 test('每個首領招式都有對應的畫面風格', () => {
-  const names = [...Object.values(MOVES).flat(), ...RAID_MOVES, ...Object.values(LORD_MOVES).flat()].map((m) => m.name); for (const n of names) expect(MOVE_LOOK[n], n).toBeDefined();
+  const names = [...Object.values(MOVES).flat(), ...RAID_MOVES, ...Object.values(LORD_MOVES).flat(), ...Object.values(PHASES).map((p) => p.move)].map((m) => m.name); for (const n of names) expect(MOVE_LOOK[n], n).toBeDefined();
   expect(Object.keys(MOVE_LOOK).filter((n) => !names.includes(n))).toEqual([]);
 });

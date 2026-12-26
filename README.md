@@ -158,6 +158,7 @@ npm run typecheck
 - **魚種習性**：夜晚與季節倍率在 `shared/fishing.ts` 的 `HABIT`。
 - **玩家市集**：參考價、每日上限與兩邊 Server 共用的 SQL 在 `shared/market.ts`，畫面在 `client/src/market.ts`。物品掛單時就離開存檔，進行中的交易記在存檔的 `deals`，以相同代號重送不會重複。
 - **公會**：規則、資料表與兩邊 Server 共用的查詢都在 `shared/guild.ts`，畫面在 `client/src/guild.ts`，線上版資料表為 `cloud/migrations/0008_guild.sql`。倉庫、等級與任務進度由 `guild_log` 加總；進行中的操作記在存檔的 `gops`，以相同代號重送不會重複。
+- **首領第二階段、戰鬥統計、收藏架**：規則在 `shared/phase.ts`、`fights.ts`、`shelf.ts`，畫面在 `client/src/fightcard.ts`、`bossdex.ts`。
 - **守住火種、末日列車**：規則在 `shared/modes.ts`，畫面在 `client/src/flame.ts`、`express.ts`；使用臨時角色，結束後把獎勵寫回原存檔。
 - **礦車追逐**：規則在 `shared/modes.ts`（`CART`），畫面在 `client/src/cart.ts`。
 - **留言板、問題回報**：規則與共用 SQL 在 `shared/social.ts`，畫面在 `client/src/notes.ts`、`report.ts`；線上版部署前要先套用 `cloud/migrations/0009_social.sql`。

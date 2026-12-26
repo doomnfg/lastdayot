@@ -22,7 +22,7 @@ export const MODES: Record<ModeId, ModeDef> = {
   },
   express: {
     name: '末日列車', icon: '🚂', zone: 'gas', unit: '站', text: '開著老火車橫越荒野。白天靠站搜煤，入夜後列車開動，守住車頭不讓怪物拆掉；五站之後，在終點打一場決戰。',
-    tips: ['煤要搬回車頭投進爐膛，一次最多扛 3 份，扛著會變慢；沒煤時列車會慢下來', '車頭壞掉或你倒下就結束。站在車頭旁可以用 1 份煤的蒸汽修理', '在車站待太久會引來愈來愈多怪物，煤夠了就拉汽笛出發'],
+    tips: ['煤要搬回車頭投進爐膛，一次最多扛 3 份，扛著會變慢；沒煤時列車會慢下來', '車頭壞掉或你倒下就結束。站在車頭旁可以用 1 份煤的蒸汽修理', '在車站待太久會引來愈來愈多怪物，煤夠了就拉汽笛出發', '每到一站可以加掛一節車廂：砲塔、醫療或儲煤，選同一種會升級', '出發前選下一段路：雪原、隧道或廢城，敵人、路況和抵達後的獎勵都不同'],
     tiers: [
       { d: 1, items: [['token', 15], ['canned', 5]] }, { d: 2, items: [['token', 25], ['ammo_9mm', 40]] }, { d: 3, items: [['token', 40], ['skill_book', 1]] },
       { d: 4, items: [['token', 60], ['parts', 6]] }, { d: 5, items: [['token', 90], ['blueprint', 4]] }, { d: 6, items: [['token', 160], ['skill_book', 2], ['gene1', 1], ['sapphire2', 1]] },
@@ -111,7 +111,29 @@ export const EXPRESS = {
   /** 行駛時每秒耗煤、有煤與沒煤時每秒前進的路程 */ burn: 1.5, fast: 2, crawl: 0.75, leg: 100, /** 一份煤修理的耐久 */ fix: 130, /** 車站安全的秒數 */ calm: 45,
   piles: 8, crates: 3, alive: 15,
 };
-export function rideWave(leg: number, R: () => number = Math.random): EnemyType[] {
+/** 下一段路：敵人、路況與抵達後的獎勵各不相同；剛走過的路不會連續出現 */
+export type RouteId = 'snow' | 'tunnel' | 'city';
+export interface Route { name: string; icon: string; color: string; foes: string; road: string; prize: string; /** 早期就有的敵人與第三段起加入的 */ pool: [EnemyType[], EnemyType[]]; /** 數量、耗煤與路程倍率 */ n: number; burn: number; len: number }
+export const ROUTES: Record<RouteId, Route> = {
+  snow: { name: '雪原', icon: '❄️', color: '#bfe6ff', foes: '凍屍與冰牙狼，跑得快', road: '天氣太冷，煤多燒 30%', prize: '抵達後多 4 堆煤', pool: [['frostbit', 'frostbit', 'icefang'], ['icefang', 'frostling']], n: 1, burn: 1.3, len: 1 },
+  tunnel: { name: '隧道', icon: '🕳️', color: '#c9a25c', foes: '礦工與爬行者，數量多兩成', road: '是捷徑，路程短 25%', prize: '抵達後多 1 個軍用箱', pool: [['miner', 'crawler', 'rat', 'crawler'], ['miner', 'brute']], n: 1.2, burn: 1, len: 0.75 },
+  city: { name: '廢城', icon: '🏚️', color: '#ff9a6a', foes: '掠奪者與槍手，會遠距離開火', road: '鐵軌平整，沒有額外影響', prize: '抵達後補給子彈與急救包', pool: [['raider', 'gunner', 'raider', 'runner'], ['soldier', 'breaker']], n: 1, burn: 1, len: 1 },
+};
+export const ROUTE_IDS = Object.keys(ROUTES) as RouteId[];
+export const routesAfter = (last: RouteId | null) => ROUTE_IDS.filter((r) => r !== last);
+/** 車廂升級：每到一站選一節，選同一種就升級 */
+export type CarId = 'gun' | 'med' | 'tender';
+export const CAR_MAX = 3;
+export const CARS: Record<CarId, { name: string; icon: string; color: string; text: (lv: number) => string }> = {
+  gun: { name: '砲塔車廂', icon: '🔫', color: '#ff9a48', text: (lv) => `${lv} 座砲塔自動射擊 ${CAR.gun.range} 公尺內的敵人，每發 ${carGun(lv)} 傷害` },
+  med: { name: '醫療車廂', icon: '🚑', color: '#7dffa0', text: (lv) => `在車上每秒恢復 ${Math.round(CAR.med.heal * lv * 1000) / 10}% 生命，每到一站再給 ${lv} 個急救包` },
+  tender: { name: '儲煤車廂', icon: '⛏️', color: '#c9a25c', text: (lv) => `耗煤 −${Math.round(CAR.tender.save * lv * 100)}%，每到一站自動補 ${CAR.tender.coal * lv} 煤` },
+};
+export const CAR_IDS = Object.keys(CARS) as CarId[];
+export const CAR = { gun: { range: 12, cd: 0.7, dmg: 16 }, med: { heal: 0.006 }, tender: { save: 0.18, coal: 10 } };
+export const carGun = (lv: number) => CAR.gun.dmg + lv * 8;
+export function rideWave(leg: number, R: () => number = Math.random, route?: RouteId): EnemyType[] {
+  if (route) { const r = ROUTES[route], pool = [...r.pool[0], ...(leg >= 3 ? r.pool[1] : [])]; return Array.from({ length: Math.round((9 + leg * 4) * r.n) }, () => pool[Math.floor(R() * pool.length)]); }
   const pool: EnemyType[] = leg % 2 ? ['walker', 'runner', 'runner', 'crawler', ...(leg >= 3 ? ['stalker', 'brute'] as EnemyType[] : [])] : ['raider', 'gunner', 'raider', 'runner', ...(leg >= 4 ? ['soldier', 'breaker'] as EnemyType[] : [])];
   return Array.from({ length: 9 + leg * 4 }, () => pool[Math.floor(R() * pool.length)]);
 }

@@ -10,12 +10,13 @@ import { SETS } from '../../shared/sets.ts';
 import { BOSS_PLANS, bossHint, needPlan, PLAN_BOSSES, PLAN_IDS, planKnown, plansOf, realmHint } from '../../shared/learn.ts';
 import { weakKnown, weakHits, weakIcons, weakText, WEAK } from '../../shared/weak.ts';
 import { trailPage } from './trail.ts';
+import { bossPage } from './bossdex.ts';
 import { REALM_IDS, realmFor, REALMS } from '../../shared/realm.ts';
 import { ENEMIES, isAnimal, ZONE_IDS, ZONES, isHuman } from '../../shared/zones.ts';
 import type { EnemyType } from '../../shared/zones.ts';
 
-export type CodexTab = 'ach' | 'title' | 'foe' | 'item' | 'set' | 'plan' | 'trail';
-const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', foe: '敵人', item: '物品', set: '套裝', plan: '設計圖', trail: '探索筆記' };
+export type CodexTab = 'ach' | 'title' | 'boss' | 'foe' | 'item' | 'set' | 'plan' | 'trail';
+const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', boss: '首領', foe: '敵人', item: '物品', set: '套裝', plan: '設計圖', trail: '探索筆記' };
 export const FACE: Record<EnemyType, string> = { bloodlord: '🩸', frostbit: '🥶', icefang: '🐺', snowbeast: '🏔️', overlord: '🌋', miner: '👷', foreman: '🌀', jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
   listener: '👂', conductor: '🚇', roc: '🦅', wyrm: '🦎', wendigo: '🦌', walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', finner: '🧜', crab: '🦀', jelly: '🪼', kraken: '🐙', pirate: '🏴‍☠️', captain: '⚓', jester: '🃏', mirror: '🪞', ringmaster: '🎪', mutant: '🧫', chimera: '🧪', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', eden: '🤖', mora: '🔮', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗', rabbit: '🐰', sika: '🫎', wolf: '🐺', leopard: '🐆', hippo: '🦛' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
@@ -81,7 +82,7 @@ function plans(s: SaveData) {
   return `<p>特定的武器與防具要先學會設計圖才能製作。打倒對應的首領就會學會一張還沒有的，永久有效。已學會 ${PLAN_IDS.filter((id) => planKnown(s, id)).length}/${PLAN_IDS.length}。</p><div class="schems">${rows.map(([ic, from, ids]) => `<section class="${ids.length > 2 ? 'full' : ''}"><h3>${ic} ${from}</h3><div class="schem">${ids.map((id) => `<div class="${planKnown(s, id) ? '' : 'lack'}">${item(id).icon}<b>${item(id).name}</b><small class="${planKnown(s, id) ? 'ok' : ''}">${planKnown(s, id) ? '已學會' : '尚未取得'}</small></div>`).join('')}</div></section>`).join('')}</div>`;
 }
 export function codexHtml(s: SaveData, tab: CodexTab) {
-  const n = prizeCount(s), body = { ach, title: titles, foe: foes, item: items, set: sets, plan: plans, trail: trailPage }[tab](s), title = titleOf(s);
+  const n = prizeCount(s), body = { ach, title: titles, boss: bossPage, foe: foes, item: items, set: sets, plan: plans, trail: trailPage }[tab](s), title = titleOf(s);
   return `<div class="card wide codex"><h2>成就與圖鑑${title ? `<small>稱號「${title}」：${titleText(s.codex.title!)}</small>` : ''}</h2><div class="tabs">${(Object.keys(TABS) as CodexTab[]).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${TABS[k]}${k === 'ach' && n ? `（${n} 個可領獎）` : ''}</button>`).join('')}</div><div class="body">${body}</div><p class="err" role="alert"></p><button class="main" id="cxdone">關閉（J）</button></div>`;
 }
 export { claimAch, claimAll, claimRank, wearTitle };

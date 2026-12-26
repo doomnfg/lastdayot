@@ -16,8 +16,8 @@ const need = (s: SaveData, id: string, n: number) => { const h = stock(s, id); r
 
 /** 菜圃與果樹共用的照顧狀態與施肥按鈕 */
 export function careRow(s: SaveData, b: Building): string {
-  const on = [b.wet ? '💦 灑水器：生長時間 −20%' : '', b.bees ? '🐝 蜂箱：收成變多' : '', b.rich ? `🌿 肥料：接下來 ${b.rich} 次收成時間減半` : ''].filter(Boolean), have = stock(s, 'compost');
-  return `<div class="job"><small>${on.join('・') || '附近蓋灑水器、蜂箱，或施肥，可以長得更快、收得更多'}</small><div class="row"><button data-act="fert" ${have ? '' : 'disabled'}>${item('compost').icon} 施肥（持有 ${have}）</button></div></div>`;
+  const on = [b.wet ? '💦 灑水器：生長時間 −20%' : '', b.bees ? '🐝 蜂箱：收成變多' : '', (b.warm ?? 0) > s.time ? '🏡 溫室：當成當季來長' : '', b.rich ? `🌿 肥料：接下來 ${b.rich} 次收成時間減半` : ''].filter(Boolean), have = stock(s, 'compost');
+  return `<div class="job"><small>${on.join('・') || '附近蓋灑水器、蜂箱、溫室，或施肥，可以長得更快、收得更多'}</small><div class="row"><button data-act="fert" ${have ? '' : 'disabled'}>${item('compost').icon} 施肥（持有 ${have}）</button></div></div>`;
 }
 function grove(s: SaveData, b: Building): string {
   const t = b.tree;

@@ -258,7 +258,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
+  | 'boss_shelf' | 'greenhouse' | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -333,6 +333,8 @@ export const BUILDS: Record<BuildType, BuildDef> = {
     { slots: 0, mul: 1, cost: { stone: 80, plank: 40, iron_bar: 12 }, lv: 9 },
     { slots: 0, mul: 1, cost: { stone: 160, plank: 80, silver_bar: 8, iron_bar: 20 }, lv: 13 },
   ], cost: { stone: 40, plank: 20, wood: 20 }, lv: 6, hp: 300, solid: false, desc: '往下挖出 4×4 格的房間，可擴建到 8×8。屍潮與地震都影響不到裡面的東西。' },
+  boss_shelf: { name: '首領收藏架', icon: '🗿', kind: 'furniture', group: '家具', cost: { stone: 12, plank: 6, iron_bar: 3 }, lv: 5, hp: 200, solid: true, desc: '擺出三座打倒過的首領雕像，擊倒愈多次，質地從青銅升到黃金。' },
+  greenhouse: { name: '溫室', icon: '🏡', kind: 'furniture', group: '設施', cost: { iron_bar: 8, copper_bar: 4, parts: 3 }, lv: 7, hp: 160, solid: true, desc: '用電 2。通電後替 3 格內的菜圃蓋上玻璃罩保溫，任何作物都當成當季來長，冬天與壞天氣也不減速。' },
   dummy: { name: '練習木樁', icon: '🎯', kind: 'furniture', group: '設施', cost: { wood: 10, rope: 2, fiber: 6 }, lv: 2, hp: 200, solid: true, desc: '不會倒下的練習目標，顯示每秒傷害，用來比較武器、附魔與寶石。' },
   belt: { name: '輸送帶', icon: '➡️', kind: 'furniture', group: '設施', fullRefund: true, cost: { plank: 1, scrap: 2 }, lv: 5, hp: 60, solid: false, desc: '把後方設施的東西送到箭頭指的設施，可以轉彎與合流。按 R 轉向。' },
   assembler: { name: '自動組裝機', icon: '⚙️', kind: 'furniture', group: '設施', slots: 3, cost: { iron_bar: 12, parts: 6, scrap: 10 }, lv: 7, hp: 240, solid: true, desc: '選好配方後，用輸送帶送來的材料自動製作，例如木板、釘子、子彈與繃帶。' },
