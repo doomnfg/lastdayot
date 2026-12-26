@@ -641,7 +641,7 @@ function sheet() {
   if (!game || (game.paused && !menuOpen)) return;
   menuOpen = true; game.paused = true; game.keys.clear();
   const far = ['近', '中', '遠'], at = view.zoom < 0.9 ? 0 : view.zoom < 1.15 ? 1 : 2, news = ui.alerts;
-  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyP', '🐎', '坐騎'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['orbit', '🧭', '視角轉正'], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
+  const list: [string, string, string, boolean?][] = [['KeyK', '⭐', '技能', news.skill], ['KeyT', '✨', '天賦', news.talent], ['KeyG', '⚔️', '職業', news.job], ['KeyL', '📜', '主線', news.plot], ['KeyJ', '🏆', '成就', news.prize], ['KeyF', '🐾', '寵物'], ['KeyR', '🐎', '坐騎'], ['KeyY', '⛏️', '採集素材'], ['KeyH', '🎯', `瞄準：${PART_NAME[game.part]}`], ['zoom', '🔍', `視野：${far[at]}`], ['orbit', '🧭', '視角轉正'], ['turn', '🔄', turnName()], ['screen', '🖥️', '畫面'], ['sound', '🔊', '聲音'], ['pad', '🎮', '操作與字體'], ['rank', '🏅', '排行榜'], ...(real ? [] : [['raid', '🐲', '世界首領'], ['rogue', '🎲', '噩夢試煉'], ['code', '🗝️', '密語']] as [string, string, string][]), ['Escape', '⏸️', '系統']];
   const m = modal(`<div class="card sheet"><h2>選單</h2><div class="sheetgrid">${list.map(([c, i, n, dot]) => `<button data-go="${c}" class="${dot ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('')}</div><button class="main" id="sheetx">繼續遊戲</button></div>`);
   $('sheetx').onclick = closeMenu;
   m.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => { b.onclick = () => {
@@ -662,7 +662,21 @@ function sheet() {
 }
 initTurn();
 // 橫向手機的上方資訊預設只留一行，點一下展開或收合
-$('clock').addEventListener('pointerdown', () => { if (touch.on) $('clock').classList.toggle('more'); });
+// 有地點的活動：點兩下直接出發。活動列會一直重畫，所以自己計時，不用 dblclick
+let hop = { z: '', at: 0, wait: 0 };
+$('clock').addEventListener('pointerdown', (e) => {
+  const z = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go as ZoneId | undefined;
+  if (!z) { if (touch.on) $('clock').classList.toggle('more'); return; }
+  if (!game || game.paused || e.button) return;
+  clearTimeout(hop.wait);
+  if (hop.z === z && performance.now() - hop.at < 450) {
+    hop = { z: '', at: 0, wait: 0 };
+    const err = game.setOut(z); if (err) { sfx.error(); ui.toast(err, 'bad'); }
+    return;
+  }
+  const t = ZONES[z].travel;
+  hop = { z, at: performance.now(), wait: window.setTimeout(() => ui.toast(`點兩下前往${ZONES[z].name.replace(/ (1F|B1)$/, '')}：路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}`), 460) };
+});
 function closeMenu() { menuOpen = false; closeModal(); if (game) game.paused = false; }
 
 /** 離開輸入框並把焦點交給畫面，中文輸入法才不會繼續攔截按鍵 */
@@ -707,8 +721,8 @@ addEventListener('keydown', (e) => {
 function command(code: string, held = false) {
   if (!game || game.paused) return;
   game.keys.press(code); if (!held) game.keys.release(code);
-  if (code === 'Tab') ui.toggleBag();
-  else if (code === 'KeyI') game.guard();
+  if (code === 'Tab' || code === 'KeyI') ui.toggleBag();
+  else if (code === 'KeyP') game.guard();
   else if (code === 'BracketLeft') game.joint.unleash();
   else if (code === 'BracketRight') game.buddy.cycle();
   else if (code === 'KeyB') ui.toggleBuild();
@@ -721,11 +735,11 @@ function command(code: string, held = false) {
   else if (['KeyZ', 'KeyX', 'KeyV'].includes(code)) { if (!game.buildTool) game.powers.cast(['KeyZ', 'KeyX', 'KeyV'].indexOf(code)); }
   else if (code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
   else if (code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
-  else if (code === 'KeyR') game.fillBottles();
+  else if (code === 'KeyR') { if (!ui.open) game.mount.toggle(); }
+  else if (code === 'Semicolon') game.fillBottles();
   else if (code === 'KeyQ') game.auto.toggle();
   else if (code === 'KeyY') { if (!ui.open) { game.keys.clear(); ui.openGather(); } }
   else if (code === 'Backquote') game.toggleLock();
-  else if (code === 'KeyP') { if (!ui.open && !game.buildTool) game.mount.toggle(); }
   else if (code === 'KeyC') game.sneak = !game.sneak;
   else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!ui.open && !game.buildTool) game.dodge(); }
   else if (code === 'KeyH') { game.part = PARTS[(PARTS.indexOf(game.part) + 1) % PARTS.length]; ui.toast(`瞄準${PART_NAME[game.part]}：${PART_TIP[game.part]}`); }

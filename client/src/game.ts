@@ -169,7 +169,7 @@ import { CartRun } from './cart.ts';
 import { MODES, modeWorld } from '../../shared/modes.ts';
 import type { Race } from './race.ts';
 import { Lines } from './lines.ts';
-import { runLines } from '../../shared/line.ts';
+import { makeTitle, runLines } from '../../shared/line.ts';
 import { Riding } from './mount.ts';
 import { RIDE } from '../../shared/mount.ts';
 import { EVO, evoOf } from '../../shared/petevo.ts';
@@ -1095,6 +1095,8 @@ export class Game {
     const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c), CRAFT), kind = BUILDS[b.t].kind;
     if (b.t === 'beacon') o.add(beamOf(b.lv ?? 0));
     const label = b.tag && tagTitle(b);
+    const makes = makeTitle(b);
+    if (makes) { const t = nameTag(makes, '#8fe6ff'); t.scale.set(2.5, 0.625, 1); t.position.y = b.t === 'furnace' ? 2.45 : 1.85; o.add(t); }
     if (label) { const t = nameTag(label, '#ffe2a8'); t.scale.set(2.3, 0.575, 1); t.position.y = b.t === 'chest' ? 1.35 : 2.15; o.add(t); }
     if (this.view.art && b.t !== 'floor' && b.t !== 'rug') o.add(kind === 'edge' ? contact(3, 1.5, 1) : b.t === 'chair' || b.t === 'lamp' ? contact(1.4, 1.4) : contact(2.5, 2.2));
     if (kind === 'edge') this.put(`d${b.id}`, o, b.x * 2, b.z * 2, this.doorAngle(b), b.dir ? 1.004 : 1); // 轉角的柱子略為錯開，避免兩面重疊閃爍
@@ -1346,9 +1348,22 @@ export class Game {
   /** 正在讀回家捲軸：剩餘秒數與起點 */
   homing: { t: number; x: number; z: number } | null = null;
   /** 現在不能傳送回家的原因 */
-  private homeLock(): string | null {
+  private homeLock(): string | null { return this.extraLock ?? (this.p.zone === 'home' ? '你已經在避難所了' : this.stayLock()); }
+  private stayLock(): string | null {
     const s = this.s;
-    return this.extraLock ? this.extraLock : this.p.zone === 'home' ? '你已經在避難所了' : s.week !== undefined ? '挑戰中不能使用' : s.rush || s.arena || s.visit ? '這裡不能使用' : inRealm(s) ? '異世界的力量干擾了捲軸，打倒首領才能離開' : this.p.zone === 'abyss' ? '祭場的力量干擾了捲軸' : this.siege ? '防衛戰中不能離開' : this.duel || this.show ? '比賽結束後才能離開' : null;
+    return this.extraLock ? this.extraLock : s.week !== undefined ? '挑戰中不能使用' : s.rush || s.arena || s.visit ? '這裡不能使用' : inRealm(s) ? '異世界的力量干擾了捲軸，打倒首領才能離開' : this.p.zone === 'abyss' ? '祭場的力量干擾了捲軸' : this.siege ? '防衛戰中不能離開' : this.duel || this.show ? '比賽結束後才能離開' : null;
+  }
+  /** 從上方活動列直接出發；限制比照走到地圖邊緣，回傳不能出發的原因 */
+  setOut(to: ZoneId): string | null {
+    const z = ZONES[to].up ?? to, s = this.s, lv = ZONES[z].lv ?? 1;
+    const why = z === this.p.zone || z === this.def.up ? '你已經在這張地圖了' : this.p.level < lv ? `需要等級 ${lv} 才能前往` : s.mode ? '挑戰中不能離開' : s.horde.wave ? '屍潮包圍了避難所，無法離開' : this.stayLock()
+      ?? (this.p.zone === 'maze' ? '從第 1 層的梯子或傳送門離開迷宮後才能出發' : this.def.up || this.cellar.below ? '回到地面後才能出發'
+        : this.enemies.some((e) => ['chase', 'windup', 'charge'].includes(e.mode) && Math.hypot(e.x - this.p.x, e.z - this.p.z) < 16) ? '有敵人在追你，擺脫後才能出發' : null);
+    if (why) return why;
+    if (this.auto.on) this.auto.stop('自動採集已關閉');
+    if (this.homing) this.stopScroll();
+    this.buildTool = null; this.keys.clear(); this.ui.closePanel(); this.travel(z);
+    return null;
   }
   private readScroll() {
     const err = this.homeLock();
@@ -2643,7 +2658,7 @@ export class Game {
     if (t.k === 'pond' && t.sea) return isRod(this.handItem?.id) ? `E 拋竿海釣${count(this.s.inv, 'bait') ? `（魚餌 ${count(this.s.inv, 'bait')}）` : ''}` : '拿釣竿可以海釣';
     if (t.k === 'pond') {
       const left = inRealm(this.s) ? `（還能釣 ${REALM_CASTS - (this.s.realm!.now!.fished ?? 0)} 次）` : '', n = count(this.s.inv, 'empty_bottle'), fill = n ? `裝髒水（空瓶 ${n} 個）` : '裝髒水（需空瓶）';
-      return isRod(this.handItem?.id) ? `E 拋竿釣魚${count(this.s.inv, 'bait') ? `（魚餌 ${count(this.s.inv, 'bait')}）` : ''}${left}・R ${fill}` : `E ${fill}・拿釣竿可釣魚${left}`;
+      return isRod(this.handItem?.id) ? `E 拋竿釣魚${count(this.s.inv, 'bait') ? `（魚餌 ${count(this.s.inv, 'bait')}）` : ''}${left}・; ${fill}` : `E ${fill}・拿釣竿可釣魚${left}`;
     }
     if (t.o.t === 'bed') return 'E 睡覺';
     return `E 使用${BUILDS[t.o.t].name}`;
@@ -2734,7 +2749,7 @@ export class Game {
   /** 研究所的門：成功回傳 null */
   tryLock(id: LB.LockId, answer?: number[] | boolean[]): string | null { const err = LB.unlock(this.s, this.zone, id, answer); if (!err) this.openedLock(id); return err; }
   private openedLock(id: LB.LockId) { this.drop(`lock${id}`); this.rebuild(); sfx.unlock(); this.ui.toast(`${LB.LOCKS[id].name}打開了`, 'good'); if (id === 'gears') this.hallBoss(1); if (id === 'final') this.hallBoss(2); if (id === 'gears') this.festQuest(); this.ui.dirty(); this.ui.save(); }
-  /** 在水塘邊把身上的空瓶全部裝滿髒水；拿著釣竿時按 R */
+  /** 在水塘邊把身上的空瓶全部裝滿髒水；拿著釣竿時按 ; */
   fillBottles() {
     if (this.target?.k !== 'pond' || this.paused) return;
     if (this.target.sea) { this.ui.toast('海水太鹹，煮沸也不能喝'); return; }

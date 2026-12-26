@@ -1,5 +1,5 @@
 import { beaconBonus } from './beacon.ts';
-import { mealBonus } from './meal.ts';
+import { mealBonus, PILL_LONG } from './meal.ts';
 import { dreamBonus } from './dream.ts';
 import { worldBonus } from './world.ts';
 import type { SaveData } from './save.ts';
@@ -19,7 +19,7 @@ export interface SkillDef { name: string; icon: string; group: '戰鬥' | '採�
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** 每級效果；數值集中在此，說明文字與實際計算共用 */
 const PER = { melee: 0.1, ranged: 0.08, stealth: 0.12, harvest: 0.12, care: 0.15, scavenge: 0.3, farmer: 0.08, vitality: 12, stomach: 0.08, swift: 0.04, hands: 0.15, thrift: 0.08, beast: 0.15,
-  appetite: 10, heavy: 0.03, execute: 0.1, salvo: 0.06, assassin: 0.12, deft: 0.05, fortune: 0.02, mend: 0.15, runner: 0.07, vigor: 10, medic: 0.08, artisan: 2 };
+  appetite: 10, heavy: 0.03, execute: 0.1, salvo: 0.06, assassin: 0.12, deft: 0.05, fortune: 0.02, mend: 0.15, runner: 0.07, vigor: 10, medic: 0.08, artisan: 2, alchemy: PILL_LONG };
 /** 上限提高後，超過原本上限的等級每級加得較少：[原本上限, 之後每級] */
 const LATE: Partial<Record<keyof typeof PER, [number, number]>> = {
   melee: [5, 0.06], ranged: [5, 0.05], harvest: [5, 0.04], vitality: [5, 8], stomach: [5, 0.02], thrift: [5, 0.02], vigor: [5, 6], appetite: [5, 6],
@@ -58,6 +58,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   mend: { name: '再生', icon: '💗', group: '生存', max: 5, need: { vitality: 5 }, desc: (r) => `吃飽喝足時的生命恢復速度 +${pct(effect('mend', r))}` },
   runner: { name: '長跑者', icon: '🏃', group: '生存', max: 5, need: { swift: 3 }, desc: (r) => `奔跑與翻滾消耗的體力 -${pct(effect('runner', r))}` },
   medic: { name: '戰地醫術', icon: '⚕️', group: '製作', max: 5, need: { hands: 3 }, desc: (r) => `醫療用品的恢復量 +${pct(effect('medic', r))}` },
+  alchemy: { name: '丹道', icon: '⚗️', group: '製作', max: 5, need: { medic: 2 }, desc: (r) => `丹藥的持續時間 +${pct(effect('alchemy', r))}，服用時計算；料理不受影響` },
   artisan: { name: '工匠之道', icon: '🛠️', group: '製作', max: 5, need: { thrift: 5 }, desc: (r) => `每完成一份手作或工作台製作，獲得 ${effect('artisan', r)} 經驗` },
 };
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];

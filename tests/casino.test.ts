@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HAND_NAMES, handName, handValue, shuffled } from '../shared/cards.ts';
 import type { Card } from '../shared/cards.ts';
 import { addBet, bjDeal, bjDouble, bjHit, bjStand, MAX_BET, OUTSIDE, points, rouletteBack, SICBO, sicboBack } from '../shared/casino.ts';
-import { act, alive, deal, equity, newTable, options, pot, think } from '../shared/poker.ts';
+import { act, alive, deal, equity, newTable, options, pot, shown, think } from '../shared/poker.ts';
 import type { Table } from '../shared/poker.ts';
 import { rng } from '../shared/worldgen.ts';
 
@@ -64,4 +64,20 @@ describe('德州撲克', () => {
     const t = newTable(100); deal(t, rng(11)); const u = structuredClone(t); u.seats.forEach((s, i) => { if (i !== u.turn) s.cards = shuffled(rng(99), 1, u.seats[u.turn].cards).slice(i * 2, i * 2 + 2); }); expect(think(u, rng(2))).toEqual(think(t, rng(2)));
     let calls = 0, raises = 0, folds = 0; const q = rng(21); for (let i = 0; i < 12; i++) { const g = newTable(100); while (deal(g, q) && g.hand < 6) while (!g.over) { const m = think(g, q); if (m.k === 'call') calls++; else if (m.k === 'fold') folds++; else raises++; act(g, m); } } expect(Math.min(calls, raises, folds)).toBeGreaterThan(15);
   });
+});
+
+it('其他人都蓋牌時，贏家也會開牌並標出牌型；蓋牌的人不亮牌', () => {
+  const t = newTable(100); deal(t); expect(t.seats.some((_, i) => shown(t, i))).toBe(false);
+  for (let k = 0; k < 9 && !t.over; k++) act(t, { k: 'fold' });
+  const w = t.wins.findIndex((n) => n > 0); expect(t.over && !t.showdown).toBe(true); expect(t.seats.map((_, i) => shown(t, i))).toEqual(t.seats.map((_, i) => i === w));
+  expect(t.seats[w].say).toMatch(/高牌|一對/);
+});
+
+it('比到最後時，沒蓋牌的各家都亮牌並標出牌型；中途蓋牌的不亮', () => {
+  for (const quit of [false, true]) {
+    const t = newTable(100); deal(t); let out = -1;
+    for (let k = 0; k < 60 && !t.over; k++) { if (quit && out < 0 && options(t).call) { out = t.turn; act(t, { k: 'fold' }); } else act(t, { k: 'call' }); }
+    expect(t.over && t.showdown && t.board.length === 5).toBe(true); expect(t.seats.map((_, i) => shown(t, i))).toEqual(t.seats.map((_, i) => i !== out));
+    t.seats.forEach((x, i) => { if (i !== out) expect(x.say).toMatch(/高牌|對|三條|順|同花|葫蘆|四條/); else expect(x.say).toBe('蓋牌'); });
+  }
 });

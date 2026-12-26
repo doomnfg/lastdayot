@@ -60,3 +60,17 @@ test('探索筆記：每張地圖都放得下 4 處，找齊得到加成，輪�
   expect(T.findLeaf(s, 'forest', 0)).toBeNull(); expect(bonus(s, 'harvest')).toBeCloseTo(v + 0.03); expect(validateSave(s)).toBeNull(); expect(T.trailSpots(s, 'forest', generate('forest', 1), 1)).toEqual([]);
   s.weak = { walker: 5 }; const d = nextLoop(s); expect(d.trail).toEqual(s.trail); expect(d.weak).toEqual(s.weak);
 });
+
+test('生產線標籤：自動配方優先，其次是手動排的工作；別的設施沒有', async () => {
+  const { makeTitle } = await import('../shared/line.ts'); type B = Parameters<typeof makeTitle>[0];
+  const f = { id: 1, t: 'furnace', x: 0, z: 0, hp: 1, box: [] } as unknown as B;
+  expect(makeTitle(f)).toBe(''); expect(makeTitle({ ...f, auto: 'furnace:iron_bar' })).toBe('⚙ 鐵錠');
+  expect(makeTitle({ ...f, job: { r: 'furnace:iron_bar' } } as B)).toBe('⚙ 鐵錠'); expect(makeTitle({ ...f, t: 'chest', auto: 'furnace:iron_bar' } as B)).toBe('');
+});
+
+test('丹道：只延長丹藥，滿級加倍；要先學戰地醫術', async () => {
+  const { eatMeal, mealHours, mealNow, MEALS } = await import('../shared/meal.ts'), { missing } = await import('../shared/skills.ts'), { PILL } = await import('../shared/crosstrade.ts');
+  const s = newSave(); s.player.level = 20; expect(missing(s, 'alchemy')).toEqual([['medic', 2]]);
+  for (const id of Object.values(PILL)) { s.skills = {}; eatMeal(s, id); expect(mealNow(s)!.until - Math.round(s.time)).toBe(960); s.skills = { hands: 3, medic: 2, alchemy: 5 }; eatMeal(s, id); expect(mealNow(s)!.until - Math.round(s.time)).toBe(1920); }
+  expect(mealHours({ ...s, skills: { alchemy: 1 } }, 'pill_power')).toBe(19.2); eatMeal(s, 'farm_feast'); expect(mealNow(s)!.until - Math.round(s.time)).toBe(MEALS.farm_feast.min); expect(validateSave(s)).toBeNull();
+});

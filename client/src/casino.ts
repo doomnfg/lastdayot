@@ -196,8 +196,8 @@ export class Casino {
         <h3>牌型大小（由大到小）</h3><p class="note">同花順 › 四條 › 葫蘆 › 同花 › 順子 › 三條 › 兩對 › 一對 › 高牌</p></div>`;
     }
     const me = t.seats[0], mine = t.turn === 0 && !t.over, pot = K.pot(t), o = mine ? K.options(t, 0) : null, foes = t.seats.slice(1);
-    const seat = (x: K.Seat, i: number) => `<div class="seat ${t.turn === i ? 'on' : ''} ${x.folded ? 'out' : ''} ${t.over && t.wins[i] ? 'win' : ''}"><b>${x.icon} ${x.name}${t.dealer === i ? ' <u title="莊家">D</u>' : ''}</b><div class="hand">${x.cards.length ? x.cards.map((c) => card(t.over && t.showdown && !x.folded ? c : null)).join('') : ''}</div><small>🪙 ${x.chips}${x.bet ? `・注 ${x.bet}` : ''}</small><small class="did">${x.chips || x.put || !t.over ? x.say || '　' : '出局'}</small></div>`;
-    const won = t.over ? t.seats.flatMap((x, i) => (t.wins[i] ? [`${x.name}${i ? '' : '贏得'} ${i ? `贏得 ${t.wins[i]}` : t.wins[i]}`] : [])).join('、') : '';
+    const seat = (x: K.Seat, i: number) => `<div class="seat ${t.turn === i ? 'on' : ''} ${x.folded ? 'out' : ''} ${t.over && t.wins[i] ? 'win' : ''}"><b>${x.icon} ${x.name}${t.dealer === i ? ' <u title="莊家">D</u>' : ''}</b><div class="hand">${x.cards.length ? x.cards.map((c) => card(K.shown(t, i) ? c : null)).join('') : ''}</div><small>🪙 ${x.chips}${x.bet ? `・注 ${x.bet}` : ''}</small><small class="did">${x.chips || x.put || !t.over ? x.say || '　' : '出局'}</small></div>`;
+    const won = t.over ? t.seats.flatMap((x, i) => (t.wins[i] ? [`${x.name}${i ? ' ' : ''}贏得 ${t.wins[i]}${x.folded ? '' : `（${x.say}）`}`] : [])).join('、') : '';
     const text = t.over ? won : mine ? (o!.call ? `輪到你：跟注要 ${o!.call}` : '輪到你') : `${t.seats[t.turn].name}思考中…`;
     const end = t.over && (me.chips <= 0 ? '你的籌碼輸光了' : K.alive(t) < 2 ? '你贏光了整桌籌碼！' : '');
     const raise = o?.canRaise ? [...new Map([['最少', o.min], ['半池', t.high + Math.round((pot + o.call) / 2)], ['一池', t.high + pot + o.call], ['全下', o.max]].filter(([, n]) => (n as number) >= o.min && (n as number) <= o.max).map(([l, n]) => [n as number, l as string])).entries()] : [];

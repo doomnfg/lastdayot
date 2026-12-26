@@ -27,7 +27,7 @@ export class Riding {
     const g = this.g, w = this.wild!, d = MOUNTS[w.k], err = feedMount(g.s, w.k);
     if (err) { sfx.error(); g.ui.toast(err, 'bad'); return; }
     sfx.eat();
-    if (g.s.stable!.have.includes(w.k)) { w.actor.dispose(); this.wild = null; (w.k === 'horse' ? sfx.neigh : sfx.howl)(); g.powers.wave('#ffd76a', 2.4, w.x, w.z); g.ui.toast(`馴服了${d.name}！按 P 騎乘`, 'good'); }
+    if (g.s.stable!.have.includes(w.k)) { w.actor.dispose(); this.wild = null; (w.k === 'horse' ? sfx.neigh : sfx.howl)(); g.powers.wave('#ffd76a', 2.4, w.x, w.z); g.ui.toast(`馴服了${d.name}！按 R 騎乘`, 'good'); }
     else g.ui.toast(`${d.wild}吃得很開心（${fedOf(g.s, w.k)}/${d.need}）`);
     g.ui.dirty(); g.ui.save();
   }
@@ -35,7 +35,7 @@ export class Riding {
     const g = this.g, was = !!this.def, err = toggleRide(g.s);
     if (err) { sfx.error(); g.ui.toast(err, 'bad'); return; }
     const d = MOUNTS[g.s.stable!.sel!];
-    if (was) { this.drop(); sfx.dismount(); } else { g.sneak = false; (g.s.stable!.sel === 'horse' ? sfx.neigh : sfx.snort)(); g.ui.toast(`騎上${d.name}（按 P 下來）`); }
+    if (was) { this.drop(); sfx.dismount(); } else { g.sneak = false; (g.s.stable!.sel === 'horse' ? sfx.neigh : sfx.snort)(); g.ui.toast(`騎上${d.name}（按 R 下來）`); }
     g.ui.dirty(); g.ui.save();
   }
   /** 受到重擊或翻滾時下來 */
@@ -57,7 +57,7 @@ export class Riding {
 /** 寵物面板裡的坐騎區 */
 export function mountPanel(s: SaveData): string {
   const st = s.stable;
-  return `<h3>坐騎</h3><p class="note">在戶外按 P 騎乘。騎乘時不耗體力、不能潛行；翻滾會自動下來，單次受到生命 ${RIDE.fall * 100}% 以上的傷害會被打落。</p>${MOUNT_IDS.map((k) => {
+  return `<h3>坐騎</h3><p class="note">在戶外按 R 騎乘。騎乘時不耗體力、不能潛行；翻滾會自動下來，單次受到生命 ${RIDE.fall * 100}% 以上的傷害會被打落。</p>${MOUNT_IDS.map((k) => {
     const d = MOUNTS[k], own = st?.have.includes(k), sel = st?.sel === k;
     return `<div class="recipe ${own ? '' : 'locked'}"><div class="ic">${d.icon}</div><div>${own ? d.name : d.wild}<small>移動速度 ×${d.speed}・${d.trait}</small>${own ? '' : `<small>在${ZONES[d.zone].name}，餵${d.eats} ${d.need} 次（已餵 ${fedOf(s, k)}），等級 ${d.lv}</small>`}</div>${own ? `<button data-act="mountsel" data-v="${k}" ${sel ? 'disabled' : ''}>${sel ? '使用中' : '選用'}</button>` : ''}</div>`;
   }).join('')}`;

@@ -18,8 +18,8 @@ export const GAMEPAD_HELP: [string, string][] = [
 const DEAD = 0.25, PUSH = 0.5;
 /** 按鈕編號（標準配置）對應的功能；第二欄為按住 LB 時 */
 const MAP: Record<number, [string, string?]> = {
-  0: ['KeyE', 'KeyR'], 1: ['ShiftLeft', 'KeyV'], 2: ['Space', 'KeyZ'], 3: ['KeyQ', 'KeyX'], 5: ['Backquote', 'BracketLeft'], 6: ['KeyU', 'KeyI'], 7: ['Space', 'BracketRight'], 8: ['Tab', 'KeyM'], 9: ['Escape', 'KeyB'],
-  11: ['KeyC', 'KeyC'], 12: ['Digit1', 'Digit5'], 13: ['Digit3', 'KeyF'], 14: ['Digit4', 'KeyP'], 15: ['Digit2', 'Digit6'],
+  0: ['KeyE', 'Semicolon'], 1: ['ShiftLeft', 'KeyV'], 2: ['Space', 'KeyZ'], 3: ['KeyQ', 'KeyX'], 5: ['Backquote', 'BracketLeft'], 6: ['KeyU', 'KeyP'], 7: ['Space', 'BracketRight'], 8: ['Tab', 'KeyM'], 9: ['Escape', 'KeyB'],
+  11: ['KeyC', 'KeyC'], 12: ['Digit1', 'Digit5'], 13: ['Digit3', 'KeyF'], 14: ['Digit4', 'KeyR'], 15: ['Digit2', 'Digit6'],
 };
 const WASD: [string, number, number][] = [['KeyW', 1, -1], ['KeyS', 1, 1], ['KeyA', 0, -1], ['KeyD', 0, 1]];
 

@@ -75,6 +75,8 @@ function advance(t: Table) {
   t.high = 0; t.raise = t.blind; t.turn = t.dealer;
   advance(t);
 }
+/** 這個座位的手牌要不要亮出來：一局結束時，沒蓋牌的人都開牌，包含其他人全蓋牌而獲勝的贏家 */
+export const shown = (t: Table, i: number) => t.over && !t.seats[i].folded;
 /** 依各人投入的金額分主池與邊池 */
 function settle(t: Table) {
   const alone = live(t).length === 1; t.over = true; t.turn = -1; t.showdown = !alone;
@@ -87,7 +89,7 @@ function settle(t: Table) {
     const first = win.reduce((a, i) => ((i - t.dealer - 1 + 8) % 4 < (a - t.dealer - 1 + 8) % 4 ? i : a), win[0]);
     for (const i of win) t.wins[i] += Math.floor(sum / win.length) + (i === first ? sum % win.length : 0);
   }
-  t.seats.forEach((s, i) => { s.chips += t.wins[i]; s.bet = 0; if (!s.folded && !alone) s.say = handName([...s.cards, ...t.board]); });
+  t.seats.forEach((s, i) => { s.chips += t.wins[i]; s.bet = 0; if (!s.folded) s.say = handName([...s.cards, ...t.board]); });
 }
 
 /** 以隨機模擬估計勝率；只使用自己的牌與公共牌 */

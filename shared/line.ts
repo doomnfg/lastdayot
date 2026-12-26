@@ -18,6 +18,8 @@ const SMELT = RECIPES.filter((r) => r.at === 'furnace');
 export const isMaker = (t: Building['t']) => t === 'furnace' || t === 'assembler';
 /** 這台機器可以設定自動製作的配方 */
 export const autoList = (s: SaveData, b: Building): Recipe[] => (b.t === 'furnace' ? SMELT : b.t === 'assembler' ? ASSEMBLY.filter((r) => recipeOpen(s, r)) : []);
+/** 熔爐與組裝機上方的標籤：設定好的配方（停工時也看得到），沒設定就顯示手動排的工作 */
+export const makeTitle = (b: Building) => { const r = isMaker(b.t) && recipeById.get(b.auto ?? b.job?.r ?? ''); return r ? `⚙ ${item(r.out).name}` : ''; };
 export function setAuto(s: SaveData, b: Building, id: string): string | null {
   if (!id) { delete b.auto; return null; }
   const r = autoList(s, b).find((x) => x.id === id);

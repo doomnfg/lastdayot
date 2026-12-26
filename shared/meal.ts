@@ -61,6 +61,13 @@ export const MEALS: Record<string, Meal> = {
   pill_guard: { stat: 'guard', v: 0.35, min: FEAST, text: '受到的傷害 −35%' },
   sashimi: { stat: 'ranged', v: 0.2, min: FEAST, text: '弓與槍械傷害 +20%' },
 };
+/** 「丹道」技能每級讓丹藥多持續的比例；料理不受影響 */
+export const PILL_LONG = 0.2;
+export const isPill = (id: string) => id.startsWith('pill_') && !!MEALS[id];
+/** 現在吃下去會持續幾分鐘 */
+export const mealMin = (s: SaveData, id: string) => Math.round(MEALS[id].min * (isPill(id) ? 1 + PILL_LONG * (s.skills.alchemy ?? 0) : 1));
+/** 持續時間的說明，單位為小時 */
+export const mealHours = (s: SaveData, id: string) => Math.round(mealMin(s, id) / 6) / 10;
 export interface MealState { id: string; until: number; /** 變種果實當配菜增加的比例 */ plus?: number }
 export const mealNow = (s: SaveData): (Meal & MealState) | null => (s.meal && s.time < s.meal.until && MEALS[s.meal.id] ? { ...MEALS[s.meal.id], ...s.meal } : null);
 export const mealBonus = (s: SaveData, stat: string) => { const m = mealNow(s); return m?.stat === stat ? m.v * (1 + (m.plus ?? 0)) : 0; };
@@ -68,5 +75,5 @@ export const mealBonus = (s: SaveData, stat: string) => { const m = mealNow(s); 
 export const mealWorth = (s: SaveData, id: string) => { const m = mealNow(s); return !!MEALS[id] && (m?.id !== id || m.until - s.time < 60); };
 /** 配菜有沒有用：正在吃料理，而且還沒加過同樣或更好的 */
 export const sideWorth = (s: SaveData, id: string) => { const m = mealNow(s), f = mutByItem(id); return !!m && !!f && (m.plus ?? 0) < f.plus; };
-export function eatMeal(s: SaveData, id: string) { if (sideWorth(s, id)) s.meal!.plus = mutByItem(id)!.plus; if (MEALS[id]) s.meal = { id, until: Math.round(s.time) + MEALS[id].min }; }
+export function eatMeal(s: SaveData, id: string) { if (sideWorth(s, id)) s.meal!.plus = mutByItem(id)!.plus; if (MEALS[id]) s.meal = { id, until: Math.round(s.time) + mealMin(s, id) }; }
 export const validMeal = (x: unknown) => { const m = x as MealState; return typeof m === 'object' && m !== null && typeof m.id === 'string' && Object.hasOwn(MEALS, m.id) && Number.isFinite(m.until) && m.until >= 0 && (m.plus === undefined || (Number.isFinite(m.plus) && m.plus >= 0 && m.plus <= 1)); };

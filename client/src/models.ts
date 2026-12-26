@@ -905,7 +905,7 @@ const FOE_TORSO: Record<string, Part[]> = {
 const tags = new Map<string, THREE.SpriteMaterial>();
 /** 頭上的名牌；同名共用貼圖，不會被樹木遮住 */
 export function nameTag(text: string, color: string) {
-  let m = tags.get(text);
+  const id = `${color}|${text}`; let m = tags.get(id);
   if (!m) {
     const c = document.createElement('canvas'), x = c.getContext('2d')!;
     c.width = 256; c.height = 64;
@@ -915,7 +915,7 @@ export function nameTag(text: string, color: string) {
     x.fillStyle = color; x.fillText(text, 128, 33);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    tags.set(text, (m = new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })));
+    tags.set(id, (m = new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })));
   }
   const s = new THREE.Sprite(m);
   s.scale.set(3.2, 0.8, 1); s.position.y = 2.35; s.renderOrder = 5;

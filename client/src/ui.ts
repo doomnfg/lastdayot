@@ -28,7 +28,7 @@ import { saveSet, SETS, wearSet } from '../../shared/loadout.ts';
 import { bountyAct, bountyPanel } from './bounty.ts';
 import { bountyIndex } from '../../shared/bounty.ts';
 import { crossAct, crossPanel } from './cross.ts';
-import { autoList, isMaker, lineInfo, setAuto } from '../../shared/line.ts';
+import { autoList, isMaker, lineInfo, makeTitle, setAuto } from '../../shared/line.ts';
 import { petEvo, petSkills } from './petui.ts';
 import { evolve } from '../../shared/petevo.ts';
 import { isMount } from '../../shared/mount.ts';
@@ -130,7 +130,7 @@ import { cropOf, gardensOf, sharesFields } from '../../shared/robot.ts';
 import { CROPS, cropRate, isCrop, seasonText } from '../../shared/crops.ts';
 import { seedOdds, twinOdds } from '../../shared/farm.ts';
 import { MUT_IDS, MUTS } from '../../shared/mutate.ts';
-import { mealNow, MEALS } from '../../shared/meal.ts';
+import { mealHours, mealNow, MEALS } from '../../shared/meal.ts';
 import { MACHINES, spin, TIERS as WINS } from '../../shared/slots.ts';
 import type { Machine, Spin, Tier } from '../../shared/slots.ts';
 import { ENEMIES, isAnimal, isMeek, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
@@ -1237,8 +1237,8 @@ export class UI implements Hooks {
     if (d.speed) t.push(`移動速度 +${Math.round(d.speed * 100)}%`);
     if (W.WARM[st.id]) t.push(`保暖 ${W.WARM[st.id]}`);
     if (W.HOT_FOOD[st.id]) t.push(`體溫 +${W.HOT_FOOD[st.id]}`);
-    if (MEALS[st.id]) t.push(`<span class="good">${MEALS[st.id].text}，持續 ${MEALS[st.id].min / 60} 小時</span>`);
-    if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`, `按 I 或點一下右鍵舉盾：受到的傷害 −${PARRY.cut * 100}%；在被打中前一瞬間舉起就是完美格擋，不受傷，還會讓敵人露出破綻`);
+    if (MEALS[st.id]) t.push(`<span class="good">${MEALS[st.id].text}，持續 ${mealHours(this.g.s, st.id)} 小時</span>`);
+    if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`, `按 P 或點一下右鍵舉盾：受到的傷害 −${PARRY.cut * 100}%；在被打中前一瞬間舉起就是完美格擋，不受傷，還會讓敵人露出破綻`);
     if (d.grip) t.push(`攻擊與採集加快 ${Math.round(d.grip * 100)}%`);
     if (st.d !== undefined) t.push(`耐久 ${st.d}/${d.dur}`);
     if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', R.healOf(this.g.s, st.id)], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
@@ -1261,7 +1261,7 @@ export class UI implements Hooks {
   /** 作物的季節與需時、料理的加成 */
   private recipeNote(r: Recipe) {
     if (r.at === 'garden') { const t = this.g.s.time, se = W.seasonOf(t), v = cropRate(r.id, W.seasonAt(t), se.grow), fit = CROPS[r.id]?.good.includes(W.seasonAt(t)); return `<small class="${fit ? 'good' : v < 1 ? 'no' : ''}">${seasonText(r.id)}・目前約 ${Math.round(r.time / v / 6) / 10} 小時一份</small>`; }
-    const m = MEALS[r.out]; return m ? `<small class="good">${m.text}（${m.min / 60} 小時）</small>` : '';
+    const m = MEALS[r.out]; return m ? `<small class="good">${m.text}（${mealHours(this.g.s, r.out)} 小時）</small>` : '';
   }
   /** needBench：配方要到工作台才能製作，僅供查看 */
   private recipe(r: Recipe, needBench = false) {
@@ -1310,7 +1310,7 @@ export class UI implements Hooks {
   /** 生產線：來源、去向與自動製作的設定 */
   private lineHead(b: Building) {
     const g = this.g; if (g.p.zone !== 'home' || g.s.visit) return '';
-    const q = lineInfo(g.s, b), names = (l: Building[]) => l.map((x) => `${BUILDS[x.t].icon} ${tagTitle(x) || BUILDS[x.t].name}`).join('、');
+    const q = lineInfo(g.s, b), names = (l: Building[]) => l.map((x) => `${BUILDS[x.t].icon} ${tagTitle(x) || BUILDS[x.t].name + makeTitle(x).replace(/^⚙ (.+)/, '（$1）')}`).join('、');
     if (!isMaker(b.t) && !q.from.length && !q.to.length) return '';
     const now = b.auto && RECIPES.find((r) => r.id === b.auto), more = this.lineOpen, fold = b.t === 'furnace' && !more;
     if (fold) return `<div class="job line fold"><span><b>自動製作：${now ? `${item(now.out).icon} ${item(now.out).name}` : '關閉'}</b><small class="${now ? q.ok ? 'good' : 'no' : ''}">${now ? q.note : '接上輸送帶後，可以自己備料燒製'}</small></span><button data-act="lineopen">設定</button></div>`;
@@ -1666,12 +1666,12 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (sg) return `<div class="alarm">${sg.raid ? '支援村莊' : '村莊防衛'} 第 ${sg.wave + 1}/${sg.waves} 波・${sg.rest ? `${sg.rest} 秒後來襲` : `剩餘 ${sg.left}`}・評分 ${sg.grade}</div><div class="parts">${[sg.gate, ...sg.houses].map((x) => `<span class="${x.hp <= 0 ? 'down' : x.hp < x.max / 2 ? 'low' : ''}">${x.name}<i style="width:${x.hp / x.max * 100}%"></i></span>`).join('')}</div>`;
     if (this.g.show || this.g.duel) return pitBar(this.g);
     if (h.wave) return `<div class="alarm">屍潮 第 ${h.wave}/${EV.HORDE_WAVES} 波・剩餘 ${h.left}</div>`;
-    const raid = raidNow(s), warn = raid ? `<div class="alarm">🚨 河谷村遇襲・剩 ${Math.floor(raid.left / 60)} 小時 ${raid.left % 60} 分（路程 ${ZONES.village.travel.minutes} 分）</div>` : '';
+    const raid = raidNow(s), warn = raid ? `<div class="alarm" data-go="village">🚨 河谷村遇襲・剩 ${Math.floor(raid.left / 60)} 小時 ${raid.left % 60} 分（路程 ${ZONES.village.travel.minutes} 分）</div>` : '';
     const ev = eventNow(s), left = ev ? Math.max(0, Math.floor(ev.until - s.time)) : 0;
-    const hap = ev ? `<div class="alarm event">${EVENTS[ev.k].icon} ${EVENTS[ev.k].name}・${ZONES[ev.z].name.replace(/ (1F|B1)$/, '')}${ev.z === this.g.p.zone ? '' : `・剩 ${Math.floor(left / 60)} 小時 ${left % 60} 分`}</div>` : '';
+    const hap = ev ? `<div class="alarm event" ${ev.z === this.g.p.zone ? '' : `data-go="${ev.z}"`}>${EVENTS[ev.k].icon} ${EVENTS[ev.k].name}・${ZONES[ev.z].name.replace(/ (1F|B1)$/, '')}${ev.z === this.g.p.zone ? '' : `・剩 ${Math.floor(left / 60)} 小時 ${left % 60} 分`}</div>` : '';
     const k = EV.traderIn(s.time), v = EV.gamblerIn(s.time);
-    const fd = festOf(s), fest = fd ? `<div class="festbar" style="color:${fd.color}">${fd.icon} ${fd.name}活動・剩 ${s.fest!.to - dayKey(Date.now()) + 1} 天${giftReady(s, Date.now()) ? '・今日禮物未領' : ''}</div>` : '';
-    const gt = s.week === undefined ? s.realm?.now : undefined, rift = gt ? `<div class="alarm event" style="background:#1d1a2be8;color:${REALM_GRADES[gt.g].color}">🌀 ${gt.g} 級傳送門・${inRealm(s) ? `入口在${ZONES[gt.z].name.replace(/ (1F|B1)$/, '')}，暫停倒數` : `${ZONES[gt.z].name.replace(/ (1F|B1)$/, '')}・剩 ${leftText(gt.until - s.time)}`}</div>` : '';
+    const fd = festOf(s), fest = fd ? `<div class="festbar" ${hallOpen(s) ? 'data-go="festhall"' : ''} style="color:${fd.color}">${fd.icon} ${fd.name}活動・剩 ${s.fest!.to - dayKey(Date.now()) + 1} 天${giftReady(s, Date.now()) ? '・今日禮物未領' : ''}</div>` : '';
+    const gt = s.week === undefined ? s.realm?.now : undefined, rift = gt ? `<div class="alarm event" ${inRealm(s) ? '' : `data-go="${gt.z}"`} style="background:#1d1a2be8;color:${REALM_GRADES[gt.g].color}">🌀 ${gt.g} 級傳送門・${inRealm(s) ? `入口在${ZONES[gt.z].name.replace(/ (1F|B1)$/, '')}，暫停倒數` : `${ZONES[gt.z].name.replace(/ (1F|B1)$/, '')}・剩 ${leftText(gt.until - s.time)}`}</div>` : '';
     const ml = mealNow(s), meal = ml ? `<div class="festbar" style="color:#ffd08a">${item(ml.id).icon} ${ml.text}${ml.plus ? `（配菜 +${Math.round(ml.plus * 100)}%）` : ''}・剩 ${Math.ceil((ml.until - s.time) / 6) / 10} 小時</div>` : '';
     const dm = dreamOf(s), dream = meal + (dm ? `<div class="festbar" style="color:#c9b8ff">${dm.icon} 夢境：${dm.effect}</div>` : '');
     const wn = s.week === undefined ? warning(s) : null, bare = wn?.on && exposed(s, this.g.indoors), wx = !wn ? '' : `<div class="alarm" ${wn.on && !bare ? 'style="background:#2f4a3add"' : wn.on ? '' : 'style="background:#5a4a22dd"'} title="${wn.text}">${W.EXTREMES[wn.k].icon} ${wn.on ? `${W.EXTREMES[wn.k].name}・${bare ? '你暴露在戶外！' : '目前安全'}・剩 ${span(W.nextExtreme(s.time)!.end - s.time)}` : `${span(wn.at - s.time)}後有${W.EXTREMES[wn.k].name}`}</div>`;

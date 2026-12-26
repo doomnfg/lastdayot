@@ -24,6 +24,7 @@ button.danger { color: #ffb3a6; }
 @keyframes low { to { box-shadow: 0 0 0 2px var(--bad); } }
 #clock { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000; }
 #clock b { font-size: 19px; display: block; }
+#clock [data-go] { pointer-events: auto; cursor: pointer; user-select: none; touch-action: manipulation; } #clock [data-go]:hover { filter: brightness(1.25); outline: 1px solid #fff6; }
 #clock .news { font-size: 13px; color: #d9cfbd; } #clock .parts { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 4px; } #clock .parts span { position: relative; font-size: 12px; padding: 1px 8px 4px; border-radius: 3px; background: #15130fd0; overflow: hidden; } #clock .parts i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--good); } #clock .parts .low i { background: #e0584a; } #clock .parts .down { color: #8a8175; text-decoration: line-through; }
 .result { text-align: center; padding: 16px 0; } .result b { font-size: 56px; line-height: 1.2; color: var(--accent); } .result b.bad { font-size: 36px; color: var(--bad); }
 #clock .soon { color: #ff9d8d; font-weight: 700; }
@@ -51,9 +52,9 @@ button.danger { color: #ffb3a6; }
 #prompt:empty { display: none; }
 #hotbar { position: absolute; left: 50%; bottom: 38px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; }
 #keys { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; color: #ddd4c4; text-shadow: 0 1px 2px #000; }
-#buildbar { position: absolute; left: 18px; top: 124px; width: 262px; max-height: calc(100vh - 140px); overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; pointer-events: auto; scrollbar-width: thin; scrollbar-color: #5a5248 transparent; }
+#buildbar { position: absolute; left: 18px; top: 198px; width: 500px; max-height: calc(100vh - 214px); overflow: hidden auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; pointer-events: auto; scrollbar-width: thin; scrollbar-color: #5a5248 transparent; }
 #buildbar h3 { margin: 4px 0 3px; font-size: 13px; color: var(--dim); }
-#buildbar .list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#buildbar .list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 #buildbar button { padding: 3px 0; font-size: 12px; white-space: nowrap; }
 #buildbar button b { display: block; font-size: 19px; line-height: 1.25; font-weight: 400; }
 #buildbar button.on { border-color: var(--accent); background: #57422c; }
@@ -61,7 +62,7 @@ button.danger { color: #ffb3a6; }
 #buildbar p { margin: 8px 0 0; font-size: 13px; }
 #buildbar .note { position: sticky; bottom: -8px; margin: 8px -10px -8px; padding: 1px 10px 8px; background: #1b1915; border-top: 1px solid var(--line); }
 #buildbar .no { color: var(--bad); font-weight: 700; } #buildbar p span { white-space: nowrap; }
-#buildbar .paints { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 4px; }
+#buildbar .paints { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; margin-top: 4px; }
 #buildbar .paints button { height: 24px; padding: 0; background: var(--c); border: 2px solid #0006; } #buildbar .paints button.on { background: var(--c); border-color: #0006; outline: 2px solid var(--accent); }
 .touch #buildbar .paints { display: flex; gap: 6px; overflow-x: auto; margin: 2px 0; padding: 3px; } .touch #buildbar .paints button { flex: 0 0 34px; height: 32px; }
 #buildbar .tip { margin-top: 2px; color: var(--dim); }
@@ -190,7 +191,7 @@ button.danger { color: #ffb3a6; }
   #goal { font-size: 13px; padding: 6px 8px; } #toasts { top: 200px; padding-right: 10px; } #hotbar { gap: 3px; bottom: 14px; } #hotbar .slot { width: 42px; height: 42px; font-size: 22px; } .held.gap { margin-right: 6px; }
   #skillbtn { left: 10px; bottom: 118px; } #autobtn { left: 10px; bottom: 160px; } #codexbtn { left: 10px; bottom: 202px; } #talentbtn { left: 10px; bottom: 244px; } #buildbtn { left: 10px; bottom: 76px; } #prompt { bottom: 204px; white-space: nowrap; }
   /* 窄視窗改為底部橫向捲動，避免遮住角色 */
-  #buildbar { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; }
+  #buildbar { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; } #buildbar .paints { grid-template-columns: repeat(8, 1fr); }
   #buildbar .groups { display: flex; gap: 12px; overflow-x: auto; } #buildbar .group { flex: none; }
   #buildbar .list { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58px; }
 }
