@@ -1,3 +1,4 @@
+import { keepAdv } from './adventure.ts';
 import { PLAN_IDS, planKnown } from './learn.ts';
 import { addItem } from './inventory.ts';
 import { carryGene, geneBonus } from './gene.ts';
@@ -43,7 +44,7 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.realm) d.realm = { next: d.time + 180, jobs: old.realm.jobs, clear: old.realm.clear };
   const plans = PLAN_IDS.filter((id) => planKnown(old, id));
   if (plans.length) d.learned = plans;
-  d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; d.trade.total = old.trade.total;
+  d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; if (old.adv) d.adv = keepAdv(old.adv); d.trade.total = old.trade.total;
   // 起步物資隨輪迴次數增加
   addItem(d.inv, 'token', 40 * n); addItem(d.inv, 'skill_book', Math.min(5, n)); addItem(d.inv, 'medkit', 2);
   d.player.hp += loopBonus(d, 'vitality') + geneBonus(d, 'vitality') + trailBonus(d, 'vitality');

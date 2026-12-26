@@ -40,7 +40,7 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number; /** 隱藏地點的殘牆，不畫在小地圖上 */ hid?: true }
-export interface World { /** 稀有寵物的巢穴，見 nest.ts */ nest?: { x: number; z: number }; /** 怪物屋，見 den.ts */ den?: Den; /** 迷宮商人的位置 */ shop?: { x: number; z: number }; /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; /** 密道的兩端 */ tunnels?: Tunnel[]; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
+export interface World { /** 冒險者公會 */ guildhall?: { x: number; z: number; w: number; d: number }; /** 稀有寵物的巢穴，見 nest.ts */ nest?: { x: number; z: number }; /** 怪物屋，見 den.ts */ den?: Den; /** 迷宮商人的位置 */ shop?: { x: number; z: number }; /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; /** 密道的兩端 */ tunnels?: Tunnel[]; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
 /** 醫院內部的範圍（2F） */
 const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
@@ -198,6 +198,7 @@ function village(w: World): World {
   ];
   w.casino = { x: -13.6, z: -17, w: 9.6, d: 4.4 };
   w.inn = { x: 13.6, z: -17, w: 9.6, d: 4.4 };
+  w.guildhall = { x: -14, z: 13, w: 8, d: 4.8 }; // 冒險者公會，門朝東
   w.walls.push({ x: 0, z: -20.5, w: 41, d: 0.5 }, { x: -20.5, z: -2.25, w: 0.5, d: 37 }, { x: 20.5, z: -2.25, w: 0.5, d: 37 }, { x: -12, z: 16, w: 17.5, d: 0.5 }, { x: 12, z: 16, w: 17.5, d: 0.5 });
   const d = (t: Decor['t'], x: number, z: number, rot = 0) => w.decor.push({ t, x, z, rot });
   d('well', 0, 0);
@@ -206,7 +207,7 @@ function village(w: World): World {
   d('bench', -7.4, 4.4); // 公共工作台
   d('stall', -5.6, -6.6); d('depot', 7.4, 4.4); // 漁販的攤位、村莊倉庫
   w.stairs = [{ k: 'down', ...PIT_DOOR }]; // 地下競技場入口
-  d('cart', 8, 12, 0.4); d('cart', -9, 12.4, -0.3);
+  d('cart', 8, 12, 0.4); d('cart', 17, 13, -0.3);
   return w;
 }
 

@@ -62,7 +62,10 @@ import { validPower } from './power.ts';
 import { validWar } from './war.ts';
 import type { War } from './war.ts';
 import type { Sign } from './sign.ts';
+import { keepQuests } from './quests.ts';
 import type { Quests } from './quests.ts';
+import { advFrom, newAdv, validAdv } from './adventure.ts';
+import type { Adv } from './adventure.ts';
 import type { Worker } from './crew.ts';
 import { validGear } from './crewgear.ts';
 import type { TdRecord } from './td.ts';
@@ -205,6 +208,8 @@ export interface SaveData {
   kennel?: Pet[];
   horde: Horde;
   quests: Quests;
+  /** 冒險者公會的證件、告示板與進行中的委託 */
+  adv: Adv;
   /** 住在避難所的倖存者 */
   crew: Worker[];
   /** 防衛戰的最高分與領獎日 */
@@ -337,7 +342,7 @@ export function newSave(): SaveData {
     version: SAVE_VERSION, time: 8 * 60, nextId: 1,
     player: { zone: 'home', x: 0, z: 3, hp: 100, food: 85, water: 80, xp: 0, level: 1 },
     inv, equip: EQUIP_ORDER.map(() => null), builds: [], zones: {}, bags: [], goal: 0, got: [],
-    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), maze: newMaze(), talent: newTalent(), trade: { day: 0, used: [], total: 0 },
+    skills: {}, books: 0, tame: 0, horde: { next: 4, n: 0, wave: 0, left: 0, side: 0 }, quests: { day: 0, total: 0, list: [] }, adv: newAdv(), crew: [], td: { best: {}, day: {} }, village: newVillage(), codex: newCodex(), maze: newMaze(), talent: newTalent(), trade: { day: 0, used: [], total: 0 },
     stats: { kills: 0, deaths: 0, crafted: {}, built: {}, visited: { home: 1 } },
   };
 }
@@ -361,6 +366,7 @@ export function upgradeSave(d: SaveData): SaveData {
   d.tame ??= 0;
   d.trade ??= base.trade;
   d.quests ??= base.quests;
+  keepQuests(d.quests); d.adv ??= advFrom(d.quests.total);
   d.crew ??= [];
   d.td ??= base.td;
   d.village ??= base.village;
@@ -468,6 +474,7 @@ export function validateSave(d: unknown): string | null {
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
       || !q.list.every((x) => obj(x) && whole(x.day, 1, 1e7) && whole(x.lv, 1, 999) && whole(x.i, 0, 2) && whole(x.prog, 0, 1000) && typeof x.on === 'boolean' && typeof x.done === 'boolean')) return 'quests 錯誤';
   }
+  if (d.adv !== undefined && !validAdv(d.adv)) return 'adv 錯誤';
   if (d.poker !== undefined && !(Number.isInteger(d.poker) && num(d.poker, 0, POKER_MAX))) return 'poker 錯誤';
   if (d.village !== undefined) {
     const v = d.village, int = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);

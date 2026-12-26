@@ -1,3 +1,4 @@
+import { cardPage } from './adventure.ts';
 import { guildModal, syncGuild } from './guild.ts';
 import { cartLock, claimMode, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
 import type { ModeId } from '../../shared/modes.ts';
@@ -311,7 +312,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
     ({ data, note } = r);
   }
   sync = sy;
-  use(new Game(data, view, ui)); ui.casino.refund();
+  use(new Game(data, view, ui)); ui.casino.refund(); ui.playerName = myName;
   ui.onTd = startTd;
   ui.onSave = () => { if (!real) sync?.save(game!.s); };
   ui.onLoop = async () => { const next = nextLoop(game!.s); await sy.replace(game!.s, next); game!.leave(); use(new Game(next, view, ui)); closeModal(); ui.closePlot(); ui.toast(`輪迴 ${next.loop} 開始了。這一次，你記得更多。`, 'good'); ui.openPlot(); };
@@ -573,13 +574,14 @@ function menu() {
   menuOpen = true; game.paused = true;
   modal(`<div class="card pause"><h2>暫停</h2><button class="main wide" id="resume">繼續遊戲</button><div class="pausecols"><div>
     <section><h3>挑戰</h3><button id="wk"></button><button id="bs">👹 首領連戰</button><button id="rd">🐲 世界首領</button><button id="rg">🎲 噩夢試煉（肉鴿）</button><button data-md="flame">🔥 守住火種</button><button data-md="express">🚂 末日列車</button><button data-md="cart">🛤️ 礦車追逐</button></section>
-    <section><h3>說明與兌換</h3><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="sign">🎁 每日簽到</button><button id="code">🗝️ 輸入密語</button><button id="war">📋 屍潮戰報</button><button id="bug">🐞 回報問題</button></section></div><div>
+    <section><h3>說明與兌換</h3><button id="manual">📖 新手教學</button><button id="teach">🎓 新手引導</button><button id="sign">🎁 每日簽到</button><button id="code">🗝️ 輸入密語</button><button id="adv">🪪 冒險者之證</button><button id="war">📋 屍潮戰報</button><button id="bug">🐞 回報問題</button></section></div><div>
     <section><h3>玩家交流</h3><button id="gd">🏰 公會</button><button id="mk">🏪 玩家市集</button><button id="hm">🏘️ 參觀朋友的避難所</button><button id="rank">🏅 排行榜</button></section>
     <section><h3>設定</h3><button id="diff"></button><button id="mute"></button><button id="quality"></button><button id="padset">🎮 操作與字體</button><button id="shot">📷 拍照模式</button></section><button id="quit">💾 存檔並回到標題</button></div></div><p>${touch.on ? '左下搖桿移動，推到最外圈奔跑・點畫面可朝該處攻擊・兩指縮放・潛行接近未察覺的敵人可造成三倍傷害・物品點兩下快速轉移，按住再拖曳可移動' : '1–6 使用快捷欄・滾輪縮放・潛行接近未察覺的敵人可造成三倍傷害・Shift 點擊或右鍵可快速轉移物品'}</p><div class="foot"><small class="version">${VERSION}</small><button id="notes">版本說明</button></div></div>`);
   $('notes').onclick = () => releaseNotes(menu); $('manual').onclick = () => manualPage(menu);
   $('padset').onclick = () => padMenu(menu, true); $('shot').onclick = () => { closeModal(); openPhoto(game!, myName, menu); }; $('teach').hidden = !!real; $('teach').onclick = () => { game!.s.guide = 0; closeMenu(); };
   $('rank').onclick = () => ranksMenu(menu); $('code').onclick = () => codeMenu(menu); $('code').hidden = !!real;
   $('sign').hidden = !!real; $('sign').onclick = () => signPage(game!, () => ui.save(), menu); if (!real && canSign(game.s, Date.now())) $('sign').classList.add('main');
+  $('adv').hidden = !!real; $('adv').onclick = () => { const g = game!; closeMenu(); g.ui.openPanel({ title: '冒險者之證', html: cardPage(g.s, myName), x: g.p.x, z: g.p.z }); };
   $('war').hidden = !!real || !game.s.war?.end; $('war').onclick = () => { closeMenu(); ui.openWar(); };
   $('bug').onclick = () => reportPage(real ?? game!, sync!.player, VERSION, menu);
   $('mute').textContent = '🔊 聲音設定';

@@ -209,8 +209,8 @@ export const ACHS: Ach[] = [
   A('fest1', '收藏', 's', '🎉', '應景', '擊敗任一節慶首領', 1, slain(...FEST_BOSSES), { line: 'fest' }),
   A('fest2', '收藏', 'p', '🎊', '四季同歡', '擊敗全部 6 種節慶首領', 6, slain(...FEST_BOSSES), { line: 'fest', item: ['gene3', 1], title: '節慶之王' }),
 
-  A('quest', '村莊', 'b', '📜', '使命必達', '完成 20 個每日任務', 20, (s) => s.quests.total, { line: 'quest', item: ['parts', 8] }),
-  A('quest2', '村莊', 's', '🗞️', '金牌聯絡員', '完成 60 個每日任務', 60, (s) => s.quests.total, { line: 'quest', item: ['blueprint', 3], title: '金牌聯絡員' }),
+  A('quest', '村莊', 'b', '📜', '使命必達', '完成 20 件公會委託', 20, (s) => s.quests.total, { line: 'quest', item: ['parts', 8] }),
+  A('quest2', '村莊', 's', '🗞️', '金牌冒險者', '完成 60 件公會委託', 60, (s) => s.quests.total, { line: 'quest', item: ['blueprint', 3], title: '金牌冒險者' }),
   A('story', '村莊', 's', '🏘️', '村莊之友', '完成村長的 8 個任務', 8, (s) => s.village.story, { title: '村莊之友' }),
   A('raid', '村莊', 's', '🚨', '馳援', '支援遇襲的村莊 3 次', 3, tally('raid'), { line: 'raid', title: '援軍' }),
   A('raid2', '村莊', 'g', '🐴', '河谷守護神', '支援遇襲的村莊 12 次', 12, tally('raid'), { line: 'raid', item: ['pill_guard', 2], title: '河谷守護神' }),

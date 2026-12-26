@@ -43,6 +43,9 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
 export const RANK_PERKS: Partial<Record<TitleStat, number>>[] = [
   { vitality: 5 }, { scavenge: 0.03 }, { xp: 0.03 }, { slayer: 0.03 }, { stomach: 0.05 }, { melee: 0.03, ranged: 0.03 }, { guard: 0.02 }, { elite: 0.05 }, { vitality: 10 }, { melee: 0.04, ranged: 0.04, cool: 0.04 },
 ];
+/** 冒險者之證的永久加成，升一級累加一項（E 到 S） */
+export const CARD_PERKS: Partial<Record<TitleStat, number>>[] = [{}, { vitality: 5 }, { scavenge: 0.03 }, { price: 0.03 }, { elite: 0.04 }, { melee: 0.04, ranged: 0.04 }, { vitality: 10, cool: 0.05, elite: 0.04 }];
+export const cardText = (i: number) => words(CARD_PERKS[i] ?? {});
 const words = (o: Partial<Record<TitleStat, number>>) => Object.entries(o).map(([k, v]) => TEXT[k as TitleStat](v)).join('、');
 export const rankText = (i: number) => words(RANK_PERKS[i] ?? {});
 /** 目前累積的等級加成 */
@@ -52,5 +55,6 @@ export const titleText = (id: string) => words(TITLES[id] ?? {});
 export const titleBonus = (s: SaveData, stat: string): number => {
   let v = s.codex.title ? TITLES[s.codex.title]?.[stat as TitleStat] ?? 0 : 0;
   for (let i = (s.codex.lv ?? 0) - 1; i >= 0; i--) v += RANK_PERKS[i]?.[stat as TitleStat] ?? 0;
+  for (let i = s.adv?.rank ?? 0; i > 0; i--) v += CARD_PERKS[i][stat as TitleStat] ?? 0;
   return v;
 };

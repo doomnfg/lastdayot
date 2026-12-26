@@ -115,7 +115,7 @@ export function raidSave(s: SaveData, week: number): SaveData {
   const d = structuredClone(s);
   d.week = week; d.arena = true;
   for (const k of ['event', 'plot', 'fest', 'guide'] as const) delete d[k];
-  d.quests.list = []; d.bags = []; d.horde = { ...d.horde, wave: 0, left: 0 }; d.goal = 999; d.maze = { d: 1, best: 0, gate: 0, resetAt: 0, floors: {} };
+  d.quests.list = []; if (d.adv) d.adv.list = []; d.bags = []; d.horde = { ...d.horde, wave: 0, left: 0 }; d.goal = 999; d.maze = { d: 1, best: 0, gate: 0, resetAt: 0, floors: {} };
   Object.assign(d.player, { zone: 'maze', x: 0, z: 12, food: 100, water: 100, warm: 100 }); d.player.hp = maxHp(d);
   return d;
 }

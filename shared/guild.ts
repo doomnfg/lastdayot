@@ -21,7 +21,7 @@ export interface WorkDef { name: string; icon: string; unit: string; /** 每位�
 export const WORKS: Record<WorkKind, WorkDef> = {
   kill: { name: '清剿屍群', icon: '🧟', unit: '隻喪屍', need: 150, xp: 0.3, token: 40, items: [['ammo_9mm', 60]] },
   boss: { name: '獵殺首領', icon: '👹', unit: '隻首領', need: 5, xp: 10, token: 60, items: [['skill_book', 1]] },
-  quest: { name: '支援聯絡員', icon: '📜', unit: '個每日任務', need: 6, xp: 8, token: 45, items: [['parts', 6]] },
+  quest: { name: '支援冒險者公會', icon: '📜', unit: '件公會委託', need: 6, xp: 8, token: 45, items: [['parts', 6]] },
   escort: { name: '護送補給線', icon: '🛡️', unit: '趟護送', need: 3, xp: 16, token: 50, items: [['medkit', 3]] },
   flame: { name: '守夜人', icon: '🔥', unit: '夜守住火種', need: 6, xp: 8, token: 50, items: [['blueprint', 3]] },
   express: { name: '鐵路時刻表', icon: '🚂', unit: '站末日列車', need: 5, xp: 9, token: 50, items: [['adrenaline', 2]] },

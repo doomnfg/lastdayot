@@ -15,7 +15,7 @@ import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
+import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, guildGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -287,6 +287,7 @@ export class View {
       for (const h of w.houses ?? []) this.drawHouse(h);
       if (w.casino) { path(-7.4, -9.6, 2.2, 8, 0.022); path(-10, -13.6, 7.4, 1.8, 0.021); const o = mesh(casinoGeo(w.casino.w, w.casino.d)); o.position.set(w.casino.x, 0, w.casino.z); this.world.add(o); }
       if (w.inn) { path(7.4, -9.6, 2.2, 8, 0.022); path(10, -13.6, 7.4, 1.8, 0.021); const o = mesh(innGeo(w.inn.w, w.inn.d)); o.position.set(w.inn.x, 0, w.inn.z); this.world.add(o); }
+      if (w.guildhall) { const h = w.guildhall; path(-5.4, 13, 7.4, 3, 0.022); const o = mesh(guildGeo(h.w, h.d)), tag = nameTag('冒險者公會', '#ffe07a'); o.position.set(h.x, 0, h.z); tag.position.set(h.x + 1, 4.6, h.z); this.world.add(o, tag); }
       const bench = w.decor.find((d) => d.t === 'bench');
       if (bench) { const o = nameTag('公共工作台', '#ffd9a0'); o.position.set(bench.x, 2.7, bench.z); this.world.add(o); }
       for (const p of w.stairs ?? []) { const o = nameTag('地下競技場', '#ff9a8a'); o.position.set(p.x, 2.2, p.z); this.world.add(o); }

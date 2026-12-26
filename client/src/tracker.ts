@@ -1,3 +1,4 @@
+import { goalName, jobOf, jobReady, KINDS, progOf, RANKS } from '../../shared/adventure.ts';
 import { bountyOf, DIRS } from '../../shared/bounty.ts';
 import { BONDS, bondOf, errandOf, errandReady, errandText } from '../../shared/bond.ts';
 import type { BondId } from '../../shared/bond.ts';
@@ -38,7 +39,11 @@ export function tracks(s: SaveData): Track[] {
   s.quests.list.forEach((q, i) => {
     if (!q.on || q.done) return;
     const d = questOf(q), n = questProg(s, q);
-    out.push({ id: `daily${i}`, icon: '📋', name: '每日任務', text: `${questName(d)} ${Math.min(n, d.n)}/${d.n}`, f: Math.min(1, n / d.n), ok: n >= d.n });
+    out.push({ id: `daily${i}`, icon: '📋', name: '舊任務', text: `${questName(d)} ${Math.min(n, d.n)}/${d.n}`, f: Math.min(1, n / d.n), ok: n >= d.n });
+  });
+  s.adv.list.forEach((st) => {
+    const j = jobOf(st.id), p = progOf(s, st), ok = jobReady(s, st), left = j.goals.map((g, i) => [g, i] as const).filter(([g, i]) => p[i] < g.n);
+    out.push({ id: `job:${st.id}`, icon: j.exam ? '🏅' : KINDS[j.kind].icon, name: `${j.exam ? '' : `[${RANKS[j.rank]}] `}${j.name}`, text: ok ? '回冒險者公會交件' : left.map(([g, i]) => `${goalName(g)} ${p[i]}/${g.n}`).join('、'), f: j.goals.reduce((a, g, i) => a + p[i] / g.n, 0) / j.goals.length, ok });
   });
   s.bounty?.list.forEach((q, i) => { if (!q.on || q.done) return; const b = bountyOf(q); out.push({ id: `bounty${i}`, icon: '☠️', name: `懸賞・${b.name}`, text: `${ZONES[b.z].name.replace(' 1F', '')}的${DIRS[b.dir]}${b.z === s.player.zone ? '，就在這張地圖' : ''}` }); });
   for (const id of Object.keys(BONDS) as BondId[]) if (bondOf(s, id).on && errandOf(s, id)) out.push({ id: `bond:${id}`, icon: BONDS[id].icon, name: errandOf(s, id)!.name, text: errandReady(s, id) ? '回去找對方' : errandText(s, id), ok: errandReady(s, id) });

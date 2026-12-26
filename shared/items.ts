@@ -226,7 +226,8 @@ export const ITEMS = {
   pill_power: { name: '虎骨丹', icon: I.pill_power, stack: 50, cat: '醫療', desc: '古代戰場的軍中秘藥，吞下去渾身發燙。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
   pill_soul: { name: '還魂丹', icon: I.pill_soul, stack: 50, cat: '醫療', desc: '亡靈世界的丹藥，吃完好像多活了幾年。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
   pill_guard: { name: '龍血丹', icon: I.pill_guard, stack: 50, cat: '醫療', desc: '冰與火世界的丹藥，皮膚會硬得像鱗片。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
-  hunter_badge: { name: '獵人徽章', icon: I.hunter_badge, stack: 999, cat: '貨幣', desc: '打倒懸賞目標的證明，向避難所的聯絡員兌換獎品。' },
+  hunter_badge: { name: '獵人徽章', icon: I.hunter_badge, stack: 999, cat: '貨幣', desc: '打倒懸賞目標的證明，向河谷村的冒險者公會兌換獎品。' },
+  curio: { name: '未鑑定遺物', icon: I.curio, stack: 50, cat: '材料', desc: '冒險者公會的酬勞。D 級以上可以請公會的鑑定師打開。' },
   skill_book: { name: '技能書', icon: I.skill_book, stack: 50, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器
   spear: { name: '木矛', icon: I.spear, stack: 1, cat: '武器', dur: 45, weapon: { dmg: 14, range: 2.5, cd: 0.7 } },

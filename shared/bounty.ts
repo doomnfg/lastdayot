@@ -8,7 +8,7 @@ import { hash, openSpot, rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
-/** 賞金獵人：聯絡員每天公布三隻有名號的強化怪物。內容由 day、lv、i 決定，存檔只記進度 */
+/** 賞金獵人：冒險者公會每天公布三隻有名號的強化怪物。內容由 day、lv、i 決定，存檔只記進度 */
 export interface BountyState { day: number; lv: number; i: number; on: boolean; done: boolean }
 export interface Bounties { day: number; total: number; list: BountyState[] }
 export type TraitId = 'rage' | 'iron' | 'swift' | 'might' | 'pack' | 'leech';
@@ -44,11 +44,11 @@ export function bountiesOf(day: number, lv: number): Bounty[] {
 export const bountyOf = (b: BountyState): Bounty => bountiesOf(b.day, b.lv)[b.i];
 export const bountyBase = (b: Bounty) => foeName(b.t);
 
-/** 換上今天的名單；有更換時回傳 true。昨天沒打完的作廢 */
+/** 換上今天的名單；有更換時回傳 true。已接下還沒打倒的會保留 */
 export function refreshBounty(s: SaveData): boolean {
   const day = questDay(s.time);
   if (s.bounty?.day === day) return false;
-  s.bounty = { day, total: s.bounty?.total ?? 0, list: Array.from({ length: BOUNTIES }, (_, i) => ({ day, lv: s.player.level, i, on: false, done: false })) };
+  s.bounty = { day, total: s.bounty?.total ?? 0, list: Array.from({ length: BOUNTIES }, (_, i) => { const q = s.bounty?.list[i]; return q?.on && !q.done ? q : { day, lv: s.player.level, i, on: false, done: false }; }) };
   return true;
 }
 export function takeBounty(s: SaveData, i: number): string | null {

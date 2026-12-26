@@ -15,10 +15,10 @@ const trips = (s: SaveData) => Object.entries(s.stats.visited).reduce((a, [z, n]
 export const UNIQUES: Record<UniqueId, UniqueDef> = {
   gale: { name: '疾風步', icon: '🌪️', lv: 5, text: `擊倒敵人後 ${U.galeSec} 秒內移動速度 +${pct(U.gale)}`, goals: [{ text: '擊倒奔跑者', n: 15, val: kills('runner') }, { text: '前往野外地區', n: 6, val: trips }] },
   greedeye: { name: '貪婪之眼', icon: '👁️', lv: 5, text: `開新箱子時 ${pct(U.eye)} 機率找到 ${U.eyeN} 枚代幣`, goals: [{ text: '閱讀技能書', n: 2, val: (s) => s.books }, { text: '前往野外地區', n: 10, val: trips }] },
-  salvager: { name: '點石成金', icon: '⚙️', lv: 6, text: `採完樹木或礦石時 ${pct(U.salvage)} 機率得到 1 個機械零件`, goals: [{ text: '釣到魚', n: 12, val: (s) => s.stats.crafted.raw_fish ?? 0 }, { text: '完成每日任務', n: 3, val: (s) => s.quests.total }] },
+  salvager: { name: '點石成金', icon: '⚙️', lv: 6, text: `採完樹木或礦石時 ${pct(U.salvage)} 機率得到 1 個機械零件`, goals: [{ text: '釣到魚', n: 12, val: (s) => s.stats.crafted.raw_fish ?? 0 }, { text: '完成公會委託', n: 3, val: (s) => s.quests.total }] },
   frenzy: { name: '嗜血狂戰', icon: '🩸', lv: 8, text: `擊倒敵人後 ${U.frenzySec} 秒內傷害 +${pct(U.frenzy)}`, goals: [{ text: '擊倒感染者', n: 80, val: (s) => s.stats.kills }] },
   mirage: { name: '殘影', icon: '👥', lv: 8, text: `翻滾時機剛好躲過攻擊，會讓 ${U.mirageR} 公尺內的敵人暈眩 ${U.mirageSec} 秒`, goals: [{ text: '潛行背刺', n: 15, val: (s) => s.codex.tally.backstab ?? 0 }] },
-  laststand: { name: '背水一戰', icon: '🛡️', lv: 10, text: `生命低於 ${pct(U.below)} 時，受到的傷害 -${pct(U.guard)}`, goals: [{ text: '完成每日任務', n: 5, val: (s) => s.quests.total }, { text: '擊倒感染者', n: 60, val: (s) => s.stats.kills }] },
+  laststand: { name: '背水一戰', icon: '🛡️', lv: 10, text: `生命低於 ${pct(U.below)} 時，受到的傷害 -${pct(U.guard)}`, goals: [{ text: '完成公會委託', n: 5, val: (s) => s.quests.total }, { text: '擊倒感染者', n: 60, val: (s) => s.stats.kills }] },
   giant: { name: '獵巨者', icon: '🏔️', lv: 10, text: `對大型敵人與首領的傷害 +${pct(U.giant)}`, goals: [{ text: '擊倒巨屍或破牆者', n: 8, val: kills('brute', 'breaker') }] },
   phoenix: { name: '不死鳥之心', icon: '🔥', lv: 12, text: `每個遊戲日一次，受到致命傷時以 ${pct(U.rise)} 生命重新站起`, goals: [{ text: '擊倒洞穴巨怪、隧道屠夫或零號實驗體', n: 3, val: kills('boss', 'butcher', 'titan') }, { text: '擊倒感染者', n: 100, val: (s) => s.stats.kills }] },
 };

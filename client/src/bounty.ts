@@ -4,7 +4,7 @@ import type { SaveData } from '../../shared/save.ts';
 import { stock } from '../../shared/stock.ts';
 import { ZONES } from '../../shared/zones.ts';
 
-/** 聯絡員的懸賞榜 */
+/** 公會的懸賞榜 */
 export function bountyPanel(s: SaveData): string {
   const have = stock(s, 'hunter_badge');
   const rows = (s.bounty?.list ?? []).map((q, i) => {
@@ -14,7 +14,7 @@ export function bountyPanel(s: SaveData): string {
       <small>獎勵：${item('hunter_badge').icon} 獵人徽章×${b.reward.badge}・🪙×${b.reward.token}・大量經驗</small></div><button data-act="wanted" data-v="${i}" ${q.on ? 'disabled' : 'class="main"'}>${q.done ? '已結案' : q.on ? '追捕中' : '接下'}</button></div>`;
   }).join('');
   const shop = BADGE_SHOP.map((o, i) => `<div class="recipe"><div class="ic">${item(o.id).icon}</div><div>${item(o.id).name}${o.n > 1 ? ` ×${o.n}` : ''}<small><span class="${have < o.cost ? 'no' : ''}">獵人徽章 ${have}/${o.cost}</span></small><small>${item(o.id).desc ?? ''}</small></div><button data-act="badgebuy" data-v="${i}" ${have < o.cost ? 'disabled' : ''}>兌換</button></div>`).join('');
-  return `<p class="note">每天 6:00 換三張新懸賞，沒打完的作廢。接下後前往該地圖，靠近時小地圖會標出位置。獎勵在打倒的當下直接發放。已結案 ${s.bounty?.total ?? 0} 件。</p><div class="scroll">${rows}<h3>徽章兌換</h3>${shop}</div>`;
+  return `<p class="note">每天 6:00 換新懸賞，已接下的會保留到打倒為止。接下後前往該地圖，靠近時小地圖會標出位置。獎勵在打倒的當下直接發放。已結案 ${s.bounty?.total ?? 0} 件。</p><div class="scroll">${rows}<h3>徽章兌換</h3>${shop}</div>`;
 }
 export function bountyAct(s: SaveData, act: string, v: string): { err?: string; msg: string } | null {
   if (act === 'wanted') { const err = takeBounty(s, Number(v)); return { err: err ?? undefined, msg: err ? '' : `接下懸賞：${bountyOf(s.bounty!.list[Number(v)]).name}` }; }

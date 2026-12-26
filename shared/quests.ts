@@ -9,14 +9,12 @@ import { irand, rng } from './worldgen.ts';
 import { ZONE_IDS, ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
+/** 改版前由聯絡員發放的每日任務。0.85.0 起改為冒險者公會（adventure.ts），這裡只負責讓已接下的舊任務能做完領獎 */
 export type Quest = { n: number; diff: number; reward: { xp: number; token: number; id: ItemId; n: number } } & (
   | { k: 'collect'; id: ItemId } | { k: 'kill'; t: EnemyType } | { k: 'mail'; z: ZoneId } | { k: 'search' });
 /** 內容由 day、lv、i 決定，存檔只記進度；on：已接下 */
 export interface QuestState { day: number; lv: number; i: number; prog: number; on: boolean; done: boolean }
 export interface Quests { day: number; total: number; list: QuestState[] }
-export const QUESTS_PER_DAY = 3;
-/** 含先前完成但尚未領獎的任務 */
-export const QUESTS_MAX = 6;
 
 // [目標, 最少, 最多, 最低等級, 難度 1–5]
 const COLLECT: [ItemId, number, number, number, number][] = [
@@ -56,24 +54,11 @@ export const questHint = (q: Quest) => q.k === 'collect' ? '帶來或放在避�
 export const questProg = (s: SaveData, q: QuestState) => { const d = questOf(q); return Math.min(d.n, d.k === 'collect' ? stock(s, d.id) : q.prog); };
 export const questReady = (s: SaveData, q: QuestState) => q.on && !q.done && questProg(s, q) >= questOf(q).n;
 
-/** 每天 06:00 換新任務 */
+/** 一天從 06:00 算起 */
 export const questDay = (t: number) => dayOf(Math.max(0, t - 360));
-/** 換上今天的任務；已達成但沒領獎的保留。有更換時回傳 true */
-export function refreshQuests(s: SaveData): boolean {
-  const day = questDay(s.time), qs = s.quests;
-  if (qs.day === day) return false;
-  const keep = qs.list.filter((q) => q.on && !q.done && questOf(q).k !== 'collect' && q.prog >= questOf(q).n).slice(-(QUESTS_MAX - QUESTS_PER_DAY));
-  qs.day = day;
-  qs.list = [...keep, ...Array.from({ length: QUESTS_PER_DAY }, (_, i) => ({ day, lv: s.player.level, i, prog: 0, on: false, done: false }))];
-  return true;
-}
-export function acceptQuest(s: SaveData, k: number): string | null {
-  const q = s.quests.list[k];
-  if (!q || q.on) return '無法接下這個任務';
-  q.on = true;
-  return null;
-}
-export type QuestEvent = { k: 'kill'; t: EnemyType } | { k: 'mail'; z: ZoneId } | { k: 'search' };
+/** 改版前的每日任務：沒接的收回，已接下的一直保留到交件為止 */
+export const keepQuests = (qs: Quests) => { qs.list = qs.list.filter((q) => q.on && !q.done); };
+export type QuestEvent = { k: 'kill'; t: EnemyType } | { k: 'mail'; z: ZoneId } | { k: 'search'; z?: ZoneId };
 /** 推進已接下的任務；回傳有進展的任務 */
 export function questEvent(s: SaveData, e: QuestEvent): QuestState[] {
   return s.quests.list.filter((q) => {
@@ -90,7 +75,7 @@ export function claimQuest(s: SaveData, k: number): Quest | string {
   const d = questOf(q), undo = snapshot(s);
   if (d.k === 'collect') pay(s, { [d.id]: d.n });
   if (giveItem(s, 'token', d.reward.token) || giveItem(s, d.reward.id, d.reward.n)) { undo(); return '背包已滿'; }
-  q.done = true; s.quests.total++;
+  s.quests.list.splice(k, 1); s.quests.total++;
   return d;
 }
 /** 這個區域是否有等著收信的人 */

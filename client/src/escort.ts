@@ -110,6 +110,7 @@ export class Convoy implements Extra {
   }
   private arrive() {
     const g = this.g, p = finishEscort(g.s); if (!p) return;
+    g.quest({ k: 'escort' });
     this.clear(); g.drop('wagon'); sfx.victory(); g.powers.wave('#ffd76a', 3, this.x, this.z);
     g.give('token', p.token); for (const [id, n] of p.items) g.give(id, n); g.gain(p.xp);
     g.ui.toast(`平安抵達！獲得代幣 ×${p.token}、聲望 +${p.rep}${p.safe ? '，隊伍毫髮無傷，報酬 +50%' : ''}`, 'good');
