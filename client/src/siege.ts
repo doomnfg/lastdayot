@@ -1,4 +1,5 @@
 import { archers, prepared, climbers, GATE_HP, GATE_PLUS, houseHp, RAID_WAVES, SIEGE, siegeGrade, siegeWave } from '../../shared/siege.ts';
+import { BOUND } from '../../shared/townmap.ts';
 import { SHOPS } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import type { EnemyType } from '../../shared/zones.ts';
@@ -12,12 +13,12 @@ import type { Collider } from './physics.ts';
 
 /** 大門或房屋；喪屍會攻擊最近的一個 */
 export interface Part { id: ShopId | 'gate'; name: string; x: number; z: number; w: number; d: number; hp: number; max: number }
-export const GATE = { x: 0, z: 16, w: 6.5, d: 0.5 };
+export const GATE = { x: 0, z: BOUND.s, w: BOUND.gate, d: 0.5 };
 /** 是否在村莊圍牆與大門以內 */
-export const inVillage = (x: number, z: number) => Math.abs(x) < 20 && z > -20 && z < GATE.z - 0.6;
+export const inVillage = (x: number, z: number) => Math.abs(x) < BOUND.x - 0.5 && z > BOUND.n + 0.5 && z < GATE.z - 0.6;
 /** 大門兩側的落點 */
 export const gateSide = (inside: boolean) => ({ x: 0, z: GATE.z + (inside ? -1.5 : 1.5) });
-const POSTS = [[-2.2, 12.5], [2.2, 12.5], [-7, 4], [7, 4], [0, 8.5]];
+const POSTS = [[-2.4, 32.4], [2.4, 32.4], [-8.6, 31], [8.6, 31], [0, 29.4], [-1.9, 14.6], [1.9, 14.6], [-8.4, 17.2], [8.4, 17.2], [0, 11.6], [0, -17]];
 /** 同時在場的敵人上限，避免畫面卡頓 */
 const ALIVE = 14, BOW_RANGE = 12, BOW_DMG = 12, NOTICE = 6.5;
 /** 房屋比大門耐打，讓玩家來得及趕過去 */
@@ -30,7 +31,7 @@ class Archer {
   private cd = Math.random();
   private aim = 0;
   constructor(g: Game, i: number) {
-    [this.x, this.z] = POSTS[i];
+    [this.x, this.z] = POSTS[i % POSTS.length];
     this.actor = new Actor(`crew${i % 4}` as 'crew0');
     this.actor.root.position.set(this.x, 0, this.z);
     this.actor.hold('bow'); g.view.world.add(this.actor.root);
@@ -116,7 +117,7 @@ export class Siege {
     if ((this.wait -= dt) > 0 || !this.queue.length || g.enemies.length >= ALIVE) return;
     this.wait = 0.8;
     const t = this.queue.shift()!, climb = t !== 'brute' && t !== 'bloater' && t !== 'breaker' && Math.random() < climbers(this.diff, this.wave);
-    const at = climb ? { x: (Math.random() < 0.5 ? -1 : 1) * 19.2, z: Math.random() * 14 - 4 } : { x: Math.random() * 16 - 8, z: 21.5 };
+    const at = climb ? { x: (Math.random() < 0.5 ? -1 : 1) * (BOUND.x - 0.9), z: Math.random() * 26 - 2 } : { x: Math.random() * 16 - 8, z: GATE.z + 5.5 };
     const q = resolve(g.cs, at.x, at.z, 0.5);
     g.spawnFoe(t, q.x, q.z, `siege${this.seq++}`);
   }

@@ -7,6 +7,12 @@ import { questDay } from './quests.ts';
 import type { QuestEvent } from './quests.ts';
 import { GRADE_IDS } from './realm.ts';
 import type { RealmGrade } from './realm.ts';
+import { jobPts, rollWeek, hired } from './rivals.ts';
+import { SAGA_STEPS, sagaPerk, validSaga } from './saga.ts';
+import type { SagaPerk, SagaState } from './saga.ts';
+import { validOwn } from './merit.ts';
+import { validUrgent } from './urgent.ts';
+import type { Urgent } from './urgent.ts';
 import type { SaveData } from './save.ts';
 import { pay, snapshot, stock } from './stock.ts';
 import { foeName } from './world.ts';
@@ -25,9 +31,11 @@ export const KINDS: Record<JobKind, { icon: string; name: string }> = { hunt: { 
 export type Goal = { n: number } & (
   | { k: 'bring'; id: ItemId } | { k: 'kill'; t: EnemyType[]; what?: string } | { k: 'search'; z: ZoneId } | { k: 'mail'; z: ZoneId } | { k: 'escort' }
   | { k: 'maze'; d: number } | { k: 'realm'; g: RealmGrade } | { k: 'horde' } | { k: 'siege' } | { k: 'bounty' });
-export interface Job { id: string; rank: number; kind: JobKind; name: string; text: string; goals: Goal[]; items: [ItemId, number][]; /** 升級考核 */ exam?: true }
+export interface Job { id: string; rank: number; kind: JobKind; name: string; text: string; goals: Goal[]; items: [ItemId, number][]; /** 升級考核 */ exam?: true; /** 連鎖劇情的第幾條、第幾段 */ saga?: [number, number] }
 export interface JobState { id: string; prog: number[] }
-export interface Adv { rank: number; /** 升等後完成的同級以上委託 */ pts: number; done: number[]; credit: number; day: number; board: string[]; list: JobState[] }
+export interface Adv { rank: number; /** 升等後完成的同級以上委託 */ pts: number; done: number[]; credit: number; day: number; board: string[]; list: JobState[];
+  /** 功勳與在公會商店換到的東西 */ merit?: number; own?: string[]; /** 連鎖劇情的進度 */ saga?: SagaState[]; /** 今天被其他隊伍接走的委託 */ taken?: { id: string; team: number }[];
+  /** 本週積分（r 為週初的證件等級）與上週名次 */ week?: { n: number; r: number; pts: number }; last?: { place: number; merit: number }; /** 雇來同行的隊伍 */ hire?: { team: number; until: number }; /** 緊急委託 */ urgent?: Urgent }
 
 const kill = (n: number, ...t: EnemyType[]): Goal => ({ k: 'kill', t, n }), big = (n: number, what: string, ...t: EnemyType[]): Goal => ({ k: 'kill', t, n, what });
 const bring = (id: ItemId, n: number): Goal => ({ k: 'bring', id, n }), search = (z: ZoneId, n: number): Goal => ({ k: 'search', z, n }), mail = (z: ZoneId): Goal => ({ k: 'mail', z, n: 1 });
@@ -123,7 +131,38 @@ const EXAMS: [name: string, text: string, goals: Goal[]][] = [
   ['考核：獨當一面', '兩個地區首領，以及一座 C 級以上的傳送門。', [big(2, '各地首領', ...LORDS), realm('C')]],
   ['考核：傳說', '三個首領、迷宮第 15 層以下、一座 B 級以上的傳送門。', [big(3, '各地首領', ...LORDS), maze(15, 4), realm('B')]],
 ];
+/** 連鎖劇情：三段機密委託，第三段之前要選邊站，結局長期影響村莊 */
+type Part = [name: string, text: string, goals: Goal[], items: [ItemId, number][]];
+export interface SagaSide { name: string; say: string; job: Part; end: string; perk: SagaPerk; gain: string; color: string }
+export interface Saga { name: string; icon: string; rank: number; who: string; intro: string; steps: [Part, Part]; ask: string; sides: [SagaSide, SagaSide] }
+export const SAGAS: Saga[] = [
+  { name: '溫硯的舊帳', icon: '🔍', rank: 2, who: '鑑定師溫硯', intro: '溫硯把門關上，壓低聲音：「有人拿著我十年前開的鑑定書來找我。問題是，那張是假的。」',
+    steps: [['假的鑑定書', '先把流到外面的贗品找回來，最後一批在醫院被當成捐贈品收走。', [search('hospital', 6), bring('cloth', 6)], [['medkit', 2]]], ['買家的名字', '贗品的買家躲在加油站一帶，身邊養著一群東西。', [search('gas', 8), big(2, '破牆者或巨屍', 'breaker', 'brute')], [['blueprint', 2]]]],
+    ask: '買家當年因為那張假鑑定書賠上全部家當。溫硯說，那是為了替女兒換藥。證據在你手上。',
+    sides: [
+      { name: '替溫硯保密', say: '「我欠你的，不只一張鑑定書。」', job: ['燒掉的帳本', '把剩下的帳本一起處理掉，再湊一份補償送回去。', [bring('parts', 8), bring('medkit', 2), kill(8, 'runner')], [['curio', 2]]], end: '帳本在爐子裡燒了一夜。溫硯沒有道謝，只是從此不再向你收錢。', perk: 'judge', gain: '鑑定不再收費', color: '#7a5fb0' },
+      { name: '公開真相', say: '「也好。說謊久了，連自己都會看走眼。」', job: ['重新鑑定', '把村裡所有舊鑑定重做一遍，需要樣本，也需要有人維持秩序。', [search('forest', 6), search('quarry', 6), kill(10, 'walker')], [['curio', 2]]], end: '溫硯在公會門口站了一整天，向每個人道歉。那之後，沒有一件東西能騙過那雙眼睛。', perk: 'truth', gain: '鑑定出珍稀與傳世的機率提高', color: '#d8c27a' },
+    ] },
+  { name: '議會密令', icon: '📜', rank: 3, who: '蒙面的信使', intro: '信使遞來蓋著議會印的信：「河谷村裡有人把巡邏路線賣給掠奪者。查清楚，不要聲張。」',
+    steps: [['消失的巡邏隊', '第三巡邏隊上週沒回來，最後的訊號在採石場。', [search('quarry', 8), kill(12, 'walker', 'runner')], [['ammo_rifle', 15]]], ['交易地點', '線索指向軍事基地，去看看是誰在那裡接頭。', [search('base', 8), kill(8, 'soldier')], [['blueprint', 2]]]],
+    ask: '賣消息的是雜貨商的弟弟。他說掠奪者抓了他的孩子。議會要名單，村民還不知道。',
+    sides: [
+      { name: '把名單交給議會', say: '「議會不會忘記你的配合。」', job: ['押送', '人犯與證物要平安送出河谷，路上不會太平。', [escort(1), bring('ammo_rifle', 20)], [['skill_book', 1]]], end: '人被帶走了。隔天早上，兩名議會衛兵站上村子的圍牆，說會一直留下來。', perk: 'guards', gain: '村莊防衛戰多 2 名弓手', color: '#3a5f8a' },
+      { name: '告訴村民，去救孩子', say: '「我以為會被趕出去……謝謝你們。」', job: ['商場裡的孩子', '掠奪者把孩子關在廢棄購物中心，村民替你湊了藥品。', [search('mall', 8), kill(10, 'mannequin')], [['skill_book', 1]]], end: '孩子騎在你肩上回村。雜貨商把店門打開，說以後誰來都算便宜一點。', perk: 'shops', gain: '村莊商店價格再 −6%', color: '#5f9a4a' },
+    ] },
+  { name: '消失的第七小隊', icon: '🕯️', rank: 5, who: '公會長', intro: '公會長把七塊名牌排在桌上：「我當年帶的隊。六塊是我撿回來的，第七塊昨天自己出現在門口。」',
+    steps: [['第七塊名牌', '順著名牌上的泥土找，那是地下迷宮深處才有的顏色。', [maze(15, 5), search('subway', 8)], [['rift_shard', 2]]], ['還在執行的命令', '研究所裡有人用小隊的暗號敲牆。', [search('institute', 10), kill(10, 'mutant')], [['gene1', 1]]]],
+    ask: '第七人還活著，也不算活著。他守在門後，不讓裡面的東西出來，已經守了九年。',
+    sides: [
+      { name: '接替他，讓他休息', say: '「……終於等到換班了。」', job: ['換班', '清掉門後的東西，他才能真正離開。', [kill(1, 'chimera'), kill(8, 'mutant')], [['gene2', 1]]], end: '他走出研究所，在陽光下坐了很久。公會的老隊伍聽說這件事，都說跟你出門不談價錢。', perk: 'mates', gain: '雇用冒險者隊伍半價', color: '#c8a04a' },
+      { name: '留下補給，讓他守完', say: '「告訴隊長，第七小隊沒有逃。」', job: ['最後的補給', '他需要能再撐九年的東西。', [bring('titan_bar', 8), bring('medkit', 6), realm('C')], [['gene2', 1]]], end: '門關上了。公會長把第七塊名牌掛在大廳正中央，下面刻著：仍在執勤。', perk: 'honor', gain: '所有委託的代幣酬勞 +10%', color: '#b0483a' },
+    ] },
+];
+/** 第三段依立場分成 a、b */
+export const sagaJob = (i: number, step: number, side?: 0 | 1) => `s${i}_${step}${step === SAGA_STEPS - 1 ? (side ? 'b' : 'a') : ''}`;
+const sagaJobs = (): Job[] => SAGAS.flatMap((g, i) => [...g.steps, g.sides[0].job, g.sides[1].job].map(([name, text, goals, items], k): Job => { const step = Math.min(k, SAGA_STEPS - 1); return { id: sagaJob(i, step, k === 3 ? 1 : 0), rank: g.rank, kind: 'secret', name, text, goals, items, saga: [i, step] }; }));
 export const ALL_JOBS: Job[] = [
+  ...sagaJobs(),
   ...JOBS.flatMap((l, rank) => l.map(([kind, name, text, goals, items], i): Job => ({ id: `${RANKS[rank]}${i}`, rank, kind, name, text, goals, items }))),
   ...EXAMS.map(([name, text, goals], rank): Job => ({ id: `x${rank}`, rank, kind: 'secret', name, text, goals, items: [], exam: true })),
 ];
@@ -151,12 +190,12 @@ const EMPTY = () => RANKS.map(() => 0);
 export const newAdv = (): Adv => ({ rank: 0, pts: 0, done: EMPTY(), credit: CREDIT.start, day: 0, board: [], list: [] });
 /** 舊存檔依先前完成的每日任務給起始等級 */
 export const advFrom = (total: number): Adv => ({ ...newAdv(), rank: total >= 60 ? 2 : total >= 20 ? 1 : 0 });
-/** 輪迴：保留證件與信用，進行中的委託歸零 */
-export const keepAdv = (a: Adv): Adv => ({ ...a, done: [...a.done], day: 0, board: [], list: [] });
+/** 輪迴：保留證件、信用、功勳、商店換到的東西與連鎖劇情，進行中的委託歸零 */
+export const keepAdv = ({ taken: _t, week: _w, last: _l, hire: _h, urgent: _u, ...a }: Adv): Adv => ({ ...a, done: [...a.done], day: 0, board: [], list: [] });
 
 export const bestWeapon = (s: SaveData) => Math.max(0, ...[...s.inv, ...s.equip].map((x) => { const w = x && item(x.id).weapon; return w ? w.dmg * (1 + (x.u ?? 0) * FORGE_DMG) * (w.ammo && w.ammo !== 'arrow' ? 3 : 1) : 0; }));
 export const armorSum = (s: SaveData) => s.equip.reduce((a, x) => a + (x ? armorVal(x) : 0), 0);
-export const hasMate = (s: SaveData) => (!!s.pet && s.pet.mode === 'follow' && s.pet.food > 0 && s.time >= s.pet.downUntil) || s.crew.some((w) => w.out && !w.trip);
+export const hasMate = (s: SaveData) => (!!s.pet && s.pet.mode === 'follow' && s.pet.food > 0 && s.time >= s.pet.downUntil) || s.crew.some((w) => w.out && !w.trip) || !!hired(s);
 /** 還沒達到的裝備與等級條件 */
 export function gateMiss(s: SaveData, rank: number): string[] {
   const g = GATE[rank], out: string[] = [];
@@ -168,11 +207,15 @@ export function gateMiss(s: SaveData, rank: number): string[] {
 }
 export const feeOf = (a: Adv) => FEE[a.rank] * (a.credit < CREDIT.low ? 2 : 1);
 export const limitOf = (a: Adv) => (a.credit < CREDIT.low ? 1 : LIMIT[a.rank]);
-export interface Prize { gross: number; fee: number; token: number; xp: number; items: [ItemId, number][] }
+/** 一般委託佔用的件數；考核與連鎖劇情不算 */
+export const busy = (a: Adv) => a.list.filter((x) => { const j = jobOf(x.id); return !j.exam && !j.saga; }).length;
+/** 完成後得到的功勳 */
+export const meritOf = (j: Job) => (j.exam ? 10 * (j.rank + 1) : Math.round((j.rank + 1) * (j.saga ? 5 : j.kind === 'secret' ? 3 : 2)));
+export interface Prize { merit: number; gross: number; fee: number; token: number; xp: number; items: [ItemId, number][] }
 export function prizeOf(a: Adv, j: Job): Prize {
-  const p = PAY[j.rank], m = j.kind === 'secret' ? 1.4 : 1, gross = j.exam ? 0 : Math.round(p.token * m), fee = Math.round(gross * feeOf(a));
+  const p = PAY[j.rank], m = j.kind === 'secret' ? 1.4 : 1, gross = j.exam ? 0 : Math.round(p.token * m * (sagaPerk({ adv: a }, 'honor') ? 1.1 : 1)), fee = Math.round(gross * feeOf(a));
   const curio = j.exam || j.rank < 2 ? 0 : j.rank < 4 ? 1 : j.rank < 6 ? 2 : 3;
-  return { gross, fee, token: gross - fee, xp: Math.round(p.xp * m), items: j.exam ? GIFTS[j.rank + 1] : [...j.items, ...(curio ? [['curio', curio] as [ItemId, number]] : [])] };
+  return { merit: meritOf(j), gross, fee, token: gross - fee, xp: Math.round(p.xp * m), items: j.exam ? GIFTS[j.rank + 1] : [...j.items, ...(curio ? [['curio', curio] as [ItemId, number]] : [])] };
 }
 
 const place = (z: ZoneId) => ZONES[z].name.replace(' 1F', '');
@@ -205,19 +248,19 @@ const BOARD = 6;
 const seat = (s: SaveData) => { let r = s.adv.rank; while (r > 0 && GATE[r].lv > s.player.level) r--; return r; };
 function draw(s: SaveData, day: number) {
   const a = s.adv, R = rng(day * 7919 + a.rank * 131 + a.done.reduce((x, y) => x + y, 0) * 17 + 3), r = seat(s), have = new Set(a.list.map((x) => x.id)), out: string[] = [];
-  const add = (rank: number, n: number) => { const pool = ALL_JOBS.filter((j) => j.rank === rank && !j.exam && !have.has(j.id) && !out.includes(j.id)); while (n-- > 0 && pool.length) out.push(pool.splice(Math.floor(R() * pool.length), 1)[0].id); };
+  const add = (rank: number, n: number) => { const pool = ALL_JOBS.filter((j) => j.rank === rank && !j.exam && !j.saga && !have.has(j.id) && !out.includes(j.id)); while (n-- > 0 && pool.length) out.push(pool.splice(Math.floor(R() * pool.length), 1)[0].id); };
   add(r, r === 6 || r === 0 ? 5 : 4); if (r < 6) add(r + 1, 1); if (r) add(r - 1, 1); if (out.length < BOARD && r) add(r - 1, BOARD - out.length);
   a.board = out;
 }
 /** 每天 06:00 換告示板；已接下的委託完全不受影響。有更換時回傳 true */
 export function refreshBoard(s: SaveData): boolean {
   const day = questDay(s.time); if (s.adv.day === day) return false;
-  s.adv.day = day; draw(s, day); return true;
+  s.adv.day = day; delete s.adv.taken; draw(s, day); rollWeek(s.adv, day); return true;
 }
 /** 不能接這件委託的原因 */
 export function jobLock(s: SaveData, id: string): string | null {
   const a = s.adv, j = jobOf(id);
-  if (a.list.length >= limitOf(a)) return a.credit < CREDIT.low ? '信用過低，一次只能接 1 件' : `同時最多接 ${limitOf(a)} 件`;
+  if (busy(a) >= limitOf(a)) return a.credit < CREDIT.low ? '信用過低，一次只能接 1 件' : `同時最多接 ${limitOf(a)} 件`;
   if (j.rank > a.rank + 1) return `需要 ${RANKS[j.rank - 1]} 級以上的冒險者之證`;
   if (j.rank > a.rank && a.credit < CREDIT.trust) return `越級承接需要信用 ${CREDIT.trust}`;
   const miss = gateMiss(s, j.rank); return miss.length ? `需要${miss.join('、')}` : null;
@@ -238,27 +281,45 @@ export function examLock(s: SaveData): string | null {
 }
 /** 考核不佔用一般委託的件數 */
 export function takeExam(s: SaveData): string | null { const why = examLock(s); if (why) return why; s.adv.list.unshift(start(`x${s.adv.rank}`)); return null; }
-export const quitCost = (j: Job) => (j.exam ? 0 : Math.ceil(PAY[j.rank].token * QUIT_FEE));
+// ---------- 連鎖劇情 ----------
+export const sagaAt = (a: Adv, i: number): SagaState => a.saga?.[i] ?? { step: 0 };
+/** 目前要接的那一段；要先選立場或已完成時為 null */
+export function sagaNext(a: Adv, i: number): string | null { const q = sagaAt(a, i); return q.step >= SAGA_STEPS || (q.step === SAGA_STEPS - 1 && q.side === undefined) ? null : sagaJob(i, q.step, q.side); }
+export function sagaLock(s: SaveData, i: number): string | null {
+  const a = s.adv, g = SAGAS[i], id = g && sagaNext(a, i); if (!g) return '沒有這段劇情';
+  if (a.rank < g.rank) return `${RANKS[g.rank]} 級開放`;
+  if (!id) return sagaAt(a, i).step >= SAGA_STEPS ? '已完成' : '先決定立場';
+  return a.list.some((x) => x.id === id) ? '進行中' : null;
+}
+export function takeSaga(s: SaveData, i: number): string | null { const why = sagaLock(s, i); if (why) return why; s.adv.list.unshift(start(sagaNext(s.adv, i)!)); return null; }
+/** 選邊站；選了就不能改 */
+export function pickSide(s: SaveData, i: number, side: 0 | 1): string | null {
+  const a = s.adv, q = sagaAt(a, i); if (!SAGAS[i] || q.step !== SAGA_STEPS - 1 || q.side !== undefined) return '現在不能選擇';
+  a.saga = SAGAS.map((_, k) => ({ ...sagaAt(a, k) })); a.saga[i].side = side; return null;
+}
+export const quitCost = (j: Job) => (j.exam || j.saga ? 0 : Math.ceil(PAY[j.rank].token * QUIT_FEE));
 const credit = (a: Adv, n: number) => { a.credit = Math.max(0, Math.min(CREDIT.max, a.credit + n)); };
-/** 放棄委託：付違約金並扣信用；付不出來就多扣信用。考核可以無償重來 */
+/** 放棄委託：付違約金並扣信用；付不出來就多扣信用。考核與連鎖劇情可以無償重來 */
 export function quitJob(s: SaveData, k: number): { paid: number; credit: number } | string {
   const a = s.adv, st = a.list[k]; if (!st) return '沒有這件委託';
   const j = jobOf(st.id), cost = quitCost(j), was = a.credit; a.list.splice(k, 1);
-  if (j.exam) return { paid: 0, credit: 0 };
+  if (j.exam || j.saga) return { paid: 0, credit: 0 };
   const broke = stock(s, 'token') < cost; if (!broke) pay(s, { token: cost });
   credit(a, CREDIT.quit + (broke ? CREDIT.broke : 0)); return { paid: broke ? 0 : cost, credit: a.credit - was };
 }
 /** 交件；經驗由呼叫端給予 */
-export function finishJob(s: SaveData, k: number): { job: Job; prize: Prize; up?: number } | string {
+export function finishJob(s: SaveData, k: number): { job: Job; prize: Prize; up?: number; /** 連鎖劇情的結局 */ end?: SagaSide } | string {
   const a = s.adv, st = a.list[k]; if (!st || !jobReady(s, st)) return '委託尚未完成';
   const job = jobOf(st.id), prize = prizeOf(a, job), undo = snapshot(s), cost: Record<string, number> = {};
   for (const g of job.goals) if (g.k === 'bring') cost[g.id] = g.n;
   if (Object.keys(cost).length) pay(s, cost);
   for (const [id, n] of [['token', prize.token] as [ItemId, number], ...prize.items]) if (n && giveItem(s, id, n)) { undo(); return '背包已滿'; }
-  a.list.splice(a.list.indexOf(st), 1);
+  a.list.splice(a.list.indexOf(st), 1); a.merit = (a.merit ?? 0) + prize.merit; if (a.week) a.week.pts += jobPts(job.rank);
   if (job.exam) { a.rank = job.rank + 1; a.pts = 0; credit(a, CREDIT.over); draw(s, questDay(s.time)); return { job, prize, up: a.rank }; }
   a.done[job.rank]++; s.quests.total++; if (job.rank >= a.rank) a.pts++;
-  credit(a, job.rank > a.rank ? CREDIT.over : CREDIT.done); return { job, prize };
+  credit(a, job.rank > a.rank ? CREDIT.over : CREDIT.done);
+  if (job.saga) { const [i, k] = job.saga; a.saga = SAGAS.map((_, n) => ({ ...sagaAt(a, n) })); a.saga[i].step = k + 1; if (k + 1 >= SAGA_STEPS) return { job, prize, end: SAGAS[i].sides[a.saga[i].side ?? 0] }; }
+  return { job, prize };
 }
 export type JobEvent = QuestEvent | { k: 'escort' } | { k: 'maze'; d: number } | { k: 'realm'; g: RealmGrade } | { k: 'horde' } | { k: 'siege' } | { k: 'bounty' };
 function hits(g: Goal, e: JobEvent): boolean {
@@ -289,12 +350,15 @@ const LOTS: Lot[][] = [
 ];
 export const GRADE = ['尋常', '珍稀', '傳世'];
 /** 依證件等級的珍稀與傳世機率 */
-export const ODDS = [[0, 0], [0, 0], [0.27, 0.03], [0.33, 0.05], [0.39, 0.09], [0.44, 0.14], [0.48, 0.22]];
+const RAW = [[0, 0], [0, 0], [0.27, 0.03], [0.33, 0.05], [0.39, 0.09], [0.44, 0.14], [0.48, 0.22]];
+/** 連鎖劇情「公開真相」後，珍稀與傳世更常見；「替溫硯保密」後不收鑑定費 */
+export const oddsOf = (s: SaveData): [number, number] => { const [r, e] = RAW[s.adv.rank], k = sagaPerk(s, 'truth') ? 1.25 : 1; return [r * k, e * k]; };
+export const judgeFee = (s: SaveData) => (sagaPerk(s, 'judge') ? 0 : JUDGE.fee);
 export function appraise(s: SaveData, r: () => number = Math.random): { id: ItemId; n: number; grade: number } | string {
   const a = s.adv; if (a.rank < JUDGE.rank) return `${RANKS[JUDGE.rank]} 級冒險者才有鑑定權`;
-  if (stock(s, 'curio') < 1) return '沒有未鑑定遺物'; if (stock(s, 'token') < JUDGE.fee) return '代幣不足';
-  const x = r(), [rare, epic] = ODDS[a.rank], grade = x < epic ? 2 : x < epic + rare ? 1 : 0, [k, m] = LOTS[grade][Math.floor(r() * LOTS[grade].length)];
-  const id = k === 'gem' ? rollGem(m, r) : k, n = k === 'gem' ? 1 : m, undo = snapshot(s); pay(s, { curio: 1, token: JUDGE.fee });
+  if (stock(s, 'curio') < 1) return '沒有未鑑定遺物'; if (stock(s, 'token') < judgeFee(s)) return '代幣不足';
+  const x = r(), [rare, epic] = oddsOf(s), grade = x < epic ? 2 : x < epic + rare ? 1 : 0, [k, m] = LOTS[grade][Math.floor(r() * LOTS[grade].length)];
+  const id = k === 'gem' ? rollGem(m, r) : k, n = k === 'gem' ? 1 : m, undo = snapshot(s); pay(s, judgeFee(s) ? { curio: 1, token: judgeFee(s) } : { curio: 1 });
   if (giveItem(s, id, n)) { undo(); return '背包已滿'; }
   return { id, n, grade };
 }
@@ -303,6 +367,11 @@ export function validAdv(x: unknown): boolean {
   const a = x as Adv, int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
   if (typeof a !== 'object' || a === null || !int(a.rank, 0, 6) || !int(a.pts, 0, 1e6) || !int(a.credit, 0, CREDIT.max) || !int(a.day, 0, 1e7)) return false;
   if (!Array.isArray(a.done) || a.done.length !== 7 || !a.done.every((n) => int(n, 0, 1e6))) return false;
-  if (!Array.isArray(a.board) || a.board.length > BOARD || !a.board.every((id) => BY.has(id) && !jobOf(id).exam) || !Array.isArray(a.list) || a.list.length > 7) return false;
+  if (!Array.isArray(a.board) || a.board.length > BOARD || !a.board.every((id) => BY.has(id) && !jobOf(id).exam && !jobOf(id).saga) || !Array.isArray(a.list) || a.list.length > 12) return false;
+  if (!(a.merit === undefined || int(a.merit, 0, 1e7)) || !validOwn(a.own) || !validSaga(a.saga, SAGAS.length) || !validUrgent(a.urgent)) return false;
+  if (a.taken !== undefined && !(Array.isArray(a.taken) && a.taken.length <= 4 && a.taken.every((t) => t && (t.id === '' || BY.has(t.id)) && int(t.team, 0, 3)))) return false;
+  if (a.week !== undefined && !(int(a.week?.n, 0, 1e6) && int(a.week.r, 0, 6) && int(a.week.pts, 0, 1e7))) return false;
+  if (a.last !== undefined && !(int(a.last?.place, 1, 9) && int(a.last.merit, 0, 999))) return false;
+  if (a.hire !== undefined && !(int(a.hire?.team, 0, 3) && int(a.hire.until, 0, 1e10))) return false;
   return new Set(a.list.map((q) => q?.id)).size === a.list.length && a.list.every((q) => typeof q === 'object' && q !== null && BY.has(q.id) && Array.isArray(q.prog) && q.prog.length === jobOf(q.id).goals.length && q.prog.every((n, i) => int(n, 0, jobOf(q.id).goals[i].n)));
 }

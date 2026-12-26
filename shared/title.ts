@@ -16,6 +16,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   kill2: { slayer: 0.08 }, kill3: { slayer: 0.14 }, kill4: { slayer: 0.18, vitality: 10 }, kill5: { slayer: 0.25, melee: 0.05, ranged: 0.05 },
   stab: { stab: 0.25 }, stab2: { stab: 0.45, stealth: 0.15 }, evade: { swift: 0.05 }, evade2: { swift: 0.07, guard: 0.05 }, limb2: { elite: 0.1, melee: 0.06 },
   power: { cool: 0.1 }, power2: { cool: 0.16 }, study: { slayer: 0.05, xp: 0.06 }, study2: { slayer: 0.1, xp: 0.1 },
+  elite1: { elite: 0.06, slayer: 0.06 }, elite2: { slayer: 0.14, elite: 0.1 }, road: { swift: 0.05, stomach: 0.1 },
   // 首領
   boss: { elite: 0.1 }, titan: { elite: 0.14, vitality: 10 }, butcher: { swift: 0.05, stealth: 0.05 }, clown: { care: 0.2 }, warden: { stealth: 0.2, swift: 0.02 }, foreman: { care: 0.15, vitality: 15 }, snowbeast: { guard: 0.05, swift: 0.02 },
   kraken: { vitality: 15, regen: 0.12 }, captain: { melee: 0.08, swift: 0.04 }, ringmaster: { swift: 0.06, stealth: 0.15 }, chimera: { elite: 0.12, vitality: 15 }, hunter2: { elite: 0.15, guard: 0.03 }, hunter3: { elite: 0.22, vitality: 20 },
@@ -35,7 +36,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   item2: { scavenge: 0.12 }, item3: { scavenge: 0.16, thrift: 0.05 }, item4: { scavenge: 0.22, token: 0.12 }, legend: { thrift: 0.12, care: 0.12 }, meteor: { guard: 0.07, care: 0.08 }, sea: { fish: 0.6, token: 0.05 }, realmfish: { fish: 0.8, scavenge: 0.08 },
   worlds: { melee: 0.08, ranged: 0.08, stomach: 0.1, regen: 0.25 }, fest2: { scavenge: 0.18, token: 0.15 },
   // 村莊
-  quest2: { xp: 0.06, price: 0.05 }, story: { price: 0.08 }, raid: { guard: 0.05, regen: 0.15 }, raid2: { guard: 0.07, regen: 0.25 }, siege: { guard: 0.06, vitality: 10 }, invest: { price: 0.12 }, heart: { price: 0.1, regen: 0.15 }, bounty2: { elite: 0.12, token: 0.12 }, cross: { price: 0.06, scavenge: 0.06 },
+  quest2: { xp: 0.06, price: 0.05 }, gt1: { price: 0.04, scavenge: 0.05 }, gt2: { swift: 0.05, scavenge: 0.1 }, gt3: { melee: 0.08, ranged: 0.08, xp: 0.08 }, saga: { elite: 0.1, price: 0.08 }, stall: { price: 0.08, token: 0.06 }, story: { price: 0.08 }, raid: { guard: 0.05, regen: 0.15 }, raid2: { guard: 0.07, regen: 0.25 }, siege: { guard: 0.06, vitality: 10 }, invest: { price: 0.12 }, heart: { price: 0.1, regen: 0.15 }, bounty2: { elite: 0.12, token: 0.12 }, cross: { price: 0.06, scavenge: 0.06 },
   // 挑戰
   pit2: { melee: 0.12, vitality: 15 }, weekly: { maze: 0.12, vitality: 12 }, td: { ranged: 0.07 }, rogue2: { ranged: 0.08, swift: 0.04 }, jackpot: { token: 0.1 }, fall: { regen: 0.15 }, alive: { guard: 0.07, swift: 0.03 },
 };

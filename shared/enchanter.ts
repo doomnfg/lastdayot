@@ -1,3 +1,4 @@
+import { SPOTS } from './townmap.ts';
 import { ENCHANT_MAX, enchantsFor, splitEnchant } from './enchant.ts';
 import type { EnchantId } from './enchant.ts';
 import type { Slot } from './inventory.ts';
@@ -9,7 +10,7 @@ import { priceOf, RANKS, repRank, villageDay } from './village.ts';
 import { rng } from './worldgen.ts';
 
 /** 附魔師薇拉：鐵匠馬卡斯的老朋友，每三天中隨機挑一天來河谷村 */
-export const ENCHANTER = { name: '薇拉', open: 8, close: 22, every: 3, x: -13.5, z: 12.4 };
+export const ENCHANTER = { name: '薇拉', open: 8, close: 22, every: 3, ...SPOTS.vera };
 const comes = (day: number) => { const k = Math.floor(day / ENCHANTER.every); return day === k * ENCHANTER.every + Math.floor(rng(k * 9173 + 29)() * ENCHANTER.every); };
 export const enchanterHere = (s: SaveData) => { const h = hourOf(s.time); return comes(villageDay(s)) && h >= ENCHANTER.open && h < ENCHANTER.close; };
 /** 距離下次來訪幾天；0 代表今天會來或正在村裡 */

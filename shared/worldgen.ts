@@ -1,3 +1,5 @@
+import { BOUND, hallAt, PLAZA, SPOTS } from './townmap.ts';
+import type { HallId, Tier } from './townmap.ts';
 import type { Den } from './den.ts';
 import { inCamp } from './snow.ts';
 import type { ItemId } from './items.ts';
@@ -40,7 +42,7 @@ export interface GNode { id: string; t: NodeType; x: number; z: number; rot: num
 export interface GBox { id: string; t: BoxType; x: number; z: number; rot: number }
 export interface GEnemy { id: string; t: EnemyType; x: number; z: number }
 export interface Rect { x: number; z: number; w: number; d: number; /** 隱藏地點的殘牆，不畫在小地圖上 */ hid?: true }
-export interface World { /** 冒險者公會 */ guildhall?: { x: number; z: number; w: number; d: number }; /** 稀有寵物的巢穴，見 nest.ts */ nest?: { x: number; z: number }; /** 怪物屋，見 den.ts */ den?: Den; /** 迷宮商人的位置 */ shop?: { x: number; z: number }; /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; /** 密道的兩端 */ tunnels?: Tunnel[]; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
+export interface World { /** 河谷村的等級：0 村、1 鎮、2 城 */ tier?: Tier; /** 冒險者公會 */ guildhall?: { x: number; z: number; w: number; d: number }; /** 稀有寵物的巢穴，見 nest.ts */ nest?: { x: number; z: number }; /** 怪物屋，見 den.ts */ den?: Den; /** 迷宮商人的位置 */ shop?: { x: number; z: number }; /** 礦坑裡封死的岩壁，要用炸藥炸開 */ seal?: Rect; /** 節慶會場：主題與輸送帶 */ fest?: FestId; belts?: Belt[]; /** 異世界：外觀、祭壇等物件與出口位置 */ realm?: RealmId; rites?: Rite[]; exit?: { x: number; z: number }; /** 密道的兩端 */ tunnels?: Tunnel[]; nodes: GNode[]; boxes: GBox[]; enemies: GEnemy[]; walls: Rect[]; pond?: { x: number; z: number; r: number }; /** 海面，不能走但可以釣魚 */ sea?: Rect[]; pumps: { x: number; z: number }[]; decor: Decor[]; lift?: Rect; /** 村莊的賭場；不是店鋪，防衛戰不會受損 */ casino?: Rect; /** 村莊的旅店，同樣不會受損 */ inn?: Rect; /** 首領的位置；有值代表是地鐵站等固定建築 */ lair?: { x: number; z: number }; /** 迷宮的樓梯、傳送門、起點與外觀主題 */ stairs?: Stair[]; start?: { x: number; z: number }; theme?: number; houses?: House[]; /** 研究所的上鎖門與寫著密碼的紙條 */ locks?: Lock[]; notes?: Note[] }
 /** 醫院內部的範圍（2F） */
 const WARD = { x: 21, top: -28, low: 12 };
 export interface Stair { k: 'up' | 'down' | 'portal'; x: number; z: number }
@@ -98,7 +100,7 @@ function hospital(w: World, used: { x: number; z: number; r: number }[]) {
   w.stairs = [{ k: 'up', ...STAIRS }];
 }
 /** 村莊裡通往地下競技場的階梯 */
-export const PIT_DOOR = { x: 15.5, z: 12.4 };
+export const PIT_DOOR = SPOTS.pit;
 /** 競技場的擂台範圍、比賽時關上的閘門與出口階梯 */
 export const RING = { x0: -8, z0: -11, x1: 8, z1: 5 }, PIT_GATE = { x: 0, z: 5, w: 3, d: 0.5 }, PIT_STAIR = { x: -11, z: 12 };
 /** 醫院 1F 往 2F 的樓梯，在中央走廊盡頭；兩層位置相同 */
@@ -192,22 +194,19 @@ function base(w: World, used: { x: number; z: number; r: number }[], floor: 'bas
 
 /** 村莊：固定佈局，木牆圍住，南側是大門 */
 function village(w: World): World {
-  w.houses = [
-    { id: 'chief', x: 0, z: -15, w: 9, d: 6 }, { id: 'store', x: -14, z: -9, w: 7, d: 5 }, { id: 'clinic', x: 14, z: -9, w: 7, d: 5 },
-    { id: 'smith', x: -14, z: 4, w: 7, d: 5 }, { id: 'tavern', x: 14, z: 4, w: 8, d: 5 },
-  ];
-  w.casino = { x: -13.6, z: -17, w: 9.6, d: 4.4 };
-  w.inn = { x: 13.6, z: -17, w: 9.6, d: 4.4 };
-  w.guildhall = { x: -14, z: 13, w: 8, d: 4.8 }; // 冒險者公會，門朝東
-  w.walls.push({ x: 0, z: -20.5, w: 41, d: 0.5 }, { x: -20.5, z: -2.25, w: 0.5, d: 37 }, { x: 20.5, z: -2.25, w: 0.5, d: 37 }, { x: -12, z: 16, w: 17.5, d: 0.5 }, { x: 12, z: 16, w: 17.5, d: 0.5 });
+  const hall = (id: HallId) => { const { id: _, ...r } = hallAt(id); return r; };
+  w.houses = (['chief', 'store', 'clinic', 'smith', 'tavern'] as const).map((id) => ({ id, ...hall(id) }));
+  w.casino = hall('casino'); w.inn = hall('inn'); w.guildhall = hall('guild');
+  const { x, n, s, gate } = BOUND, side = x - gate / 2;
+  w.walls.push({ x: 0, z: n, w: x * 2 + 0.6, d: 0.6 }, ...[-1, 1].map((k) => ({ x: k * x, z: (n + s) / 2, w: 0.6, d: s - n })), ...[-1, 1].map((k) => ({ x: k * (gate / 2 + side / 2), z: s, w: side, d: 0.6 })));
   const d = (t: Decor['t'], x: number, z: number, rot = 0) => w.decor.push({ t, x, z, rot });
-  d('well', 0, 0);
-  for (const [x, z] of [[-4, 15], [4, 15], [-5.5, -10], [5.5, -10], [-9, 1], [9, 1]]) d('torch', x, z);
-  for (const [x, z] of [[-18.6, -5.4], [-17.9, -4.4], [18.9, 7.6], [18.9, 8.8], [-18.8, 8], [-4.9, -10.9]]) d('barrel', x, z);
-  d('bench', -7.4, 4.4); // 公共工作台
-  d('stall', -5.6, -6.6); d('depot', 7.4, 4.4); // 漁販的攤位、村莊倉庫
+  d('well', PLAZA.x, PLAZA.z);
+  for (const [x, z] of [[-4.2, 34.4], [4.2, 34.4], [-3.6, -20.6], [3.6, -20.6], [-3.6, 19.8], [3.6, 19.8], [-6, 5.8], [6, 5.8], [-6, -4.8], [6, -4.8], [-24.5, -20.8], [24.5, -20.8], [-24, 15], [24, 15], [-26.4, -3.8], [23, -3.8], [25.4, 21.2]]) d('torch', x, z);
+  for (const [x, z] of [[-10, 28.4], [-10, 27.4], [22.4, 5], [22.4, 6.1], [-22, 5.2], [-34.6, 30], [-33.6, 30.6], [9.4, -21]]) d('barrel', x, z);
+  d('bench', SPOTS.bench.x, SPOTS.bench.z); // 公共工作台
+  d('stall', SPOTS.fisher.x, SPOTS.fisher.z); d('depot', SPOTS.depot.x, SPOTS.depot.z); // 漁販的攤位、村莊倉庫
   w.stairs = [{ k: 'down', ...PIT_DOOR }]; // 地下競技場入口
-  d('cart', 8, 12, 0.4); d('cart', 17, 13, -0.3);
+  d('cart', -28, 27, 0.4); d('cart', 30, 25, -0.3);
   return w;
 }
 

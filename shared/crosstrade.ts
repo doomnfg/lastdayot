@@ -1,3 +1,4 @@
+import { SPOTS } from './townmap.ts';
 import { affix, rollAffix } from './affix.ts';
 import { addStack, giveItem, newStack } from './inventory.ts';
 import { item } from './items.ts';
@@ -13,7 +14,7 @@ import { priceOf, villageDay } from './village.ts';
 import { irand, rng } from './worldgen.ts';
 
 /** 萬界交易：墨白每天帶四個世界的客人來，用珍品換這裡很普通的東西 */
-export const TRADER = { name: '墨白', x: 4.2, z: 8.6 };
+export const TRADER = { name: '墨白', ...SPOTS.cross };
 export interface CrossDeal { /** 一般交換、武器或防具 */ kind: 'swap' | 'arm' | 'wear'; /** 武器附帶的詞綴 */ a?: string[]; w: RealmId; why: string; want: Cost; get: ItemId; n: number; stock: number }
 export interface CrossLog { day: number; used: number[]; total: number }
 /** 各世界想要的普通材料：[物品, 最少, 最多, 客人說的理由] */

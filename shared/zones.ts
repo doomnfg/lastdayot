@@ -102,7 +102,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     enemies: { miner: 13, crawler: 7, bloater: 3, stalker: 3, screamer: 1, breaker: 2, foreman: 1 }, layout: 'cave',
   },
   village: {
-    name: '河谷村', danger: 0, desc: '有圍牆保護的安全村莊，平時不能動武。有雜貨店、鐵匠、診所、酒館與村長的任務，也能協助村民打防衛戰。', half: 24, map: [49, 38], lv: 3,
+    name: '河谷村', danger: 0, desc: '有圍牆保護的安全村莊，平時不能動武。有雜貨店、鐵匠、診所、酒館與村長的任務，也能協助村民打防衛戰。', half: 44, map: [49, 38], lv: 3,
     travel: { minutes: 60, food: 4, water: 5 }, ground: ['#66743f', '#748049'],
     nodes: {}, boxes: {}, enemies: {}, layout: 'village',
   },

@@ -19,6 +19,8 @@ export const PAINT: Partial<Record<BuildType, Record<string, number>>> = {
   lamp: { '#ffd98a': 1 },
   sword_shrine: { '#8a94a0': 1, '#6c7682': 0.8 },
   war_drum: { '#a8382c': 1, '#7a2a22': 0.75 },
+  guild_banner: { '#2f5f8a': 1 },
+  guild_crest: { '#2f5f8a': 1 },
   soul_lamp: { '#4a4458': 1, '#383346': 0.75 },
   dragon_egg: { '#5a5058': 1, '#463e46': 0.78 },
   stand: { '#7d5a33': 0.7, '#a87b48': 1, '#8c3b32': 0.8 },

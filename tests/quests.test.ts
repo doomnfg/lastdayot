@@ -85,7 +85,7 @@ it('從 F 一路升到 S：要先完成同級委託再通過考核', () => {
 it('鑑定：D 級起可用，機率隨證件提高', () => {
   const s = hero(1); addItem(s.inv, 'curio', 40); addItem(s.inv, 'token', 900); expect(A.appraise(s)).toMatch('D 級'); s.adv.rank = 2; const r = A.appraise(s, () => 0); expect(r).toMatchObject({ grade: 2 }); expect(count(s.inv, 'curio')).toBe(39); expect(count(s.inv, 'token')).toBe(892); expect(A.appraise(s, () => 0.99)).toMatchObject({ grade: 0 }); ok(s);
   s.inv.forEach((x, i) => { if (!x) s.inv[i] = newStack('machete'); }); const had = count(s.inv, 'curio'); s.inv.forEach((x, i) => { if (x && x.id !== 'curio' && x.id !== 'token') s.inv[i] = newStack('machete'); }); expect(A.appraise(s, () => 0)).toBe('背包已滿'); expect(count(s.inv, 'curio')).toBe(had);
-  for (let i = 3; i < 7; i++) expect(A.ODDS[i][1]).toBeGreaterThan(A.ODDS[i - 1][1]);
+  for (let i = 3; i < 7; i++) { s.adv.rank = i; const now = A.oddsOf(s)[1]; s.adv.rank = i - 1; expect(now).toBeGreaterThan(A.oddsOf(s)[1]); }
 });
 it('舊存檔：已接的每日任務保留到領獎，沒接的收回；證件依過去紀錄起跳', () => {
   const s = newSave(); s.player.level = 6; const i = questsOf(3, 6).findIndex((q) => q.k === 'kill'), q = { day: 3, lv: 6, i, prog: 1, on: true, done: false }; s.quests = { day: 3, total: 25, list: [{ ...q, i: (i + 1) % 3, on: false }, q, { ...q, i: (i + 2) % 3, done: true }] };

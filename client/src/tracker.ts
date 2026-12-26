@@ -11,6 +11,7 @@ import { item } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { storyOf, storyReady, storyText } from '../../shared/village.ts';
 import { progress, ready, UNIQUES } from '../../shared/unique.ts';
+import { urgentNow, URGENTS } from '../../shared/urgent.ts';
 import { ZONES } from '../../shared/zones.ts';
 import { modal } from './ui.ts';
 
@@ -30,6 +31,8 @@ export function tracks(s: SaveData): Track[] {
     const here = ev.z === s.player.zone, hp = ev.k === 'rescue' ? ev.hp : undefined;
     out.push({ id: 'event', icon: EVENTS[ev.k].icon, name: EVENTS[ev.k].name, text: hp !== undefined ? `倖存者生命 ${Math.ceil(hp)}%${here ? '，快清掉喪屍' : ''}` : here ? '就在這張地圖' : `前往${ZONES[ev.z].name.replace(' 1F', '')}`, f: hp === undefined ? undefined : hp / 100 });
   }
+  const urg = urgentNow(s);
+  if (urg) out.push({ id: 'urgent', icon: URGENTS[urg.k].icon, name: `緊急委託・${URGENTS[urg.k].name}`, text: urg.z === s.player.zone ? `守住三波 ${urg.wave}/3` : `前往${ZONES[urg.z].name.replace(' 1F', '')}`, f: urg.wave / 3 });
   if (fq) out.push({ id: 'fest', icon: festOf(s)!.icon, name: fq.title, text: `${fq.text}${fq.max > 1 && !fq.hand ? ` ${fq.n}/${fq.max}` : ''}`, f: fq.max > 1 ? fq.n / fq.max : undefined, ok: fq.ok });
   for (const f of s.follow ?? []) {
     const c = Object.entries(f.cost), lack = c.filter(([id, n]) => owned(s, id) < n!);
@@ -43,7 +46,7 @@ export function tracks(s: SaveData): Track[] {
   });
   s.adv.list.forEach((st) => {
     const j = jobOf(st.id), p = progOf(s, st), ok = jobReady(s, st), left = j.goals.map((g, i) => [g, i] as const).filter(([g, i]) => p[i] < g.n);
-    out.push({ id: `job:${st.id}`, icon: j.exam ? '🏅' : KINDS[j.kind].icon, name: `${j.exam ? '' : `[${RANKS[j.rank]}] `}${j.name}`, text: ok ? '回冒險者公會交件' : left.map(([g, i]) => `${goalName(g)} ${p[i]}/${g.n}`).join('、'), f: j.goals.reduce((a, g, i) => a + p[i] / g.n, 0) / j.goals.length, ok });
+    out.push({ id: `job:${st.id}`, icon: j.exam ? '🏅' : j.saga ? '📖' : KINDS[j.kind].icon, name: `${j.exam ? '' : `[${RANKS[j.rank]}] `}${j.name}`, text: ok ? '回冒險者公會交件' : left.map(([g, i]) => `${goalName(g)} ${p[i]}/${g.n}`).join('、'), f: j.goals.reduce((a, g, i) => a + p[i] / g.n, 0) / j.goals.length, ok });
   });
   s.bounty?.list.forEach((q, i) => { if (!q.on || q.done) return; const b = bountyOf(q); out.push({ id: `bounty${i}`, icon: '☠️', name: `懸賞・${b.name}`, text: `${ZONES[b.z].name.replace(' 1F', '')}的${DIRS[b.dir]}${b.z === s.player.zone ? '，就在這張地圖' : ''}` }); });
   for (const id of Object.keys(BONDS) as BondId[]) if (bondOf(s, id).on && errandOf(s, id)) out.push({ id: `bond:${id}`, icon: BONDS[id].icon, name: errandOf(s, id)!.name, text: errandReady(s, id) ? '回去找對方' : errandText(s, id), ok: errandReady(s, id) });

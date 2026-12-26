@@ -1,3 +1,5 @@
+import { owns } from './merit.ts';
+import { SAGA_STEPS } from './saga.ts';
 import { trailSum } from './trail.ts';
 import { campLv } from './snow.ts';
 import { FIGHTERS } from './fighters.ts';
@@ -21,7 +23,7 @@ import { ENEMIES, MAP_IDS, isAnimal, isBoss, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 事件次數；沒有其他存檔欄位可推算的成就用 */
-export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'cart', 'guild'] as const;
+export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'cart', 'guild', 'elite', 'road'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
 export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number }
@@ -146,6 +148,9 @@ export const ACHS: Ach[] = [
 
   A('travel', '探索', 'g', '🗺️', '踏遍四方', '造訪所有地區', MAP_IDS.length, (s) => MAP_IDS.filter((z) => s.stats.visited[z]).length, { item: ['home_scroll', 5], title: '旅人' }),
   A('secret', '探索', 's', '🕵️', '不為人知的角落', '找到 5 處隱藏地點', 5, (s) => s.secrets?.length ?? 0, { item: ['sapphire2', 1], title: '秘境行者' }),
+  A('elite1', '戰鬥', 's', '💠', '菁英獵人', '打倒 15 隻菁英怪', 15, tally('elite'), { line: 'elite', item: ['blueprint', 3], title: '菁英獵人' }),
+  A('elite2', '戰鬥', 'g', '🔱', '天敵', '打倒 80 隻菁英怪', 80, tally('elite'), { line: 'elite', item: ['ruby2', 1], title: '天敵' }),
+  A('road', '探索', 's', '🛤️', '旅途故事', '遇過 20 次荒野巧遇', 20, tally('road'), { item: ['skill_book', 1], title: '說書人' }),
   A('event1', '探索', 'b', '📻', '隨時待命', '完成 3 次隨機事件', 3, tally('event'), { line: 'event', item: ['medkit', 2] }),
   A('event2', '探索', 's', '🚁', '應變專家', '完成 15 次隨機事件', 15, tally('event'), { line: 'event', title: '應變專家' }),
   A('event3', '探索', 'g', '📡', '末日救星', '完成 40 次隨機事件', 40, tally('event'), { line: 'event', item: ['pill_soul', 1], title: '末日救星' }),
@@ -211,6 +216,11 @@ export const ACHS: Ach[] = [
 
   A('quest', '村莊', 'b', '📜', '使命必達', '完成 20 件公會委託', 20, (s) => s.quests.total, { line: 'quest', item: ['parts', 8] }),
   A('quest2', '村莊', 's', '🗞️', '金牌冒險者', '完成 60 件公會委託', 60, (s) => s.quests.total, { line: 'quest', item: ['blueprint', 3], title: '金牌冒險者' }),
+  A('gt1', '村莊', 'b', '🎖️', '公會之友', '在公會商店兌換稱號「公會之友」', 1, (s) => Number(owns(s, 'title0')), { title: '公會之友' }),
+  A('gt2', '村莊', 's', '🏵️', '開路先鋒', '在公會商店兌換稱號「開路先鋒」', 1, (s) => Number(owns(s, 'title1')), { title: '開路先鋒' }),
+  A('gt3', '村莊', 'g', '☀️', '公會之光', '在公會商店兌換稱號「公會之光」', 1, (s) => Number(owns(s, 'title2')), { title: '公會之光' }),
+  A('saga', '村莊', 'g', '🗝️', '幕後的人', '完成 3 條公會連鎖劇情', 3, (s) => (s.adv?.saga ?? []).filter((q) => q.step >= SAGA_STEPS).length, { item: ['gene2', 1], title: '知情者' }),
+  A('stall', '村莊', 's', '🧺', '擺攤高手', '在攤位賣出 300 件物品', 300, (s) => s.stall?.sold ?? 0, { item: ['topaz1', 1], title: '擺攤高手' }),
   A('story', '村莊', 's', '🏘️', '村莊之友', '完成村長的 8 個任務', 8, (s) => s.village.story, { title: '村莊之友' }),
   A('raid', '村莊', 's', '🚨', '馳援', '支援遇襲的村莊 3 次', 3, tally('raid'), { line: 'raid', title: '援軍' }),
   A('raid2', '村莊', 'g', '🐴', '河谷守護神', '支援遇襲的村莊 12 次', 12, tally('raid'), { line: 'raid', item: ['pill_guard', 2], title: '河谷守護神' }),

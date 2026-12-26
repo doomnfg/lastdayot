@@ -227,6 +227,7 @@ export const ITEMS = {
   pill_soul: { name: '還魂丹', icon: I.pill_soul, stack: 50, cat: '醫療', desc: '亡靈世界的丹藥，吃完好像多活了幾年。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
   pill_guard: { name: '龍血丹', icon: I.pill_guard, stack: 50, cat: '醫療', desc: '冰與火世界的丹藥，皮膚會硬得像鱗片。藥效與料理的加成不能同時存在。', use: { hp: 60 } },
   hunter_badge: { name: '獵人徽章', icon: I.hunter_badge, stack: 999, cat: '貨幣', desc: '打倒懸賞目標的證明，向河谷村的冒險者公會兌換獎品。' },
+  guild_seal: { name: '公會徽印', icon: I.guild_seal, stack: 50, cat: '材料', desc: '用功勳在公會商店換到，可以建造公會旗幟與冒險者紋章。' },
   curio: { name: '未鑑定遺物', icon: I.curio, stack: 50, cat: '材料', desc: '冒險者公會的酬勞。D 級以上可以請公會的鑑定師打開。' },
   skill_book: { name: '技能書', icon: I.skill_book, stack: 50, cat: '書籍', desc: '閱讀後獲得技能點，按 K 分配。', use: { points: 1 } },
   // 武器

@@ -2,13 +2,19 @@ import { count, removeItem } from './inventory.ts';
 import type { JobId, PowerId } from './job.ts';
 import type { SaveData } from './save.ts';
 
-/** 職業進階：等級 15 起二選一，附一項被動並解鎖第三個技能（V） */
-export type BranchId = 'berserker' | 'guardian' | 'sniper' | 'shade' | 'surgeon' | 'toxin' | 'bomber' | 'mech';
-export interface BranchDef { job: JobId; name: string; icon: string; desc: string; /** 被動加成的種類與數值 */ stat: string; unit: number; passive: string; power: PowerId }
+/** 職業進階：等級 15 起擇一（戰士與獵人有三種），附一項被動並解鎖第三個技能（V） */
+export type BranchId = 'monk' | 'assassin' | 'berserker' | 'guardian' | 'sniper' | 'shade' | 'surgeon' | 'toxin' | 'bomber' | 'mech';
+export interface BranchDef { job: JobId; name: string; icon: string; desc: string; /** 被動加成的種類與數值 */ stat: string; unit: number; passive: string; /** 專屬特性 */ trait?: string; power: PowerId }
+/** 狂戰士：生命剩 low 以下時加成最高；武鬥家：徒手每級加的傷害與出拳加速；狙擊手：far 公尺外的加成；暗殺者：擊倒後隱身的秒數與間隔 */
+export const TRAIT = { rage: 0.5, low: 0.3, fist: 1.6, haste: 0.2, far: 8, long: 0.3, fade: 2.5, wait: 8 };
+/** 狂戰士的怒火：生命愈低愈強，hp 為目前生命比例 */
+export const rageOf = (s: SaveData, hp: number) => (s.branch === 'berserker' ? TRAIT.rage * Math.min(1, Math.max(0, (1 - hp) / (1 - TRAIT.low))) : 0);
 export const BRANCHES: Record<BranchId, BranchDef> = {
-  berserker: { job: 'warrior', name: '狂戰士', icon: '🌀', desc: '衝進屍群中央旋轉揮砍。', stat: 'melee', unit: 0.12, passive: '近戰傷害 +12%', power: 'whirl' },
+  berserker: { job: 'warrior', name: '狂戰士', icon: '🌀', desc: '衝進屍群中央旋轉揮砍。', stat: 'melee', unit: 0.12, passive: '近戰傷害 +12%', trait: '怒火：生命愈低近戰愈痛，剩三成時再 +50%', power: 'whirl' },
+  monk: { job: 'warrior', name: '武鬥家', icon: '👊', desc: '不需要武器，拳頭就是最好的武器。', stat: 'guard', unit: 0.05, passive: '受到的傷害 −5%', trait: '拳意：徒手傷害隨等級提高，出拳快 20%', power: 'flurry' },
   guardian: { job: 'warrior', name: '守護者', icon: '🛡️', desc: '硬扛攻擊，讓敵人自食其果。', stat: 'guard', unit: 0.08, passive: '受到的傷害 −8%', power: 'bastion' },
-  sniper: { job: 'hunter', name: '狙擊手', icon: '🎯', desc: '一發貫穿整排敵人。', stat: 'ranged', unit: 0.12, passive: '弓與槍械傷害 +12%', power: 'snipe' },
+  sniper: { job: 'hunter', name: '狙擊手', icon: '🎯', desc: '一發貫穿整排敵人。', stat: 'ranged', unit: 0.12, passive: '弓與槍械傷害 +12%', trait: '遠距：射中 8 公尺外的敵人傷害 +30%', power: 'snipe' },
+  assassin: { job: 'hunter', name: '暗殺者', icon: '🥷', desc: '一閃到背後，一刀了結。', stat: 'assassin', unit: 0.5, passive: '背刺傷害 +50%', trait: '夜行：打倒敵人後隱身 2.5 秒，每 8 秒一次', power: 'shadow' },
   shade: { job: 'hunter', name: '影獵者', icon: '🌑', desc: '消失在敵人眼前，再從背後出手。', stat: 'stealth', unit: 0.15, passive: '潛行時被發現的距離 −15%', power: 'vanish' },
   surgeon: { job: 'medic', name: '戰地醫師', icon: '🚑', desc: '把瀕死的自己拉回來。', stat: 'heal', unit: 0.3, passive: '醫療品效果 +30%', power: 'rescue' },
   toxin: { job: 'medic', name: '毒理學家', icon: '☣️', desc: '用毒霧封住通道。', stat: 'regen', unit: 0.8, passive: '自然恢復速度 +80%', power: 'gas' },

@@ -1,3 +1,5 @@
+import { PLAZA, STREETS } from '../../shared/townmap.ts';
+import { townWall } from './townart.ts';
 import { snowTree, acacia } from './models.ts';
 import type { WorldId } from '../../shared/world.ts';
 import { landmarkGeo } from './models.ts';
@@ -9,13 +11,13 @@ import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
 import { ART, SEE, contacts, floorMat, loadOrbit, paint, PITCH, saveOrbit, setTilt, wantArt, wantTilt } from './art.ts';
 import { hourOf } from '../../shared/rules.ts';
-import type { House, World } from '../../shared/worldgen.ts';
+import type { World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
 import type { RealmId } from '../../shared/realm.ts';
 import type { ZoneId } from '../../shared/zones.ts';
 import type { Weather } from '../../shared/weather.ts';
 import { CAVE_CELL, RING, seaGap } from '../../shared/worldgen.ts';
-import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, casinoGeo, guildGeo, innGeo, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, houseGeo, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
+import { pondRim, shaftGeo, giftsGeo, festGeo, cageWall, nameTag, flightGeo, bunkerWall, siteWall, caveGeo, liftGeo, stairGeo, decorGeo, hospitalWall, palisade, mesh, nodeGeo, pumpGeo, ruinWall, tunnelGeo, stationWall } from './models.ts';
 
 /** 時刻 → [太陽亮度, 環境亮度, 天空色, 陽光色] */
 const SKY: [number, number, number, string, string][] = [
@@ -189,13 +191,8 @@ export class View {
   }
   /** 村莊的房屋，倒塌時壓扁 */
   houses = new Map<string, THREE.Object3D>();
-  /** 各店鋪的投資等級，決定房屋外觀 */
-  shopLv: Partial<Record<string, number>> = {};
-  drawHouse(h: House) {
-    this.houses.get(h.id)?.removeFromParent();
-    const o = mesh(houseGeo(h.id, h.w, h.d, this.shopLv[h.id] ?? 0));
-    o.position.set(h.x, 0, h.z); this.world.add(o); this.houses.set(h.id, o);
-  }
+  /** 換地圖時一起釋放 */
+  own(o: { dispose(): void }) { this.owned.push(o); }
   /** 伸手不見五指的地圖：沒有光源幾乎看不到 */
   private pitch = false;
   private land: RealmLook | null = null;
@@ -280,14 +277,10 @@ export class View {
         const bg = new THREE.PlaneGeometry(ww, d).rotateX(-Math.PI / 2), bm = floorMat('#9a8560'), o = new THREE.Mesh(bg, bm);
         o.position.set(x, y, z); o.receiveShadow = true; this.world.add(o); this.owned.push(bg, bm);
       };
-      path(0, 5, 4, 38, 0.02); path(0, -4.5, 30, 3, 0.025); path(0, 8.2, 30, 3, 0.03);
-      const pg = new THREE.CircleGeometry(5, 20).rotateX(-Math.PI / 2), pm = floorMat('#a59272'), plaza = new THREE.Mesh(pg, pm);
-      plaza.position.y = 0.035; plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
-      for (const r of w.walls) { const o = mesh(palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
-      for (const h of w.houses ?? []) this.drawHouse(h);
-      if (w.casino) { path(-7.4, -9.6, 2.2, 8, 0.022); path(-10, -13.6, 7.4, 1.8, 0.021); const o = mesh(casinoGeo(w.casino.w, w.casino.d)); o.position.set(w.casino.x, 0, w.casino.z); this.world.add(o); }
-      if (w.inn) { path(7.4, -9.6, 2.2, 8, 0.022); path(10, -13.6, 7.4, 1.8, 0.021); const o = mesh(innGeo(w.inn.w, w.inn.d)); o.position.set(w.inn.x, 0, w.inn.z); this.world.add(o); }
-      if (w.guildhall) { const h = w.guildhall; path(-5.4, 13, 7.4, 3, 0.022); const o = mesh(guildGeo(h.w, h.d)), tag = nameTag('冒險者公會', '#ffe07a'); o.position.set(h.x, 0, h.z); tag.position.set(h.x + 1, 4.6, h.z); this.world.add(o, tag); }
+      if (!w.tier) STREETS.forEach(([x, z, ww, d], i) => path(x, z, ww, d, 0.02 + i * 0.002));
+      const pg = new THREE.CircleGeometry(PLAZA.r, 28).rotateX(-Math.PI / 2), pm = floorMat(w.tier ? '#7d776c' : '#a59272'), plaza = new THREE.Mesh(pg, pm);
+      plaza.position.set(PLAZA.x, 0.038, PLAZA.z); plaza.receiveShadow = true; this.world.add(plaza); this.owned.push(pg, pm);
+      for (const r of w.walls) { const o = mesh(w.tier ? townWall(r.w, r.d, w.tier) : palisade(r.w, r.d)); o.position.set(r.x, 0, r.z); this.world.add(o); }
       const bench = w.decor.find((d) => d.t === 'bench');
       if (bench) { const o = nameTag('公共工作台', '#ffd9a0'); o.position.set(bench.x, 2.7, bench.z); this.world.add(o); }
       for (const p of w.stairs ?? []) { const o = nameTag('地下競技場', '#ff9a8a'); o.position.set(p.x, 2.2, p.z); this.world.add(o); }

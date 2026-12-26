@@ -10,6 +10,7 @@ import { weaponOf } from '../shared/mods.ts';
 import { armorOf, guardOf, maxHp } from '../shared/rules.ts';
 import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import type { SaveData } from '../shared/save.ts';
+import { HALLS, hallColliders, hallOpen, inHall, keeperAt } from '../shared/townmap.ts';
 import * as V from '../shared/village.ts';
 import { boxGone, enterZone, generate, openBox, salvage } from '../shared/worldgen.ts';
 import { ENEMIES, ZONE_IDS, ZONES } from '../shared/zones.ts';
@@ -21,8 +22,10 @@ const ok = (s: SaveData) => expect(validateSave(JSON.parse(JSON.stringify(s)))).
 describe('河谷村', () => {
   it('沒有敵人，每位村民都走得到', () => {
     const w = generate('village', 1), half = ZONES.village.half; expect(w.enemies).toHaveLength(0); expect(w.houses!.map((h) => h.id).sort()).toEqual([...V.SHOP_IDS].sort());
-    const cs = [...w.walls, ...w.houses!].map((r) => ({ ...r, tall: true })), nav = new Nav(half, cs); nav.update(0, half - 5);
-    for (const h of w.houses!) { const p = resolve(cs, h.x, h.z + h.d / 2 + 1.5, 0.6); expect(nav.near(p.x, p.z, 1)).toBeGreaterThanOrEqual(0); }
+    for (const k of [0, 1, 2] as const) {
+      const cs = [...w.walls, ...hallColliders(k)].map((r) => ({ ...r, tall: true })), nav = new Nav(half, cs); nav.update(0, 39);
+      for (const h of HALLS) if (hallOpen(h.id, k)) for (let i = 0; i < 3; i++) { if (i && h.id !== 'guild') continue; const p = keeperAt(h.id, i); const q = resolve(cs, p.x, p.z + 1.75, 0.45); expect(Math.hypot(q.x - p.x, q.z - p.z), `${h.id}${i} 站得近`).toBeLessThan(2.6); expect(inHall(h, q.x, q.z, 0), `${h.id}${i} 在室內`).toBe(true); expect(nav.near(q.x, q.z, 1), `${k} ${h.id}${i}`).toBeGreaterThanOrEqual(0); }
+    }
   });
   it('營業時間：晚上只剩村長、診所，酒館開到凌晨兩點', () => {
     const at = (h: number) => V.SHOP_IDS.filter((k) => V.shopOpen(k, h * 60));

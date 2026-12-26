@@ -1,11 +1,12 @@
 import { inert } from '../../shared/dummy.ts';
 import * as THREE from 'three';
 import { count1 } from '../../shared/codex.ts';
-import { ARRAY, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FREEZE, GAS, isMystery, JOBS4, POWERS, PULSE, RESCUE, ROAR, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
+import { ARRAY, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FLURRY, FREEZE, GAS, isMystery, JOBS4, POWERS, PULSE, RESCUE, ROAR, SHADOW, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
 import { coolOf, powerMul, practice } from '../../shared/mastery.ts';
-import { BRANCHES } from '../../shared/branch.ts';
+import { BRANCHES, TRAIT } from '../../shared/branch.ts';
 import { maxHp } from '../../shared/rules.ts';
+import { bonus } from '../../shared/skills.ts';
 import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
 import { isMeek, isBig } from '../../shared/zones.ts';
@@ -40,6 +41,11 @@ export class Powers {
   /** 吸取生命與龍息的剩餘秒數 */
   siphon = 0;
   breath = 0;
+  /** 百裂拳剩餘秒數；fadeCd 為暗殺者下次可以再隱身的秒數 */
+  flurry = 0;
+  private fadeCd = 0;
+  /** 暗殺者：打倒敵人後短暫隱身 */
+  prowl() { if (this.g.s.branch !== 'assassin' || this.fadeCd > 0 || this.hidden > 0) return; this.fadeCd = TRAIT.wait; this.hidden = TRAIT.fade; this.g.actor.fade(0.3); this.wave('#6a5a8a', 1.6); }
   private spin = 0;
   private tick = 0;
   private haze = 0;
@@ -61,7 +67,7 @@ export class Powers {
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
     this.smoke(null);
     for (const b of this.bolts) this.unbolt(b);
-    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.siphon = this.breath = 0; this.reveal(true);
+    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.siphon = this.breath = this.flurry = 0; this.reveal(true);
   }
   reset() { this.clear(); this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
   /** 出手後現身 */
@@ -80,6 +86,7 @@ export class Powers {
     if (this.cd[i] > 0) return no(`${POWERS[id].name}還要 ${Math.ceil(this.cd[i])} 秒`);
     if (g.p.zone === 'village' && !g.siege && id !== 'aid' && id !== 'field' && id !== 'rescue') return no('村莊裡不能動武');
     const { x, z } = g.p, k = powerMul(g.s, id), near = (r: number) => g.enemies.filter((e) => Math.hypot(e.x - x, e.z - z) < r);
+    let done = false;
     // 附近有敵人才累積熟練度；急救要真的補到血才會走到最後，一律計入
     const fight = id === 'aid' || near(14).some((e) => !isMeek(e.t));
     if (id === 'aid') {
@@ -149,6 +156,13 @@ export class Powers {
       this.siphon = SIPHON.sec; this.tick = 0; sfx.groan(); this.wave('#d2465a', SIPHON.r);
     } else if (id === 'breath') {
       this.breath = BREATH.sec; this.tick = 0; sfx.roar();
+    } else if (id === 'flurry') {
+      this.flurry = FLURRY.sec; this.tick = 0; sfx.swing(); this.wave('#ffcf8a', 2);
+    } else if (id === 'shadow') {
+      const e = g.lock && near(SHADOW.range).includes(g.lock) ? g.lock : g.lockable(true, SHADOW.range); if (!e || blocked(g.cs, x, z, e.x, e.z)) return no(`${SHADOW.range} 公尺內沒有可以襲擊的目標`);
+      const q = resolve(g.cs, e.x - Math.sin(e.dir) * 1.2, e.z - Math.cos(e.dir) * 1.2, 0.36), at = blocked(g.cs, e.x, e.z, q.x, q.z) ? resolve(g.cs, x + (e.x - x) * 0.85, z + (e.z - z) * 0.85, 0.36) : q;
+      this.wave('#6a5a8a', 2); g.moves.fx.line(x, z, at.x, at.z, 'sword'); g.p.x = at.x; g.p.z = at.z; g.face = Math.atan2(e.x - at.x, e.z - at.z); g.actor.attack(3); sfx.slash();
+      g.damage(e, this.hit('shadow') * (1 + bonus(g.s, 'assassin')), false, false, []); if (e.hp <= 0) { this.cd[i] = SHADOW.refund; done = true; }
     } else if (id === 'freeze') {
       sfx.break(); g.view.shake = 0.5; this.wave('#bfeaff', FREEZE.r);
       const o = flat(discGeo, '#bfeaff', 0.4); o.scale.setScalar(FREEZE.r); o.position.y = 0.08; this.place('fx', x, z, 0.6, o);
@@ -162,7 +176,7 @@ export class Powers {
       o.position.y = 0.45; this.place('turret', q.x, q.z, TURRET.sec, o); sfx.build();
     }
     if (id !== 'vanish' && id !== 'aid' && id !== 'field' && id !== 'rescue') this.reveal(true);
-    this.cd[i] = coolOf(g.s, id); if (fight) this.train(id); count1(g.s, 'power'); g.ui.dirty();
+    if (!done) this.cd[i] = coolOf(g.s, id); if (fight) this.train(id); count1(g.s, 'power'); g.ui.dirty();
   }
   private train(id: PowerId) {
     const up = practice(this.g.s, id);
@@ -177,7 +191,7 @@ export class Powers {
     return g.enemies.filter((e) => { const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz); return d < r && (d < 1 || (Math.sin(a) * dx + Math.cos(a) * dz) / d > Math.cos(half)) && !blocked(g.cs, x, z, e.x, e.z); });
   }
   /** 一閃而過的扇形光 */
-  private sector(a: number, half: number, r: number, color: string, sec: number) {
+  sector(a: number, half: number, r: number, color: string, sec: number) {
     const o = flat(new THREE.CircleGeometry(1, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2), color, 0.5);
     o.scale.setScalar(r); o.rotation.y = a + Math.PI; o.position.y = 0.12; this.place('fx', this.g.p.x, this.g.p.z, sec, o);
   }
@@ -219,7 +233,7 @@ export class Powers {
   }
   update(dt: number) {
     const g = this.g, p = g.p;
-    this.cd = this.cd.map((c) => Math.max(0, c - dt)); this.roar = Math.max(0, this.roar - dt);
+    this.cd = this.cd.map((c) => Math.max(0, c - dt)); this.roar = Math.max(0, this.roar - dt); this.fadeCd = Math.max(0, this.fadeCd - dt);
     if (this.roar > 0) { if (!this.aura.parent) g.view.world.add(this.aura); this.aura.position.set(p.x, 0.08, p.z); } else if (this.aura.parent) this.aura.removeFromParent();
     if (this.rush) this.dash(this.rush, dt);
     this.states(dt);
@@ -298,6 +312,15 @@ export class Powers {
     if (this.whirl > 0) {
       this.whirl -= dt; this.spin -= dt; g.face += dt * 16;
       if (this.spin <= 0) { this.spin = WHIRL.tick; sfx.swing(); g.actor.attack(); this.wave('#ffd0a0', WHIRL.r); g.blast(p.x, p.z, WHIRL.r, this.hit('whirl')); }
+    }
+    if (this.flurry > 0) {
+      this.flurry -= dt; this.tick -= dt; const last = this.flurry <= 0;
+      if (this.tick <= 0 || last) {
+        this.tick = FLURRY.tick; const a = g.aimAngle(FLURRY.r), dmg = this.hit('flurry'); g.actor.attack(last ? 3 : 1 + Math.round(this.flurry / FLURRY.tick) % 2); if (last) sfx.heavy(); else sfx.swing();
+        const near = this.cone(a, 0.95, FLURRY.r).filter((e) => !inert(e.id)).sort((m, n) => Math.hypot(m.x - p.x, m.z - p.z) - Math.hypot(n.x - p.x, n.z - p.z)).slice(0, FLURRY.max);
+        this.sector(a, 0.75, FLURRY.r * (last ? 1.2 : 0.6 + Math.random() * 0.4), last ? '#ffb04a' : '#ffe2b0', last ? 0.3 : 0.1); if (last) g.view.shake = 0.7;
+        for (const e of near) { if (last) e.stun = Math.max(e.stun, stunOf(e, 1.2)); g.damage(e, dmg * (last ? FLURRY.end : 1), false, false, last ? ['knock'] : []); }
+      }
     }
     if (this.siphon > 0) {
       this.siphon -= dt; this.tick -= dt;

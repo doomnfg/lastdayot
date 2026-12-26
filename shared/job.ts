@@ -8,7 +8,7 @@ export type MysteryId = 'immortal' | 'warlord' | 'necro' | 'dragoon';
 export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer' | MysteryId;
 export type PowerId = 'dash' | 'roar' | 'trap' | 'volley' | 'aid' | 'field' | 'turret' | 'pulse'
   | 'whirl' | 'bastion' | 'snipe' | 'vanish' | 'rescue' | 'gas' | 'barrage' | 'drone'
-  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze';
+  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze' | 'flurry' | 'shadow';
 export interface PowerDef { name: string; icon: string; /** 冷卻秒數 */ cd: number; /** 說明；k 為熟練度的威力倍率 */ text: (lv: number, k?: number) => string; /** 熟練度提高的項目 */ gain: string }
 export interface JobDef { name: string; icon: string; desc: string; powers: [PowerId, PowerId] }
 export const JOB_IDS: JobId[] = ['warrior', 'hunter', 'medic', 'engineer'];
@@ -24,6 +24,7 @@ export const DMG = {
   whirl: (lv: number) => 14 + lv * 2, snipe: (lv: number) => 110 + lv * 9, gas: (lv: number) => 10 + lv * 2, barrage: (lv: number) => 50 + lv * 6, drone: (lv: number) => 10 + lv * 2,
   swords: (lv: number) => 26 + lv * 4, array: (lv: number) => 13 + lv * 2, crush: (lv: number) => 70 + lv * 8, souls: (lv: number) => 18 + lv * 3,
   bones: (lv: number) => 12 + lv * 2, siphon: (lv: number) => 12 + lv * 2, breath: (lv: number) => 16 + lv * 2.5, freeze: (lv: number) => 45 + lv * 6,
+  flurry: (lv: number) => 12 + lv * 2, shadow: (lv: number) => 90 + lv * 9,
 };
 export const DASH = { range: 6, stun: 1.5 }, ROAR = { sec: 8, melee: 0.4, guard: 0.25, slow: 6 }, TRAP = { max: 3, sec: 60, stun: 4 }, VOLLEY = { n: 7, range: 12 };
 export const AID = { heal: 0.35 }, FIELD = { sec: 10, r: 4, heal: 0.04 }, TURRET = { sec: 25, range: 10, cd: 0.5 }, PULSE = { r: 6, stun: 3 };
@@ -31,6 +32,8 @@ export const WHIRL = { sec: 3, r: 2.6, tick: 0.3 }, BASTION = { sec: 6, guard: 0
 export const RESCUE = { sec: 12, hp: 0.5, end: 0.2 }, GAS = { sec: 8, r: 3.6, range: 9 }, BARRAGE = { n: 4, r: 3, range: 12, gap: 0.45 }, DRONE = { sec: 30, range: 9, cd: 0.4 };
 export const SWORDS = { n: 6, range: 14 }, ARRAY = { sec: 6, r: 4.2, range: 11, tick: 0.4 }, CRUSH = { r: 5.5, half: 1.15, stun: 1.2 }, SOULS = { n: 3, sec: 20, cd: 0.7 };
 export const BONES = { n: 4, sec: 28, cd: 0.8, r: 2.6, boom: 3 }, SIPHON = { sec: 4, r: 7, tick: 0.4, heal: 0.3, max: 3 }, BREATH = { sec: 2, r: 8, tick: 0.2, half: 0.55 }, FREEZE = { r: 6.5, sec: 3.5 };
+/** 百裂拳：秒數、間隔、範圍、最多打幾個、最後一拳的倍率；影襲：距離與擊倒時退回的冷卻 */
+export const FLURRY = { sec: 2, tick: 0.15, r: 2.8, max: 3, end: 5 }, SHADOW = { range: 11, refund: 3 };
 const pct = (n: number) => `${Math.round(n * 100)}%`, pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`, sec = (n: number) => Math.round(n * 10) / 10;
 export const POWERS: Record<PowerId, PowerDef> = {
   dash: { name: '衝鋒', icon: '💨', gain: '傷害', cd: 8, text: (lv, k = 1) => `向前衝 ${DASH.range} 公尺，對撞到的敵人造成 ${Math.round(DMG.dash(lv) * k)} 傷害並暈眩 ${DASH.stun} 秒` },
@@ -56,6 +59,8 @@ export const POWERS: Record<PowerId, PowerDef> = {
   bones: { name: '召喚骷髏', icon: '🦴', gain: '傷害', cd: 40, text: (lv, k = 1) => `召喚 ${BONES.n} 具骷髏作戰 ${BONES.sec} 秒，每擊 ${Math.round(DMG.bones(lv) * k)} 傷害；時間到時爆裂，對 ${BONES.r} 公尺內造成 ${BONES.boom} 倍傷害` },
   siphon: { name: '吸取生命', icon: '🩸', gain: '傷害', cd: 20, text: (lv, k = 1) => `${SIPHON.sec} 秒內每 ${SIPHON.tick} 秒吸取 ${SIPHON.r} 公尺內最近 ${SIPHON.max} 個敵人，各 ${Math.round(DMG.siphon(lv) * k)} 傷害，其中 ${pct(SIPHON.heal)} 轉為生命` },
   breath: { name: '龍息', icon: '🐉', gain: '傷害', cd: 15, text: (lv, k = 1) => `向前方噴火 ${BREATH.sec} 秒，可以移動與轉向，每 ${BREATH.tick} 秒對 ${BREATH.r} 公尺扇形內造成 ${Math.round(DMG.breath(lv) * k)} 傷害並點燃` },
+  flurry: { name: '百裂拳', icon: '👊', gain: '傷害', cd: 14, text: (lv, k = 1) => `${FLURRY.sec} 秒內連打前方最多 ${FLURRY.max} 個敵人，每拳 ${Math.round(DMG.flurry(lv) * k)} 傷害，可以移動；最後一拳 ${FLURRY.end} 倍傷害並擊退暈眩` },
+  shadow: { name: '影襲', icon: '🥷', gain: '傷害', cd: 14, text: (lv, k = 1) => `閃到 ${SHADOW.range} 公尺內敵人的背後，造成 ${Math.round(DMG.shadow(lv) * k)} 傷害，背刺加成也有效；擊倒目標時冷卻只剩 ${SHADOW.refund} 秒` },
   freeze: { name: '冰封', icon: '🧊', gain: '傷害', cd: 24, text: (lv, k = 1) => `凍結 ${FREEZE.r} 公尺內的敵人 ${FREEZE.sec} 秒（首領減半），並造成 ${Math.round(DMG.freeze(lv) * k)} 傷害` },
 };
 export const JOBS4: Record<JobId, JobDef> = {

@@ -1,3 +1,5 @@
+import { sagaPerk } from './saga.ts';
+import { townTier } from './growth.ts';
 import { giveItem, newStack } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { count1 } from './codex.ts';
@@ -24,7 +26,7 @@ export const SIEGE_AFTER = 2;
 export const HOUSE_HP: Record<ShopId, number> = { chief: 500, store: 300, clinic: 300, smith: 300, tavern: 300 };
 /** 每投資一級，房屋耐久 +25% */
 export const houseHp = (s: SaveData, id: ShopId) => Math.round(HOUSE_HP[id] * (1 + shopLv(s, id) * 0.25));
-export const archers = (s: SaveData) => ARCHERS + usedToday(s, 'siege:bow') + (shopLv(s, 'chief') >= 2 ? 1 : 0);
+export const archers = (s: SaveData) => ARCHERS + usedToday(s, 'siege:bow') + (shopLv(s, 'chief') >= 2 ? 1 : 0) + (sagaPerk(s, 'guards') ? 2 : 0) + townTier(s);
 export const GATE_HP = 250, GATE_PLUS = 350, ARCHERS = 2;
 /** 開戰前可加強的防禦，當天有效 */
 export const PREP: Record<'gate' | 'bow', { name: string; max: number; cost: Cost }> = {

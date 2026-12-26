@@ -12,7 +12,7 @@ test('等級 15 開放，只能選自己職業的分支；改選收代幣，轉�
   chooseJob(s, 'medic'); expect(s.branch).toBeUndefined(); s.branch = 'guardian'; expect(validateSave(s)).toBe('職業進階錯誤');
 });
 test('每個職業有兩個分支與不重複的技能，傷害隨等級提高', () => {
-  const used = JOB_IDS.flatMap((j) => { const b = B.branchesOf(j); expect(b).toHaveLength(2); return [...JOBS4[j].powers, ...b.map((x) => B.BRANCHES[x].power)]; });
+  const used = JOB_IDS.flatMap((j) => { const b = B.branchesOf(j); expect(b).toHaveLength(j === 'warrior' || j === 'hunter' ? 3 : 2); return [...JOBS4[j].powers, ...b.map((x) => B.BRANCHES[x].power)]; });
   used.push(...MYSTERY_IDS.flatMap((j) => { expect(B.branchesOf(j)).toHaveLength(0); return JOBS4[j].powers; }));
   expect(new Set(used).size).toBe(Object.keys(POWERS).length);
   for (const f of Object.values(DMG)) expect(f(20)).toBeGreaterThan(f(15));

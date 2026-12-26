@@ -1,3 +1,4 @@
+import { townName } from './growth.ts';
 import { festOf, syncFest } from './festival.ts';
 import { HALLS } from './hall.ts';
 import { giveItem } from './inventory.ts';
@@ -15,7 +16,7 @@ export const STEPS = ['kill', 'bring', 'go', 'door', 'boss', 'back'] as const;
 export const KILLS = 15, PARTS = 3;
 export const hallOf = (s: SaveData) => HALLS[s.fest?.id ?? 'xmas'];
 /** 地區名稱；節慶會場依當時的節慶命名 */
-export const zoneName = (s: SaveData, z: ZoneId) => (z === 'festhall' ? hallOf(s).name : ZONES[z].name);
+export const zoneName = (s: SaveData, z: ZoneId) => (z === 'festhall' ? hallOf(s).name : z === 'village' ? townName(s) : ZONES[z].name);
 /** 節慶會場只在活動期間開放 */
 export const hallOpen = (s: SaveData) => !!festOf(s);
 

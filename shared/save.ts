@@ -76,6 +76,10 @@ import type { TalentState } from './talent.ts';
 import { isJob } from './job.ts';
 import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
+import { validStall } from './stall.ts';
+import type { Stall } from './stall.ts';
+import { validRoad } from './roadside.ts';
+import type { RoadState } from './roadside.ts';
 import { validEnds, validPlot } from './plot.ts';
 import type { PlotId, PlotState } from './plot.ts';
 import { validFest } from './festival.ts';
@@ -222,6 +226,10 @@ export interface SaveData {
   job?: JobId;
   /** 隨機事件 */
   event?: Happening;
+  /** 村莊的攤位 */
+  stall?: Stall;
+  /** 上次荒野巧遇的時間與最近遇過的事件 */
+  road?: RoadState;
   /** 主線劇情；舊存檔尚未選擇時沒有 */
   plot?: PlotState;
   /** 達成過的結局，格式為「主線:結局」 */
@@ -482,7 +490,8 @@ export function validateSave(d: unknown): string | null {
       || !int(v.story, 0, STORY.length) || typeof v.on !== 'boolean' || !int(v.prog, 0, 1000)
       || (v.best !== undefined && !(Array.isArray(v.best) && v.best.length === 3 && v.best.every((n) => int(n, 0, 4))))
       || (v.lv !== undefined && !(obj(v.lv) && Object.entries(v.lv).every(([k, n]) => isShop(k) && int(n, 0, INVEST.length))))
-      || (v.depot !== undefined && !int(v.depot, 0, 1e9))
+      || (v.depot !== undefined && !int(v.depot, 0, 1e9)) || (v.fund !== undefined && !int(v.fund, 0, 99)) || (v.tier !== undefined && !int(v.tier, 0, 2))
+      || (v.bank !== undefined && !(obj(v.bank) && int(v.bank.n, 1, 6000) && int(v.bank.at, 0, 1e9))) || (v.bless !== undefined && !(obj(v.bless) && int(v.bless.k, 0, 2) && int(v.bless.until, 0, 1e9)))
       || (v.tip !== undefined && !(obj(v.tip) && zone(v.tip.z) && int(v.tip.id, 0, 1e9) && typeof v.tip.open === 'boolean'))
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
@@ -496,6 +505,8 @@ export function validateSave(d: unknown): string | null {
   if (d.ally !== undefined && !validAlly(d.ally)) return '合作防守錯誤';
   if (d.snow !== undefined && !validSnow(d.snow)) return '雪嶺營地錯誤';
   if (d.codex !== undefined && !validCodex(d.codex)) return 'codex 錯誤';
+  if (d.stall !== undefined && !validStall(d.stall)) return '攤位錯誤';
+  if (d.road !== undefined && !validRoad(d.road)) return '巧遇錯誤';
   if (d.event !== undefined && !validEvent(d.event)) return '事件錯誤';
   if (d.plot !== undefined && !validPlot(d.plot)) return '主線錯誤';
   if (d.ends !== undefined && !validEnds(d.ends)) return '結局錯誤';

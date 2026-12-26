@@ -2,6 +2,7 @@ import { payRest } from './put.ts';
 import { MUT_IDS, MUTS } from './mutate.ts';
 import { cure, WOUND_IDS, woundsOf } from './wounds.ts';
 import { titleBonus } from './title.ts';
+import { sagaPerk } from './saga.ts';
 import { foeName } from './world.ts';
 import { CREW_MAX, CREW_NAMES } from './crew.ts';
 import type { Job } from './crew.ts';
@@ -48,6 +49,8 @@ export interface Village {
   best?: number[];
   /** 各店鋪已投資的次數 */
   lv?: Partial<Record<ShopId, number>>;
+  /** 建設基金的份數、已慶祝過的城鎮等級、銀行存款與神殿祝福 */
+  fund?: number; tier?: number; bank?: { n: number; at: number }; bless?: { k: number; until: number };
   /** 倉庫租到什麼時候 */
   depot?: number;
   tip?: { z: ZoneId; id: number; open: boolean }; intel?: { next: number; side: number };
@@ -65,7 +68,7 @@ export const RANKS: { name: string; need: number; perk: string }[] = [
 ];
 export const repRank = (s: SaveData) => RANKS.findLastIndex((r) => s.village.rep >= r.need);
 const DISCOUNT = 0.05;
-export const priceOf = (s: SaveData, base: number, shop?: ShopId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * (1 - titleBonus(s, 'price')) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
+export const priceOf = (s: SaveData, base: number, shop?: ShopId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * (1 - titleBonus(s, 'price')) * (sagaPerk(s, 'shops') ? 0.94 : 1) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
 const heartOff = (s: SaveData, shop?: ShopId) => 1 - (shop ? heartsOf(s, shop) * HEART_OFF : 0);
 /** 增加聲望；升級時回傳新的稱號 */
 export function gainRep(s: SaveData, n: number): string | undefined {

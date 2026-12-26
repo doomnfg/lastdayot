@@ -62,13 +62,15 @@ npm run typecheck
 
 ## 事件
 
-- **冒險者公會**：河谷村西南角。委託表、門檻、信用、抽成、升級考核與鑑定都在 `shared/adventure.ts`，面板在 `client/src/adventure.ts`。委託內容是固定表格，存檔只記代號與進度；`adv.board` 每天 6:00 更換，`adv.list` 是已接下的委託，不會被更換。`shared/quests.ts` 只負責讓 0.85.0 之前接下的每日任務做完。
+- **冒險者公會**：河谷村廣場西側的公會館。連鎖劇情 `shared/saga.ts`、冒險者隊伍 `shared/rivals.ts`、功勳商店 `shared/merit.ts`、緊急委託 `shared/urgent.ts`。委託表、門檻、信用、抽成、升級考核與鑑定都在 `shared/adventure.ts`，面板在 `client/src/adventure.ts`。委託內容是固定表格，存檔只記代號與進度；`adv.board` 每天 6:00 更換，`adv.list` 是已接下的委託，不會被更換。`shared/quests.ts` 只負責讓 0.85.0 之前接下的每日任務做完。
 - **自動採集**：按 Q 切換，邏輯在 `client/src/auto.ts`；有敵人靠近時先反擊，手動操作、背包滿、缺工具時停止。生命低於 50% 會自動使用補血物品（`healSlot`），用完且低於 30% 時停止。
 - **防衛戰（特殊地圖）**：塔防玩法，從世界地圖出發，三種難度，評分 S 到 C 對應不同獎勵，每種難度每天可領一次。規則、數值與獎勵在 `shared/td.ts`。中途重新整理頁面，該場不計分。
 - **倖存者**：松樹林、採石場、醫院與加油站有機會出現求救者（地圖紫點），用繃帶 ×2 與乾淨的水 ×1 救回。每人需要一張床，可安排守衛、採集、烹飪或休息；規則在 `shared/crew.ts`。守衛可配發武器與防具，規則在 `shared/crewgear.ts`，繞路在 `client/src/path.ts`。
 - **河谷村**：等級 3 開放的安全村莊，有村長任務、雜貨店、鐵匠、診所與酒館，以代幣交易並累積聲望。貨單、價格、任務與營業時間在 `shared/village.ts`，強化數值在 `shared/forge.ts`，介面在 `client/src/village.ts`。
+- **村、鎮、城**：建築位置、街道與室內陳設在 `shared/townmap.ts`，繁榮度門檻在 `shared/growth.ts`，建設基金與新店在 `shared/town.ts`、`shared/townbank.ts`、`shared/bless.ts`；模型在 `client/src/townart.ts`，場景與面板在 `client/src/town.ts`。
+- **菁英怪、連段、巧遇與擺攤**：`shared/elite.ts`、`shared/chain.ts`、`shared/roadside.ts`、`shared/stall.ts`，畫面在 `client/src` 的同名檔案（巧遇為 `meet.ts`）。
 - **村莊防衛戰**：完成村長前兩個任務後，每天可在村公所發起一場。波次、難度與獎勵在 `shared/siege.ts`，戰鬥流程在 `client/src/siege.ts`；進行中的戰鬥不寫入存檔。
-- **村莊投資與遇襲**：各店鋪可投資兩次（`INVEST`，在 `shared/village.ts`），外觀由 `houseGeo` 依等級產生。遇襲日期由日期決定（`raidAt`，在 `shared/siege.ts`），9:00 到 14:00 之間開始，持續 6 小時。
+- **村莊投資與遇襲**：各店鋪可投資兩次（`INVEST`，在 `shared/village.ts`），外觀由 `shellGeo`（`client/src/townart.ts`）依投資與城鎮等級產生。遇襲日期由日期決定（`raidAt`，在 `shared/siege.ts`），9:00 到 14:00 之間開始，持續 6 小時。
 - **特殊喪屍**：尖叫者、潛伏者、破牆者；數值在 `shared/zones.ts`，行為在 `client/src/game.ts`。
 - **軍事基地**：1F、B1、B2 是三個區域（`base`、`base_b1`、`base_b2`），地下樓層以 `up` 標示，只能搭電梯進出。佈局與門禁規則在 `shared/worldgen.ts` 的 `base`、`callLift`。
 - **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
@@ -117,10 +119,10 @@ npm run typecheck
 - **捏臉**：建檔時或背包的「外觀」設定，10 項選擇與 8 條微調，免費；選項在 `shared/face.ts`，模型在 `client/src/face.ts`。
 - **人物模型**：身體、衣物、護甲與背包在 `client/src/body.ts`，以一圈圈截面（`loft`）連成曲面；`k` 是質感（皮膚、布、皮革、金屬、毛皮），反光在 `client/src/art.ts` 的 `GLOSS`。姿勢與關節在 `models.ts` 的 `pose()`。敵人用較少的面，肉鴿與塔防的波次敵人不分關節（`lite`）。
 - **附魔師薇拉**：鐵匠馬卡斯（Marcus）的老朋友，每三天隨機一天 8:00–22:00 在鐵匠鋪前，提供附魔、強化與打洞。附魔種類與數值在 `shared/enchant.ts`，來訪日、費用與規則在 `shared/enchanter.ts`，面板在 `client/src/enchanter.ts`，命中效果是 `Game.enchantHit()`。附魔記在物品的 `e` 欄位（例如 `flame2`）。
-- **河谷旅店與公共工作台**：旅店在河谷村東北角，18:00 後付代幣睡到清晨，價格、規則與每日消息在 `shared/inn.ts`，夢境與增益在 `shared/dream.ts`；公共工作台在鐵匠鋪旁，使用身上的材料，租了村莊倉庫時也會用到避難所的箱櫃。
+- **河谷旅店與公共工作台**：旅店在公所西側，18:00 後付代幣睡到清晨，價格、規則與每日消息在 `shared/inn.ts`，夢境與增益在 `shared/dream.ts`；公共工作台在鐵匠鋪旁，使用身上的材料，租了村莊倉庫時也會用到避難所的箱櫃。
 - **村莊倉庫**：租金與天數在 `shared/depot.ts`；哪些地點用得到家裡的箱櫃由 `shared/stock.ts` 的 `pooled` 決定。
 - **廢棄漁港與漁販**：佈局與海面在 `shared/sites.ts`（`sea`），海釣漁獲在 `shared/fishing.ts`，收購價與釣具在 `shared/fisher.ts`。
-- **地下競技場**：入口在河谷村東南角。選手、賠率、每日場次與獎勵在 `shared/pit.ts` 與 `shared/fighters.ts`，演出與面板在 `client/src/pit.ts`；只使用遊戲內代幣，對戰倒下不會掉落物品。
+- **地下競技場**：入口在河谷村南門右側。選手、賠率、每日場次與獎勵在 `shared/pit.ts` 與 `shared/fighters.ts`，演出與面板在 `client/src/pit.ts`；只使用遊戲內代幣，對戰倒下不會掉落物品。
 - **投擲武器**：數值在 `shared/toss.ts`，瞄準、飛行、火海與誘餌在 `client/src/toss.ts`。
 - **傷勢**：種類、各敵人的機率與治療品在 `shared/wounds.ts`。
 - **派遣**：地點、時數、風險與戰利品在 `shared/trips.ts`，結果在出發時由種子決定；面板在 `client/src/sea.ts`。
@@ -161,7 +163,7 @@ npm run typecheck
 - **拍照模式**：`client/src/photo.ts`。
 - **地鐵隧道、偷蛋、護送**：規則在 `shared/tube.ts`、`nest.ts`、`escort.ts`，現場行為在 `client/src/` 的同名檔案，都實作 `extra.ts` 的 `Extra` 介面。
 - **裝備預設組**：`shared/loadout.ts`，存在存檔的 `sets`，不含背包欄。
-- **河谷賭場**：河谷村西北角，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。
+- **河谷賭場**：公所東側，二十一點、輪盤、骰寶與拉霸機，只使用遊戲內代幣。規則、賠率與下注上限在 `shared/casino.ts`，畫面在 `client/src/casino.ts`。
 - **酒館德州撲克**：和三位電腦對手打無限注德州撲克，每天可入座 3 次。牌型比較在 `shared/cards.ts`，下注流程、邊池與電腦判斷在 `shared/poker.ts`；桌上籌碼記在存檔的 `poker`，沒有正常離桌時下次載入會退回。
 - **旅行商人**：第 3 天起每 3 天，9:00 到 19:00，以代幣交易並附三台拉霸機。獎品與機率在 `shared/slots.ts`。代幣只在遊戲內取得與使用。
 - **農作機器人**：在工作台製作後放在避難所，照顧 3 格內的菜圃；規則在 `shared/robot.ts`。

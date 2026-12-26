@@ -258,7 +258,7 @@ export const RECIPES: Recipe[] = [
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
+  | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -316,6 +316,8 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   chair: { name: '椅子', icon: '🪑', kind: 'furniture', group: '家具', decor: true, cost: { wood: 4 }, lv: 1, hp: 50, solid: true, desc: '擺設。' },
   lamp: { name: '立燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { wood: 3, cloth: 1, charcoal: 1 }, lv: 1, hp: 40, solid: true, desc: '夜間照明。' },
   compass: { name: '界門羅盤', icon: '🧭', kind: 'furniture', group: '設施', one: true, cost: { rift_shard: 3, silver_bar: 6, iron_bar: 10, parts: 5 }, lv: 8, hp: 300, solid: true, desc: '花異界結晶打開下一座傳送門，自己決定等級與要去的世界。' },
+  guild_banner: { name: '公會旗幟', icon: '🚩', kind: 'furniture', group: '家具', decor: true, cost: { guild_seal: 1, plank: 6, cloth: 6 }, lv: 1, hp: 120, solid: true, desc: '公會商店的限定家具，藍底金星的長旗。' },
+  guild_crest: { name: '冒險者紋章', icon: '🛡️', kind: 'furniture', group: '家具', decor: true, cost: { guild_seal: 2, stone: 10, iron_bar: 4 }, lv: 1, hp: 200, solid: true, desc: '公會商店的限定家具，石座上交叉的雙劍與盾牌，夜裡會發光。' },
   sword_shrine: { name: '斷劍石座', icon: '🗡️', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, stone: 12, iron_bar: 3 }, lv: 5, hp: 160, solid: true, desc: '修仙界風格的擺設，夜裡會發出青光。' },
   war_drum: { name: '古戰鼓', icon: '🥁', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, plank: 8, leather: 3 }, lv: 5, hp: 160, solid: true, desc: '古代戰場風格的擺設。' },
   soul_lamp: { name: '引魂燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { rift_shard: 1, iron_bar: 4, cloth: 3 }, lv: 5, hp: 120, solid: true, desc: '亡靈世界風格的燈，夜裡照出紫光。' },

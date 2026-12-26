@@ -19,6 +19,9 @@ import * as V from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import { AFFIXES, canAffix } from '../../shared/affix.ts';
 import { archers, houseHp, PREP, prepare, prepared, SIEGE, siegeBest, siegeLock } from '../../shared/siege.ts';
+import { wealth } from '../../shared/growth.ts';
+import { fundCost, fundLock } from '../../shared/town.ts';
+import { growthHtml } from './town.ts';
 import { enchanterHere, enchanterIn } from '../../shared/enchanter.ts';
 import { ZONES } from '../../shared/zones.ts';
 
@@ -39,7 +42,7 @@ function chief(s: SaveData, cost: CostText) {
   const story = q ? row(q.kill ? '⚔️' : '📜', `${q.name}（${v.story + 1}/${V.STORY.length}）`, [q.text, q.bring ? `交付：${cost(q.bring)}` : `獵殺：${V.storyText(s, q)}`, `獎勵：${gifts(q)}`],
     v.on ? btn('vclaim', '', ready ? '回報' : '進行中', ready, ready) : btn('vstart', '', '接下', true, true)) : '<p>村長的任務全數完成，村民都很感謝你。</p>';
   const day = V.villageDay(s), give = V.donationsOf(day, V.shopLv(s, 'chief')).map(([id, n, rep], i) => { const done = !!V.usedToday(s, `give:${i}`); return row(item(id).icon, `${item(id).name}${times(n)}`, [`${cost({ [id]: n })}・聲望 +${rep}`], btn('vgive', i, done ? '已捐贈' : '捐贈', !done && stock(s, id) >= n), done); }).join('');
-  return `${repHead(s)}<div class="scroll"><h3>村莊任務</h3>${story}<h3>村莊防衛戰</h3>${siege(s, cost)}<h3>護送任務</h3>${escortRows(s)}<h3>今天缺少的物資</h3>${give}</div>`;
+  return `<div class="scroll">${growthHtml(s, fundLock(s) ? '0' : `${canPay(s, restOf(s, 'shop:fund', fundCost(s))) ? 1 : 0}${partsRow(s, 'shop:fund', fundCost(s))}`)}${investRow(s, 'chief', cost)}${repHead(s)}<h3>村莊任務</h3>${story}<h3>村莊防衛戰</h3>${siege(s, cost)}<h3>護送任務</h3>${escortRows(s)}<h3>今天缺少的物資</h3>${give}</div>`;
 }
 /** 店鋪的投資等級與下一級回饋 */
 function investRow(s: SaveData, id: ShopId, cost: CostText) {
@@ -97,7 +100,7 @@ function tavern(s: SaveData, open: boolean) {
 export function villagePanel(s: SaveData, id: ShopId, cost: CostText): string {
   const d = V.SHOPS[id], open = V.shopOpen(id, s.time), o = d.open;
   const body = id === 'chief' ? chief(s, cost) : id === 'store' ? store(s, cost, open) : id === 'smith' ? smith(s, cost, open) : id === 'clinic' ? clinic(s, open) : tavern(s, open);
-  return `<h2>${d.name}</h2><p class="note">🪙 ${count(s.inv, 'token')}・${V.RANKS[V.repRank(s)].name}${o ? `・營業 ${hour(o[0])}–${hour(o[1])}` : ''}${id === 'store' ? '・每天 6:00 換貨' : ''}</p>${open ? '' : `<p class="note bad">已經打烊了（現在 ${clock(s.time)}），請在營業時間再來。</p>`}${investRow(s, id, cost)}${body}`;
+  return `<h2>${d.name}</h2><p class="note">🪙 ${count(s.inv, 'token')}・${V.RANKS[V.repRank(s)].name}${o ? `・營業 ${hour(o[0])}–${hour(o[1])}` : ''}${id === 'store' ? '・每天 6:00 換貨' : ''}</p>${open ? '' : `<p class="note bad">已經打烊了（現在 ${clock(s.time)}），請在營業時間再來。</p>`}${id === 'chief' ? '' : investRow(s, id, cost)}${body}`;
 }
 
 /** 處理村莊按鈕；不是村莊的動作回傳 null */
@@ -110,7 +113,7 @@ export function villageAct(s: SaveData, act: string, v: string): { err?: string;
   if (act === 'vheal') return done(V.heal(s), '傷口處理好了，生命已補滿');
   if (act === 'vfix') { const st = gearAt(s, v); return done(V.smithRepair(s, st), st ? `${item(st.id).name}修好了` : ''); }
   if (act === 'vforge') { const st = gearAt(s, v), err = V.forge(s, st); return err ? { err, msgs: [] } : { msgs: [`強化成功：${gearName(st!)}`], big: true }; }
-  if (act === 'vinvest') { const r = V.invest(s, v as ShopId); return r.err ? { err: r.err, msgs: [] } : { msgs: [`${V.SHOPS[v as ShopId].name}整修完成，外觀煥然一新`, ...(r.up ? [`聲望 +${r.rep}，村民把你當成「${r.up}」了！`] : [`聲望 +${r.rep}`])], big: true }; }
+  if (act === 'vinvest') { const r = V.invest(s, v as ShopId); return r.err ? { err: r.err, msgs: [] } : { msgs: [`${V.SHOPS[v as ShopId].name}整修完成，外觀煥然一新，繁榮度 ${wealth(s)}`, ...(r.up ? [`聲望 +${r.rep}，村民把你當成「${r.up}」了！`] : [`聲望 +${r.rep}`])], big: true }; }
   if (act === 'vrecast') { const st = gearAt(s, v), err = V.recast(s, st); return err ? { err, msgs: [] } : { msgs: [`重鑄完成：${gearName(st!)}`], big: true }; }
   if (act === 'vtip') return done(V.buyTip(s), `藏匿箱在${ZONES[s.village.tip?.z ?? 'forest'].name}，到了會標在小地圖上`);
   if (act === 'vintel') return done(V.buyIntel(s), '打聽到屍潮的動向了');

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Nav } from '../client/src/nav.ts';
 import { addItem, count, newStack } from '../shared/inventory.ts';
 import { newSave, validateSave } from '../shared/save.ts';
+import { BOUND, hallColliders } from '../shared/townmap.ts';
 import * as S from '../shared/siege.ts';
 import { generate } from '../shared/worldgen.ts';
 import { ZONES } from '../shared/zones.ts';
@@ -19,8 +20,8 @@ describe('村莊防衛戰', () => {
     });
   });
   it('大門破後，從門外走得到每一棟房屋', () => {
-    const w = generate('village', 1), cs = [...w.walls, ...w.houses!].map((r) => ({ ...r, tall: true }));
-    for (const h of w.houses!) { const n = new Nav(ZONES.village.half, cs); n.update(h.x, h.z + h.d / 2 + 1); expect(n.near(0, 21.5, 1)).toBeGreaterThan(0); }
+    const w = generate('village', 1), cs = [...w.walls, ...hallColliders(2)].map((r) => ({ ...r, tall: true }));
+    for (const h of w.houses!) { const n = new Nav(ZONES.village.half, cs); n.update(h.x, h.z + h.d / 2 + 1); expect(n.near(0, BOUND.s + 5.5, 1)).toBeGreaterThan(0); }
   });
   it('要先完成村長任務並依序解鎖難度，每天只能打一場', () => {
     expect(S.startSiege(visit(1), 0)).toMatch('清出道路');

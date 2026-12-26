@@ -199,14 +199,29 @@ export function foeParts(f: Face, hair: string, skin: string, v: number, eye: st
   if (style !== 11) out.push(...hairParts(style, k, hair, hat));
   return out;
 }
+/** 娃娃臉：水亮大眼、小鼻子、淺淺的笑與腮紅，加上蓬鬆的瀏海 */
+function dollParts(f: Face, k: Skull, skin: string, hair: string): Part[] {
+  const out: Part[] = [], iris = IRIS[pickOf(f, 'iris')][1], lit = mix(hair, '#ffffff', 0.14), y = 0.172;
+  for (const s of [-1, 1]) {
+    const x = s * 0.083, ry = k.turn(x, y) * 0.8, d = k.front(x, y), at = (dx: number, dy: number, dz: number): V3 => [x + dx * Math.cos(ry) + dz * Math.sin(ry), y + dy, d - dx * Math.sin(ry) + dz * Math.cos(ry)];
+    out.push(ball(0.05, 0.056, 0.012, at(0, 0, 0), '#fffdf8', [0, ry, 0], 14), ball(0.038, 0.049, 0.009, at(0, -0.002, 0.007), mix(iris, '#10202a', 0.35), [0, ry, 0], 14), ball(0.032, 0.034, 0.008, at(0, -0.014, 0.0105), mix(iris, '#ffffff', 0.28), [0, ry, 0], 12), ball(0.017, 0.024, 0.006, at(0, -0.002, 0.0155), '#141018', [0, ry, 0]));
+    out.push(ball(0.0125, 0.0145, 0.004, at(0.013, 0.02, 0.0195), '#ffffff', [0, ry, 0], 8), ball(0.007, 0.007, 0.004, at(-0.013, -0.022, 0.0185), '#ffffff', [0, ry, 0], 8));
+    out.push(ball(0.05, 0.007, 0.012, at(0, 0.056, 0.004), '#3a2224', [0, ry, s * -0.08]), ball(0.017, 0.0065, 0.008, at(s * 0.052, 0.042, 0.002), '#2c1a1c', [0, ry, s * 0.6]));
+    out.push(ball(0.026, 0.0042, 0.008, at(s * 0.006, 0.098, 0), mix(hair, '#000000', 0.12), [0, ry, s * -0.26]), ball(0.031, 0.015, 0.005, at(s * 0.026, -0.066, 0), mix(skin, '#ff6a7a', 0.42), [0, ry, 0]));
+  }
+  out.push(ball(0.009, 0.007, 0.009, [0, 0.125, k.front(0, 0.125)], mix(skin, '#c8583a', 0.16)), ring(0.021, 0.0045, Math.PI * 0.8, [0, 0.098, k.front(0, 0.085)], '#b8424a', [0, 0, -Math.PI * 0.9]));
+  for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.3; out.push(ball(0.036, 0.062 - Math.abs(i - 3) * 0.002, 0.024, [Math.sin(a) * (k.W + 0.004), 0.315 - Math.abs(i - 3) * 0.004 + (i % 2) * 0.012, Math.cos(a) * (k.D - 0.018)], i % 2 ? lit : hair, [0.28, a, (i - 3) * -0.05])); }
+  for (const s of [-1, 1]) out.push(ball(0.024, 0.11, 0.028, [s * (k.W - 0.002), 0.17, 0.09], hair, [0.08, 0, s * -0.06]));
+  return out;
+}
 /** 沒有五官的頭：骷髏、鏡像與人偶 */
 export function blankHead(skin: string, hat = false): Part[] { fine = false; rough = true; const k = skull(hat ? { shape: 1 } : {}); return [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true }, cone(0.07, 0.09, 0.12, [0, -0.01, -0.01], skin, undefined, 8)]; }
 export const skinOf = (f: Face) => SKINS[pickOf(f, 'skin')][1];
 /** hat 為真時收起會穿出帽子的頭髮 */
-export function headParts(f: Face, hair: string, hat = false, skin = skinOf(f), detail = true): Part[] {
+export function headParts(f: Face, hair: string, hat = false, skin = skinOf(f), detail = true, doll = false): Part[] {
   fine = detail; rough = false;
   const k = skull(f), ear = mix(skin, '#b8583a', 0.12);
   return [{ g: k.shell(null), at: [0, 0, 0], c: skin, s: true, k: 1 }, { ...cone(0.085, 0.1, 0.12, [0, -0.01, -0.01], mix(skin, '#5a2c1c', 0.16), undefined, 12), k: 1, s: true },
     ...[-1, 1].flatMap((s) => [ball(0.02, 0.042, 0.03, [s * (k.W * 0.985), 0.185, -0.005], skin, [0, s * -0.25, 0]), ball(0.008, 0.024, 0.016, [s * (k.W * 0.985 + 0.016), 0.187, 0.002], ear)]),
-    ...eyeParts(f, k, skin, hair), ...noseParts(f, k, skin), ...mouthParts(f, k, skin), ...beardParts(f, k, hair, skin), ...markParts(f, k), ...extraParts(f, k), ...hairParts(pickOf(f, 'hair'), k, hair, hat)];
+    ...(doll ? dollParts(f, k, skin, hair) : [...eyeParts(f, k, skin, hair), ...noseParts(f, k, skin), ...mouthParts(f, k, skin)]), ...beardParts(f, k, hair, skin), ...markParts(f, k), ...extraParts(f, k), ...hairParts(pickOf(f, 'hair'), k, hair, hat)];
 }
