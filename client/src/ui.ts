@@ -113,7 +113,8 @@ import type { BranchId } from '../../shared/branch.ts';
 import { chooseJob, isMystery, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
 import { gateCorpse, gatesOpen, inRealm, REALM_GRADES, REALMS, unlocked } from '../../shared/realm.ts';
 import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
-import { gateHtml, leaveHtml, luckHtml, luckTag, realmHud, riteHtml, winHtml } from './realm.ts';
+import { prizeDot } from './war.ts';
+import { gateHtml, huntHtml, leaveHtml, luckHtml, luckTag, realmHud, riteHtml, winHtml } from './realm.ts';
 import type { JobId, PowerId } from '../../shared/job.ts';
 import { COOL_UP, coolOf, enhance, masteryOf, pointsOf, POWER_UP, powerMul, rankOf, RESET_COST, resetMastery, STEPS } from '../../shared/mastery.ts';
 /** 剩餘的遊戲時間 */
@@ -866,6 +867,8 @@ export class UI implements Hooks {
     }; });
   }
   /** 達成隱藏任務 */
+  /** 異界主發現你；正在看別的畫面時先不打擾 */
+  openHunt(): boolean { if (this.open || this.mapOpen || this.g.paused) return false; this.g.keys.clear(); sfx.portal(); this.card(huntHtml()); return true; }
   openWin(p: RealmPrize) {
     const g = this.g; this.card(winHtml(g.s, p));
     const b = document.getElementById('turn'); if (!b) return;
@@ -1665,7 +1668,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const s = this.g.s, h = s.horde, d = h.next - R.dayOf(s.time), sg = this.g.siege;
     if (sg) return `<div class="alarm">${sg.raid ? '支援村莊' : '村莊防衛'} 第 ${sg.wave + 1}/${sg.waves} 波・${sg.rest ? `${sg.rest} 秒後來襲` : `剩餘 ${sg.left}`}・評分 ${sg.grade}</div><div class="parts">${[sg.gate, ...sg.houses].map((x) => `<span class="${x.hp <= 0 ? 'down' : x.hp < x.max / 2 ? 'low' : ''}">${x.name}<i style="width:${x.hp / x.max * 100}%"></i></span>`).join('')}</div>`;
     if (this.g.show || this.g.duel) return pitBar(this.g);
-    if (h.wave) return `<div class="alarm">屍潮 第 ${h.wave}/${EV.HORDE_WAVES} 波・剩餘 ${h.left}</div>`;
+    if (h.wave) return `<div class="alarm">${h.w ? `${REALMS[h.w].icon} ${REALMS[h.w].name}來襲` : '屍潮'} 第 ${h.wave}/${EV.HORDE_WAVES} 波・剩餘 ${h.left}</div>`;
     const raid = raidNow(s), warn = raid ? `<div class="alarm" data-go="village">🚨 河谷村遇襲・剩 ${Math.floor(raid.left / 60)} 小時 ${raid.left % 60} 分（路程 ${ZONES.village.travel.minutes} 分）</div>` : '';
     const ev = eventNow(s), left = ev ? Math.max(0, Math.floor(ev.until - s.time)) : 0;
     const hap = ev ? `<div class="alarm event" ${ev.z === this.g.p.zone ? '' : `data-go="${ev.z}"`}>${EVENTS[ev.k].icon} ${EVENTS[ev.k].name}・${ZONES[ev.z].name.replace(/ (1F|B1)$/, '')}${ev.z === this.g.p.zone ? '' : `・剩 ${Math.floor(left / 60)} 小時 ${left % 60} 分`}</div>` : '';
@@ -1694,7 +1697,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const b of g.s.builds) if (BUILDS[b.t].kind !== 'edge') { c.fillStyle = b.t === 'floor' ? '#8a6842' : '#4a3420'; c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k); }
     c.fillStyle = '#3a2818'; for (const b of g.s.builds) if (BUILDS[b.t].kind === 'edge') c.fillRect(75 + b.x * 2 * k - 0.6, 75 + b.z * 2 * k - 0.6, b.dir ? 1.4 : 2 * k, b.dir ? 2 * k : 1.4);
     for (const b of g.world.boxes) dot(b.x, b.z, 2.2, '#d8782c');
-    for (const b of g.s.bags) if (bagHere(g.s, b)) dot(b.x, b.z, 3, '#a03a5a');
+    for (const b of g.s.bags) if (bagHere(g.s, b)) { if (b.prize === 1) prizeDot(c, 75 + b.x * k, 75 + b.z * k); else dot(b.x, b.z, 3, '#a03a5a'); }
     for (const e of g.enemies) if (!isDummy(e.id) && e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isMeek(e.t) ? '#7a4a22' : '#c01f1a');
     if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#e0a040');
     if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, '#2f7a3a');
@@ -1763,7 +1766,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.scene && eventNow(g.s)) { c.strokeStyle = '#ff9a48'; c.lineWidth = 2; c.beginPath(); c.arc(75 + g.scene.x * k, 75 + g.scene.z * k, 8, 0, 7); c.stroke(); }
     const cl = g.clue;
     if (cl) { const left = cl.x > 0, x = 75 + cl.x * k + (left ? -6 : 6), y = 75 + cl.z * k; dot(cl.x, cl.z, 4, '#ffd23a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.textAlign = left ? 'right' : 'left'; c.strokeText('線索', x, y); c.fillText('線索', x, y); }
-    for (const b of g.s.bags) if (bagHere(g.s, b)) dot(b.x, b.z, 3, b.corpse ? '#ff9ad0' : '#d8b878');
+    for (const b of g.s.bags) if (bagHere(g.s, b)) { if (b.prize === 1) prizeDot(c, 75 + b.x * k, 75 + b.z * k); else dot(b.x, b.z, 3, b.corpse ? '#ff9ad0' : '#d8b878'); }
     for (const u of g.defense.units) dot(u.x, u.z, 2.4, '#7cc8ff');
     if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, g.visitor.k !== 'stray' ? '#6fe08a' : '#ffc27a');
     if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#ffc27a');

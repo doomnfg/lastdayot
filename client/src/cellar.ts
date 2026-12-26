@@ -76,7 +76,7 @@ export class Basement implements Extra {
     c.fillStyle = '#14110e'; c.fillRect(0, 0, 150, 150); c.fillStyle = '#6d6554'; c.fillRect(16, 16, 118, 118); c.strokeStyle = '#a5834f'; c.lineWidth = 3; c.strokeRect(16, 16, 118, 118);
     c.fillStyle = '#c9a06a'; for (const b of g.s.builds) if (underground(b.x * 2) && BUILDS[b.t].kind === 'furniture') { const [x, y] = at(b.x * 2, b.z * 2); c.fillRect(x + 2, y + 2, 2 * k - 4, 2 * k - 4); }
     const dot = (x: number, z: number, r: number, col: string) => { const [a, b] = at(x, z); c.fillStyle = col; c.beginPath(); c.arc(a, b, r, 0, 7); c.fill(); };
-    dot(LADDER.x, LADDER.z, 5, '#6fe08a'); for (const b of g.s.bags) if (b.zone === 'home' && underground(b.x)) dot(b.x, b.z, 3, '#d8b878');
+    dot(LADDER.x, LADDER.z, 5, '#6fe08a'); for (const b of g.s.bags) if (b.zone === 'home' && underground(b.x)) dot(b.x, b.z, b.prize === 1 && performance.now() % 1000 < 550 ? 7 : 3, b.prize ? '#ffd23a' : '#d8b878');
     dot(g.p.x, g.p.z, 4, '#fff');
   }
 }

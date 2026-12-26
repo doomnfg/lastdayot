@@ -231,9 +231,10 @@ export function winRealm(s: SaveData, r: Rand = Math.random): RealmPrize | null 
 export const prizeText = (p: RealmPrize) => p.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、');
 
 export function validRealm(x: unknown, area: (z: unknown) => boolean, bags: (b: unknown) => boolean): boolean {
-  const o = x as { next: number; jobs: unknown[]; clear: Record<string, number>; now?: Realm; more?: Realm[] }, int = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
+  const o = x as { next: number; jobs: unknown[]; clear: Record<string, number>; now?: Realm; more?: Realm[]; hunt?: number }, int = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
   if (typeof o !== 'object' || o === null || !Number.isFinite(o.next) || o.next < 0 || !Array.isArray(o.jobs) || new Set(o.jobs).size !== o.jobs.length || !o.jobs.every(isMystery)
     || typeof o.clear !== 'object' || o.clear === null || !Object.entries(o.clear).every(([k, n]) => Object.hasOwn(REALM_GRADES, k) && int(n, 0, 1e7))) return false;
+  if (o.hunt !== undefined && o.hunt !== 1 && o.hunt !== 2) return false;
   const more = o.more ?? [];
   if (!Array.isArray(more) || more.length > GATES - (o.now ? 1 : 0)) return false;
   const all = o.now === undefined ? more : [o.now, ...more];

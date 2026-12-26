@@ -2,7 +2,7 @@ import { sellDrink } from '../../shared/yard.ts';
 import { barRows } from './yard.ts';
 import { escortRows } from './escort.ts';
 import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
-import { SIDES } from '../../shared/events.ts';
+import { HORDE_RANKS, hordeRank, SIDES } from '../../shared/events.ts';
 import { armorVal, blockVal, canUpgrade, FORGE_MAX, gearName } from '../../shared/forge.ts';
 import { hasEnd } from '../../shared/after.ts';
 import { count } from '../../shared/inventory.ts';
@@ -90,7 +90,7 @@ function tavern(s: SaveData, open: boolean) {
   const have = count(s.inv, 'token'), { tip } = s.village, info = V.intelNow(s), h = V.hireling(s), p = (n: number) => V.tavernPrice(s, n), locked = V.repRank(s) < V.HIRE_RANK;
   const wait = tip && !tip.open, sold = V.usedToday(s, 'tip') >= V.tipLimit(s), days = s.horde.next - dayOf(s.time), w = V.hordeWaves(s);
   const tipRow = row('🗺️', '藏匿箱的下落', [wait ? `在${ZONES[tip.z].name}，到了會標在小地圖上（橘色「藏匿箱」）。` : sold ? '明天 6:00 後再來打聽。' : '得知野外一個裝滿好東西的箱子位置。'], btn('vtip', '', wait ? '已得知' : sold ? '沒有消息' : `打聽 🪙${p(V.TIP_PRICE)}`, open && !wait && !sold && have >= p(V.TIP_PRICE)));
-  const intelRow = row('🧟', '下次屍潮的動向', [info ? `${days <= 0 ? '今晚' : `${days} 天後`}從${SIDES[info.side]}側來襲，三波共 ${w.reduce((a, b) => a + b, 0)} 隻（${w.join('、')}）。` : '得知來襲方向與每波數量，方便提前布防。'], btn('vintel', '', info ? '已得知' : `打聽 🪙${p(V.INTEL_PRICE)}`, open && !info && have >= p(V.INTEL_PRICE)));
+  const intelRow = row('🧟', '下次屍潮的動向', [info ? `${days <= 0 ? '今晚' : `${days} 天後`}從${SIDES[info.side]}側來襲，三波共 ${w.reduce((a, b) => a + b, 0)} 隻（${w.join('、')}）${HORDE_RANKS[hordeRank(s)].lead ? `，${HORDE_RANKS[hordeRank(s)].name}，最後一波有 ${HORDE_RANKS[hordeRank(s)].lead} 隻巨屍` : ''}。` : '得知來襲方向與每波數量，方便提前布防。'], btn('vintel', '', info ? '已得知' : `打聽 🪙${p(V.INTEL_PRICE)}`, open && !info && have >= p(V.INTEL_PRICE)));
   const hire = h ? row('🍺', CREW_NAMES[h.who], [`專長：${JOBS[h.sp].icon} ${SP_TEXT[h.sp]}`, locked ? `聲望「${V.RANKS[V.HIRE_RANK].name}」開放` : '雇用後住進避難所，需要一張空床；明天換人。'], btn('vhire', '', `雇用 🪙${p(V.HIRE_PRICE)}`, open && !locked && have >= p(V.HIRE_PRICE), true), locked) : '<p>今天沒有人找工作，明天再來看看。</p>';
   return `<div class="scroll"><h3>打聽消息</h3>${tipRow}${intelRow}<h3>找工作的人</h3>${hire}${barRows(s, open)}</div>`;
 }

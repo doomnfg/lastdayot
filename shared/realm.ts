@@ -79,7 +79,7 @@ export interface Realm {
   secret?: SecretId; relics: number[]; /** 不該殺的敵人已經倒下 */ slain?: true; /** 已提醒快要關閉 */ warned?: true;
   /** 不是目前這座時，留在裡面的物品先收在這裡 */ bags?: Bag[];
 }
-export interface RealmLog { /** 下一座傳送門最早出現的時間 */ next: number; /** 目前這座：人在裡面，或人在它所在的地圖 */ now?: Realm; /** 其他同時開著的傳送門 */ more?: Realm[]; /** 已解鎖的神秘職業 */ jobs: MysteryId[]; clear: Partial<Record<RealmGrade, number>> }
+export interface RealmLog { /** 下一座傳送門最早出現的時間 */ next: number; /** 目前這座：人在裡面，或人在它所在的地圖 */ now?: Realm; /** 其他同時開著的傳送門 */ more?: Realm[]; /** 已解鎖的神秘職業 */ jobs: MysteryId[]; clear: Partial<Record<RealmGrade, number>>; /** 異界主的報復：1 已得知，2 已經來襲過 */ hunt?: 1 | 2 }
 export const REALM_LV = 3;
 /** 舊存檔沒有這個欄位；第一座約 3 小時後出現 */
 export const realmLog = (s: SaveData): RealmLog => (s.realm ??= { next: s.time + 180, jobs: [], clear: {} });
@@ -99,5 +99,8 @@ export function realmBonus(s: SaveData, stat: string): number {
 /** 隱藏任務是否達成；打倒首領時結算 */
 export const secretDone = (r: Realm) => r.secret === 'spare' ? !r.slain : r.secret === 'relic' ? r.relics.length >= 3 : false;
 export const clears = (s: SaveData) => Object.values(s.realm?.clear ?? {}).reduce((a, b) => a + b, 0);
+/** 通關超過這個次數，異界主就會發現入侵失敗的源頭在你這裡 */
+export const HUNT_AFTER = 6;
+export const hunted = (s: SaveData) => clears(s) > HUNT_AFTER;
 /** 倒下時效果消失，祭壇不會重置 */
 export const fallRealm = (s: SaveData) => { const now = s.realm?.now; if (now) { delete now.luck; now.d = 1; } };

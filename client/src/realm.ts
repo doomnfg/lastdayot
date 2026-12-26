@@ -24,6 +24,8 @@ export function gateHtml(s: SaveData) {
     ${d.press ? `<p class="err">威壓：敵人更快、出手更密，你的減傷最多只算 ${d.press.guard * 100}%；首領會狂暴兩次並叫來手下。</p>` : ''}<p class="err">${body ? '你的遺物還在裡面。' : ''}進去後，要打倒首領才會出現出口。倒下時物品會留在裡面，入口關閉後就再也拿不回來。</p>
     <div class="row"><button id="stay">先不要</button><button id="enter" class="main">進入</button></div></div>`;
 }
+/** 通關超過 6 次後，回到避難所時出現一次 */
+export const huntHtml = () => `<div class="card realm"><h2>👁️ 異界主的注視</h2><p>夜裡，空氣像水面一樣晃了一下。有個聲音不從任何方向傳來：</p><p>「一扇門關上，是意外。每一扇門都關上，就是有人在關。」</p><p>「修仙界、古代戰場、亡靈世界、冰與火……我的軍團一次次失敗，源頭原來是這間小屋。」</p><p>「既然你這麼喜歡進我的門，這次換我去敲你的。」</p><p class="err">從現在起，屍潮有時會變成異世界軍團來襲，最後一波由那個世界的首領帶隊。守住可以多得異界結晶。</p><div class="row"><button id="stay" class="main">讓他來</button></div></div>`;
 export function leaveHtml(s: SaveData) {
   const bags = s.bags.filter((b) => b.zone === 'realm' && b.items.some(Boolean));
   return `<div class="card realm"><h2>離開異世界</h2><p>你會回到${ZONES[s.realm!.now!.z].name.replace(' 1F', '')}，傳送門隨即消失，無法再回來。</p>${bags.length ? `<p class="err">裡面還有 ${bags.length} 袋物品沒撿${bags.some((b) => b.corpse) ? '，包含你的遺物' : ''}。</p>` : ''}<div class="row"><button id="stay">再等一下</button><button id="leave" class="main">離開</button></div></div>`;

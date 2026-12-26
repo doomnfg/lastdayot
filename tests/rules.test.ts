@@ -260,7 +260,26 @@ describe('屍潮', () => {
     expect(s.horde).toMatchObject({ n: 1, wave: 0, next: 8 });
     const f = at(4, 22); EV.startHorde(f, 0); die(f);
     expect(f.horde).toMatchObject({ n: 0, wave: 0, next: 8 });
-    expect(EV.hordeSize(99, 3)).toBe(16);
+    expect(EV.hordeSize(99, 3)).toBe(24);
+  });
+  it('通關異世界超過 6 次後，屍潮隨機變成異世界軍團，由首領壓陣', () => {
+    const s = at(5, 1), go = (n: number, hunt: 1 | 2 | undefined, r: number) => { s.realm = { next: 1e9, jobs: [], clear: { D: n - 1, S: 1 }, hunt }; EV.startHorde(s, 0, () => r); return s.horde.w; };
+    expect(go(6, undefined, 0)).toBeUndefined(); expect(go(7, 1, 0.99)).toBe('ember'); expect(s.realm!.hunt).toBe(2); expect(go(7, 2, 0.6)).toBeUndefined();
+    for (const [r, w] of [[0, 'xian'], [0.3, 'war']] as const) expect(go(9, 2, r)).toBe(w);
+    for (const w of REALM_IDS) {
+      s.horde.w = w; s.horde.wave = 1; const d = REALMS[w], kinds = new Set(Array.from({ length: 200 }, (_, i) => EV.hordeFoe(s, 0, i / 200))); expect([...kinds].sort()).toEqual(d.foes.map((f) => f[0]).sort());
+      s.horde.wave = 3; s.horde.left = 9; const seen = Array.from({ length: 9 }, (_, i) => EV.hordeFoe(s, i, 0.5)); expect(seen.filter((t) => d.bosses.includes(t)).sort()).toEqual([...d.bosses].sort()); expect(validateSave(s)).toBeNull();
+    }
+    const box = EV.endHorde(s, true, 1)!; expect(box.some((x) => x?.id === 'rift_shard')).toBe(true); expect(s.horde.w).toBeUndefined(); s.horde.w = 'toString' as never; expect(validateSave(s)).toBe('horde 錯誤');
+  });
+  it('等級 10、20、30、40 各增強一次，每一項都不會變弱', () => {
+    const s = newSave(), total = (lv: number) => { s.player.level = lv; return [1, 2, 3].reduce((a, w) => a + EV.hordeOf(s, w), 0); };
+    expect([1, 9, 10, 19, 20, 30, 40, 99].map((lv) => { s.player.level = lv; return EV.hordeRank(s); })).toEqual([0, 0, 1, 1, 2, 3, 4, 4]);
+    s.horde.n = 10; expect([1, 10, 20, 30, 40].map(total)).toEqual([72, 90, 108, 126, 144]);
+    EV.HORDE_RANKS.slice(1).forEach((r, i) => { const o = EV.HORDE_RANKS[i]; expect(r.hp > o.hp && r.dmg > o.dmg && r.fast >= o.fast && r.cd <= o.cd && r.lead > o.lead).toBe(true); });
+    s.time = 4 * 1440 + 60; EV.startHorde(s, 0); expect(s.horde.left).toBe(48); expect(validateSave(s)).toBeNull();
+    const n = (lv: number) => { const o = at(5, 1); o.player.level = lv; EV.startHorde(o, 0); return EV.endHorde(o, true, 1)!; }; expect(n(40).some((x) => x?.id === 'blueprint')).toBe(true); expect(n(9).some((x) => x?.id === 'blueprint')).toBe(false);
+    expect(new Set(Array.from({ length: 1000 }, (_, i) => EV.hordeType(200, 3, i / 1000))).size).toBe(6);
   });
 });
 describe('行動商人', () => {

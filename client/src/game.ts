@@ -73,7 +73,7 @@ import type { ShopId } from '../../shared/village.ts';
 import { claimRaid, claimSiege, raidNow, SIEGE, startSiege } from '../../shared/siege.ts';
 import { bagHere, givePrize, gotoFloor, mazeFloor, mazePower, mazeWorld, THEMES, isGate } from '../../shared/maze.ts';
 import { tagTitle } from '../../shared/tags.ts';
-import { gatesOpen, inRealm, REALM_GRADES, REALMS } from '../../shared/realm.ts';
+import { gatesOpen, hunted, inRealm, REALM_GRADES, REALMS } from '../../shared/realm.ts';
 import type { RealmGrade, RealmId } from '../../shared/realm.ts';
 import { enterRealm, focusGate, leaveRealm, portalSpot, prizeText, realmRoom, realmWorld, takeLuck, tickRealm, useCompass, winRealm } from '../../shared/realmmap.ts';
 import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
@@ -238,6 +238,7 @@ export interface Hooks {
   openBoon(): void;
   openVoyage(): void;
   openGate(): void;
+  openHunt(): boolean;
   openRite(o: Rite): void;
   openWin(p: RealmPrize): void;
   /** 被攻擊而受傷 */
@@ -1092,7 +1093,10 @@ export class Game {
   }
   private drawBag(b: Bag) {
     if (b.zone === 'maze') b.d ??= this.s.maze.d; if (b.zone === 'realm') b.d ??= this.s.realm!.now!.d;
-    this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z); }
+    if (!b.prize) return this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z);
+    const o = new THREE.Group(); o.add(mesh(boxGeo('seachest', b.prize === 2)));
+    if (b.prize === 1) { const t = nameTag('屍潮寶箱', '#ffd76a'); t.position.y = 2.2; o.add(t); }
+    this.put(`g${b.id}`, o, b.x, b.z); }
   drawBuild(b: Building) {
     const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c), CRAFT), kind = BUILDS[b.t].kind;
     if (b.t === 'beacon') o.add(beamOf(b.lv ?? 0));
@@ -1262,7 +1266,7 @@ export class Game {
     discover(this.s); this.ui.dirty();
   }
   dropItem(st: Stack) {
-    let bag = this.s.bags.find((b) => bagHere(this.s, b) && !b.corpse && Math.hypot(b.x - this.p.x, b.z - this.p.z) < 2 && b.items.includes(null));
+    let bag = this.s.bags.find((b) => bagHere(this.s, b) && !b.corpse && !b.prize && Math.hypot(b.x - this.p.x, b.z - this.p.z) < 2 && b.items.includes(null));
     if (!bag) {
       bag = { id: this.s.nextId++, zone: this.p.zone, x: this.p.x, z: this.p.z, items: Array(10).fill(null), corpse: false };
       this.s.bags.push(bag);
@@ -2509,41 +2513,43 @@ export class Game {
   private updateHorde(dt: number) {
     const h = this.s.horde, hour = R.hourOf(this.s.time);
     if (!h.wave) {
+      if (hunted(this.s) && !this.s.realm!.hunt && this.ui.openHunt()) { this.s.realm!.hunt = 1; this.ui.save(); return; }
       if (!EV.hordeDue(this.s)) return;
       EV.startHorde(this.s, this.hordeSide()); openWar(this.s); delete this.s.from; this.fixTold = false;
       this.hordeWait = 6; this.buildTool = null;
       sfx.horn(); this.view.shake = 1;
-      this.ui.toast(`屍潮來襲！牠們從${EV.SIDES[h.side]}側湧來`, 'bad'); this.ui.save();
+      { const k = EV.HORDE_RANKS[EV.hordeRank(this.s)].name, w = h.w && REALMS[h.w]; if (w) this.powers.wave(w.color, 9, this.p.x, this.p.z); this.ui.toast(`${w ? `異界主的報復！${w.name}的軍團` : '屍潮'}來襲${k ? `（${k}）` : ''}！牠們從${EV.SIDES[h.side]}側湧來`, 'bad'); } this.ui.save();
       return;
     }
     const dawn = hour >= 6 && hour < 20;
     if (h.left <= 0 || dawn) {
       if (h.wave >= EV.HORDE_WAVES || dawn) return this.finishHorde();
       h.wave++; h.left = EV.hordeOf(this.s, h.wave); this.hordeWait = 10; this.allies.unit?.wake();
-      sfx.warn(); this.ui.toast(`第 ${h.wave} 波即將到來，趁現在修補`, 'bad'); this.ui.save();
+      sfx.warn(); this.ui.toast(`第 ${h.wave} 波即將到來，趁現在修補${h.w && h.wave >= EV.HORDE_WAVES ? `。${REALMS[h.w].boss}親自來了！` : h.wave >= EV.HORDE_WAVES && EV.hordeRank(this.s) ? '。這一波有巨屍壓陣！' : ''}`, 'bad'); this.ui.save();
       return;
     }
     if ((this.hordeWait -= dt) > 0) return;
-    if (this.enemies.filter((e) => e.id.startsWith('horde')).length >= h.left) return;
-    this.hordeWait = 0.7;
+    const alive = this.enemies.filter((e) => e.id.startsWith('horde')).length, k = EV.HORDE_RANKS[EV.hordeRank(this.s)];
+    if (alive >= Math.min(h.left, EV.HORDE_LIVE)) return;
+    this.hordeWait = 0.7 / k.count;
     const a = (Math.random() - 0.5) * 36, r = this.def.half - 2;
     const [x, z] = [[a, -r], [r, a], [a, r], [-r, a]][h.side];
-    this.spawn(EV.hordeType(h.n, h.wave, Math.random()), x, z, `horde${this.spawnSeq++}`);
-    this.enemies.at(-1)!.mode = 'chase';
+    this.spawn(EV.hordeFoe(this.s, alive, Math.random()), x, z, `horde${this.spawnSeq++}`);
+    const e = this.enemies.at(-1)!; e.mode = 'chase'; e.hp = e.max = Math.round(e.max * k.hp); e.pow *= k.dmg; e.fast *= k.fast; e.quick *= k.cd;
   }
   private finishHorde() {
     for (const e of [...this.enemies]) if (e.id.startsWith('horde')) this.removeEnemy(e);
     if (this.s.war) this.s.war.end = true;
-    const a = this.s.ally, n = this.s.horde.n, items = EV.endHorde(this.s, true)!, q = resolve(this.cs, this.p.x + 1, this.p.z + 1, 0.5);
+    const a = this.s.ally, n = this.s.horde.n, foe = this.s.horde.w, items = EV.endHorde(this.s, true)!, q = resolve(this.cs, this.p.x + 1, this.p.z + 1, 0.5);
     if (a) {
       delete this.s.ally; for (const [id, k] of allyBonus(n)) addStack(items, { ...newStack(id), n: k });
       const [id, k] = allyThanks(n), posts = this.s.posts ??= [];
       if (posts.length < 20) posts.push({ op: 'gift', run: newRun(), host: a.id, item: id, n: k, note: THANK_NOTE, at: Date.now() });
       this.ui.toast(`和${a.name}一起守住了！對方會收到謝禮`, 'good'); this.ui.onPosts();
     }
-    const bag: Bag = { id: this.s.nextId++, zone: 'home', x: q.x, z: q.z, items, corpse: false };
+    const bag: Bag = { id: this.s.nextId++, zone: 'home', x: q.x, z: q.z, items, corpse: false, prize: 1 };
     this.s.bags.push(bag); this.drawBag(bag);
-    sfx.victory(); this.ui.toast('你守住了屍潮！物資袋就在身旁', 'good');
+    sfx.victory(); this.ui.toast(`你${foe ? `擊退了${REALMS[foe].name}的軍團` : '守住了屍潮'}！獎勵寶箱就在身旁，小地圖上會閃爍標示`, 'good');
     this.xp(50 + this.s.horde.n * 25); this.goals(); this.ui.save();
     if (this.s.war) this.ui.openWar();
   }
@@ -2618,7 +2624,7 @@ export class Game {
     }
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return `按住 E 拆解空${LOOT[t.o.t].name}（${SALVAGE[t.o.t].map((x) => item(x[0]).name).join('、')}）`;
     if (t.k === 'box') return `E 搜刮${LOOT[t.o.t].name}${this.boxState(t.o) === 'opened' ? '（已開啟）' : ''}`;
-    if (t.k === 'bag') return t.o.corpse ? 'E 取回遺物' : 'E 查看地上的物品';
+    if (t.k === 'bag') return t.o.prize ? `E ${t.o.prize === 1 ? '打開' : '查看'}屍潮寶箱` : t.o.corpse ? 'E 取回遺物' : 'E 查看地上的物品';
     if (t.k === 'stray') { const k = this.visitor!.pet!, d = EV.PETS[k]; return `E 餵食${d.wild}（${d.eats}，${EV.tamed(this.s, k)}/${d.need}）`; }
     if (t.k === 'trader') return `E 與${this.visitor?.k === 'gambler' ? '旅行' : '行動'}商人交易`;
     if (t.k === 'slot') return `E 玩${MACHINES[t.i].name}（每次 ${MACHINES[t.i].bet} 代幣）`;
@@ -2699,7 +2705,10 @@ export class Game {
       if (fresh) { this.drawBox(t.o); sfx.chest(); this.quest({ k: 'search' }); this.ui.save(); }
       this.ui.openPanel({ title: LOOT[t.o.t].name, slots, box: t.o, x: t.o.x, z: t.o.z });
     }
-    else if (t.k === 'bag') this.ui.openPanel({ title: t.o.corpse ? '遺物' : '地上的物品', slots: t.o.items, bag: t.o, x: t.o.x, z: t.o.z });
+    else if (t.k === 'bag') {
+      if (t.o.prize === 1) { t.o.prize = 2; this.drawBag(t.o); sfx.rare(); this.powers.wave('#ffd76a', 3, t.o.x, t.o.z); this.ui.save(); }
+      this.ui.openPanel({ title: t.o.prize ? '屍潮寶箱' : t.o.corpse ? '遺物' : '地上的物品', slots: t.o.items, bag: t.o, x: t.o.x, z: t.o.z });
+    }
     else if (t.k === 'trader') this.ui.openPanel({ title: this.visitor!.k === 'gambler' ? '旅行商人' : '行動商人', trader: true, x: this.visitor!.x, z: this.visitor!.z });
     else if (t.k === 'slot') { const m = this.visitor!.machines[t.i]; this.ui.openPanel({ title: MACHINES[t.i].name, slot: t.i, x: m.x, z: m.z }); }
     else if (t.k === 'npc') {

@@ -21,6 +21,10 @@ function plan(s: SaveData, w: War): string {
   const rank = { floor: 0, furniture: 1, edge: 2 }, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, [ax, az] = [[mx, r.z0 + 0.4], [r.x1 - 0.4, mz], [mx, r.z1 - 0.4], [r.x0 + 0.4, mz]][w.side];
   return `<svg viewBox="${r.x0} ${r.z0} ${W} ${H}" role="img" aria-label="受損位置圖">${all.sort((a, b) => rank[BUILDS[a.t].kind] - rank[BUILDS[b.t].kind]).map(shape).join('')}<circle cx="${ax}" cy="${az}" r=".34" fill="#e0503c"/></svg>`;
 }
+/** 小地圖上還沒打開的屍潮寶箱：每秒閃爍一次 */
+export function prizeDot(c: CanvasRenderingContext2D, x: number, y: number) {
+  const on = performance.now() % 1000 < 550; c.beginPath(); c.arc(x, y, on ? 7 : 4, 0, 7); c.fillStyle = on ? '#ffd23a' : '#7a5410'; c.fill(); c.lineWidth = 2; c.strokeStyle = on ? '#fff' : '#ffd23a'; c.stroke();
+}
 /** 屍潮戰報 */
 export function warPage(g: Game, close: () => void) {
   const s = g.s, w = s.war!, side = bySide(s, w), sum = side.reduce((a, n) => a + n, 0), top = [...w.hits].sort((a, b) => b.dmg - a.dmg).slice(0, 5), lost = w.hits.filter((h) => h.lost).length, broken = damaged(s).length;

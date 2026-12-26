@@ -107,6 +107,7 @@ import type { Maze } from './maze.ts';
 import { validRun } from './boon.ts';
 import { validRealm } from './realmmap.ts';
 import { isMystery } from './job.ts';
+import { REALMS } from './realm.ts';
 import type { RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
@@ -170,7 +171,7 @@ export interface Building {
   egg?: Hatch;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
-export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
+export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 屍潮寶箱：1 還沒打開，2 已打開 */ prize?: 1 | 2; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
 export interface SaveData {
   /** 賞金獵人名單 */ bounty?: Bounties;
   /** 萬界交易的今日紀錄 */ cross?: CrossLog;
@@ -430,7 +431,7 @@ export function validateSave(d: unknown): string | null {
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
-  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)));
+  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)) || (b.prize !== undefined && b.prize !== 1 && b.prize !== 2));
   if (!d.bags.every(okBag)) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
   const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40)) && validTier(z.tier);
@@ -453,7 +454,7 @@ export function validateSave(d: unknown): string | null {
   if (!validKennel(d.kennel, d.tames, d.pet, (x) => slots(x, 12))) return '寵物資料錯誤';
   if (d.horde !== undefined) {
     const h = d.horde;
-    if (!obj(h) || !num(h.next, 0) || !num(h.n, 0) || !num(h.wave, 0, 10) || !num(h.left, 0, 100) || !num(h.side, 0, 3)) return 'horde 錯誤';
+    if (!obj(h) || !num(h.next, 0) || !num(h.n, 0) || !num(h.wave, 0, 10) || !num(h.left, 0, 100) || !num(h.side, 0, 3) || (h.w !== undefined && !(typeof h.w === 'string' && Object.hasOwn(REALMS, h.w)))) return 'horde 錯誤';
   }
   if (d.trade !== undefined) {
     const t = d.trade;

@@ -6,6 +6,8 @@ import type { ItemId } from './items.ts';
 import { dayOf, hourOf } from './rules.ts';
 import type { SaveData } from './save.ts';
 import { pay, snapshot } from './stock.ts';
+import { hunted, REALM_IDS, REALMS } from './realm.ts';
+import type { RealmId } from './realm.ts';
 import { bonus } from './skills.ts';
 import { petKnows, PX, validPetSkills } from './petskill.ts';
 import type { PetSkill } from './petskill.ts';
@@ -181,7 +183,7 @@ export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v:
 };
 
 // ---------- 屍潮 ----------
-export interface Horde { next: number; n: number; wave: number; left: number; side: number }
+export interface Horde { next: number; n: number; wave: number; left: number; side: number; /** 這次來的是異世界軍團 */ w?: RealmId }
 /** 避難所夜間敵人的出現點：沿著地圖外圈，永遠在可建造範圍之外，也不會就在玩家身旁 */
 export function edgeSpot(half: number, x: number, z: number, roll: () => number = Math.random): { x: number; z: number } {
   const r = half - 2.5; let best = { x: r, z: r }, far = -1;
@@ -202,11 +204,23 @@ export function hordeDue(s: SaveData): boolean {
 }
 /** 今晚屍潮將至（用來阻止睡過頭） */
 export const hordeTonight = (s: SaveData) => s.horde.wave > 0 || hordeDue(s) || (hourOf(s.time) >= 17 && dayOf(s.time) >= s.horde.next);
-export const hordeSize = (n: number, wave: number) => Math.min(16, 2 + n * 2 + wave * 2);
+export const hordeSize = (n: number, wave: number) => Math.min(24, 2 + n * 2 + wave * 3);
+/** 屍潮強度：等級 10、20、30、40 各升一級。count 數量、hp 生命、dmg 傷害、fast 移速倍率，cd 攻擊間隔倍率，lead 最後一波壓陣的巨屍數 */
+export interface HordeRank { lv: number; name: string; count: number; hp: number; dmg: number; fast: number; cd: number; lead: number }
+export const HORDE_RANKS: HordeRank[] = [
+  { lv: 1, name: '', count: 1, hp: 1, dmg: 1, fast: 1, cd: 1, lead: 0 },
+  { lv: 10, name: '強度 1', count: 1.25, hp: 1.1, dmg: 1.1, fast: 1, cd: 1, lead: 1 },
+  { lv: 20, name: '強度 2', count: 1.5, hp: 1.25, dmg: 1.2, fast: 1.05, cd: 0.95, lead: 2 },
+  { lv: 30, name: '強度 3', count: 1.75, hp: 1.4, dmg: 1.3, fast: 1.1, cd: 0.9, lead: 3 },
+  { lv: 40, name: '強度 4', count: 2, hp: 1.6, dmg: 1.4, fast: 1.15, cd: 0.85, lead: 4 },
+];
+export const hordeRank = (s: SaveData) => HORDE_RANKS.reduce((a, r, i) => (s.player.level >= r.lv ? i : a), 0);
+/** 場上同時最多幾隻，其餘排隊補上，避免畫面卡頓 */
+export const HORDE_LIVE = 28;
 /** 這份存檔的實際數量；「灰燼」結局後減少四分之一 */
-export const hordeOf = (s: SaveData, wave: number) => Math.round(hordeSize(s.horde.n, wave) * (hasEnd(s, 'cure:ash') ? 0.75 : 1));
+export const hordeOf = (s: SaveData, wave: number) => Math.round(hordeSize(s.horde.n, wave) * HORDE_RANKS[hordeRank(s)].count * (hasEnd(s, 'cure:ash') ? 0.75 : 1));
 export function hordeType(n: number, wave: number, r: number): EnemyType {
-  if (n >= 2 && r < 0.12 + n * 0.01) return 'bloater';
+  if (n >= 2 && r < 0.12 + Math.min(15, n) * 0.01) return 'bloater';
   // 尖叫者、破牆者、潛伏者依序在後面幾次屍潮加入
   if (n >= 1 && r >= 0.3 && r < 0.36) return 'screamer';
   if (n >= 2 && r >= 0.36 && r < 0.43) return 'breaker';
@@ -214,10 +228,24 @@ export function hordeType(n: number, wave: number, r: number): EnemyType {
   if (r > 0.8 - Math.min(0.35, n * 0.06 + wave * 0.04)) return 'runner';
   return 'walker';
 }
-export function startHorde(s: SaveData, side: number) { Object.assign(s.horde, { wave: 1, left: hordeOf(s, 1), side }); }
+/** 異界主發現你之後，屍潮變成異世界軍團的機率；得知後的第一次必定是 */
+export const INVADE = 0.5;
+export function startHorde(s: SaveData, side: number, r: () => number = Math.random) {
+  Object.assign(s.horde, { wave: 1, left: hordeOf(s, 1), side }); delete s.horde.w;
+  if (!hunted(s) || (s.realm!.hunt === 2 && r() >= INVADE)) return;
+  s.realm!.hunt = 2; s.horde.w = REALM_IDS[Math.floor(r() * REALM_IDS.length)];
+}
+/** 下一隻要出場的敵人；alive 為場上數量。最後一波的最後幾隻是壓陣的巨屍或異世界首領 */
+export function hordeFoe(s: SaveData, alive: number, r: number): EnemyType {
+  const h = s.horde, w = h.w && REALMS[h.w], rest = h.wave >= HORDE_WAVES ? h.left - alive : Infinity;
+  if (!w) return rest <= HORDE_RANKS[hordeRank(s)].lead ? 'brute' : hordeType(h.n, h.wave, r);
+  if (rest >= 1 && rest <= w.bosses.length) return w.bosses[rest - 1];
+  let k = r * w.foes.reduce((a, f) => a + f[1], 0);
+  return (w.foes.find((f) => (k -= f[1]) < 0) ?? w.foes[0])[0];
+}
 /** 結束屍潮；守住時回傳獎勵 */
 export function endHorde(s: SaveData, won: boolean, seed = Math.random() * 1e9): Slot[] | null {
-  const h = s.horde, n = h.n;
+  const h = s.horde, n = h.n, w = h.w; delete h.w;
   // 凌晨結束仍算前一天的屍潮
   Object.assign(h, { wave: 0, left: 0, next: dayOf(Math.max(0, s.time - 360)) + HORDE_EVERY });
   if (!won) return null;
@@ -228,6 +256,9 @@ export function endHorde(s: SaveData, won: boolean, seed = Math.random() * 1e9):
   if (n >= 1) { add('medkit', 1, 2); add('ammo_9mm', 10, 20); }
   if (n >= 2) add('shell', 6, 12);
   if (n >= 3 && R() < 0.5) add('shotgun', 1, 1);
+  if (w) add('rift_shard', 2, 3);
+  const k = hordeRank(s);
+  if (k) { add('token', k * 10, k * 15); add('repair_kit', 1, k); add('blueprint', 1, k); }
   return box;
 }
 
