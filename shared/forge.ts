@@ -3,7 +3,11 @@ import { enchantName } from './enchant.ts';
 import { item } from './items.ts';
 
 /** 裝備強化：等級記在物品的 u 欄位 */
-export const FORGE_MAX = 3;
+export const FORGE_MAX = 5;
+/** 鐵匠、小村鐵匠鋪與其他一般來源的上限；+4、+5 只能用異界強化卷軸，見 ascend.ts */
+export const SMITH_MAX = 3, SMITH_END = '鐵匠的手藝到 +3 為止，再往上需要神秘的異界強化卷軸';
+/** 強化等級的名稱顏色 */
+export const starCls = (u?: number) => ((u ?? 0) > SMITH_MAX ? `star${u}` : '');
 export const FORGE_DMG = 0.12, FORGE_ARMOR = 0.2, FORGE_BLOCK = 0.03;
 /** 背包強化的上限與每級增加的格數；做法見 bagup.ts */
 export const BAG_MAX = 5, BAG_STEP = 5;

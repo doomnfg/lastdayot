@@ -31,7 +31,7 @@ export interface ItemDef {
   armor?: number;
   slots?: number; /** 背包：單格沒有數量上限 */ endless?: boolean;
   /** 合金防具：放寬護甲減傷上限的比例 */ tough?: number;
-  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number; /** 基因優化液的階級，見 gene.ts */ gene?: 1 | 2 | 3; /** 傳送回避難所 */ home?: true };
+  use?: { food?: number; water?: number; hp?: number; returns?: string; /** 技能點 */ points?: number; /** 基因優化液的階級，見 gene.ts */ gene?: 1 | 2 | 3; /** 傳送回避難所 */ home?: true; /** 把裝備強化到 +4、+5，見 ascend.ts */ rune?: true };
 }
 
 export const ITEMS = {
@@ -218,6 +218,7 @@ export const ITEMS = {
   lab_card: { name: '研究所門禁卡', icon: I.lab_card, stack: 50, cat: '材料', desc: '刷開研究所西側的生物實驗室。每次開門用掉一張，研究所重生後門會重新鎖上。' },
   keycard: { name: '門禁卡', icon: I.keycard, stack: 50, cat: '材料', desc: '軍事基地電梯的授權卡。刷一張可開放 B2，直到 B1 重生為止；B2 的特種軍械庫要再刷一張。B1 指揮官保險箱每次必有兩張。' },
   rift_shard: { name: '異界結晶', icon: I.rift_shard, stack: 50, cat: '材料', desc: '兩個世界的裂縫凝成的晶體。打倒異世界傳送門裡的首領必定獲得，等級愈高愈多，用來製作異次元背包與異次元儲物櫃。' },
+  star_scroll: { name: '神秘的異界強化卷軸', icon: I.star_scroll, stack: 50, cat: '書籍', desc: '讓 +3 或 +4 的武器、防具、盾牌再強化一級，最高 +5，必定成功。只在友克鑫拍賣會出現，不能轉賣。', use: { rune: true } },
   home_scroll: { name: '回家捲軸', icon: I.home_scroll, stack: 50, cat: '書籍', desc: '站著不動 3 秒，直接傳送回避難所。移動或被打中會中斷，捲軸不會消失。異世界、首領連戰與每週挑戰中不能用。河谷村雜貨店有賣，迷宮的寶箱偶爾會開出。', use: { home: true } },
   gene1: { name: '初級基因優化液', icon: I.gene1, stack: 50, cat: '醫療', desc: '喝下後選一項能力永久提升：生命、體力、攻擊或跑速，每次輪迴最多 8 瓶。醫院的管制藥櫃、研究所的標本櫃與特種軍械庫找得到。', use: { gene: 1 } },
   gene2: { name: '中級基因優化液', icon: I.gene2, stack: 50, cat: '醫療', desc: '效果是初級的 2 倍，每次輪迴最多 6 瓶。用異界結晶調製，或打倒 A 級異世界的首領取得。', use: { gene: 2 } },

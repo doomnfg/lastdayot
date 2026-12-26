@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BRANCHES, chooseBranch } from '../shared/branch.ts';
 import { addItem, count, newStack } from '../shared/inventory.ts';
 import { chooseJob, JOBS4, POWERS } from '../shared/job.ts';
+import { newPlot } from '../shared/plot.ts';
 import type { JobId, PowerId } from '../shared/job.ts';
 import * as T from '../shared/jobtree.ts';
 import { nextLoop } from '../shared/loop.ts';
@@ -15,7 +16,7 @@ import { newSave, upgradeSave, validateSave } from '../shared/save.ts';
 import { bonus, learn, skillPoints, SKILL_IDS, SKILLS } from '../shared/skills.ts';
 import { item } from '../shared/items.ts';
 
-const hero = (job: JobId = 'warrior', n = 120) => { const s = newSave(); s.player.level = 60; if (JOBS4[job]) { if (['immortal', 'warlord', 'necro', 'dragoon'].includes(job)) s.realm = { next: 0, jobs: [job as never], clear: {} }; chooseJob(s, job); } s.mastery = Object.fromEntries(JOBS4[job].powers.map((id) => [id, { n, p: 0, c: 0 }])); return s; };
+const hero = (job: JobId = 'warrior', n = 120) => { const s = newSave(); s.player.level = 60; if (JOBS4[job]) { if (['immortal', 'warlord', 'necro', 'dragoon'].includes(job)) s.realm = { next: 0, jobs: [job as never], clear: {} }; if (job === 'mage') s.plot = newPlot('rift'); chooseJob(s, job); } s.mastery = Object.fromEntries(JOBS4[job].powers.map((id) => [id, { n, p: 0, c: 0 }])); return s; };
 
 describe('獨立的工作台', () => {
   it('寶石、槍械與彈藥各在自己的檯面製作，配方編號不變', () => {

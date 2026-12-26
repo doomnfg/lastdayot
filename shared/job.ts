@@ -1,18 +1,20 @@
-import { count, removeItem } from './inventory.ts';
+import { addItem, count, removeItem } from './inventory.ts';
 import { clearTree } from './jobtree.ts';
 import { maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
+import { worldOf } from './world.ts';
 
-/** 職業：四選一，各有兩個主動技能（Z、X）。數值隨等級提高 */
+/** 職業：一般職業擇一（魔法世界主線多一種），各有兩個主動技能（Z、X）。數值隨等級提高 */
 /** 神秘職業：只能在異世界完成隱藏任務解鎖；等級 30 可以各自進階一次 */
 export type MysteryId = 'immortal' | 'warlord' | 'necro' | 'dragoon';
-export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer' | MysteryId;
+export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer' | 'mage' | MysteryId;
 export type PowerId = 'dash' | 'roar' | 'trap' | 'volley' | 'aid' | 'field' | 'turret' | 'pulse'
   | 'whirl' | 'bastion' | 'snipe' | 'vanish' | 'rescue' | 'gas' | 'barrage' | 'drone'
+  | 'orbs' | 'nova' | 'meteor' | 'stasis'
   | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze' | 'flurry' | 'shadow' | 'arise' | 'myriad' | 'legion' | 'ascend';
 export interface PowerDef { name: string; icon: string; /** 冷卻秒數 */ cd: number; /** 說明；k 為熟練度的威力倍率，e 為特化增加的量 */ text: (lv: number, k?: number, e?: number) => string; /** 熟練度提高的項目 */ gain: string }
 export interface JobDef { name: string; icon: string; desc: string; powers: [PowerId, PowerId] }
-export const JOB_IDS: JobId[] = ['warrior', 'hunter', 'medic', 'engineer'];
+export const JOB_IDS: JobId[] = ['warrior', 'hunter', 'medic', 'engineer', 'mage'];
 export const MYSTERY_IDS: MysteryId[] = ['immortal', 'warlord', 'necro', 'dragoon'];
 export const isMystery = (x: unknown): x is MysteryId => MYSTERY_IDS.includes(x as MysteryId);
 export const JOB_LV = 3;
@@ -26,6 +28,7 @@ export const DMG = {
   swords: (lv: number) => 26 + lv * 4, array: (lv: number) => 13 + lv * 2, crush: (lv: number) => 70 + lv * 8, souls: (lv: number) => 18 + lv * 3,
   bones: (lv: number) => 12 + lv * 2, siphon: (lv: number) => 12 + lv * 2, breath: (lv: number) => 16 + lv * 2.5, freeze: (lv: number) => 45 + lv * 6,
   flurry: (lv: number) => 12 + lv * 2, shadow: (lv: number) => 90 + lv * 9, arise: (lv: number) => Math.round(10 + lv * 1.8),
+  orbs: (lv: number) => Math.round(20 + lv * 2.8), nova: (lv: number) => 40 + lv * 5, meteor: (lv: number) => 105 + lv * 10,
   myriad: (lv: number) => 30 + lv * 5, legion: (lv: number) => 100 + lv * 14, ascend: (lv: number) => 24 + lv * 4,
 };
 export const DASH = { range: 6, stun: 1.5 }, ROAR = { sec: 8, melee: 0.4, guard: 0.25, slow: 6 }, TRAP = { max: 3, sec: 60, stun: 4 }, VOLLEY = { n: 7, range: 12 };
@@ -44,6 +47,16 @@ export const MYRIAD = { sec: 5, tick: 0.25, range: 10, r: 2, end: 8, big: 5.5 };
 export const LEGION = { n: 4, wide: 3, range: 16, speed: 15, gap: 0.4, stun: 0.8 };
 /** 化身為龍：秒數、吐息間隔、範圍、半徑與減傷 */
 export const ASCEND = { sec: 12, tick: 0.4, range: 10, r: 1.9, guard: 0.3 };
+/** 元素飛彈：發數、射程；雷屬性再連鎖幾個敵人、距離與傷害比例 */
+export const ORBS = { n: 3, range: 13, chain: 2, chainR: 4.5, chainDmg: 0.5 };
+/** 奧術新星：半徑、推開的距離、護盾秒數與減傷 */
+export const NOVA = { r: 5, push: 2.4, sec: 4, guard: 0.35 };
+/** 隕石術：射程、半徑、落下秒數、火海秒數、間隔與每次的傷害比例 */
+export const METEOR = { range: 12, r: 4, wait: 1.1, sec: 4, tick: 0.5, burn: 0.08 };
+/** 時間停止：半徑、秒數、首領變慢的秒數 */
+export const STASIS = { r: 7, sec: 3, slow: 6 };
+/** 魔法術士：法杖不消耗魔晶的機率、轉職送的魔晶、元素使的弱點加成、時空法師的冷卻與加速 */
+export const MAGE = { save: 0.25, gift: 30, weak: 0.2, cool: 0.1, dash: 0.5, dashSec: 2 };
 /** 急救特化：之後幾秒內慢慢恢復 */
 export const MEND = 5;
 const pct = (n: number) => `${Math.round(n * 100)}%`, pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`, sec = (n: number) => Math.round(n * 10) / 10;
@@ -77,6 +90,10 @@ export const POWERS: Record<PowerId, PowerDef> = {
   myriad: { name: '萬劍歸宗', icon: '⚜️', gain: '傷害', cd: 55, text: (lv, k = 1, e = 0) => `${sec(MYRIAD.sec + e)} 秒內天降飛劍，每 ${MYRIAD.tick} 秒一把落在 ${MYRIAD.range} 公尺內的敵人身上，每把 ${Math.round(DMG.myriad(lv) * k)} 範圍傷害；最後落下一把巨劍，${MYRIAD.end} 倍傷害。可以移動` },
   legion: { name: '千軍萬馬', icon: '🐎', gain: '傷害', cd: 40, text: (lv, k = 1, e = 0) => `召來 ${LEGION.n + e} 波騎兵往前方衝鋒 ${LEGION.range} 公尺，每波對沿途敵人造成 ${Math.round(DMG.legion(lv) * k)} 傷害、擊退並暈眩` },
   ascend: { name: '化身為龍', icon: '🐲', gain: '傷害', cd: 60, text: (lv, k = 1, e = 0) => `化龍 ${ASCEND.sec + e} 秒：每 ${ASCEND.tick} 秒輪流吐出火球與冰球，各 ${Math.round(DMG.ascend(lv) * k)} 範圍傷害；期間受到的傷害 −${pct(ASCEND.guard)}，龍息與冰封的冷卻加倍恢復` },
+  orbs: { name: '元素飛彈', icon: '🔮', gain: '傷害', cd: 9, text: (lv, k = 1, e = 0) => `放出 ${ORBS.n + e} 發追蹤飛彈，每發 ${Math.round(DMG.orbs(lv) * k)} 傷害。每次施放依序輪替：火（燃燒）→ 冰（減速）→ 雷（再連鎖 ${ORBS.chain} 個敵人）` },
+  nova: { name: '奧術新星', icon: '💠', gain: '傷害', cd: 24, text: (lv, k = 1, e = 0) => `以自己為中心爆發，對 ${sec(NOVA.r + e)} 公尺內造成 ${Math.round(DMG.nova(lv) * k)} 傷害並推開敵人，得到 ${NOVA.sec} 秒護盾，受到的傷害 −${pct(NOVA.guard)}` },
+  meteor: { name: '隕石術', icon: '☄️', gain: '傷害', cd: 32, text: (lv, k = 1, e = 0) => `指定區域 ${METEOR.wait} 秒後落下大隕石，對 ${sec(METEOR.r + e)} 公尺內造成 ${Math.round(DMG.meteor(lv) * k)} 火焰傷害，並留下 ${METEOR.sec} 秒的火海` },
+  stasis: { name: '時間停止', icon: '⏳', gain: '持續時間', cd: 40, text: (_, k = 1, e = 0) => `${sec(STASIS.r + e)} 公尺內的敵人停住 ${sec(STASIS.sec * k)} 秒；首領停住 0.6 秒，之後 ${sec(STASIS.slow * k)} 秒大幅變慢` },
   freeze: { name: '冰封', icon: '🧊', gain: '傷害', cd: 24, text: (lv, k = 1, e = 0) => `凍結 ${sec(FREEZE.r + e)} 公尺內的敵人 ${FREEZE.sec} 秒（首領減半），並造成 ${Math.round(DMG.freeze(lv) * k)} 傷害` },
 };
 /** 特化：熟練度強化的第三個選項，每個技能不同；unit 為每次增加的量，max 為最多選幾次 */
@@ -88,6 +105,7 @@ export const XTRA: Record<PowerId, { name: string; unit: number; max: number; pc
   swords: { name: '飛劍數量', unit: 1, max: 3 }, array: { name: '範圍（公尺）', unit: 0.4, max: 3 }, crush: { name: '範圍（公尺）', unit: 0.5, max: 3 }, souls: { name: '兵魂數量', unit: 1, max: 2 },
   bones: { name: '骷髏數量', unit: 1, max: 3 }, siphon: { name: '目標數量', unit: 1, max: 3 }, breath: { name: '範圍（公尺）', unit: 0.8, max: 3 }, freeze: { name: '範圍（公尺）', unit: 0.6, max: 3 },
   flurry: { name: '目標數量', unit: 1, max: 2 }, shadow: { name: '距離（公尺）', unit: 1.5, max: 3 }, arise: { name: '影子數量', unit: 1, max: 3 },
+  orbs: { name: '飛彈數量', unit: 1, max: 3 }, nova: { name: '範圍（公尺）', unit: 0.5, max: 3 }, meteor: { name: '範圍（公尺）', unit: 0.4, max: 3 }, stasis: { name: '範圍（公尺）', unit: 0.7, max: 3 },
   myriad: { name: '持續秒數', unit: 0.5, max: 3 }, legion: { name: '騎兵波數', unit: 1, max: 2 }, ascend: { name: '持續秒數', unit: 1.5, max: 3 },
 };
 export const JOBS4: Record<JobId, JobDef> = {
@@ -95,24 +113,28 @@ export const JOBS4: Record<JobId, JobDef> = {
   hunter: { name: '獵人', icon: '🏹', desc: '先布置陷阱，再從遠處收割。', powers: ['trap', 'volley'] },
   medic: { name: '醫護', icon: '💉', desc: '靠恢復能力打持久戰。', powers: ['aid', 'field'] },
   engineer: { name: '工匠', icon: '🔧', desc: '用機械守住陣地、癱瘓敵人。', powers: ['turret', 'pulse'] },
+  mage: { name: '魔法術士', icon: '🔮', desc: '讀懂了這個世界的魔力，火、冰、雷輪番上陣。', powers: ['orbs', 'nova'] },
   immortal: { name: '劍仙', icon: '🗡️', desc: '人未動，劍先至。飛劍自己會找到敵人。', powers: ['swords', 'array'] },
   warlord: { name: '武神', icon: '🏴', desc: '一人成軍，橫掃之後還有兵魂跟上。', powers: ['crush', 'souls'] },
   necro: { name: '死靈法師', icon: '💀', desc: '讓死者替你作戰，再把敵人的命變成自己的。', powers: ['bones', 'siphon'] },
   dragoon: { name: '龍騎士', icon: '🐉', desc: '一手龍火、一手寒冰，正面燒穿整群敵人。', powers: ['breath', 'freeze'] },
 };
 export const isJob = (x: unknown): x is JobId => typeof x === 'string' && Object.hasOwn(JOBS4, x);
+/** 現在能不能選這個職業（不含等級與代幣）；已經是該職業的不受影響 */
+export const jobLock = (s: SaveData, id: JobId): string | null => (id === 'mage' && worldOf(s) !== 'magic' ? '魔法術士：魔法世界主線限定' : isMystery(id) && !s.realm?.jobs.includes(id) ? '要先在異世界完成隱藏任務' : null);
 export const jobCost = (s: SaveData) => (s.job ? JOB_COST : 0);
 /** 第一次免費，之後轉職要付代幣；gift：剛在異世界解鎖，當場轉職免費 */
 export function chooseJob(s: SaveData, id: JobId, gift = false): string | null {
   if (s.player.level < JOB_LV) return `等級 ${JOB_LV} 才能選擇職業`;
   if (s.job === id) return '已經是這個職業';
-  if (isMystery(id) && !s.realm?.jobs.includes(id)) return '要先在異世界完成隱藏任務';
+  const lock = jobLock(s, id); if (lock) return lock;
   const cost = gift && isMystery(id) ? 0 : jobCost(s);
   if (count(s.inv, 'token') < cost) return `轉職需要 ${cost} 代幣`;
   if (cost) removeItem(s.inv, 'token', cost);
   s.job = id;
   delete s.branch;
   clearTree(s);
+  if (id === 'mage' && count(s.inv, 'mana_crystal') < MAGE.gift) addItem(s.inv, 'mana_crystal', MAGE.gift);
   return null;
 }
 /** 急救；滿血時不浪費冷卻 */

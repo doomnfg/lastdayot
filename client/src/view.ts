@@ -203,6 +203,8 @@ export class View {
   own(o: { dispose(): void }) { this.owned.push(o); }
   /** 伸手不見五指的地圖：沒有光源幾乎看不到 */
   private pitch = false;
+  /** 小村：點滿燈火的地底，比其他樓層明亮 */
+  private cosy = false;
   private land: RealmLook | null = null;
   buildZone(zone: ZoneId, w: World) {
     this.houses.clear();
@@ -210,8 +212,8 @@ export class View {
     this.owned = [];
     this.world.clear(); SLIDE.value = 0;
     this.art = wantArt(); this.artLook();
-    this.pitch = zone === 'tunnel'; this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
-    const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' || zone === 'abyss' ? MAZE_LOOKS[w.theme ?? 0] : null);
+    this.pitch = zone === 'tunnel'; this.cosy = !!w.hamlet; this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
+    const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (w.hamlet ? HAMLET_LOOK : zone === 'maze' || zone === 'abyss' ? MAZE_LOOKS[w.theme ?? 0] : null);
     const glow = { base: '#ffe2b0', bunker: '#ffdca0', lab: '#8fffd8', subway: '#fff0c8', tunnel: '#ffb870', mall: '#ffd8e8', prison: '#ffdca0', harbor: '#ffe2b0', funpark: '#ffb0e0', institute: '#b0ffe8', pit: '#ffe0a0' } as Record<string, string>;
     for (const l of this.lamps) l.color.set(theme?.lamp ?? (w.fest ? HALLS[w.fest].lamp : undefined) ?? glow[ZONES[zone].layout ?? ''] ?? '#ff9a48');
     const def = ZONES[zone], size = def.half * 2 + 70, seg = 90;
@@ -402,6 +404,7 @@ export class View {
     if (this.dark) {
       this.sun.intensity = 0.2; this.sun.color.set('#8f9bd0'); this.amb.intensity = 0.62; this.torch.intensity = 34;
       (this.scene.background as THREE.Color).set('#08070b'); this.scene.fog!.color.set('#08070b');
+      if (this.cosy) { this.sun.intensity = 1.1; this.sun.color.set('#ffd8a0'); this.amb.intensity = 1.05; this.torch.intensity = 14; }
       if (this.pitch) { this.sun.intensity = 0.05; this.amb.intensity = this.lantern ? 0.34 : 0.2; this.torch.intensity = this.lantern ? 17 : 9; }
       this.sun.position.set(this.focus.x - 8, 32, this.focus.z + 9);
       return;
@@ -482,6 +485,8 @@ const TONES: Record<'tech' | 'magic', { sky: string; sun: string; ground: string
 /** 各季的地面色調與濃度：春、夏、秋、冬 */
 const SEASON_TINT: [string, number][] = [['#ffffff', 0], ['#a39a45', 0.16], ['#9a5f2a', 0.3], ['#c2ccd4', 0.6]];
 /** 迷宮每 3 層換一種外觀：岩窟、苔原、冰窖、熔岩、深淵 */
+/** 微光小村：暖色的泥地與岩壁 */
+const HAMLET_LOOK = { ground: ['#5c4e3c', '#6d5c46'], rock: '#e6cfae', lamp: '#ffb868' };
 export const MAZE_LOOKS = [
   { ground: ['#4a433c', '#574f46'], rock: '#ffe6c8', lamp: '#ffb060' }, { ground: ['#35462f', '#425638'], rock: '#a8e08a', lamp: '#c8ff7a' },
   { ground: ['#3d5566', '#4c687a'], rock: '#a8dcff', lamp: '#9fe0ff' }, { ground: ['#4a2a22', '#5c3226'], rock: '#ff9a7a', lamp: '#ff6a30' }, { ground: ['#2e2742', '#3a3154'], rock: '#b49cff', lamp: '#b07aff' },

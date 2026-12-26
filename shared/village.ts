@@ -4,7 +4,7 @@ import { cure, WOUND_IDS, woundsOf } from './wounds.ts';
 import { titleBonus } from './title.ts';
 import { sagaPerk } from './saga.ts';
 import { foeName } from './world.ts';
-import { CREW_MAX, CREW_NAMES } from './crew.ts';
+import { CREW_MAX, CREW_NAMES, humans } from './crew.ts';
 import type { Job } from './crew.ts';
 import { hasEnd } from './after.ts';
 import { HEART_OFF, heartsOf } from './bond.ts';
@@ -12,7 +12,7 @@ import { hordeOf, HORDE_WAVES } from './events.ts';
 import { giveItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
 import { canAffix, rollAffix } from './affix.ts';
-import { canUpgrade, FORGE_MAX } from './forge.ts';
+import { canUpgrade, FORGE_MAX, SMITH_END, SMITH_MAX } from './forge.ts';
 import { item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { questDay } from './quests.ts';
@@ -232,7 +232,7 @@ const FORGE_RANK = [0, 2, 3];
 export function forgeLock(s: SaveData, st: Slot): string | null {
   if (!st || !canUpgrade(st.id)) return '這件物品不能強化';
   const lv = st.u ?? 0;
-  if (lv >= FORGE_MAX) return '已達最高強化';
+  if (lv >= SMITH_MAX) return lv >= FORGE_MAX ? '已達最高強化' : SMITH_END;
   if (s.village.story < FORGE_AFTER) return '先幫村長修好打鐵爐';
   return repRank(s) < FORGE_RANK[lv] ? `需要聲望「${RANKS[FORGE_RANK[lv]].name}」` : null;
 }
@@ -352,8 +352,8 @@ export function hire(s: SaveData): string | null {
   const h = hireling(s);
   if (!h) return '今天沒有人找工作';
   if (repRank(s) < HIRE_RANK) return `需要聲望「${RANKS[HIRE_RANK].name}」`;
-  if (s.crew.length >= CREW_MAX) return `避難所最多住 ${CREW_MAX} 位倖存者`;
-  if (s.builds.filter((b) => b.t === 'bed').length < s.crew.length + 2) return '避難所的床不夠：你與每位倖存者各需要一張';
+  if (humans(s) >= CREW_MAX) return `避難所最多住 ${CREW_MAX} 位倖存者`;
+  if (s.builds.filter((b) => b.t === 'bed').length < humans(s) + 2) return '避難所的床不夠：你與每位倖存者各需要一張';
   const err = tavern(s, HIRE_PRICE);
   if (err) return err;
   useToday(s, 'hire');

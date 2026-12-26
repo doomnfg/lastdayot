@@ -11,6 +11,9 @@ import { pay, snapshot, sources, stock } from './stock.ts';
 import { townTier } from './growth.ts';
 import { usedToday, useToday, villageDay } from './village.ts';
 import { rng } from './worldgen.ts';
+import { RUNE } from './ascend.ts';
+import { BEASTS, beastLock, KIN, sworn } from './beast.ts';
+import { crewNeed } from './crewlv.ts';
 
 /** 友克鑫拍賣會：河谷城開放。每天五件拍品與玩家委託的東西，和 NPC 買家輪流喊價 */
 export const AUCTION = { lots: 5, consign: 2, fee: 0.1, /** 一批物資的參考總價上限 */ batch: 150 };
@@ -24,7 +27,7 @@ export const RIVALS: Rival[] = [
 /** 沒有參考價的裝備在拍賣會的估價；攤位與市集都不能賣，只有這裡收 */
 const RARE = new Set(['azure_sword', 'army_halberd', 'soul_scythe', 'dragon_lance', 'hunter_blade']), FEST = /^(santa_hat|party_hat|tiger_hat|bamboo_hat|rabbit_ears|pumpkin_head)$/;
 const special = (id: string) => (RARE.has(id) ? 380 : FEST.test(id) ? 40 : id.startsWith('medic_') ? 60 : 200);
-const OTHER: Partial<Record<ItemId, number>> = { gene2: 110, gene3: 320, rift_shard: 40, curio: 20, guild_seal: 25 };
+const OTHER: Partial<Record<ItemId, number>> = { gene2: 110, gene3: 320, rift_shard: 40, curio: 20, guild_seal: 25, star_scroll: 350 };
 /** 裝備在拍賣會的估價 */
 export function valueOf(x: Stack): number {
   if (!item(x.id).dur) return (worth(x.id) || (OTHER[x.id as ItemId] ?? 0)) * x.n;
@@ -35,11 +38,29 @@ export function valueOf(x: Stack): number {
 const PLAIN: [ItemId, number][] = [['skill_book', 2], ['gene1', 2], ['treasure_map', 2], ['ruby2', 1], ['emerald2', 1], ['sapphire2', 1], ['topaz2', 1], ['amethyst2', 1], ['blueprint', 5], ['rift_shard', 3], ['titan_ore', 12], ['meteor_ore', 8], ['curio', 3], ['gene2', 1], ['guild_seal', 3]];
 const ARMS: ItemId[] = ['rifle', 'smg', 'shotgun', 'mallet', 'cutlass', 'titan_sword'].filter((x) => isItem(x)) as ItemId[];
 const GRAND: ItemId[] = ['gene3', 'ruby3', 'emerald3', 'sapphire3', 'topaz3', 'amethyst3', 'egg_griffin', 'egg_drake', 'storm_bow', 'blood_blade', 'quake_hammer', 'frost_smg', 'dragon_shotgun', 'judge_rifle', 'azure_sword', 'army_halberd', 'soul_scythe', 'dragon_lance'];
+/** 每五天有一天，壓軸換成一位異界獸人 */
+export interface Captive { who: number; lv: number; price: number }
+/** roster：已經是夥伴的人不會再出現；五位都在時就沒有獸人拍品，恢復原本的壓軸 */
+export function beastOn(day: number, roster: readonly { who: number }[] = []): Captive | null {
+  const k = Math.floor(day / 5), R = rng(k * 5227 + 613); if (day < 1 || day % 5 !== Math.floor(R() * 5)) return null;
+  const free = BEASTS.map((_, i) => i).filter((i) => !roster.some((w) => w.who === sworn(i))), r = R(); if (!free.length) return null;
+  const who = free[Math.floor(r * free.length)], lv = 1 + Math.floor(R() * 6);
+  return { who, lv, price: 400 + KIN[BEASTS[who].kin].price + (lv - 1) * 32 };
+}
+/** 每四天有一天，三件普通拍品之一換成異界強化卷軸；和獸人撞期就往後挪。回傳位置，沒有為 −1 */
+export function runeDay(day: number): number {
+  const k = Math.floor(day / 4), R = rng(k * 4337 + 71); let d = Math.floor(R() * 4);
+  while (beastOn(k * 4 + d) || k * 4 + d < 1) d = (d + 1) % 4;
+  return day % 4 === d ? Math.floor(R() * 3) : -1;
+}
+/** 今天的特別拍品，寫在會場的招牌上 */
+export const headline = (day: number, roster: readonly { who: number }[] = []): string | null => { const b = beastOn(day, roster); return b ? `異界獸人・${BEASTS[b.who].name.split('・')[0]}` : runeDay(day) >= 0 ? '異界強化卷軸' : null; };
 /** 最後一件是壓軸；重新載入結果相同 */
 export function lotsOf(day: number): Stack[] {
   const R = rng(day * 7919 + 331), pool = [...PLAIN], take = <T>(a: T[]) => a.splice(Math.floor(R() * a.length), 1)[0];
   const arm = (id: ItemId, n: number): Stack => { const a = item(id).cat === '武器' ? rollAffix(id, R, n) : []; return { ...newStack(id), ...(a.length ? { a } : {}) }; };
   const out: Stack[] = [0, 1, 2].map(() => { const [id, n] = take(pool); return { ...newStack(id), n }; });
+  const at = runeDay(day); if (at >= 0) out[at] = newStack(RUNE);
   out.push({ ...arm(ARMS[Math.floor(R() * ARMS.length)], 2), u: 1 }, arm(GRAND[Math.floor(R() * GRAND.length)], 2)); return out;
 }
 // ---------- 喊價 ----------
@@ -63,13 +84,24 @@ export const quitters = (x: Show): number[] => x.rivals.flatMap((r, i) => { if (
 export function youBid(x: Show, big = false): number { const p = nextBid(x) + (big ? stepOf(x) * 3 : 0); x.price = p; x.lead = YOU; if (big) for (const r of x.rivals) r.cap = Math.round(r.cap * 0.94); return p; }
 // ---------- 競標 ----------
 export const lotDone = (s: SaveData, i: number) => usedToday(s, `auc:${i}`) > 0;
-export function openLot(s: SaveData, i: number): { err: string } | { st: Stack; show: Show; R: () => number } {
-  const day = villageDay(s), st = lotsOf(day)[i]; if (townTier(s) < 2) return { err: '還沒開張' }; if (!st) return { err: '沒有這件拍品' }; if (lotDone(s, i)) return { err: '這件拍品已經結標了' };
-  if (!s.inv.includes(null)) return { err: '背包要先空出一格' };
-  useToday(s, `auc:${i}`); const R = rng(day * 131 + i * 17 + 5); return { st, show: newShow(valueOf(st), 0.5, R, i === AUCTION.lots - 1), R };
+/** 今天的獸人已經結標；名單因此改變，不能再用 beastOn 顯示下一位 */
+export const beastSold = (s: SaveData, day: number) => !!beastOn(day) && lotDone(s, AUCTION.lots - 1);
+/** 招牌與面板上的特別拍品 */
+export const newsOf = (s: SaveData, day: number) => (beastSold(s, day) ? null : headline(day, s.crew));
+/** 競標中的拍品：物品，或是一位要加入避難所的獸人 */
+export interface Bid { st?: Stack; beast?: Captive; show: Show; R: () => number }
+export function openLot(s: SaveData, i: number): { err: string } | Bid {
+  const day = villageDay(s), beast = i === AUCTION.lots - 1 ? beastOn(day, s.crew) : null, st = lotsOf(day)[i]; if (townTier(s) < 2) return { err: '還沒開張' }; if (!st) return { err: '沒有這件拍品' }; if (lotDone(s, i)) return { err: '這件拍品已經結標了' };
+  const why = beast ? beastLock(s, beast.who) : s.inv.includes(null) ? null : '背包要先空出一格'; if (why) return { err: why };
+  useToday(s, `auc:${i}`); const R = rng(day * 131 + i * 17 + 5); if (beast) return { beast, show: newShow(beast.price, 0.5, R, true), R }; return { st, show: newShow(valueOf(st), 0.5, R, i === AUCTION.lots - 1), R };
 }
 /** 落槌：付款並收下；失敗時不扣款 */
 export function winLot(s: SaveData, st: Stack, price: number): string | null { const i = s.inv.indexOf(null); if (i < 0) return '背包已滿'; if (!pay(s, { token: price })) return '代幣不足'; const at = s.inv.indexOf(null); s.inv[at] = { ...st }; return null; }
+/** 標下獸人：付款後直接住進避難所。契約先留著，再由玩家決定要不要撕毀 */
+export function winBeast(s: SaveData, b: Captive, price: number): string | null {
+  const why = beastLock(s, b.who); if (why) return why; if (!pay(s, { token: price })) return '代幣不足';
+  s.crew.push({ id: s.nextId++, who: sworn(b.who), job: 'guard', food: 80, last: s.time, xp: crewNeed(b.lv), pact: true }); return null;
+}
 // ---------- 委託 ----------
 /** 起標價相對估價的倍率：越高越可能流標 */
 export const STARTS: [number, string][] = [[0.5, '低價起標'], [0.9, '估價起標'], [1.25, '高價起標']];

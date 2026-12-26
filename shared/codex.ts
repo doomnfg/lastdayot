@@ -170,6 +170,7 @@ export const ACHS: Ach[] = [
   A('horde1', '基地', 'b', '🌊', '屍潮倖存者', '守住 3 次屍潮', 3, (s) => s.horde.n, { line: 'horde', item: ['shell', 20] }),
   A('horde2', '基地', 's', '🏰', '銅牆鐵壁', '守住 10 次屍潮', 10, (s) => s.horde.n, { line: 'horde', item: ['brick', 30], title: '銅牆鐵壁' }),
   A('horde3', '基地', 'g', '🛡️', '不落之城', '守住 25 次屍潮', 25, (s) => s.horde.n, { line: 'horde', item: ['pill_guard', 2], title: '不落之城' }),
+  A('kin5', '基地', 's', '🌕', '跨越裂縫的約定', '五位異界獸人同時住在避難所', 5, (s) => s.crew.filter((w) => w.who >= 100).length, { item: ['skill_book', 3] }),
   A('crew', '基地', 'b', '🏠', '新的家園', '避難所同時住 3 位倖存者', 3, (s) => s.crew.length, { item: ['canned', 5] }),
   A('trip', '基地', 's', '🎒', '調度有方', '派遣倖存者搜刮 10 次', 10, tally('trip'), { line: 'trip', item: ['medkit', 3], title: '調度官' }),
   A('trip2', '基地', 'g', '🧭', '指揮官', '派遣倖存者搜刮 40 次', 40, tally('trip'), { line: 'trip', item: ['blueprint', 5], title: '指揮官' }),

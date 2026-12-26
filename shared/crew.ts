@@ -12,6 +12,7 @@ import { finishTrip } from './trips.ts';
 import type { Slot, Stack } from './inventory.ts';
 import type { PerkId } from './crewlv.ts';
 import { moodCount, moodHour } from './mood.ts';
+import { beastOf, BREW, BREW_KEEP, FORAGE, isBeast, kinOf } from './beast.ts';
 
 export const JOBS = {
   guard: { name: '守衛', icon: '🏹', desc: '在避難所巡邏並迎擊喪屍，可以配發武器與防具' },
@@ -22,8 +23,11 @@ export const JOBS = {
 } as const;
 export type Job = keyof typeof JOBS;
 /** who：姓名編號；last：上次結算的遊戲時間 */
-export interface Worker { /** 配發的裝備，格子與玩家的裝備欄相同，見 crewgear.ts */ gear?: Slot[]; id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 打倒敵人的經驗與選過的專長，見 crewlv.ts */ xp?: number; perk?: PerkId[]; /** 跟著你出門 */ out?: true; /** 心情、住了幾小時、聽完幾段故事、開始時的擊倒數與上次請客的日子，見 mood.ts */ mood?: number; hours?: number; tale?: number; seek?: number; treat?: number; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[] }
+export interface Worker { /** 配發的裝備，格子與玩家的裝備欄相同，見 crewgear.ts */ gear?: Slot[]; id: number; who: number; job: Job; food: number; last: number; /** 專長：做這份工作時效果加倍（守衛為傷害 +50%） */ sp?: Exclude<Job, 'rest' | 'mend'>; /** 打倒敵人的經驗與選過的專長，見 crewlv.ts */ xp?: number; perk?: PerkId[]; /** 跟著你出門 */ out?: true; /** 心情、住了幾小時、聽完幾段故事、開始時的擊倒數與上次請客的日子，見 mood.ts */ mood?: number; hours?: number; tale?: number; seek?: number; treat?: number; /** 派遣中：地點、回來的時間與決定結果的種子 */ trip?: { i: number; to: number; seed: number }; /** 受傷休養到何時 */ hurt?: number; /** 帶回來還沒收下的物資 */ bring?: Stack[]; /** 異界獸人仍受契約約束，見 beast.ts */ pact?: true }
+/** 一般倖存者的人數上限；異界獸人另計，見 beast.ts */
 export const CREW_MAX = 4;
+export const humans = (s: Pick<SaveData, 'crew'>) => s.crew.filter((w) => !isBeast(w)).length;
+export const crewName = (who: number) => beastOf(who)?.name ?? CREW_NAMES[who];
 export const CREW_NAMES = ['阿哲', '小雨', '老周', '美玲', '建宏', '怡君', '阿土', '淑芬', '志明', '雅婷', '大頭', '小安'];
 export const RECRUIT_COST: Cost = { bandage: 2, water: 1 };
 const DONE = 'npc:crew', ZONES_WITH: ZoneId[] = ['forest', 'quarry', 'gas', 'hospital', 'subway', 'mall', 'prison'];
@@ -31,15 +35,15 @@ export const GUARD_DMG = 14, GUARD_RANGE = 10;
 
 /** 這個區域是否有受困的倖存者；回傳姓名編號 */
 export function stranded(s: SaveData, z: ZoneId, st: ZoneState): number | null {
-  if (!ZONES_WITH.includes(z) || s.crew.length >= CREW_MAX || st.gone.includes(DONE)) return null;
+  if (!ZONES_WITH.includes(z) || humans(s) >= CREW_MAX || st.gone.includes(DONE)) return null;
   const R = rng(st.seed + 977);
   if (R() > 0.45) return null;
   const free = CREW_NAMES.map((_, i) => i).filter((i) => !s.crew.some((w) => w.who === i));
   return free[Math.floor(R() * free.length)];
 }
 export function recruit(s: SaveData, who: number, st: ZoneState): string | null {
-  if (s.crew.length >= CREW_MAX) return `避難所最多住 ${CREW_MAX} 位倖存者`;
-  if (s.builds.filter((b) => b.t === 'bed').length < s.crew.length + 2) return '避難所的床不夠：你與每位倖存者各需要一張';
+  if (humans(s) >= CREW_MAX) return `避難所最多住 ${CREW_MAX} 位倖存者`;
+  if (s.builds.filter((b) => b.t === 'bed').length < humans(s) + 2) return '避難所的床不夠：你與每位倖存者各需要一張';
   if (!pay(s, RECRUIT_COST)) return '需要繃帶 ×2 與乾淨的水 ×1';
   st.gone.push(DONE);
   s.crew.push({ id: s.nextId++, who, job: 'gather', food: 70, last: s.time });
@@ -59,6 +63,26 @@ export function mendWorst(s: SaveData, b?: Building): Building | null {
 }
 export const hasFire = (s: SaveData) => s.builds.some((b) => b.t === 'campfire' || b.t === 'kitchen');
 
+function cookHour(s: SaveData, w: Worker, roll: () => number) {
+  for (let k = moodCount(w.sp === 'cook' ? 4 : 2, w, roll); k > 0; k--) {
+    const c = COOK.find((x) => payStores(s, x.cost));
+    if (!c || putStores(s, c.out, c.n)) break;
+  }
+}
+const inStores = (s: SaveData, id: string) => stores(s).reduce((a, x) => a + count(x.slots, id), 0);
+/** 緋月做藥：材料會留一些給玩家，夠用就停手 */
+export function brew(s: SaveData): ItemId | null {
+  for (const [out, cost, enough] of BREW) if (inStores(s, out) < enough && Object.entries(cost).every(([id, n]) => inStores(s, id) >= n + (id === 'cloth' ? BREW_KEEP : 0)) && payStores(s, cost as Cost)) { putStores(s, out, 1); return out; }
+  return null;
+}
+/** 一次最多帶幾位出門 */
+export const OUT_MAX = 2;
+/** 帶出門或取消；已滿時說明原因，不會自動換人 */
+export function toggleOut(s: Pick<SaveData, 'crew'>, w: Worker): string | null {
+  if (w.out) { delete w.out; return null; }
+  if (s.crew.filter((x) => x.out).length >= OUT_MAX) return `一次最多帶 ${OUT_MAX} 位出門，要先取消一位`;
+  w.out = true; return null;
+}
 /** 每小時結算一次，離家期間會補算；有變動時回傳 true */
 export function runCrew(s: SaveData, roll = Math.random): boolean {
   let moved = false;
@@ -82,14 +106,11 @@ export function runCrew(s: SaveData, roll = Math.random): boolean {
       if (job === 'mend' || w.food <= 0 || h < 7 || h >= 19) continue;
       if (job === 'gather') {
         let r = roll() * 100;
-        const g = GATHER.find((x) => (r -= x[1]) < 0) ?? GATHER[0];
+        const list = FORAGE[kinOf(w)!] ?? GATHER, g = list.find((x) => (r -= x[1]) < 0) ?? list[0];
         putStores(s, g[0], moodCount(irand(roll, g[2], g[3]) * (w.sp === 'gather' ? 2 : 1), w, roll));
+      } else if (job === 'cook' && kinOf(w) === 'fox') { brew(s); if (hasFire(s)) cookHour(s, w, roll);
       } else if (job === 'cook' && hasFire(s)) {
-        for (let k = moodCount(w.sp === 'cook' ? 4 : 2, w, roll); k > 0; k--) {
-          const c = COOK.find((x) => payStores(s, x.cost));
-          if (!c) break;
-          if (putStores(s, c.out, c.n)) break;
-        }
+        cookHour(s, w, roll);
       }
     }
   }

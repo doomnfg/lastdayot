@@ -34,6 +34,7 @@ export const TWISTS: Record<PowerId, [name: string, kind: TwistKind]> = {
   dash: ['衝擊餘波', 'quake'], roar: ['戰意沸騰', 'heal'], trap: ['連環布置', 'rush'], volley: ['火箭雨', 'fire'], aid: ['護身繃帶', 'shield'], field: ['輕裝上陣', 'haste'], turret: ['掩體陣地', 'shield'], pulse: ['超載充能', 'rush'],
   whirl: ['越戰越勇', 'stamina'], bastion: ['盾牆震波', 'quake'], snipe: ['射後走位', 'haste'], vanish: ['屏息凝神', 'stamina'], rescue: ['提前搶救', 'heal'], gas: ['可燃毒霧', 'fire'], barrage: ['燃燒彈頭', 'fire'], drone: ['協同推進', 'haste'],
   swords: ['劍氣外放', 'quake'], array: ['護體劍陣', 'shield'], crush: ['回馬橫掃', 'quake'], souls: ['軍魂護主', 'heal'], bones: ['鬼火燎原', 'fire'], siphon: ['血肉之甲', 'shield'], breath: ['餘燼不滅', 'fire'], freeze: ['碎冰爆裂', 'quake'],
+  orbs: ['雷霆召喚', 'thunder'], nova: ['寒霜餘韻', 'frost'], meteor: ['隕星引力', 'pull'], stasis: ['時光回溯', 'heal'],
   flurry: ['氣息綿長', 'stamina'], shadow: ['影遁', 'shield'], arise: ['君王疾行', 'haste'], myriad: ['萬劍護身', 'shield'], legion: ['鐵蹄震地', 'quake'], ascend: ['龍血復甦', 'heal'],
 };
 /** 神秘職業前輩教的第二種變招 */
@@ -56,16 +57,18 @@ export function swapTwist(s: SaveData, id: PowerId, no: 1 | 2): string | null {
 export const ROOTS: Record<JobId, { name: string; stat: string; unit: number; text: string }> = {
   warrior: { name: '百戰之軀', stat: 'melee', unit: 0.04, text: '近戰傷害' }, hunter: { name: '獵人直覺', stat: 'ranged', unit: 0.04, text: '弓與槍械傷害' },
   medic: { name: '醫者本分', stat: 'heal', unit: 0.08, text: '醫療品效果' }, engineer: { name: '巧匠之手', stat: 'hands', unit: 0.05, text: '製作速度' },
+  mage: { name: '魔力共鳴', stat: 'mage', unit: 0.04, text: '法杖與職業技能傷害' },
   immortal: { name: '御風而行', stat: 'swift', unit: 0.03, text: '移動速度' }, warlord: { name: '武神之力', stat: 'melee', unit: 0.05, text: '近戰傷害' },
   necro: { name: '死氣循環', stat: 'regen', unit: 0.3, text: '自然恢復速度' }, dragoon: { name: '龍鱗', stat: 'guard', unit: 0.02, text: '減傷' },
 };
-export const KV = { cool: 1, prey: 0.3, cast: 0.06, spare: 0.25, ward: 0.2, wardSec: 4, war: 0.3, warSec: 5, reap: 0.03, blood: 0.25, bloodAt: 0.7 };
+export const KV = { cool: 1, prey: 0.3, cast: 0.06, spare: 0.25, ward: 0.2, wardSec: 4, war: 0.3, warSec: 5, reap: 0.03, blood: 0.25, bloodAt: 0.7, surge: 0.6 };
 /** 奧義：每個職業一個，改變整套打法 */
 export const KEYS: Record<JobId, { name: string; icon: string; text: string }> = {
   warrior: { name: '越戰越狂', icon: '🔥', text: `每打倒一個敵人，所有職業技能冷卻縮短 ${KV.cool} 秒` },
   hunter: { name: '獵物標記', icon: '🎯', text: `對變慢或暈眩的敵人傷害 +${pct(KV.prey)}` },
   medic: { name: '妙手回春', icon: '💞', text: `每次施放職業技能，恢復 ${pct(KV.cast)} 生命上限` },
   engineer: { name: '備用零件', icon: '⚙️', text: `施放職業技能時 ${pct(KV.spare)} 機率不進入冷卻` },
+  mage: { name: '元素過載', icon: '🌈', text: `連續用出火、冰、雷三種飛彈後，下一次職業技能傷害 +${pct(KV.surge)}` },
   immortal: { name: '護體劍氣', icon: '🌌', text: `施放職業技能後 ${KV.wardSec} 秒內受到的傷害 −${pct(KV.ward)}` },
   warlord: { name: '戰神降臨', icon: '⚡', text: `施放職業技能後 ${KV.warSec} 秒內近戰傷害 +${pct(KV.war)}` },
   necro: { name: '死亡盛宴', icon: '🍷', text: `每打倒一個敵人，恢復 ${pct(KV.reap)} 生命上限` },

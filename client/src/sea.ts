@@ -5,7 +5,7 @@ import { item } from '../../shared/items.ts';
 import type { Cost } from '../../shared/recipes.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { stock } from '../../shared/stock.ts';
-import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
+import { crewName, JOBS } from '../../shared/crew.ts';
 import type { Worker } from '../../shared/crew.ts';
 import * as T from '../../shared/trips.ts';
 import { partTiles } from './station.ts';
@@ -93,7 +93,7 @@ export function tripAct(s: SaveData, act: string, v: string): { err?: string; ms
   if (!['trip', 'tripget', 'tripheal'].includes(act)) return null;
   const [id, i] = v.split(':').map(Number), w = s.crew.find((x) => x.id === id);
   if (!w) return null;
-  const name = CREW_NAMES[w.who];
+  const name = crewName(w.who);
   if (act === 'trip') { const err = T.dispatch(s, w, i); return { err: err ?? undefined, msg: `${name}出發前往${T.placeOf(T.TRIPS[i])}` }; }
   if (act === 'tripheal') { const err = T.healWorker(s, w); return { err: err ?? undefined, msg: `${name}的傷治好了，可以${w.job === 'rest' ? '活動' : JOBS[w.job].name}了` }; }
   const left = T.takeBring(s, w);
@@ -102,7 +102,7 @@ export function tripAct(s: SaveData, act: string, v: string): { err?: string; ms
 /** 左上角動態：派遣與暴風雨 */
 export function tripNews(s: SaveData): string {
   const w = T.nextBack(s), n = s.crew.filter(T.away).length, wait = s.crew.filter((x) => x.bring?.length).length;
-  return (w ? `・<span>派遣：${n > 1 ? `${n} 人，最快 ` : `${CREW_NAMES[w.who]} `}${span(w.trip!.to - s.time)}後回來</span>` : '') + (wait ? '・<span class="soon">派遣物資待領</span>' : '');
+  return (w ? `・<span>派遣：${n > 1 ? `${n} 人，最快 ` : `${crewName(w.who)} `}${span(w.trip!.to - s.time)}後回來</span>` : '') + (wait ? '・<span class="soon">派遣物資待領</span>' : '');
 }
 /** 傷勢標籤；點一下用對應的醫療品 */
 export const woundChips = (s: SaveData) => woundsOf(s).map((k) => { const d = WOUNDS[k], i = cureSlot(s, k); return `<button class="wound ${i < 0 ? 'none' : ''}" data-cure="${k}"><i>${d.icon}</i><b>${d.name}</b><small>${i < 0 ? `缺${item(d.cure).name}` : `用${item(s.inv[i]!.id).name}`}</small></button>`; }).join('');

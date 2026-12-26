@@ -726,7 +726,7 @@ function command(code: string, held = false) {
   if (code === 'Tab' || code === 'KeyI') ui.toggleBag();
   else if (code === 'KeyP') game.guard();
   else if (code === 'BracketLeft') game.joint.unleash();
-  else if (code === 'BracketRight') game.buddy.cycle();
+  else if (code === 'BracketRight') game.mates.cycle();
   else if (code === 'KeyB') ui.toggleBuild();
   else if (code === 'KeyM') { game.keys.clear(); ui.openMap(false); }
   else if (code === 'KeyK') { game.keys.clear(); ui.openSkills(); }
@@ -790,7 +790,7 @@ addEventListener('blur', endOrbit);
 addEventListener('contextmenu', (e) => { if (orbit?.moved || performance.now() - swung < 200) { e.preventDefault(); e.stopPropagation(); } }, true);
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (game?.toss.aim) game.toss.cancel(); else if (game?.buildTool) ui.toggleBuild(); else if (game && !game.paused && !td && !touch.on && game.canGuard) { game.mouse = { x: e.clientX, y: e.clientY }; game.guard(); } });
 $('squad').addEventListener('combo', () => game?.joint.unleash());
-$('squad').addEventListener('order', (e) => game?.buddy.command((e as CustomEvent).detail));
+$('squad').addEventListener('order', (e) => game?.mates.command((e as CustomEvent).detail));
 $('view').addEventListener('wheel', (e) => { zoom(view.zoom + Math.sign(e.deltaY) * 0.08); }, { passive: true });
 const zoom = (z: number) => { view.zoom = Math.max(0.65, Math.min(1.35, z)); };
 initTouch($('view'), { game: () => game, busy: () => !!td || !game || game.paused || ui.open, command, more: sheet, zoom: (r) => zoom(view.zoom * r), orbit: (dx, dy) => view.turn(-dx * 0.008, dy * 0.006), settled: () => view.keepTurn(), changed: () => { game?.keys.clear(); if (game) ui.dirty(); } });

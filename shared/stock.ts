@@ -1,3 +1,4 @@
+import { HAMLET } from './boon.ts';
 import { addItem, count, removeItem } from './inventory.ts';
 import { item } from './items.ts';
 import { BUILDS } from './recipes.ts';
@@ -31,7 +32,7 @@ export const rented = (s: SaveData) => (s.village.depot ?? 0) > s.time;
 export const pooled = (s: SaveData) => s.player.zone === 'home' || (s.player.zone === 'village' && rented(s));
 /** 可用材料來源：背包優先；在避難所（或已租倉庫的村莊）時加上所有儲物箱、大櫃子、工作台與熔爐（機器人的種子不動用） */
 export const sources = (s: SaveData): Slot[][] => [
-  s.inv, ...(pooled(s) ? [...stores(s).map((x) => x.slots), ...boxes(s, (b) => isNook(b.t))] : []),
+  s.inv, ...(s.player.zone === 'maze' && s.maze.d === HAMLET && s.maze.town?.box ? [s.maze.town.box] : []), ...(pooled(s) ? [...stores(s).map((x) => x.slots), ...boxes(s, (b) => isNook(b.t))] : []),
 ];
 export const stock = (s: SaveData, id: string) => sources(s).reduce((a, x) => a + count(x, id), 0);
 export const canPay = (s: SaveData, cost: Cost, times = 1) => Object.entries(cost).every(([id, n]) => stock(s, id) >= n * times);

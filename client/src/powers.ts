@@ -2,7 +2,7 @@ import { inert } from '../../shared/dummy.ts';
 import * as THREE from 'three';
 import { elderCast } from '../../shared/elders.ts';
 import { count1 } from '../../shared/codex.ts';
-import { ARISE, ARRAY, ASCEND, LEGION, MYRIAD, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FLURRY, FREEZE, GAS, JOBS4, MEND, POWERS, PULSE, RESCUE, ROAR, SHADOW, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
+import { MAGE, METEOR, NOVA, ORBS, STASIS, ARISE, ARRAY, ASCEND, LEGION, MYRIAD, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FLURRY, FREEZE, GAS, JOBS4, MEND, POWERS, PULSE, RESCUE, ROAR, SHADOW, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
 import { coolOf, extraOf, powerMul, practice } from '../../shared/mastery.ts';
 import { artOf, BRANCHES, RISE, branchesOf, branchLv, TRAIT } from '../../shared/branch.ts';
@@ -15,10 +15,13 @@ import { maxHp } from '../../shared/rules.ts';
 import { bonus } from '../../shared/skills.ts';
 import { sfx } from './audio.ts';
 import { aimAt, foeNear } from './crew.ts';
-import { ENEMIES, isMeek, isBig } from '../../shared/zones.ts';
+import { ENEMIES, isMeek, isBig, isBoss } from '../../shared/zones.ts';
 import type { Enemy, Game } from './game.ts';
 import { Actor, bombGeo, droneGeo, heldGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { blocked, resolve } from './physics.ts';
+import { targets } from './kin.ts';
+import { hasKey, KV } from '../../shared/jobtree.ts';
+import { learnWeak, WEAK, weakOf, weakText } from '../../shared/weak.ts';
 
 type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb' | 'blade' | 'array' | 'soul' | 'bone' | 'shade' | 'fx' | 'bolt' | 'rider';
 interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number; /** 召喚物的角色與隊形位置 */ actor?: Actor; i?: number; /** 影子將軍出手次數；一般影子省略 */ hits?: number; /** 影子將軍的種類與招牌技冷卻 */ lord?: EnemyType; art?: number; /** 衝鋒的騎兵：速度與同一波打中過的敵人 */ v?: { x: number; z: number }; seen?: Set<Enemy> }
@@ -30,6 +33,17 @@ const cryGeo = (() => {
   for (let i = 0; i < p.count; i++) c[i * 4 + 3] = Math.sin(Math.PI * Math.min(1, Math.max(0, (Math.hypot(p.getX(i), p.getZ(i)) - 0.8) / 0.2)));
   return g.setAttribute('color', new THREE.BufferAttribute(c, 4));
 })();
+/** 魔法陣：雙圈、六芒星與外圍的符文 */
+const runeGeo = (() => {
+  const out: number[] = [], tri = (a: number[], b: number[], c: number[]) => out.push(a[0], 0, a[1], b[0], 0, b[1], c[0], 0, c[1]), at = (r: number, a: number) => [Math.sin(a) * r, Math.cos(a) * r];
+  const strip = (r0: number, a0: number, r1: number, a1: number, w: number) => { const [x, z] = at(r0, a0), [u, v] = at(r1, a1), d = Math.hypot(u - x, v - z) || 1, nx = (v - z) / d * w, nz = -(u - x) / d * w; tri([x + nx, z + nz], [u + nx, v + nz], [x - nx, z - nz]); tri([u + nx, v + nz], [u - nx, v - nz], [x - nx, z - nz]); };
+  for (const r of [1, 0.8, 0.42]) for (let i = 0; i < 48; i++) strip(r, i / 48 * 6.2832, r, (i + 1) / 48 * 6.2832, r === 1 ? 0.016 : 0.009);
+  for (const o of [0, Math.PI]) for (let i = 0; i < 3; i++) strip(0.8, o + i * 2.0944, 0.8, o + (i + 1) * 2.0944, 0.012);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; strip(0.85, a - 0.05, 0.95, a + (i % 3 - 1) * 0.07, 0.01); strip(0.95, a - 0.06, i % 2 ? 0.86 : 0.9, a + 0.08, 0.01); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+})();
+/** 元素的屬性、顏色與特效 */
+export const ELEM = [{ el: 'flame', icon: '🔥', name: '火', color: '#ff7a3a', look: 'fire', mark: 'burn' }, { el: 'frost', icon: '❄️', name: '冰', color: '#8fe0ff', look: 'ice', mark: 'slow' }, { el: 'thunder', icon: '⚡', name: '雷', color: '#ffe05a', look: 'shock', mark: 'shock' }] as const;
 const flat = (g: THREE.BufferGeometry, color: string, opacity: number) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 /** 體型大的敵人暈眩時間減半 */
 const stunOf = (e: Enemy, sec: number) => (isBig(e.t) ? sec / 2 : sec);
@@ -55,8 +69,27 @@ export class Powers {
   /** 稍後才發生的事：連環落下的劍、影子將軍的招牌技 */
   private later: { t: number; run: () => void }[] = [];
   private after(t: number, run: () => void) { this.later.push({ t, run }); }
+  /** 魔法術士：下一發飛彈的元素、元素過載、奧術護盾的剩餘秒數 */
+  elem = 0; over = false; barrier = 0; private bubble: THREE.Mesh | null = null;
+  /** 地上慢慢轉動的魔法陣 */
+  private circle(x: number, z: number, r: number, color: string, sec: number) { const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }), o = new THREE.Mesh(runeGeo, m); o.scale.setScalar(r); o.position.y = 0.1; this.place('fx', x, z, sec, o); this.put.at(-1)!.i = -1; }
+  /** 元素過載：回傳這次施放的傷害倍率 */
+  private surge() { if (!this.over) return 1; this.over = false; sfx.charged(); this.wave('#ffffff', 2.4); this.g.ui.float('元素過載！', this.g.p.x, this.g.p.z, 'crit'); return 1 + KV.surge; }
+  /** 帶屬性的命中：打中弱點屬性時加成，並記進圖鑑 */
+  private zap(e: Enemy, dmg: number, n: number, name: string) {
+    const g = this.g, q = ELEM[n], hit = !inert(e.id) && weakOf(e.t).elem === q.el, was = g.src; g.src = name;
+    if (hit) { dmg *= 1 + WEAK.elem + (g.s.branch === 'elementalist' ? MAGE.weak : 0); g.ui.float('弱點！', e.x, e.z, 'crit'); if (learnWeak(g.s, e.t)) { sfx.secret(); g.ui.toast(`摸清${foeName(e.t)}的弱點：${weakText(e.t)}`, 'good'); } }
+    g.damage(e, dmg, false, false, [q.mark]); g.src = was;
+  }
+  /** 元素飛彈命中；雷會跳到附近的敵人 */
+  private orb(e: Enemy, dmg: number, n: number) {
+    const g = this.g, q = ELEM[n], { x, z } = e; g.moves.fx.burst(x, z, 0.9, q.look); this.wave(q.color, 1, x, z); if (n === 0) sfx.flame(); else if (n === 1) sfx.frost(); else sfx.zap();
+    this.zap(e, dmg, n, POWERS.orbs.name); if (n !== 2) return;
+    let from = { x, z };
+    for (const o of targets(g, { x, z }, ORBS.chainR, true).filter((o) => o !== e).slice(0, ORBS.chain)) { this.bolt(from.x, from.z, o.x, o.z, q.color); from = { x: o.x, z: o.z }; this.zap(o, dmg * ORBS.chainDmg, n, POWERS.orbs.name); }
+  }
   /** 職業進階帶來的減傷 */
-  get ward() { return this.ascend > 0 ? ASCEND.guard : this.g.s.branch === 'overking' && this.put.some((p) => p.k === 'soul') ? RISE.ward : 0; }
+  get ward() { return this.barrier > 0 ? NOVA.guard : this.ascend > 0 ? ASCEND.guard : this.g.s.branch === 'overking' && this.put.some((p) => p.k === 'soul') ? RISE.ward : 0; }
   private fadeCd = 0;
   /** 暗殺者：打倒敵人後短暫隱身 */
   prowl() { if (this.g.s.branch !== 'assassin' || this.fadeCd > 0 || this.hidden > 0) return; this.fadeCd = TRAIT.wait; this.hidden = TRAIT.fade; this.g.actor.fade(0.3); this.wave('#6a5a8a', 1.6); }
@@ -97,9 +130,9 @@ export class Powers {
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
     this.smoke(null);
     for (const b of this.bolts) this.unbolt(b);
-    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.mend = this.siphon = this.breath = this.flurry = this.myriad = 0; this.later = []; this.land(); this.reveal(true); this.g.perks?.clear();
+    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.mend = this.siphon = this.breath = this.flurry = this.myriad = 0; this.barrier = 0; this.bubble?.removeFromParent(); this.later = []; this.land(); this.reveal(true); this.g.perks?.clear();
   }
-  reset() { this.clear(); this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
+  reset() { this.clear(); this.elem = 0; this.over = false; this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
   /** 出手後現身 */
   reveal(hit: boolean) { if (hit && this.hidden) { this.hidden = 0; this.g.actor.fade(1); } }
   /** 起死回生：倒下時站起來並震退周圍 */
@@ -164,6 +197,21 @@ export class Powers {
         const a = k * 2.4, r = k ? 1.6 : 0, o = flat(ringGeo, '#ff5a3a', 0.9); o.scale.setScalar(BARRAGE.r); o.position.y = 0.1;
         this.place('shell', q.x + Math.sin(a) * r, q.z + Math.cos(a) * r, 0.8 + k * BARRAGE.gap, o);
       }
+    } else if (id === 'orbs') {
+      const a = g.aimAngle(ORBS.range), n = ORBS.n + this.ex('orbs'), q = ELEM[this.elem], el = this.elem, dmg = this.hit('orbs') * this.surge(), l = targets(g, g.p, ORBS.range, true).filter((e) => !blocked(g.cs, x, z, e.x, e.z, false)); g.lock && l.includes(g.lock) && l.unshift(...l.splice(l.indexOf(g.lock), 1));
+      this.circle(x, z, 1.5, q.color, 0.8); g.actor.attack(); if (el === 0) sfx.flame(); else if (el === 1) sfx.frost(); else sfx.zap();
+      for (let i = 0; i < n; i++) this.after(i * 0.08, () => { const b = a + (i - (n - 1) / 2) * 0.5; g.kin.fire.fire(g.p.x + Math.sin(b) * 0.6, g.p.z + Math.cos(b) * 0.6, b, l[i % Math.max(1, Math.min(l.length, 3))] ?? null, q.look, (e) => this.orb(e, dmg, el), 14); });
+      this.elem = (el + 1) % 3; if (el === 2 && hasKey(g.s, 'mage')) { this.over = true; g.ui.float('🌈 元素過載就緒', x, z, 'gain'); }
+    } else if (id === 'nova') {
+      const R = NOVA.r + this.ex('nova'), dmg = this.hit('nova') * this.surge(); this.circle(x, z, R, '#b48aff', 0.9); this.circle(x, z, R * 0.55, '#8fe0ff', 0.6); this.wave('#d8b8ff', R); g.moves.fx.burst(x, z, R * 0.6, 'star'); sfx.warp(); sfx.boom(); g.view.shake = Math.max(g.view.shake, 0.6); this.barrier = NOVA.sec;
+      for (const e of near(R)) { if (!isBig(e.t) && !inert(e.id)) { const d = Math.hypot(e.x - x, e.z - z) || 1, q = resolve(g.cs, e.x + (e.x - x) / d * NOVA.push, e.z + (e.z - z) / d * NOVA.push, 0.4); e.x = q.x; e.z = q.z; e.stun = Math.max(e.stun, 0.5); } g.damage(e, dmg, false, false, []); }
+    } else if (id === 'meteor') {
+      const q = g.aimSpot(METEOR.range), R = METEOR.r + this.ex('meteor'), dmg = this.hit('meteor') * this.surge(); this.circle(q.x, q.z, R, '#ff7a3a', METEOR.wait + 0.3); this.circle(x, z, 1.3, '#ff7a3a', 0.8); sfx.magic(); g.moves.fx.drop(q.x, q.z, R * 1.3, 'fire', METEOR.wait);
+      this.after(METEOR.wait, () => { sfx.boom(); sfx.quake(); g.view.shake = 1; g.moves.fx.land(q.x, q.z, R, 'fire'); this.wave('#ffb04a', R * 1.2, q.x, q.z); this.disc(q.x, q.z, R, '#ff5a1e', METEOR.sec); for (const e of g.enemies.filter((e) => Math.hypot(e.x - q.x, e.z - q.z) < R)) this.zap(e, dmg, 0, POWERS.meteor.name); });
+      for (let t = METEOR.tick; t <= METEOR.sec; t += METEOR.tick) this.after(METEOR.wait + t, () => { const was = g.src; g.src = POWERS.meteor.name; g.moves.fx.spark(q.x + (Math.random() - 0.5) * R, q.z + (Math.random() - 0.5) * R, '#ff9a3a', 8); for (const e of g.enemies.filter((e) => Math.hypot(e.x - q.x, e.z - q.z) < R)) g.damage(e, dmg * METEOR.burn, false, false, []); g.src = was; });
+    } else if (id === 'stasis') {
+      const R = STASIS.r + this.ex('stasis'), T = STASIS.sec * k; this.circle(x, z, R, '#a8b8ff', T); this.circle(x, z, R * 0.5, '#ffffff', T); this.disc(x, z, R, '#7a8aff', T); this.wave('#d8e0ff', R); sfx.stopclock();
+      for (const e of near(R)) if (!inert(e.id)) { if (isBoss(e.t)) { e.stun = Math.max(e.stun, 0.6); e.slow = Math.max(e.slow, STASIS.slow * k); } else { e.stun = Math.max(e.stun, T); g.wake(e); } g.ui.float('⏳', e.x, e.z, 'gain'); }
     } else if (id === 'swords') {
       sfx.swing(); this.wave('#8ff0e0', 2.5);
       const n = SWORDS.n + this.ex('swords'); for (let k = 0; k < n; k++) { const a = k * 6.28 / n; this.blade(x + Math.sin(a) * 1.2, z + Math.cos(a) * 1.2, k, 0.25 + k * 0.08); }
@@ -274,7 +322,7 @@ export class Powers {
     const o = flat(new THREE.CircleGeometry(1, 20, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2), color, 0.5);
     o.scale.setScalar(r); o.rotation.y = a + Math.PI; o.position.y = 0.12; this.place('fx', this.g.p.x, this.g.p.z, sec, o);
   }
-  private gone(p: Placed) { if (p.actor) p.actor.dispose(); else p.o.removeFromParent(); if (p.k === 'fx') { const m = p.o as THREE.Mesh; if (m.geometry !== discGeo) m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
+  private gone(p: Placed) { if (p.actor) p.actor.dispose(); else p.o.removeFromParent(); if (p.k === 'fx') { const m = p.o as THREE.Mesh; if (m.geometry !== discGeo && m.geometry !== runeGeo) m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
   private remove(p: Placed) { this.gone(p); this.put.splice(this.put.indexOf(p), 1); }
   private puffs: THREE.Group | null = null;
   /** 事件地點上升的煙霧；傳 null 收掉 */
@@ -319,10 +367,13 @@ export class Powers {
     this.cd = this.cd.map((c) => Math.max(0, c - dt)); this.roar = Math.max(0, this.roar - dt); this.fadeCd = Math.max(0, this.fadeCd - dt);
     if (this.roar > 0) { if (!this.aura.parent) g.view.world.add(this.aura); this.aura.position.set(p.x, 0.08, p.z); } else if (this.aura.parent) this.aura.removeFromParent();
     if (this.rush) this.dash(this.rush, dt);
+    this.barrier = Math.max(0, this.barrier - dt);
+    if (this.barrier > 0) { this.bubble ??= new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), new THREE.MeshBasicMaterial({ color: '#b48aff', transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); if (!this.bubble.parent) g.view.world.add(this.bubble); this.bubble.position.set(p.x, 1, p.z); this.bubble.rotation.y += dt; (this.bubble.material as THREE.MeshBasicMaterial).opacity = Math.min(0.2, this.barrier * 0.2); } else if (this.bubble?.parent) this.bubble.removeFromParent();
     this.states(dt); g.perks.update(dt);
     for (const l of [...this.later]) if ((l.t -= dt) <= 0) { const i = this.later.indexOf(l); if (i < 0) break; this.later.splice(i, 1); l.run(); }
     for (const s of [...this.put]) {
       if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.crack(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); g.moves.fx.land(s.x, s.z, 1.9, 'firework'); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
+      if (s.k === 'fx' && s.i === -1) { s.o.rotation.y += dt * 1.1; ((s.o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, s.t * 2.5); }
       if (s.k === 'shell' || s.k === 'bomb' || s.k === 'fx' || s.k === 'bolt') continue;
       if (s.k === 'blade') { this.fly(s, dt); continue; }
       if (s.k === 'rider') {

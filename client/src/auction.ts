@@ -1,26 +1,40 @@
 import { affix } from '../../shared/affix.ts';
-import { AUCTION, consign, consignLeft, lotDone, lotsOf, nextBid, NONE, offersFor, openLot, quitters, rivalBid, RIVALS, STARTS, stepOf, valueOf, winLot, YOU, youBid } from '../../shared/auction.ts';
-import type { Show } from '../../shared/auction.ts';
-import { gearName } from '../../shared/forge.ts';
+import { AUCTION, beastOn, beastSold, consign, newsOf, winBeast, consignLeft, lotDone, lotsOf, nextBid, NONE, offersFor, openLot, quitters, rivalBid, RIVALS, STARTS, stepOf, valueOf, winLot, YOU, youBid } from '../../shared/auction.ts';
+import type { Captive, Show } from '../../shared/auction.ts';
+import { RUNE } from '../../shared/ascend.ts';
+import { beastLock, beastOf, BEAST_MAX, beastsIn, freeBeast, KIN, sworn } from '../../shared/beast.ts';
+import { gearName, starCls } from '../../shared/forge.ts';
 import type { Stack } from '../../shared/inventory.ts';
 import { item } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { stock } from '../../shared/stock.ts';
 import { villageDay } from '../../shared/village.ts';
 import { sfx } from './audio.ts';
+import { kinView, playPact } from './pact.ts';
 import { modal } from './ui.ts';
 import type { UI } from './ui.ts';
 
 const pick = { key: '', start: 0.9 };
 const title = (x: Stack) => `${gearName(x)}${x.n > 1 ? ` ×${x.n}` : ''}`, traits = (x: Stack) => (x.a ?? []).map((a) => affix(a).name).join('、');
 const money = (n: number) => `🪙 ${Math.round(n).toLocaleString()}`;
+/** 台上的拍品：物品或獸人 */
+interface Shown { icon: string; name: string; note: string; who?: number }
+const thing = (x: Stack): Shown => ({ icon: item(x.id).icon, name: title(x), note: traits(x) ? `詞綴：${traits(x)}・` : '' });
+const kinsfolk = (b: Captive): Shown => { const x = beastOf(sworn(b.who))!, k = KIN[x.kin]; return { icon: k.icon, name: x.name, note: `${k.name}戰士・${k.role}・等級 ${b.lv}・`, who: sworn(b.who) }; };
+/** 今天的壓軸是獸人 */
+function beastRow(s: SaveData, b: Captive): string {
+  const x = beastOf(sworn(b.who))!, k = KIN[x.kin], i = AUCTION.lots - 1, done = lotDone(s, i), lock = beastLock(s, b.who);
+  return `<div class="recipe grand kinlot"><div class="ic">${k.icon}</div><div><em class="gr">壓軸</em> <b>異界獸人・${x.name}</b><small>${k.name}・${k.role}・等級 ${b.lv}・估價 ${money(b.price)}・起標 ${money(b.price * 0.5)}</small><small>${x.intro}</small><small class="good">${k.gift}</small><small class="${lock && !done ? 'no' : ''}">${done ? '這位的去處已經決定了。' : lock ?? `得標後直接住進避難所，不佔背包，也不佔一般倖存者的名額（獸人夥伴 ${beastsIn(s).length}/${BEAST_MAX}）。契約的去留由你決定。`}</small></div><button data-act="aucgo" data-v="${i}" ${done || lock ? 'disabled' : 'class="main"'}>${done ? '已結標' : lock ? '不能出價' : '進場競標'}</button></div>`;
+}
 /** 拍賣會的面板：今天的拍品與委託 */
 export function auctionPanel(s: SaveData): string {
   const left = consignLeft(s), offers = offersFor(s), me = offers.find((x) => x.key === pick.key); if (!me) pick.key = '';
-  const lots = lotsOf(villageDay(s)).map((x, i) => { const done = lotDone(s, i), top = i === AUCTION.lots - 1; return `<div class="recipe ${top ? 'grand' : ''}"><div class="ic">${item(x.id).icon}</div><div>${top ? '<em class="gr">壓軸</em> ' : ''}<b>${title(x)}</b><small>${traits(x) ? `詞綴：${traits(x)}・` : ''}估價 ${money(valueOf(x))}・起標 ${money(valueOf(x) * 0.5)}</small></div><button data-act="aucgo" data-v="${i}" ${done ? 'disabled' : 'class="main"'}>${done ? '已結標' : '進場競標'}</button></div>`; }).join('');
+  const day = villageDay(s), sold = beastSold(s, day), beast = sold ? null : beastOn(day, s.crew), top = newsOf(s, day); // 結標後名單已改變，不再顯示下一位
+  const lots = lotsOf(day).map((x, i) => { if (i === AUCTION.lots - 1 && sold) return '<div class="recipe grand kinlot"><div class="ic">🤝</div><div><em class="gr">壓軸</em> <b>異界獸人</b><small>這位的去處已經決定了</small></div><button disabled>已結標</button></div>'; if (beast && i === AUCTION.lots - 1) return beastRow(s, beast); const done = lotDone(s, i), top = i === AUCTION.lots - 1; return `<div class="recipe ${top ? 'grand' : x.id === RUNE ? 'grand runelot' : ''}"><div class="ic">${item(x.id).icon}</div><div>${top ? '<em class="gr">壓軸</em> ' : x.id === RUNE ? '<em class="gr">稀有</em> ' : ''}<b class="${starCls(x.u)}">${title(x)}</b><small>${traits(x) ? `詞綴：${traits(x)}・` : ''}估價 ${money(valueOf(x))}・起標 ${money(valueOf(x) * 0.5)}</small></div><button data-act="aucgo" data-v="${i}" ${done ? 'disabled' : 'class="main"'}>${done ? '已結標' : '進場競標'}</button></div>`; }), special = lotsOf(day).findIndex((x, i) => (beast ? i === AUCTION.lots - 1 : x.id === RUNE));
+  if (special > 0) lots.unshift(...lots.splice(special, 1)); // 特別拍品排在最前面
   const form = me ? `<div class="job lotform"><b>${item(me.st.id).icon} ${title(me.st)}</b><p>估價 ${money(valueOf(me.st))}${traits(me.st) ? `・詞綴：${traits(me.st)}` : ''}</p><div class="tabs">${STARTS.map(([k, t]) => `<button data-act="aucstart" data-v="${k}" class="${pick.start === k ? 'on' : ''}">${t}<small>${money(valueOf(me.st) * k)}</small></button>`).join('')}</div><small>起標越高越可能流標。流標時東西會還你，但仍用掉一次名額；成交收 ${AUCTION.fee * 100}% 手續費。</small><button class="main" data-act="aucsell" data-v="" ${left ? '' : 'disabled'}>${left ? '委託拍賣' : '今天的名額用完了'}</button></div>` : '';
-  return `<h2>友克鑫拍賣會</h2><p class="note">拍賣官賽蓮：「各位貴賓，舉牌之前請先摸摸自己的錢包。」　持有 ${money(stock(s, 'token'))}</p>
-    <div class="scroll"><h3>今天的拍品</h3><p class="note">每件每天只拍一次，進場後離席就算放棄。得標才付款，背包要先空出一格。</p>${lots}
+  return `<h2>友克鑫拍賣會</h2><p class="note">拍賣官賽蓮：「各位貴賓，舉牌之前請先摸摸自己的錢包。」　持有 ${money(stock(s, 'token'))}</p>${top ? `<p class="note aucnews">📣 今天的特別拍品：<b>${top}</b></p>` : ''}
+    <div class="scroll"><h3>今天的拍品</h3><p class="note">每件每天只拍一次，進場後離席就算放棄。得標才付款，背包要先空出一格。</p>${lots.join('')}
     <h3>委託拍賣（今天還可以 ${left} 件）</h3>${form}${offers.length ? `<div class="lotpick">${offers.map(({ key, st }) => `<button data-act="aucpick" data-v="${key}" class="${pick.key === key ? 'on' : ''}" title="${title(st)}">${item(st.id).icon}<small>${title(st)}</small><em>🪙${Math.round(valueOf(st))}</em></button>`).join('')}</div>` : '<p>沒有可以委託的東西。</p>'}<p class="note">攤位不收的異世界、節慶與套裝裝備，這裡也收。已鎖定的東西不會列出。</p></div>`;
 }
 export function auctionAct(_s: SaveData, act: string, v: string): { err?: string; msg: string } | null {
@@ -33,9 +47,10 @@ const any = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 /** 拍賣現場的畫面 */
 class Stage {
   m: HTMLElement; show: Show; live = true; private says: string[]; private note = '';
-  constructor(st: Stack, show: Show, buttons: string, sub: string) {
+  constructor(st: Shown, show: Show, buttons: string, sub: string) {
     this.show = show; this.says = show.rivals.map(() => '');
-    this.m = modal(`<div class="card auc"><small class="tagline">友克鑫拍賣會・${sub}</small><div class="lot"><span class="big">${item(st.id).icon}</span><div><h2>${title(st)}</h2><small>${traits(st) ? `詞綴：${traits(st)}・` : ''}估價 ${money(show.value)}</small></div></div><div class="price" aria-live="polite"><b></b><span></span></div><div class="knock"><i></i><i></i><i></i></div><div class="seats"></div><p class="mc" aria-live="polite"></p><div class="row">${buttons}</div></div>`);
+    this.m = modal(`<div class="card auc ${st.who === undefined ? '' : 'kin'}"><small class="tagline">友克鑫拍賣會・${sub}</small><div class="lot"><span class="big">${st.icon}</span><div><h2>${st.name}</h2><small>${st.note}估價 ${money(show.value)}</small></div></div><div class="price" aria-live="polite"><b></b><span></span></div><div class="knock"><i></i><i></i><i></i></div><div class="seats"></div><p class="mc" aria-live="polite"></p><div class="row">${buttons}</div></div>`);
+    if (st.who !== undefined) kinView(this.q('.big'), st.who);
     this.draw();
   }
   get open() { return this.live && this.m.querySelector('.auc') !== null; }
@@ -59,7 +74,7 @@ export function openAuction(ui: UI, act: string, v: string) {
     const r = consign(s, pick.key, pick.start); if ('err' in r) { sfx.error(); return ui.toast(r.err, 'bad'); }
     pick.key = ''; ui.save(); ui.dirty(); enter(); void replay(); return;
     async function replay() {
-      if ('err' in r) return; const st = new Stage(r.st, r.show, '<button id="aucskip">直接看結果</button>', '你的委託'); let fast = false; document.getElementById('aucskip')!.onclick = () => { fast = true; };
+      if ('err' in r) return; const st = new Stage(thing(r.st), r.show, '<button id="aucskip">直接看結果</button>', '你的委託'); let fast = false; document.getElementById('aucskip')!.onclick = () => { fast = true; };
       const wait = async (ms: number) => { for (let k = 0; k < ms && !fast && st.open; k += 100) await sleep(100); };
       st.mc('拍賣官賽蓮：「下一件，由在場的貴賓委託！」'); await wait(1300);
       for (const b of r.bids) { if (!st.open) return; r.show.price = b.price; r.show.lead = b.i; if (!fast) sfx.coin(); st.say(b.i, `${money(b.price)}！${any(RIVALS[r.show.rivals[b.i].who].say)}`); for (const i of b.quit) r.show.rivals[i].out = true; st.mc(`拍賣官賽蓮：「${money(b.price)}，還有人加價嗎？」`); if (b.quit.length) { await wait(400); st.quit(b.quit); } await wait(1000); }
@@ -69,12 +84,12 @@ export function openAuction(ui: UI, act: string, v: string) {
   }
   const o = openLot(s, Number(v)); if ('err' in o) { sfx.error(); return ui.toast(o.err, 'bad'); }
   ui.save(); enter(); void bid(o);
-  async function bid({ st: lot, show, R }: Exclude<ReturnType<typeof openLot>, { err: string }>) {
-    const st = new Stage(lot, show, '<button class="main" id="aucbid"></button><button id="aucbig"></button><button id="aucout">放棄</button>', '競標中'), $ = (k: string) => document.getElementById(k) as HTMLButtonElement; let count = 0, calm = 0, out = false;
+  async function bid({ st: goods, beast, show, R }: Exclude<ReturnType<typeof openLot>, { err: string }>) {
+    const lot = beast ? kinsfolk(beast) : thing(goods!), st = new Stage(lot, show, '<button class="main" id="aucbid"></button><button id="aucbig"></button><button id="aucout">放棄</button>', '競標中'), $ = (k: string) => document.getElementById(k) as HTMLButtonElement; let count = 0, calm = 0, out = false;
     const coin = stock(s, 'token'), sync = () => { if (!st.open || !$('aucbid')) return; const a = nextBid(show), b = a + stepOf(show) * 3, mine = show.lead === YOU; $('aucbid').textContent = mine ? '你目前領先' : `出價 ${money(a)}`; $('aucbid').disabled = out || mine || a > coin; $('aucbig').textContent = `氣勢加價 ${money(b)}`; $('aucbig').disabled = out || mine || b > coin; $('aucout').disabled = out || mine; };
     const go = (big: boolean) => { if (!st.open || out || show.lead === YOU || nextBid(show) + (big ? stepOf(show) * 3 : 0) > coin) return; const p = youBid(show, big); count = 0; calm = big ? 2 : 1; st.knock(0); sfx.coin(); st.mc(big ? `你高舉號碼牌：${money(p)}！全場安靜了一下。` : `你出價 ${money(p)}。`); st.quit(quitters(show)); sync(); };
     $('aucbid').onclick = () => go(false); $('aucbig').onclick = () => go(true); $('aucout').onclick = () => { out = true; st.mc('你放下了號碼牌。'); sync(); };
-    st.mc(`拍賣官賽蓮：「${item(lot.id).name}，起標價 ${money(show.price)}！」（你有 ${money(coin)}）`); sync();
+    st.mc(`拍賣官賽蓮：「${beast ? `來自裂縫另一頭的戰士，${lot.name}` : item(goods!.id).name}，起標價 ${money(show.price)}！」（你有 ${money(coin)}）`); sync();
     while (count < 3) {
       for (let k = 0, n = out ? 5 : count ? 16 : 13; k < n && st.open; k++) await sleep(100);
       if (!st.open) break;
@@ -84,9 +99,11 @@ export function openAuction(ui: UI, act: string, v: string) {
       else { count++; st.knock(count); sfx.chop(); st.mc(['一次……', '兩次……', '成交！'][count - 1]); }
       sync();
     }
-    const mine = show.lead === YOU, err = mine ? winLot(s, lot, show.price) : null; ui.dirty(); if (mine && !err) ui.save();
-    if (!st.open) { if (mine) ui.toast(err ?? `得標：${title(lot)}，付了 ${money(show.price)}`, err ? 'bad' : 'good'); return; }
-    if (err) { sfx.error(); st.end(err, false); } else if (mine) { sfx.fanfare(); st.end(`恭喜得標！以 ${money(show.price)} 買下${title(lot)}，已放進背包。`, true); } else { sfx.error(); st.end(show.lead === NONE ? '沒有人出價，這件拍品收回了。' : `由${RIVALS[show.rivals[show.lead].who].name}以 ${money(show.price)} 得標。`, false); }
+    const mine = show.lead === YOU, err = mine ? beast ? winBeast(s, beast, show.price) : winLot(s, goods!, show.price) : null; ui.dirty(); if (mine && !err) ui.save();
+    if (!st.open) { if (mine) ui.toast(err ?? `得標：${lot.name}，付了 ${money(show.price)}${beast ? '。對方先去避難所了，契約可以在倖存者面板處理' : ''}`, err ? 'bad' : 'good'); return; }
+    if (err) { sfx.error(); st.end(err, false); } else if (mine && beast) { sfx.fanfare(); st.end(`槌聲落下，${money(show.price)}。賽蓮請你到布幕後面。`, true); document.getElementById('aucend')!.textContent = '去見對方'; }
+    else if (mine) { sfx.fanfare(); st.end(`恭喜得標！以 ${money(show.price)} 買下${lot.name}，已放進背包。`, true); } else { sfx.error(); st.end(show.lead === NONE ? '沒有人出價，' + (beast ? '這場競標取消了。' : '這件拍品收回了。') : `由${RIVALS[show.rivals[show.lead].who].name}以 ${money(show.price)} 得標。`, false); }
+    if (mine && !err && beast) { const w = s.crew.find((x) => x.who === sworn(beast.who))!; document.getElementById('aucend')!.onclick = () => { if (!playPact(w.who, (free) => { if (free) freeBeast(w); ui.save(); ui.dirty(); }, () => { ui.closeMap(); ui.toast(`${lot.name}先去避難所了，在倖存者面板可以安排工作`, 'good'); })) ui.closeMap(); }; ui.dirty(); return; }
     leave();
   }
 }

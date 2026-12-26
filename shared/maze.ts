@@ -1,6 +1,7 @@
 import { denAt } from './den.ts';
 import { giveItem } from './inventory.ts';
 import type { Run } from './boon.ts';
+import type { Hamlet } from './hamlet.ts';
 import type { ItemId } from './items.ts';
 import { DAY } from './rules.ts';
 import type { Bag, SaveData, ZoneState } from './save.ts';
@@ -11,7 +12,7 @@ import { ZONES } from './zones.ts';
 import type { BoxType, EnemyType, NodeType } from './zones.ts';
 
 /** 無盡地下迷宮。d：目前樓層；best：到過最深的樓層；gate：已啟動的最深傳送門；floors：今天走過的樓層 */
-export interface Maze { d: number; best: number; gate: number; resetAt: number; floors: Record<string, ZoneState>; /** 這趟的祝福，不在迷宮時沒有 */ run?: Run; /** 偷過商人的東西，記恨到什麼時候 */ grudge?: number }
+export interface Maze { d: number; best: number; gate: number; resetAt: number; floors: Record<string, ZoneState>; /** 這趟的祝福，不在迷宮時沒有 */ run?: Run; /** 偷過商人的東西，記恨到什麼時候 */ grudge?: number; /** 第 15 層的小村，見 hamlet.ts */ town?: Hamlet }
 export const newMaze = (): Maze => ({ d: 1, best: 0, gate: 0, resetAt: 0, floors: {} });
 /** 每幾層一座傳送門 */
 export const GATE_EVERY = 3;

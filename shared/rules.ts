@@ -503,7 +503,7 @@ export const GOALS: GoalDef[] = [
   g('探索怪物洞穴', [['parts', 4]], (s) => !!s.stats.visited.cave, 'cave'),
   g('在河谷村的冒險者公會完成一件委託', [['token', 25]], (s) => s.quests.total > 0, 'village'),
   g('製作釣竿，在松樹林水塘釣到魚', [['token', 20]], (s) => !!s.stats.crafted.raw_fish, 'forest'),
-  g('從外地救回一位倖存者', [['canned', 8]], (s) => s.crew.length > 0),
+  g('從外地救回一位倖存者', [['canned', 8]], (s) => s.crew.some((w) => w.who < 100)),
   g('前往河谷村，完成村長的第一個任務', [['token', 30]], (s) => s.village.story > 0, 'village'),
   g('在河谷村守住一次防衛戰', [['medkit', 2], ['token', 40]], (s) => !!s.village.best?.some(Boolean), 'village'),
   g('在軍事基地找到門禁卡，搭電梯抵達 B2', [['ammo_rifle', 30], ['blueprint', 2]], (s) => !!s.stats.visited.base_b2, 'base'),

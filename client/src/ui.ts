@@ -64,7 +64,7 @@ import { questOf } from '../../shared/quests.ts';
 import { letterTo, quitJob, takeExam, takeJob, appraise, GRADE, jobOf, RANKS } from '../../shared/adventure.ts';
 import { guildPanel, guildTabs } from './adventure.ts';
 import type { GuildTab } from './adventure.ts';
-import { CREW_FOOD, CREW_MAX, CREW_NAMES, hasFire, JOBS } from '../../shared/crew.ts';
+import { CREW_FOOD, CREW_MAX, crewName, hasFire, humans, JOBS, OUT_MAX, toggleOut } from '../../shared/crew.ts';
 import type { Job, Worker } from '../../shared/crew.ts';
 import { CREW_SLOTS, crewArm, crewGuard, crewHp, gearOf, giveGear, picks, stripGear, takeGear } from '../../shared/crewgear.ts';
 import { stanceOf, STANCES } from '../../shared/stance.ts';
@@ -81,7 +81,7 @@ import { PHASES } from '../../shared/phase.ts';
 const duo = (f: number, color: string) => { const w = (v: number) => `style="width:${Math.max(0, Math.min(1, v)) * 100}%${v === f * 2 && color ? `;background:${color}` : ''}"`; return color ? `<div class="duo"><em><i ${w(f * 2)}></i></em><em><i ${w(f * 2 - 1)}></i></em></div>` : `<div><i style="width:${Math.max(0, f * 100)}%"></i></div>`; };
 import { BLOOD, bloodIn, hordeNight, isBlood } from '../../shared/blood.ts';
 import { ARM, ARM_KINDS, armAlt, armDmg, armKind, armLv, armName } from '../../shared/armsman.ts';
-import { endTale, friend, hearTale, TALE_XP, moodFace, moodOf, MOOD, moodWhy, TALE, taleOf, taleProg, taleReady, TALES, treat, treats } from '../../shared/mood.ts';
+import { endTale, friend, hearTale, TALE_XP, moodFace, moodOf, MOOD, moodWhy, TALE, taleOf, taleProg, taleReady, talesFor, treat, treats } from '../../shared/mood.ts';
 import { dayOf } from '../../shared/rules.ts';
 import { PARRY } from '../../shared/parry.ts';
 import { foundIn, isTrail, TRAIL } from '../../shared/trail.ts';
@@ -90,7 +90,7 @@ import { squadBar } from './squad.ts';
 import { CLV, crewLv, crewNeed, perkLeft, PERK_IDS, PERKS, pickPerk } from '../../shared/crewlv.ts';
 import * as TD from '../../shared/td.ts';
 import type { Diff } from '../../shared/td.ts';
-import { armorVal, BAG_STEP, blockVal, gearName, isBag } from '../../shared/forge.ts';
+import { armorVal, BAG_STEP, blockVal, gearName, isBag, starCls } from '../../shared/forge.ts';
 import { canTag, dealOut, KIND_IDS, KINDS, setTag, TAG_NAME, tagTitle } from '../../shared/tags.ts';
 import type { Kind } from '../../shared/tags.ts';
 import { GATHER, GATHER_IDS, gatherText, toggleGather } from '../../shared/gather.ts';
@@ -128,9 +128,11 @@ import { ELDERS, elderOf, PROOF, wearRobe } from '../../shared/elders.ts';
 import { heirRow } from './elders.ts';
 import { meetHtml, resultHtml } from './meet.ts';
 import { auctionAct, openAuction } from './auction.ts';
+import { openRune } from './ascend.ts';
+import { artOf, BEAST_MAX, beastsIn, freeBeast, isBeast, KIN, kinOf, PACT } from '../../shared/beast.ts';
 import { craftShut, setCraftShut } from './display.ts';
 import { stallAct, stallPanel } from './stall.ts';
-import { chooseJob, isMystery, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
+import { chooseJob, isMystery, jobLock, MAGE, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
 import { gateCorpse, gatesOpen, inRealm, REALM_GRADES, realmOfJob, type RealmId, REALMS, unlocked } from '../../shared/realm.ts';
 import type { RealmPrize, Rite } from '../../shared/realmmap.ts';
 import { prizeDot } from './war.ts';
@@ -146,6 +148,7 @@ import * as W from '../../shared/weather.ts';
 import { exposed, warning } from '../../shared/extreme.ts';
 import { BOONS, boonRank, boonText, takeBoon } from '../../shared/boon.ts';
 import type { BoonId } from '../../shared/boon.ts';
+import { HAMLET_NAME, isHamlet } from '../../shared/hamlet.ts';
 import { bagHere, gatesOf, isGate } from '../../shared/maze.ts';
 import { b2Open, LIFT_FLOORS, mineTo } from '../../shared/worldgen.ts';
 import { cropOf, gardensOf, sharesFields } from '../../shared/robot.ts';
@@ -182,6 +185,7 @@ import { LORDS, lordsOf, pickLord, ranked, SHADE, SHADE_RANK, shadeRank, shadesO
 import { trackFold, trackHtml, trackPick } from './tracker.ts';
 import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
+import { ELEM } from './powers.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
 import { Casino } from './casino.ts';
@@ -533,7 +537,7 @@ export class UI implements Hooks {
       $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${z === 'festhall' ? hallOf(g.s).desc : ''}${d.desc}${isTrail(z) ? `探索筆記 ${foundIn(g.s, z).length}/${TRAIL.n}。` : ''}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : inRealm(g.s) ? '（要先離開異世界才能出發）' : g.def.up ? `（先${g.world.lift ? '搭電梯' : mineTo(g.p.zone, 'up') ? '爬豎井' : '走樓梯'}回 ${mineTo(g.p.zone, 'up') ? 'B1' : '1F'}，再走到區域邊緣才能出發）` : g.p.zone === 'maze' ? '（從第 1 層的梯子或傳送門離開）' : '（走到區域邊緣才能出發）'}`;
       if (z === 'maze' && z !== here && !lock && gatesOf(g.s).length) {
         const row = document.createElement('span'), all = [1, ...gatesOf(g.s).slice(0, 5).reverse()];
-        row.className = 'gates'; row.innerHTML = `起始樓層：${all.map((d) => `<button data-from="${d}" class="${d === floor ? 'on' : ''}">第 ${d} 層</button>`).join('')}`;
+        row.className = 'gates'; row.innerHTML = `起始樓層：${all.map((d) => `<button data-from="${d}" class="${d === floor ? 'on' : ''}">第 ${d} 層${isHamlet(g.s, d) ? '・小村' : ''}</button>`).join('')}`;
         $('zinfo').append(row);
         row.querySelectorAll<HTMLElement>('[data-from]').forEach((b) => { b.onclick = () => { floor = Number(b.dataset.from); row.querySelectorAll('button').forEach((o) => o.classList.toggle('on', o === b)); }; });
         $('go').scrollIntoView({ block: 'nearest' });
@@ -635,7 +639,7 @@ export class UI implements Hooks {
     const draw = (err = '') => {
       const cost = jobCost(s), own = count(s.inv, 'token'), low = s.player.level < JOB_LV;
       const top = document.querySelector('#modal .card')?.scrollTop ?? 0;
-      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級得 1 點職業點數。轉職會清空職業樹的分配並退回點數，熟練度保留。</p>${s.job ? `<div class="job jbtree"><b>🎖️ 職業技能樹</b><small>已分配 ${treeUsed(s)} 點，還有 ${treeLeft(s)} 點可用</small><button id="jbtree" class="${treeLeft(s) > 0 ? 'main' : ''}">打開職業樹</button></div>` : ''}${s.branch === 'monarch' ? this.armyHtml(ranked(shadesOf(s))) : ''}<div class="jobs4">${[...JOB_IDS, ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x), extraOf(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button>${isMystery(id) ? heirRow(s, realmOfJob(id)) : ''}</section>`; }).join('')}</div>${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
+      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級得 1 點職業點數。轉職會清空職業樹的分配並退回點數，熟練度保留。</p>${s.job ? `<div class="job jbtree"><b>🎖️ 職業技能樹</b><small>已分配 ${treeUsed(s)} 點，還有 ${treeLeft(s)} 點可用</small><button id="jbtree" class="${treeLeft(s) > 0 ? 'main' : ''}">打開職業樹</button></div>` : ''}${s.branch === 'monarch' ? this.armyHtml(ranked(shadesOf(s))) : ''}<div class="jobs4">${[...JOB_IDS.filter((x) => s.job === x || !jobLock(s, x)), ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x), extraOf(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button>${isMystery(id) ? heirRow(s, realmOfJob(id)) : id === 'mage' ? `<small class="cd">轉職送魔晶 ×${MAGE.gift}（身上不足 ${MAGE.gift} 顆時）。用工作台可製作「星辰法杖」與魔晶；你拿法杖時有 ${MAGE.save * 100}% 機率不消耗魔晶。</small>${on ? `<button data-attire>${s.look?.plain ? '穿上法師長袍與尖帽' : '收起法師長袍與尖帽'}</button>` : ''}` : ''}</section>`; }).join('')}</div>${s.job !== 'mage' && jobLock(s, 'mage') ? `<p class="note">🔒 ${jobLock(s, 'mage')}</p>` : ''}${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
       m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
         const err = chooseJob(s, b.dataset.job as JobId);
         if (err) { sfx.error(); return draw(err); }
@@ -646,6 +650,7 @@ export class UI implements Hooks {
         if (err) { sfx.error(); return draw(err); }
         g.powers.reset(); g.p.hp = Math.min(g.p.hp, R.maxHp(s)); sfx.magic(); this.toast(`進階為${BRANCHES[s.branch!].name}！按 V 使用新技能`, 'good'); g.checkCodex(); this.save(); draw();
       }; });
+      m.querySelectorAll<HTMLElement>('[data-attire]').forEach((b) => { b.onclick = () => { const l = (s.look ??= { dye: {} }); if (l.plain) delete l.plain; else l.plain = true; sfx.pick(); this.save(); draw(); }; });
       m.querySelectorAll<HTMLElement>('[data-proof]').forEach((b) => { b.onclick = () => { this.closeJob(); const err = g.elder.begin(b.dataset.proof as RealmId); if (err) { sfx.error(); this.toast(err, 'bad'); } }; });
       m.querySelectorAll<HTMLElement>('[data-robe]').forEach((b) => { b.onclick = () => { wearRobe(s, b.dataset.robe as RealmId); sfx.pick(); this.save(); draw(); }; });
       m.querySelectorAll<HTMLElement>('[data-lord]').forEach((b) => { b.onclick = () => { const err = pickLord(s, b.dataset.lord as EnemyType); if (err) { sfx.error(); this.toast(err, 'bad'); return; } sfx.pick(); this.save(); draw(); }; });
@@ -673,6 +678,7 @@ export class UI implements Hooks {
       <h3 class="brhead">影子兵 ${army.length}/${SHADE.max}<small>由最強的先出戰，補滿將軍以外的名額；滿員後遇到更強的敵人會自動替換</small></h3><div class="shades">${army.map((t) => `<span class="sr${shadeRank(t)}"><b>${foeName(t)}</b><small>${SHADE_RANK[shadeRank(t)]}</small></span>`).join('') || '<small>還沒有影子兵</small>'}</div>`;
   }
   closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
+  openRune() { openRune(this); }
   /** 基因優化液：選一項能力永久提升；結果先存檔再顯示 */
   openGene(t: GeneTier) {
     const g = this.g, s = g.s, d = GENE_TIERS[t], lock = geneLock(s, t);
@@ -792,10 +798,10 @@ export class UI implements Hooks {
     if (g.p.zone !== 'maze') { sfx.chop(); return this.fade(g.p.zone === 'village' ? '地下競技場' : g.p.zone === 'pit' ? zoneName(g.s, 'village') : k === 'up' ? '2F' : '1F', 550, () => { g.takeStairs(); }); }
     if (g.s.week !== undefined && (k === 'portal' || (k === 'up' && d === 1))) return this.toast('挑戰中不能離開；要結束請按 Esc');
     if (k === 'up' && d === 1) return this.openMap(true);
-    if (k !== 'portal') { const to = d + (k === 'up' ? -1 : 1); sfx.chop(); return this.fade(`第 ${to} 層${isGate(to) ? '<small>傳送門樓層</small>' : ''}`, 550, () => { g.climb(k); }); }
+    if (k !== 'portal') { const to = d + (k === 'up' ? -1 : 1); sfx.chop(); return this.fade(`第 ${to} 層${isHamlet(g.s, to) ? `<small>${HAMLET_NAME}・安全區</small>` : isGate(to) ? '<small>傳送門樓層</small>' : ''}`, 550, () => { g.climb(k); }); }
     this.mapOpen = true; g.paused = true;
     const others = gatesOf(g.s).filter((x) => x !== d).slice(0, 6);
-    const m = modal(`<div class="card lift"><h2>傳送門</h2><p>最深到過第 ${g.s.maze.best} 層。回家後，可以從世界地圖直接回到已啟動的傳送門。${Object.keys(g.s.maze.run?.boons ?? {}).length ? '離開迷宮後，目前的祝福會消失。' : ''}</p><div class="stack"><button class="main" data-to="0"><span>回避難所（不消耗食物與水分）</span></button>${others.map((x) => `<button data-to="${x}"><b>${x}</b><span>前往第 ${x} 層的傳送門</span></button>`).join('')}</div><div class="row"><button id="stay">留在這裡</button></div></div>`);
+    const m = modal(`<div class="card lift"><h2>傳送門</h2><p>最深到過第 ${g.s.maze.best} 層。回家後，可以從世界地圖直接回到已啟動的傳送門。${Object.keys(g.s.maze.run?.boons ?? {}).length ? '離開迷宮後，目前的祝福會消失。' : ''}</p><div class="stack"><button class="main" data-to="0"><span>回避難所（不消耗食物與水分）</span></button>${others.map((x) => `<button data-to="${x}"><b>${x}</b><span>${isHamlet(g.s, x) ? `前往${HAMLET_NAME}（安全區）` : `前往第 ${x} 層的傳送門`}</span></button>`).join('')}</div><div class="row"><button id="stay">留在這裡</button></div></div>`);
     $('stay').onclick = () => this.closeMap();
     m.querySelectorAll<HTMLElement>('[data-to]').forEach((b) => { b.onclick = () => {
       const to = Number(b.dataset.to);
@@ -1095,19 +1101,23 @@ export class UI implements Hooks {
       const [id, dish] = v.split(':'), w = g.s.crew.find((x) => x.id === Number(id)); if (!w) return;
       const i = w.tale ?? 0, r = act === 'crewtreat' ? treat(g.s, w, dish) : act === 'talehear' ? hearTale(g.s, w) : endTale(g.s, w);
       if (typeof r === 'string') { sfx.error(); this.toast(r, 'bad'); }
-      else if (r) { sfx.quest(); g.gain(TALE_XP[i]); this.toast(`${CREW_NAMES[w.who]}：${r.end}`, 'good'); if (friend(w)) this.toast(`你和${CREW_NAMES[w.who]}成為知己`, 'good'); this.save(); }
-      else { sfx.pick(); if (act === 'crewtreat') this.toast(`${CREW_NAMES[w.who]}吃得很開心`, 'good'); this.save(); }
+      else if (r) { sfx.quest(); g.gain(TALE_XP[i]); this.toast(`${crewName(w.who)}：${r.end}`, 'good'); if (friend(w)) this.toast(`你和${crewName(w.who)}成為知己`, 'good'); this.save(); }
+      else { sfx.pick(); if (act === 'crewtreat') this.toast(`${crewName(w.who)}吃得很開心`, 'good'); this.save(); }
     } else if (act === 'crewperk') {
       const [id, k] = v.split(':'), w = g.s.crew.find((x) => x.id === Number(id)), err = w ? pickPerk(w, k) : '找不到這位倖存者';
-      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); this.toast(`${CREW_NAMES[w!.who]}學會「${PERKS[k as keyof typeof PERKS].name}」`, 'good'); this.save(); }
+      if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.level(); this.toast(`${crewName(w!.who)}學會「${PERKS[k as keyof typeof PERKS].name}」`, 'good'); this.save(); }
+    } else if (act === 'crewsee') { this.crewAt = Number(v); this.ask = 0; sfx.pick();
     } else if (act === 'crewgo') {
       const w = g.s.crew.find((x) => x.id === Number(v));
-      if (w && !w.trip && !injured(g.s, w)) { const on = !w.out; for (const x of g.s.crew) delete x.out; if (on) w.out = true; sfx.pick(); this.toast(on ? `${CREW_NAMES[w.who]}會在你離開避難所時一起出發` : `${CREW_NAMES[w.who]}留在避難所`); this.save(); }
+      if (w && !w.trip && !injured(g.s, w)) { const err = toggleOut(g.s, w); if (err) { sfx.error(); this.toast(err, 'bad'); return; } sfx.pick(); this.toast(w.out ? `${crewName(w.who)}會在你離開避難所時一起出發` : `${crewName(w.who)}留在避難所`); this.save(); }
+    } else if (act === 'pactfree') {
+      const id = Number(v), w = g.s.crew.find((x) => x.id === id); if (!w) return;
+      if (this.ask !== -id) { this.ask = -id; sfx.pick(); } else { this.ask = 0; const err = freeBeast(w); if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.rare(); this.toast(`契約撕成了兩半。${crewName(w.who)}看著你，選擇留下`, 'good'); this.save(); } }
     } else if (act === 'crewout') {
       const id = Number(v), w = g.s.crew.find((x) => x.id === id);
       if (this.ask !== id) this.ask = id;
       else if (w && stripGear(g.s, w)) { this.ask = 0; sfx.error(); this.toast('背包與儲物箱都滿了，無法收回他的裝備', 'bad'); }
-      else if (w) { this.ask = 0; g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${CREW_NAMES[w.who]}離開了避難所`); this.save(); }
+      else if (w) { this.ask = 0; g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${crewName(w.who)}${isBeast(w) ? '穿過裂縫，回到自己的世界了' : '離開了避難所'}`); this.save(); }
     } else if (act === 'recycle') {
       const box = g.panel?.slots;
       if (!box) return;
@@ -1226,20 +1236,25 @@ export class UI implements Hooks {
   // ---------- 繪製 ----------
   private slot(s: Slot, c: Ref['c'], i: number, extra = '', hint = '') {
     const d = s && item(s.id), on = this.sel?.c === c && this.sel.i === i;
-    return `<div class="slot ${on ? 'sel' : ''} ${d?.weapon?.legend ? 'legend' : s?.a ? `rare${s.a.length}` : ''} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.h ? `<b class="gm">${'●'.repeat(s.g?.length ?? 0)}${'○'.repeat(s.h - (s.g?.length ?? 0))}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
+    return `<div class="slot ${on ? 'sel' : ''} ${d?.weapon?.legend ? 'legend' : s?.a ? `rare${s.a.length}` : ''} ${isBag(s?.id ?? 'wood') ? '' : starCls(s?.u)} ${extra}" data-c="${c}" data-i="${i}" ${s ? `draggable="true" title="${gearName(s)}${s.n > 999 ? ` ×${s.n.toLocaleString()}` : ''}"` : ''}>${d?.icon ?? hint}${s && s.n > 1 ? `<em>${short(s.n)}</em>` : ''}${s?.m ? `<b class="m">${'◆'.repeat(s.m.length)}</b>` : ''}${s?.h ? `<b class="gm">${'●'.repeat(s.g?.length ?? 0)}${'○'.repeat(s.h - (s.g?.length ?? 0))}</b>` : ''}${s?.u ? `<b class="up">+${s.u}</b>` : ''}${s?.k ? '<b class="lk">🔒</b>' : ''}${s?.d !== undefined ? `<s><i style="width:${s.d / d!.dur! * 100}%"></i></s>` : ''}${c === 'inv' && i < HOTBAR ? `<u>${i + 1}</u>` : ''}</div>`;
   }
   /** 正在挑選裝備的倖存者與部位 */
   private gearAt = '';
   /** 等級、專長與同行 */
-  private moodAt = 0;
+  private moodAt = 0; private crewAt = 0;
   /** 心情與個人故事 */
+  /** 獸人：天生的專長、專屬技能與契約 */
+  private kinRow(w: Worker) {
+    const k = kinOf(w); if (!k) return ''; const d = KIN[k], art = artOf(w);
+    return `<div class="job kinrow"><small>${d.icon} ${d.name}・${d.role}：${d.gift}</small><small>🏠 ${d.home}</small>${w.pact ? `<small>📜 契約生效中：傷害 +${PACT.dmg * 100}%，心情最高 ${PACT.mood}，沒有故事與專屬技能。撕毀後不能改回。</small><div class="row"><button data-act="pactfree" data-v="${w.id}">${this.ask === -w.id ? '確定撕毀契約？' : '撕毀契約，讓對方自由'}</button></div>` : `<small class="${art ? 'good' : ''}">${d.art.icon} ${d.art.name}：${d.art.text}${art ? '' : '（聽完第一段故事後學會）'}</small>`}</div>`;
+  }
   private moodRow(w: Worker) {
     const s = this.g.s, n = moodOf(w), [f, name] = moodFace(n), pal = friend(w), i = w.tale ?? 0, t = taleOf(w), p = taleProg(s, w), out = away(w), dish = treats(s), fed = w.treat === dayOf(s.time), open = this.moodAt === w.id;
     const why = open ? `<div class="job moodwhy"><small>${n >= MOOD.good ? `工作 +${MOOD.work * 100}%、戰鬥傷害 +${MOOD.fight * 100}%` : n < MOOD.low ? `工作 −${MOOD.work * 100}%、戰鬥傷害 −${MOOD.fight * 100}%` : `到 ${MOOD.good} 就會更賣力`}</small>${moodWhy(s, w, CREW_FOOD).map(([x, v]) => `<small>${v > 0 ? '＋' : '－'} ${x}</small>`).join('')}
       <small>請吃一頓料理，心情 +${MOOD.treat}，每人每天一次</small><div class="row">${out ? '' : fed ? '<button disabled>今天請過了</button>' : dish.slice(0, 6).map((id) => `<button data-act="crewtreat" data-v="${w.id}:${id}">${item(id).icon} ${item(id).name}</button>`).join('') || '<button disabled>沒有料理，用廚房做一道</button>'}</div></div>` : '';
-    const told = i ? `<details><summary>💬 聽過的故事 ${i}/${TALE.length}</summary>${TALES[w.who].slice(0, i).map((x) => `<p><b>${x.title}</b>${x.say}</p><p class="ok">${x.end}</p>`).join('')}</details>` : '';
+    const told = i ? `<details><summary>💬 聽過的故事 ${i}/${TALE.length}</summary>${talesFor(w.who).slice(0, i).map((x) => `<p><b>${x.title}</b>${x.say}</p><p class="ok">${x.end}</p>`).join('')}</details>` : '';
     const talk = pal ? '<small class="ok">🤍 知己：心情不會低落，工作 +25%、戰鬥傷害 +10%</small>' : p ? `<div class="job got"><b>💬 ${t!.title}</b><p>${t!.say}</p><small>${p.text} ${p.n}/${p.max}・謝禮：${item(t!.get[0]).icon} ${item(t!.get[0]).name}×${t!.get[1]}</small><div class="row"><button class="main" data-act="taleend" data-v="${w.id}" ${p.n >= p.max && !out ? '' : 'disabled'}>${p.n >= p.max ? '完成' : '進行中'}</button></div></div>`
-      : taleReady(w) ? `<div class="job got"><small>${CREW_NAMES[w.who]}好像有話想說</small><div class="row"><button class="main" data-act="talehear" data-v="${w.id}" ${out ? 'disabled' : ''}>💬 聽對方說</button></div></div>` : `<small>再相處一陣子（${Math.min(TALE[i].hours, w.hours ?? 0)}/${TALE[i].hours} 小時，心情 ${TALE[i].mood} 以上）就會說起自己的故事</small>`;
+      : w.pact ? '' : taleReady(w) ? `<div class="job got"><small>${crewName(w.who)}好像有話想說</small><div class="row"><button class="main" data-act="talehear" data-v="${w.id}" ${out ? 'disabled' : ''}>💬 聽對方說</button></div></div>` : `<small>再相處一陣子（${Math.min(TALE[i].hours, w.hours ?? 0)}/${TALE[i].hours} 小時，心情 ${TALE[i].mood} 以上）就會說起自己的故事</small>`;
     return `<div class="bar" style="--c:#b8609a"><i style="width:${n}%"></i><span>${f} 心情 ${n}・${name}</span></div><div class="row"><button class="${open ? 'on' : ''}" data-act="moodopen" data-v="${w.id}">${open ? '收起' : '看心情、請吃飯'}</button></div>${why}${talk}${told}`;
   }
   private growRow(w: Worker) {
@@ -1247,7 +1262,7 @@ export class UI implements Hooks {
     const lv = crewLv(w), n = perkLeft(w), from = crewNeed(lv), to = crewNeed(lv + 1), xp = w.xp ?? 0, max = lv >= CLV.max;
     return `<div class="bar" style="--c:#5f8fc8"><i style="width:${max ? 100 : (xp - from) / (to - from) * 100}%"></i><span>等級 ${lv}${max ? '（最高）' : `・經驗 ${xp}/${to}`}</span></div>${w.perk?.length ? `<small>${w.perk.map((k) => `${PERKS[k].icon} ${PERKS[k].name}：${PERKS[k].text}`).join('・')}</small>` : ''}
       ${n > 0 ? `<div class="job got"><small>可以選 ${n} 項專長，選了不能更換</small><div class="row">${PERK_IDS.filter((k) => !w.perk?.includes(k)).map((k) => `<button data-act="crewperk" data-v="${w.id}:${k}" title="${PERKS[k].text}">${PERKS[k].icon} ${PERKS[k].name}<small>${PERKS[k].text}</small></button>`).join('')}</div></div>` : ''}
-      <div class="row"><button class="${w.out ? 'on' : ''}" data-act="crewgo" data-v="${w.id}" ${injured(this.g.s, w) ? 'disabled' : ''}>🤝 ${w.out ? '同行中（點一下取消）' : '帶出門'}</button></div>`;
+      <div class="row"><button class="${w.out ? 'on' : ''}" data-act="crewgo" data-v="${w.id}" ${injured(this.g.s, w) ? 'disabled' : ''}>🤝 ${w.out ? '同行中（點一下取消）' : '帶出門'}</button><small>同行 ${this.g.s.crew.filter((x) => x.out).length}/${OUT_MAX} 位</small></div>`;
   }
   /** 守衛的武器與防具；換了工作仍可收回 */
   private gearRow(w: Worker) {
@@ -1262,7 +1277,7 @@ export class UI implements Hooks {
       list = `<div class="cglist">${now ? `<div><span>${item(now.id).icon} ${gearName(now)}<small>${text(now, at)}・使用中</small></span><button data-act="geartake" data-v="${w.id}:${at}">收回</button></div>` : ''}
         ${l.slice(0, 30).map((p) => `<div><span>${item(p.st.id).icon} ${gearName(p.st)}<small>${text(p.st, at)}・${p.from ? '儲物箱' : '背包'}</small></span><button data-act="geargive" data-v="${w.id}:${at}:${p.from}:${p.i}">配發</button></div>`).join('') || `<p>背包與儲物箱裡沒有可以配發的${n}（已鎖定的不會列出）。</p>`}</div>`;
     }
-    return `<div class="cgear"><div class="row">${CREW_SLOTS.map(cell).join('')}<span>${u ? (u.rest > 0 ? `倒地，${Math.ceil(u.rest)} 秒後恢復` : `血量 ${Math.ceil(u.hp)}/${crewHp(s, w)}`) : `血量 ${crewHp(s, w)}`}・減傷 ${Math.round(crewGuard(w) * 100)}%<br>${a ? `傷害 ${num(a.dmg)}${a.pellets > 1 ? `×${a.pellets}` : ''}・射程 ${num(a.range)}・每 ${num(a.cd)} 秒${a.ammo ? `・箱子裡有${item(a.ammo).name} ${ammo}` : ''}` : `使用自備的弓，不需要箭・傷害 ${num(ownBow(w).dmg)}`}</span></div>${list}</div>`;
+    return `<div class="cgear"><div class="row">${CREW_SLOTS.map(cell).join('')}<span>${u ? (u.rest > 0 ? `倒地，${Math.ceil(u.rest)} 秒後恢復` : `血量 ${Math.ceil(u.hp)}/${crewHp(s, w)}`) : `血量 ${crewHp(s, w)}`}・減傷 ${Math.round(crewGuard(w) * 100)}%<br>${a ? `傷害 ${num(a.dmg)}${a.pellets > 1 ? `×${a.pellets}` : ''}・射程 ${num(a.range)}・每 ${num(a.cd)} 秒${a.ammo ? `・箱子裡有${item(a.ammo).name} ${ammo}` : ''}` : `${kinOf(w) === 'fox' ? '使用自己的狐火，不需要彈藥' : '使用自備的弓，不需要箭'}・傷害 ${num(ownBow(w).dmg)}`}</span></div>${list}</div>`;
   }
   /** 拿雙手武器時，左手裝備變暗表示不生效 */
   private equipSlot(i: number) {
@@ -1305,7 +1320,7 @@ export class UI implements Hooks {
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const lg = d.weapon?.legend;
     const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.e ? [`<span class="fx" style="color:${enchantColor(st.e)}">✦ 附魔 ${enchantName(st.e)}：${enchantText(st.e)}</span>`] : []), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
-    return `<b class="${lg ? 'rnl' : st.a ? `rn${st.a.length}` : ''}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
+    return `<b class="${(isBag(st.id) ? '' : starCls(st.u)) || (lg ? 'rnl' : st.a ? `rn${st.a.length}` : '')}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
   private jobRoom(b: Building, r: Recipe) {
@@ -1484,11 +1499,14 @@ export class UI implements Hooks {
     if (p?.crew) {
       const boxes = stores(g.s).length, food = CREW_FOOD.some((id) => stores(g.s).some((x) => count(x.slots, id)));
       const warn = [boxes ? '' : '需要儲物箱存放成果與食物', boxes && !food ? '箱子裡沒有倖存者能吃的食物' : '', g.s.crew.some((w) => w.job === 'cook') && !hasFire(g.s) ? '烹飪需要營火或廚房' : ''].filter(Boolean);
-      const rows = g.s.crew.map((w) => `<div class="crew ${away(w) ? 'away' : ''}"><div class="row"><b>${CREW_NAMES[w.who]}${w.sp ? `<small class="sp">專長 ${JOBS[w.sp].icon}</small>` : ''}</b><span class="${w.food <= 0 || injured(g.s, w) ? 'no' : ''}">${tripState(g.s, w) ?? (w.food <= 0 ? '太餓，停止工作' : JOBS[w.job].desc)}</span></div>
+      // 人多時一次只顯示一位，用上方的名牌切換
+      const many = g.s.crew.length > 3, cur = g.s.crew.find((w) => w.id === this.crewAt) ?? g.s.crew[0], tag = (w: Worker) => { const n = isBeast(w) ? crewName(w.who).split('・')[1] : crewName(w.who); return `<button class="${w === cur ? 'on' : ''}" data-act="crewsee" data-v="${w.id}" aria-label="${crewName(w.who)}">${isBeast(w) ? KIN[kinOf(w)!].icon : '🧑'} ${n}<small>${tripState(g.s, w) ? '⏳ 外出或休養' : w.food <= 0 ? '⚠ 太餓' : `${JOBS[w.job].icon} ${JOBS[w.job].name}`}${w.out ? '・🤝' : ''}${taleReady(w) || taleOf(w) && (taleProg(g.s, w)?.n ?? 0) >= (taleProg(g.s, w)?.max ?? 1) || perkLeft(w) > 0 || w.bring?.length ? '・❗' : ''}</small></button>`; };
+      const strip = many ? `<div class="crewtabs">${g.s.crew.map(tag).join('')}</div>` : '';
+      const rows = (many ? [cur] : g.s.crew).map((w) => `<div class="crew ${away(w) ? 'away' : ''}"><div class="row"><b>${isBeast(w) ? `${KIN[kinOf(w)!].icon} ` : ''}${crewName(w.who)}${w.sp ? `<small class="sp">專長 ${JOBS[w.sp].icon}</small>` : ''}</b><span class="${w.food <= 0 || injured(g.s, w) ? 'no' : ''}">${tripState(g.s, w) ?? (w.food <= 0 ? '太餓，停止工作' : JOBS[w.job].desc)}</span></div>
         <div class="bar" style="--c:#b57f35"><i style="width:${w.food}%"></i><span>飽足 ${Math.ceil(w.food)}</span></div>
-        ${tripRow(g.s, w, this.tripFor === w.id)}${this.moodRow(w)}${this.growRow(w)}${this.gearRow(w)}
-        <div class="row" ${away(w) ? 'hidden' : ''}>${(Object.keys(JOBS) as Job[]).map((j) => `<button data-act="crewjob" data-v="${w.id}:${j}" class="${w.job === j ? 'on' : ''}">${JOBS[j].icon} ${JOBS[j].name}</button>`).join('')}<button data-act="crewout" data-v="${w.id}">${this.ask === w.id ? '確定請離？' : '請離'}</button></div></div>`).join('');
-      return `<h2>${p.title} ${g.s.crew.length}/${CREW_MAX}</h2><p class="note">成果與食物都使用避難所的儲物箱，每人一天約吃掉 48 點飽足。</p>${warn.map((x) => `<p class="note bad">⚠ ${x}</p>`).join('')}<div class="scroll">${rows || '<p>目前沒有倖存者。</p>'}</div>`;
+        ${tripRow(g.s, w, this.tripFor === w.id)}${this.kinRow(w)}${this.moodRow(w)}${this.growRow(w)}${this.gearRow(w)}
+        <div class="row" ${away(w) ? 'hidden' : ''}>${(Object.keys(JOBS) as Job[]).map((j) => `<button data-act="crewjob" data-v="${w.id}:${j}" class="${w.job === j ? 'on' : ''}">${JOBS[j].icon} ${JOBS[j].name}</button>`).join('')}<button data-act="crewout" data-v="${w.id}">${isBeast(w) ? this.ask === w.id ? '確定送對方回去？' : '送回異世界' : this.ask === w.id ? '確定請離？' : '請離'}</button></div></div>`).join('');
+      return `<h2>${p.title} ${humans(g.s)}/${CREW_MAX}${beastsIn(g.s).length ? `<small>・獸人夥伴 ${beastsIn(g.s).length}/${BEAST_MAX}</small>` : ''}</h2><p class="note">成果與食物都使用避難所的儲物箱，每人一天約吃掉 48 點飽足。</p>${warn.map((x) => `<p class="note bad">⚠ ${x}</p>`).join('')}${strip}<div class="scroll">${rows || '<p>目前沒有倖存者。</p>'}</div>`;
     }
     if (p?.trader) {
       const gambler = g.visitor?.k === 'gambler';
@@ -1708,7 +1726,9 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     list.forEach((id, i) => {
       const b = el.children[i], cd = g.powers.cd[i];
       b.querySelector('i')!.style.height = `${Math.min(100, cd / coolOf(g.s, id) * 100)}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
-      b.classList.toggle('on', (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || ((id === 'siphon' || id === 'breath' || id === 'flurry' || id === 'myriad' || id === 'ascend') && g.powers[id] > 0) || (id === 'vanish' && g.powers.hidden > 0));
+      if (id === 'orbs') { const q = ELEM[g.powers.elem], f = b.querySelector('b')!; if (f.textContent !== q.icon) { f.textContent = q.icon; (b as HTMLElement).title = `${POWERS.orbs.name}・下一發：${q.name}`; } }
+      b.classList.toggle('surge', g.powers.over);
+      b.classList.toggle('on', (id === 'nova' && g.powers.barrier > 0) || (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || ((id === 'siphon' || id === 'breath' || id === 'flurry' || id === 'myriad' || id === 'ascend') && g.powers[id] > 0) || (id === 'vanish' && g.powers.hidden > 0));
     });
   }
   /** 左上角：這趟迷宮已取得的祝福 */
@@ -1818,7 +1838,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const e of g.enemies) {
       const d = Math.hypot(e.x - g.p.x, e.z - g.p.z);
       if (e.seen < 0.3 || isDummy(e.id)) continue; // 隱身中的潛伏者
-      if (isAnimal(e.t) ? d < 18 : g.siege || (inRealm(g.s) && g.roomLeft <= 4) || EV.petWith(g.s, 'hawk') || d < ENEMIES[e.t].sight * 1.6) dot(e.x, e.z, 2.6, isMeek(e.t) ? '#c98a4a' : '#ff4a38');
+      if (isAnimal(e.t) ? d < 18 : g.siege || (inRealm(g.s) && g.roomLeft <= 4) || EV.petWith(g.s, 'hawk') || d < Math.max(ENEMIES[e.t].sight * 1.6, g.kin.scout)) dot(e.x, e.z, 2.6, isMeek(e.t) ? '#c98a4a' : '#ff4a38');
     }
     for (const e of [g.boss?.e, g.festBoss, g.bloodLord]) if (e) { const left = e.x > 0, x = 75 + e.x * k + (left ? -7 : 7), y = 75 + e.z * k; dot(e.x, e.z, 5, '#c81e3a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.fillStyle = '#ff8a7a'; c.textAlign = left ? 'right' : 'left'; c.strokeText(foeName(e.t), x, y); c.fillText(foeName(e.t), x, y); }
     if (g.scene && eventNow(g.s)) { c.strokeStyle = '#ff9a48'; c.lineWidth = 2; c.beginPath(); c.arc(75 + g.scene.x * k, 75 + g.scene.z * k, 8, 0, 7); c.stroke(); }

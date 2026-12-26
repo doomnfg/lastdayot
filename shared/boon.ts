@@ -21,7 +21,11 @@ export const BOONS = {
 export type BoonId = keyof typeof BOONS;
 export const BOON_IDS = Object.keys(BOONS) as BoonId[];
 /** 這趟迷宮的祝福。deep：這趟到過最深的傳送門；offer：等待選擇的三個祝福；used：不屈已用掉 */
-export interface Run { boons: Partial<Record<BoonId, number>>; deep: number; offer?: BoonId[]; used?: boolean }
+export interface Run { boons: Partial<Record<BoonId, number>>; deep: number; offer?: BoonId[]; used?: boolean; /** 在小村祈願過幾次 */ pray?: number; /** 在小村旅店好好休息過 */ rest?: 1 }
+/** 無盡迷宮的安全區在第幾層；旅店增益的數值與有效到第幾層 */
+export const HAMLET = 15;
+export const RESTED = { to: 21, dmg: 0.12, guard: 0.06 };
+export const rested = (s: SaveData) => !!s.maze?.run?.rest && s.maze.d > HAMLET && s.maze.d <= RESTED.to;
 
 export const boonRank = (s: SaveData, id: BoonId) => s.maze?.run?.boons[id] ?? 0;
 /** 祝福目前的數值；沒有則為 0 */
@@ -30,6 +34,7 @@ export const boon = (s: SaveData, id: BoonId) => BOONS[id].unit * boonRank(s, id
 export function boonBonus(s: SaveData, stat: string): number {
   let sum = 0;
   for (const id of Object.keys(s.maze?.run?.boons ?? {}) as BoonId[]) if ((BOONS[id] as BoonDef).stat === stat) sum += boon(s, id);
+  if (rested(s)) sum += stat === 'melee' || stat === 'ranged' ? RESTED.dmg : stat === 'guard' ? RESTED.guard : 0;
   return sum;
 }
 export function boonText(id: BoonId, rank: number): string {
@@ -45,8 +50,12 @@ export function reachGate(s: SaveData, d: number, walked: boolean, r: () => numb
   const run = s.maze.run ??= { boons: {}, deep: 0 };
   if (d <= run.deep) return false;
   run.deep = d;
-  const pool = BOON_IDS.filter((id) => boonRank(s, id) < BOONS[id].max);
-  if (!walked || !pool.length) return false;
+  return walked && offerBoons(s, r);
+}
+/** 出現三選一；not 為剛換掉、不會立刻再抽到的祝福 */
+export function offerBoons(s: SaveData, r: () => number = Math.random, not?: BoonId): boolean {
+  const run = s.maze.run!, pool = BOON_IDS.filter((id) => boonRank(s, id) < BOONS[id].max && id !== not);
+  if (!pool.length) return false;
   run.offer = [];
   while (run.offer.length < 3 && pool.length) run.offer.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   return true;
@@ -71,6 +80,6 @@ export function validRun(x: unknown): boolean {
   const r = x as Run, own = (id: string): id is BoonId => Object.hasOwn(BOONS, id);
   return typeof r === 'object' && r !== null && typeof r.boons === 'object' && r.boons !== null
     && Object.entries(r.boons).every(([id, n]) => own(id) && Number.isInteger(n) && n >= 1 && n <= BOONS[id].max)
-    && Number.isInteger(r.deep) && r.deep >= 0 && r.deep <= 9999 && (r.used === undefined || typeof r.used === 'boolean')
+    && Number.isInteger(r.deep) && r.deep >= 0 && r.deep <= 9999 && (r.used === undefined || typeof r.used === 'boolean') && (r.pray === undefined || r.pray === 1 || r.pray === 2) && (r.rest === undefined || r.rest === 1)
     && (r.offer === undefined || (Array.isArray(r.offer) && r.offer.length > 0 && r.offer.length <= 3 && r.offer.every((id) => typeof id === 'string' && own(id))));
 }

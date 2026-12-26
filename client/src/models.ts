@@ -7,6 +7,8 @@ import { COLORS } from '../../shared/look.ts';
 import type { Gear, Outfit } from '../../shared/look.ts';
 import { PAINT } from '../../shared/paint.ts';
 import * as THREE from 'three';
+import { beastOf as kinsman } from '../../shared/beast.ts';
+import type { Kin } from '../../shared/beast.ts';
 import { HERD } from '../../shared/ranch.ts';
 import type { HerdId } from '../../shared/ranch.ts';
 import { ART, paint } from './art.ts';
@@ -546,8 +548,10 @@ export const digGeo = () => geo('dig', () => [cyl(0.7, 0.9, 0.16, [0, 0.08, 0], 
 export const boothGeo = () => geo('booth', () => [box(2.4, 0.72, 0.85, [0, 0.36, 0], '#8a6236'), box(2.5, 0.08, 0.98, [0, 0.76, 0], '#b98a52'), ...[-1.15, 1.15].flatMap((x) => [box(0.08, 2.2, 0.08, [x, 1.1, -0.42], '#6d4b28'), box(0.08, 1.9, 0.08, [x, 0.95, 0.48], '#6d4b28')]), ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((x, i) => box(0.41, 0.05, 1.25, [x, 2.12, 0.02], i % 2 ? '#f0e2c0' : '#c8643a', [0.26, 0, 0])), ...[-0.75, 0, 0.75].map((x) => cyl(0.27, 0.22, 0.2, [x, 0.9, 0.08], '#a9793f', 9)), ...[0, 1, 2, 3, 4].map((i) => cyl(0.075, 0.075, 0.11, [-0.75 + Math.sin(i * 1.3) * 0.12, 1.03, 0.08 + Math.cos(i * 1.3) * 0.12], i % 2 ? '#d2553a' : '#e0a83a', 7)), box(0.3, 0.16, 0.26, [0, 1.04, 0.08], '#cfd8dc', [0, 0.4, 0]), ...[0, 1, 2].map((i) => cyl(0.05, 0.06, 0.24, [0.66 + i * 0.09, 1.08, 0.06], ['#5f9ac8', '#7ac07a', '#c87a9a'][i], 7)), box(0.7, 0.32, 0.05, [0, 0.4, 0.45], '#f0e2c0'), box(0.5, 0.05, 0.06, [0, 0.45, 0.46], '#8a4a2a'), box(0.36, 0.04, 0.06, [0, 0.35, 0.46], '#8a4a2a')]);
 /** 公會披風：從肩膀垂到膝蓋，下緣鑲邊 */
 /** 傳承外觀：身上的零件 */
-const robeParts = (w: RealmId): Part[] => {
+const robeParts = (w: RealmId | 'mage'): Part[] => {
   const pair = (f: (k: number) => Part[]) => [-1, 1].flatMap(f);
+  if (w === 'mage') return [cyl(0.27, 0.42, 0.6, [0, -0.52, 0], '#3a2f7a', 12), cyl(0.422, 0.43, 0.05, [0, -0.81, 0], '#e0c060', 12), box(0.1, 0.58, 0.03, [0, -0.5, 0.345], '#6a56c0', [-0.24, 0, 0]), box(0.46, 0.09, 0.32, [0, -0.19, 0], '#e0c060'), box(0.1, 0.1, 0.04, [0, -0.19, 0.17], '#8fe0ff', [0, 0, 0.785]), box(0.09, 0.46, 0.04, [0, 0.06, 0.155], '#6a56c0'), cyl(0.18, 0.25, 0.1, [0, 0.27, 0], '#2c2460', 10),
+    ...pair((k) => [cyl(0.1, 0.17, 0.12, [k * 0.26, 0.22, 0], '#3a2f7a', 8, [0, 0, -k * 0.5]), box(0.05, 0.05, 0.03, [k * 0.11, 0.2, 0.17], '#e0c060', [0, 0, 0.785])])];
   if (w === 'xian') return [box(0.44, 0.07, 0.3, [0, -0.16, 0], '#8fe0c8'), box(0.09, 0.34, 0.03, [0.06, -0.34, 0.16], '#dff6ee'), box(0.07, 0.62, 0.05, [0.02, 0.12, -0.235], '#2f4a48', [0, 0, 0.7]), box(0.08, 0.05, 0.08, [-0.2, 0.36, -0.235], '#e0b84a', [0, 0, 0.7]), box(0.045, 0.17, 0.045, [-0.27, 0.42, -0.235], '#e8f4f0', [0, 0, 0.7]),
     ...pair((k) => [box(0.1, 0.05, 0.24, [k * 0.17, 0.29, -0.02], '#dff6ee', [0, 0, -k * 0.25]), ...[0, 1, 2, 3].map((i) => box(0.075 - i * 0.008, 0.24, 0.02, [k * (0.17 + i * 0.045), 0.14 - i * 0.2, -0.22 - i * 0.055], i % 2 ? '#dff6ee' : '#8fe0c8', [0.28, 0, k * 0.24]))])];
   if (w === 'war') return [box(0.46, 0.1, 0.31, [0, -0.17, 0], '#7a2a22'), box(0.14, 0.12, 0.04, [0, -0.17, 0.165], '#e0b84a'), box(0.3, 0.2, 0.05, [0, 0.13, 0.165], '#a5382c'), box(0.2, 0.06, 0.03, [0, 0.16, 0.195], '#e0b84a'),
@@ -557,7 +561,8 @@ const robeParts = (w: RealmId): Part[] => {
   return [box(0.46, 0.09, 0.31, [0, -0.17, 0], '#3a3440'), box(0.1, 0.1, 0.05, [0, -0.17, 0.16], '#ffd27a'), ...pair((k) => { const a = k < 0 ? '#e0582a' : '#4fa8dc', b = k < 0 ? '#ffb04a' : '#c8f0ff'; return [...[0, 1, 2].map((i) => box(0.2, 0.11, 0.035, [k * 0.095, 0.2 - i * 0.12, 0.155 + i * 0.004], i % 2 ? b : a, [0.18, 0, 0])), box(0.2, 0.09, 0.3, [k * 0.28, 0.28, 0], a, [0, 0, -k * 0.3]), ...[0, 1, 2].map((i) => cyl(0, 0.04, 0.17 - i * 0.02, [k * (0.24 + i * 0.07), 0.38 - i * 0.045, -0.02], b, 5, [0, 0, -k * (0.25 + i * 0.25)])), ...[0, 1, 2].map((i) => box(0.05, 0.4 - i * 0.05, 0.03, [k * (0.15 + i * 0.12), 0.18 - i * 0.05, -0.24], i % 2 ? b : a, [0.25, 0, -k * (0.35 + i * 0.35)]))]; })];
 };
 /** 傳承外觀：頭上的零件；戴著帽子時不顯示 */
-const robeHead = (w: RealmId): Part[] => {
+const robeHead = (w: RealmId | 'mage'): Part[] => {
+  if (w === 'mage') return [cyl(0.42, 0.42, 0.035, [0, 0.4, 0], '#2c2460', 16), cyl(0.2, 0.25, 0.2, [0, 0.5, 0], '#3a2f7a', 12), cyl(0.255, 0.26, 0.05, [0, 0.43, 0], '#e0c060', 12), cyl(0.11, 0.2, 0.2, [0.01, 0.68, -0.03], '#3a2f7a', 10, [-0.2, 0, 0]), cyl(0.01, 0.11, 0.26, [0.03, 0.87, -0.11], '#3a2f7a', 8, [-0.55, 0, -0.15]), ico(0.045, [0, 0.44, 0.26], '#8fe0ff')];
   if (w === 'xian') return [cyl(0.05, 0.065, 0.1, [0, 0.47, -0.04], '#1c1c22', 8), box(0.24, 0.025, 0.025, [0, 0.47, -0.04], '#e0b84a')];
   if (w === 'war') return [box(0.36, 0.05, 0.36, [0, 0.33, 0], '#a5382c'), box(0.1, 0.1, 0.03, [0, 0.36, 0.185], '#e0b84a'), box(0.03, 0.2, 0.03, [-0.06, 0.46, 0.18], '#e0b84a', [0, 0, 0.35]), box(0.03, 0.2, 0.03, [0.06, 0.46, 0.18], '#e0b84a', [0, 0, -0.35])];
   if (w === 'dead') return [box(0.4, 0.09, 0.4, [0, 0.4, -0.02], '#2a2438'), box(0.4, 0.4, 0.09, [0, 0.2, -0.19], '#2a2438'), ...[-1, 1].map((k) => box(0.07, 0.4, 0.34, [k * 0.19, 0.2, -0.03], '#352c4a')), box(0.42, 0.05, 0.05, [0, 0.41, 0.18], '#6f5cc0')];
@@ -627,6 +632,12 @@ function heldParts(id: string): Part[] {
     case 'iron_rod': return [cyl(0.02, 0.04, 2.1, [0, 0, 0.95], '#8c949a', 5, [Math.PI / 2, 0, 0]), cyl(0.08, 0.08, 0.09, [0, -0.07, 0.25], steel, 8, [0, 0, Math.PI / 2])];
     case 'steel_hatchet': return [cyl(0.035, 0.035, 0.8, [0, 0, 0.3], '#4a3a2c', 5, [Math.PI / 2, 0, 0]), box(0.06, 0.38, 0.24, [0, 0.09, 0.62], '#8fb4cc')];
     case 'steel_pickaxe': return [cyl(0.035, 0.035, 0.9, [0, 0, 0.3], '#4a3a2c', 5, [Math.PI / 2, 0, 0]), box(0.08, 0.9, 0.11, [0, 0, 0.7], '#8fb4cc')];
+    // 獸人自備的武器
+    case 'kin_cat': return [box(0.045, 0.05, 0.2, [0, 0, 0], '#2a2432'), box(0.12, 0.03, 0.04, [0, 0, 0.12], '#c8a0ff'), box(0.025, 0.09, 0.42, [0, 0, 0.34], steel), cyl(0, 0.045, 0.14, [0, 0, 0.6], steel, 4, [Math.PI / 2, 0, 0])];
+    case 'kin_hare': return [cyl(0.03, 0.03, 1.9, [0, 0, 0.5], '#e8dcc8', 6, [Math.PI / 2, 0, 0]), box(0.03, 0.14, 0.36, [0, 0, 1.55], steel), cyl(0, 0.07, 0.2, [0, 0, 1.82], steel, 4, [Math.PI / 2, 0, 0]), box(0.02, 0.24, 0.12, [0, -0.12, 1.3], '#d8885a')];
+    case 'kin_tiger': return [cyl(0.045, 0.045, 1.5, [0, 0, 0.45], '#4a3a30', 6, [Math.PI / 2, 0, 0]), box(0.06, 0.62, 0.34, [0, 0.12, 1.08], steel), box(0.07, 0.66, 0.05, [0, 0.12, 1.27], '#eef4fa'), box(0.09, 0.16, 0.16, [0, -0.24, 1.08], '#c9a24a'), ico(0.07, [0, 0, 1.3], '#c9a24a')];
+    case 'kin_wolf': return [box(0.045, 0.06, 0.26, [0, 0, 0], '#3a2a1e'), box(0.03, 0.13, 0.42, [0, 0.02, 0.36], steel), box(0.03, 0.12, 0.36, [0, 0.08, 0.7], steel, [-0.28, 0, 0]), ico(0.05, [0, -0.03, -0.15], '#8f9cac')];
+    case 'kin_fox': return [cyl(0.025, 0.025, 0.5, [0, 0, 0.1], '#2f2430', 6, [Math.PI / 2, 0, 0]), ...[-2, -1, 0, 1, 2].map((i): Part => box(0.02, 0.09, 0.42, [0, i * 0.1, 0.5], i % 2 ? '#e0b84a' : '#c8322c', [-i * 0.26, 0, 0])), ico(0.07, [0, 0, 0.78], '#ff9a48')];
     case 'copper_sword': return dye(heldParts('iron_sword'), '#c8743a');
     case 'silver_blade': return dye(heldParts('iron_sword'), '#e4ecf2');
     case 'titan_sword': return [box(0.05, 0.06, 0.28, [0, 0, 0], '#2a2e44'), box(0.32, 0.08, 0.07, [0, 0, 0.16], '#dfe8ef'), box(0.035, 0.15, 0.95, [0, 0, 0.66], '#6079f0'), box(0.045, 0.04, 0.85, [0, 0, 0.62], '#b4c2ff'), cyl(0, 0.075, 0.18, [0, 0, 1.2], '#6079f0', 4, [Math.PI / 2, 0, 0])];
@@ -809,6 +820,7 @@ const NPC_FACE: Record<string, Face> = { ranger: { shape: 2, hair: 3, eyes: 1 },
   chief: { beard: 5, brow: 1, eyes: 4 }, store: { shape: 1, mouth: 1, beard: 2 }, smith: { hair: 11, beard: 4, brow: 1, shape: 3, nose: 3, mouth: 2 }, clinic: { hair: 7, shape: 2, eyes: 1, brow: 2, mark: 1 }, tavern: { hair: 2, beard: 2, shape: 1, nose: 4, mouth: 1 },
   crew0: { hair: 0, beard: 1 }, crew1: { hair: 6, shape: 2, eyes: 1, brow: 2 }, crew2: { hair: 4, eyes: 3, brow: 3, mark: 9 }, crew3: { hair: 3, shape: 5, eyes: 1, mark: 4, mouth: 1 },
   crew4: { hair: 15, shape: 2, eyes: 1, mouth: 1 }, crew5: { hair: 1, beard: 4, shape: 3 }, crew6: { hair: 7, eyes: 5, mark: 1, shape: 1 }, crew7: { hair: 8, beard: 3, eyes: 2 }, crew8: { hair: 14, shape: 1, eyes: 1, mark: 5, mouth: 1 }, crew9: { hair: 2, beard: 2, shape: 1, mouth: 4 },
+  crew10: { hair: 12, body: 1, shape: 2, eyes: 3, iris: 2, brow: 2, mouth: 1 }, crew11: { hair: 15, body: 1, shape: 2, eyes: 1, iris: 5, brow: 2, mouth: 1 }, crew12: { hair: 15, body: 1, shape: 5, eyes: 3, iris: 7, brow: 2, mouth: 1 }, crew13: { hair: 5, body: 1, shape: 3, eyes: 3, iris: 3, brow: 3, mark: 3 }, crew14: { hair: 14, body: 1, shape: 5, eyes: 3, iris: 2, brow: 3, mark: 4 },
 };
 const HATTED = new Set<string>(['trader', 'gambler', 'enchanter', 'chief', 'baker', 'priest', 'store']);
 /** 特殊喪屍的外型特徵 */
@@ -991,11 +1003,51 @@ const CREW_LOOKS: Look[] = [
   { skin: '#f0cdb0', shirt: '#b8584a', pants: '#5a4634', hair: '#c88a4a' }, { skin: '#c8925f', shirt: '#4a7a5a', pants: '#3a3a44', hair: '#2a2024', fat: 1.18 },
   { skin: '#e8b598', shirt: '#d8c49a', pants: '#6a5038', hair: '#b8b4ac' }, { skin: '#a8714a', shirt: '#3f5f8a', pants: '#4a3a2e', hair: '#1a1618' },
   { skin: '#f3d3ba', shirt: '#a87ab0', pants: '#4a4a5a', hair: '#6a3a24' }, { skin: '#d9a97e', shirt: '#c8963a', pants: '#3f4a3a', hair: '#4a3020', fat: 1.25 },
+  // 異界獸人：髮色就是耳朵與尾巴的毛色，順序與 beast.ts 的 BEASTS 相同
+  { skin: '#e8bf9c', shirt: '#2f2b3a', pants: '#2a2630', hair: '#3a3248', fat: 0.94 }, { skin: '#f3d3ba', shirt: '#4f7a5a', pants: '#5a4634', hair: '#f0e8e4', fat: 0.94 },
+  { skin: '#f0cdb0', shirt: '#a3283a', pants: '#2f2430', hair: '#d8642a', fat: 0.94 }, { skin: '#e3b78f', shirt: '#5d6a78', pants: '#38404a', hair: '#eef2f6', fat: 1.14 },
+  { skin: '#d9a97e', shirt: '#5a4632', pants: '#34302e', hair: '#8f9cac', fat: 1.04 },
 ];
+/** 名冊編號對應的外觀 */
+const crewLook = (who: number) => (kinsman(who) ? 10 + kinsman(who)!.i : who % 4);
+/** 倖存者或獸人的模型 */
+export function crewActor(who: number): Actor { const b = kinsman(who), a = new Actor(`crew${crewLook(who)}` as 'crew0'); if (b) a.furry(b.kin, CREW_LOOKS[10 + b.i]); return a; }
+/** 獸耳：c 為毛色，d 為斑紋 */
+const KIN_MARK: Record<Kin, string> = { cat: '#1e1a28', hare: '#e8a0b8', fox: '#f7f0e6', tiger: '#22262c', wolf: '#eef2f6' };
+const kinHead = (k: Kin, c: string): Part[] => {
+  const two = (f: (x: number) => Part[]) => [-1, 1].flatMap(f), d = KIN_MARK[k], inner = '#d89a94';
+  if (k === 'cat') return two((x) => [cyl(0.005, 0.1, 0.22, [x * 0.15, 0.49, -0.01], c, 4, [0, 0.4, -x * 0.22]), cyl(0.004, 0.06, 0.14, [x * 0.148, 0.475, 0.035], inner, 4, [0, 0.4, -x * 0.22])]);
+  if (k === 'hare') return two((x) => [box(0.1, 0.5, 0.06, [x * 0.12, 0.68, -0.03], c, [-0.12, 0, -x * 0.16]), box(0.055, 0.38, 0.02, [x * 0.12, 0.68, 0.005], inner, [-0.12, 0, -x * 0.16]), ico(0.055, [x * 0.16, 0.92, -0.06], c)]);
+  if (k === 'fox') return [...two((x) => [cyl(0.01, 0.12, 0.34, [x * 0.16, 0.53, -0.01], c, 4, [0, 0.4, -x * 0.26]), cyl(0.005, 0.045, 0.13, [x * 0.203, 0.655, -0.01], '#2a201e', 4, [0, 0.4, -x * 0.26]), cyl(0.01, 0.065, 0.22, [x * 0.155, 0.5, 0.05], d, 4, [0, 0.4, -x * 0.26])]), cyl(0.015, 0.015, 0.34, [0.1, 0.33, -0.2], '#e0b84a', 6, [0, 0, 1.2]), ico(0.05, [-0.08, 0.27, -0.2], '#ff7a4a')];
+  if (k === 'tiger') return [...two((x) => [ico(0.09, [x * 0.17, 0.45, -0.02], c), ico(0.05, [x * 0.17, 0.45, 0.04], inner), box(0.05, 0.03, 0.17, [x * 0.1, 0.42, 0.02], d, [0, x * 0.3, 0])]), box(0.42, 0.05, 0.05, [0, 0.33, 0.18], '#c9a24a'), box(0.09, 0.09, 0.04, [0, 0.34, 0.2], '#e8eef4', [0, 0, 0.785])];
+  return two((x) => [cyl(0.015, 0.095, 0.27, [x * 0.15, 0.51, -0.02], c, 5, [0, 0, -x * 0.2]), cyl(0.01, 0.055, 0.19, [x * 0.148, 0.5, 0.032], d, 4, [0, 0, -x * 0.2])]);
+};
+/** 一條往後翹的尾巴；a 為左右張開的角度 */
+const plume = (a: number, c: string, d: string, up = 0): Part[] => { // 由粗到細的錐段接成一條蓬鬆的尾巴
+  const at = (r: number, y: number) => new THREE.Vector3(Math.sin(a) * r * 1.35, y * (1 - Math.abs(a) * 0.34) + up, -Math.cos(a) * r), pts = [[0.08, 0], [0.24, 0.08], [0.4, 0.24], [0.49, 0.43], [0.51, 0.62], [0.46, 0.8]].map(([r, y]) => at(r, y)), w = [0.035, 0.085, 0.11, 0.1, 0.07, 0.004], Y = new THREE.Vector3(0, 1, 0), e = new THREE.Euler();
+  return w.slice(1).map((r1, i) => { const p = pts[i], q = pts[i + 1], v = q.clone().sub(p), l = v.length(); e.setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, v.normalize())); const m = p.clone().add(q).multiplyScalar(0.5); return cyl(r1, w[i], l * 1.06, [m.x, m.y, m.z], i > 2 ? d : c, 7, [e.x, e.y, e.z]); });
+};
+const kinTail = (k: Kin, c: string): Part[] => { const d = KIN_MARK[k];
+  if (k === 'hare') return [ico(0.1, [0, 0.02, -0.07], c)];
+  if (k === 'fox') return [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => plume((i - 4) * 0.33, c, d, i % 2 ? 0.05 : 0)); // 九尾
+  if (k === 'wolf') return [cyl(0.07, 0.05, 0.24, [0, -0.1, -0.06], c, 7, [0.5, 0, 0]), cyl(0.1, 0.09, 0.3, [0, -0.32, -0.17], c, 7, [0.4, 0, 0]), cyl(0.02, 0.09, 0.2, [0, -0.54, -0.25], d, 7, [2.8, 0, 0])];
+  const seg = [[0, -0.06, -0.07], [0, -0.17, -0.14], [0, -0.28, -0.2], [0, -0.38, -0.28], [0, -0.44, -0.38], [0, -0.42, -0.49], [0, -0.34, -0.57]] as const; // 貓與虎：細長、末端上翹
+  return seg.map((p, i) => ico(k === 'tiger' ? 0.062 : 0.045, [...p], k === 'tiger' ? i % 2 ? d : c : i > 5 ? d : c));
+};
+/** 各自的戰鬥服裝 */
+const kinCoat = (k: Kin, c: string): Part[] => {
+  const two = (f: (x: number) => Part[]) => [-1, 1].flatMap(f), belt = (b: string, m: string): Part[] => [box(0.45, 0.07, 0.31, [0, -0.24, 0], b), box(0.1, 0.09, 0.03, [0, -0.24, 0.16], m)];
+  if (k === 'cat') return [...capeParts(['', '#3a3050', '#8a6ac0']), box(0.4, 0.36, 0.04, [0, 0, 0.14], '#4a3548'), ...[0.1, 0, -0.1].map((y) => box(0.3, 0.025, 0.02, [0, y, 0.165], '#1e1a28')), ...belt('#1e1a28', '#c8a0ff'), ...two((x) => [box(0.05, 0.18, 0.05, [x * 0.17, -0.33, 0.13], '#6a5a78', [0, 0, x * 0.2])])];
+  if (k === 'hare') return [box(0.41, 0.4, 0.04, [0, -0.02, 0.14], '#8a6a44'), box(0.06, 0.5, 0.05, [0.02, 0, 0.17], '#5a3d26', [0, 0, 0.7]), cyl(0.19, 0.21, 0.09, [0, 0.27, 0], '#d8885a', 10), box(0.09, 0.3, 0.04, [-0.1, 0.12, 0.18], '#d8885a', [0, 0, 0.12]), ...belt('#5a3d26', '#e0b84a'), box(0.17, 0.15, 0.1, [0.21, -0.3, 0.08], '#7a5434'), ...two((x) => [cyl(0.09, 0.13, 0.08, [x * 0.23, 0.23, 0], '#8a6a44', 7, [0, 0, -x * 0.45])])];
+  if (k === 'fox') return [cyl(0.26, 0.4, 0.62, [0, -0.52, 0], '#8c2234', 12), cyl(0.402, 0.41, 0.05, [0, -0.82, 0], '#e0b84a', 12), box(0.09, 0.6, 0.03, [0, -0.5, 0.33], '#f4e8dc', [-0.22, 0, 0]), box(0.1, 0.42, 0.04, [-0.07, 0.08, 0.15], '#f4e8dc', [0, 0, -0.42]), box(0.1, 0.42, 0.04, [0.07, 0.08, 0.15], '#f4e8dc', [0, 0, 0.42]), box(0.45, 0.13, 0.32, [0, -0.17, 0], '#2f2430'), box(0.46, 0.035, 0.33, [0, -0.17, 0], '#e0b84a'), ...two((x) => [box(0.17, 0.05, 0.3, [x * 0.24, 0.25, 0], '#e0b84a', [0, 0, -x * 0.4])])];
+  if (k === 'tiger') return [box(0.47, 0.42, 0.34, [0, 0.02, 0], '#aab6c2'), box(0.3, 0.3, 0.05, [0, 0.06, 0.18], '#d4dce4'), box(0.05, 0.3, 0.02, [0, 0.06, 0.21], '#c9a24a'), ...belt('#38404a', '#c9a24a'), ...two((x) => [cyl(0.12, 0.2, 0.16, [x * 0.29, 0.24, 0], '#aab6c2', 8, [0, 0, -x * 0.45]), box(0.06, 0.07, 0.26, [x * 0.29, 0.33, 0], '#c9a24a', [0, 0, -x * 0.45]), box(0.2, 0.22, 0.06, [x * 0.11, -0.37, 0.15], '#8c98a4', [-0.12, 0, 0]), box(0.2, 0.22, 0.06, [x * 0.11, -0.37, -0.15], '#8c98a4', [0.12, 0, 0])])];
+  return [box(0.42, 0.4, 0.05, [0, -0.02, 0.14], '#6a4a30'), box(0.05, 0.5, 0.04, [0, 0, 0.175], '#c8a878', [0, 0, -0.65]), ...belt('#3a2a1e', '#c8ccd0'), ...two((x) => [cyl(0.1, 0.15, 0.1, [x * 0.24, 0.225, 0], '#4a3424', 7, [0, 0, -x * 0.45])]), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const a = i / 9 * 6.283; return ico(0.085, [Math.sin(a) * 0.17, 0.27, Math.cos(a) * 0.13], i % 2 ? c : '#d8dfe6'); })]; // 毛領皮甲
+};
+const KIN_SIZE: Record<Kin, number> = { cat: 0.95, hare: 0.94, fox: 1, tiger: 1.12, wolf: 1.03 };
 export const TRADER_LOOK: Look = { skin: '#c99870', shirt: '#7a5a2e', pants: '#3d4a3a', hair: '#5b4322' };
 /** 倖存者換上配發的裝備時，保留自己的長相、髮色與便服顏色；膚色取最接近的選項 */
-export function crewOutfit(who: number): { face: Face; color: { shirt: string; pants: string; hair: string } } {
-  const i = who % 4, k = CREW_LOOKS[i], c = new THREE.Color(k.skin), far = (h: string) => { const o = new THREE.Color(h); return (o.r - c.r) ** 2 + (o.g - c.g) ** 2 + (o.b - c.b) ** 2; };
+export function crewOutfit(who: number): { face: Face; color: { shirt: string; pants: string; hair: string; skin?: string } } {
+  const i = crewLook(who), k = CREW_LOOKS[i], c = new THREE.Color(k.skin), far = (h: string) => { const o = new THREE.Color(h); return (o.r - c.r) ** 2 + (o.g - c.g) ** 2 + (o.b - c.b) ** 2; };
   const skin = SKINS.reduce((a, x, n) => (far(x[1]) < far(SKINS[a][1]) ? n : a), 0);
   return { face: { ...NPC_FACE[`crew${i}`], skin }, color: { shirt: k.shirt, pants: k.pants, hair: k.hair ?? '#3a2a1c' } };
 }
@@ -1132,7 +1184,7 @@ export class Actor {
       for (const [n, x, z] of [['legL', -0.32, 0.42], ['legR', 0.32, 0.42], ['armL', 0.32, -0.46], ['armR', -0.32, -0.46]] as const) add(n, () => [box(0.22, 0.62, 0.26, [0, -0.28, 0], d), box(0.26, 0.12, 0.34, [0, -0.6, 0.06], b)], [x, 0.68, z]);
       return;
     }
-    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : isTown(kind) ? TOWN_LOOKS[kind] : kind === 'giver' ? GIVER_LOOK : kind === 'master' ? MASTER_LOOK : kind === 'judge' ? JUDGE_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'ranger' ? RANGER_LOOK : kind === 'peddler' ? PEDDLER_LOOK : kind === 'cross' ? CROSS_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind[4])] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
+    const k = kind === 'player' ? PLAYER_LOOK : kind === 'trader' ? TRADER_LOOK : kind === 'gambler' ? GAMBLER_LOOK : isTown(kind) ? TOWN_LOOKS[kind] : kind === 'giver' ? GIVER_LOOK : kind === 'master' ? MASTER_LOOK : kind === 'judge' ? JUDGE_LOOK : kind === 'chen' ? CHEN_LOOK : kind === 'host' ? HOST_LOOK : kind === 'dealer' ? DEALER_LOOK : kind === 'inn' ? INN_LOOK : kind === 'fisher' ? FISHER_LOOK : kind === 'ranger' ? RANGER_LOOK : kind === 'peddler' ? PEDDLER_LOOK : kind === 'cross' ? CROSS_LOOK : kind === 'enchanter' ? ENCHANTER_LOOK : kind === 'depot' ? DEPOT_LOOK : kind === 'pit' ? PIT_LOOK : kind === 'tenant' ? TENANT_LOOK : kind.startsWith('crew') ? CREW_LOOKS[Number(kind.slice(4))] : isShop(kind) ? SHOP_LOOKS[kind] : k0 ? warp(k0, here) : LOOKS[kind as keyof typeof LOOKS], f = k.fat ?? 1;
     const own = kind === 'player', skel = BONY.has(kind), block = SQUARE.has(kind), torn = this.zombie && !skel && !block && !NEAT.has(kind), fr = { f: skel ? f * 0.84 : f, belly: BELLY.has(kind) ? 1.28 : 1 }, limb: Limb = { skin: k.skin, w: 0.5 + f * 0.5, bone: skel, rag: torn }, lv = own ? 2 : merchant ? 1 : 0;
     const sleeve = torn && v % 2 ? null : k.shirt, boot = { c: '#3a2c22', m: HIDE, high: own || merchant || !this.zombie ? 0.17 : 0, sole: '#1d1814' };
     const body = (name: string, parts: () => Part[], at: V3) => add(name, () => { detail(lv); return parts(); }, at, true);
@@ -1166,11 +1218,11 @@ export class Actor {
   private worn = '';
   private ownHead: THREE.BufferGeometry | null = null;
   /** 依實際裝備與染色更換外觀；只用於玩家 */
-  dress(o: Outfit) {
+  dress(o: Outfit & { color: { skin?: string } }) {
     const key = JSON.stringify(o);
     if (key === this.worn) return;
     this.worn = key;
-    const { wear: w, color: c } = o, k = { ...PLAYER_LOOK, skin: skinOf(o.face) }, tint = (g: Gear) => c[g] ?? GEAR_COLOR[w[g]!] ?? '#888';
+    const { wear: w, color: c } = o, k = { ...PLAYER_LOOK, skin: c.skin ?? skinOf(o.face) }, tint = (g: Gear) => c[g] ?? GEAR_COLOR[w[g]!] ?? '#888';
     // 背心類露出便服袖子，其他上衣連袖子一起換色
     const vest = w.body === 'plate_vest' || w.body === 'swat_vest' || w.body === 'leather_vest';
     const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = c.pants ?? k.pants, hair = c.hair ?? k.hair;
@@ -1181,7 +1233,7 @@ export class Actor {
     put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}:${o.cape ?? ''}:${o.robe ?? ''}`, () => [...(o.robe ? robeParts(o.robe) : []), ...(o.cape === undefined ? [] : capeParts(CAPES[o.cape])), ...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
     // 捏臉的組合太多，不放進共用快取；換新的就釋放舊的
     this.ownHead?.dispose();
-    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head)), ...(o.robe && !w.head ? robeHead(o.robe) : []), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
+    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head), k.skin), ...(o.robe && !w.head ? robeHead(o.robe) : []), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
     const glove = w.hands ? { c: tint('hands'), m: PLATED.has(w.hands) ? METAL : w.hands === 'cloth_gloves' || w.hands === 'jade_wraps' || w.hands === 'medic_gloves' ? CLOTH : HIDE, long: w.hands !== 'cloth_gloves' && w.hands !== 'medic_gloves' } : null, claw = w.hands === 'bone_claws' ? '#ece8dc' : w.hands === 'dragon_claws' ? '#f0d8a0' : undefined;
     const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes', fc = w.feet ? tint('feet') : '#3a2c22', steel = !!w.feet && PLATED.has(w.feet);
     const boot = { c: fc, m: steel ? METAL : w.feet === 'sneakers' || w.feet === 'jade_boots' || w.feet === 'polar_boots' ? CLOTH : HIDE, high: !w.feet || low ? 0 : 0.27, sole: w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814', toe: w.feet ? TOE[w.feet] : undefined, open: w.feet === 'sandals' };
@@ -1214,6 +1266,13 @@ export class Actor {
     const fore = this.parts.foreL, up = fore ? 0 : UPPER;
     if (id === 'torch') this.off.position.set(-0.02, -0.355 - up, 0.02); else this.off.position.set(-0.04, -0.33 - up, -0.02);
     (fore ?? this.parts.armL).add(this.off);
+  }
+  private brush: THREE.Mesh | null = null;
+  /** 獸人的耳朵、尾巴與體型；換裝後仍保留 */
+  furry(k: Kin, l: Look) {
+    const put = (n: string, p: () => Part[], on: THREE.Mesh) => { const m = mesh(geo(`kin:${k}:${n}`, p), this.mat); on.add(m); return m; };
+    put('head', () => kinHead(k, l.hair), this.parts.head); put('coat', () => kinCoat(k, l.hair), this.parts.torso);
+    this.brush = put('tail', () => kinTail(k, l.hair), this.parts.torso); this.brush.position.set(0, -0.26, -0.13); this.root.scale.setScalar(KIN_SIZE[k]);
   }
   hit() { this.flash = 0.14; }
   private glow = 0;
@@ -1270,6 +1329,7 @@ export class Actor {
       return;
     }
     this.pose(s, amp, dt, opt);
+    if (this.brush) { this.brush.rotation.y = Math.sin(this.phase * (amp ? 1 : 1.3)) * 0.28; this.brush.rotation.x = amp * 0.4; }
   }
   /** 人形的姿勢：以髖部為基準，軀幹前傾時肩膀與頭跟著移動，手肘與膝蓋隨步伐彎曲 */
   private pose(s: number, amp: number, dt: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean; guard?: boolean } = {}) {

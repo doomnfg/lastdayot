@@ -11,6 +11,7 @@ import type { SaveData } from '../../shared/save.ts';
 import { stock } from '../../shared/stock.ts';
 import { priceOf, RANKS, usedToday, villageDay } from '../../shared/village.ts';
 import { auctionPanel } from './auction.ts';
+import { newsOf } from '../../shared/auction.ts';
 import { sfx } from './audio.ts';
 import type { Extra, Mark } from './extra.ts';
 import type { Game, Npc } from './game.ts';
@@ -46,7 +47,7 @@ export class TownRun implements Extra {
     for (const h of HALLS) {
       const st = HALL_STYLE[h.id];
       if (!hallOpen(h.id, k)) { this.put(mesh(h.id === 'auction' ? fieldGeo() : lotGeo(h.w, h.d)), h.x, h.z); const tag = nameTag(`${st.name}（${LOT_TIER[h.id as LotId] === 1 ? '鎮' : '城'}開放）`, '#c8bda8'); tag.position.set(h.x, 2.3, h.z + h.d / 2); g.view.world.add(tag); continue; }
-      const shell = mesh(shellGeo(h, isShop(h.id) ? shopLv(g.s, h.id) : 0, k)), cut = new THREE.Group(), tag = nameTag(h.id === 'chief' ? ['村公所', '鎮公所', '城主府'][k] : st.name, st.color), alert = nameTag('❗', '#ffd23a');
+      const shell = mesh(shellGeo(h, isShop(h.id) ? shopLv(g.s, h.id) : 0, k)), cut = new THREE.Group(), tag = nameTag(h.id === 'chief' ? ['村公所', '鎮公所', '城主府'][k] : h.id === 'auction' && newsOf(g.s, villageDay(g.s)) ? `${st.name}・今天有${newsOf(g.s, villageDay(g.s))}` : st.name, st.color), alert = nameTag('❗', '#ffd23a');
       cut.add(mesh(cutGeo(h, k)), mesh(roomGeo(h, k))); cut.visible = false; this.put(shell, h.x, h.z); this.put(cut, h.x, h.z);
       tag.position.set(h.x, 3.7, h.z + h.d / 2 + 0.7); alert.position.set(h.x, 4.6, h.z + h.d / 2 + 0.7); alert.visible = false; g.view.world.add(tag, alert);
       if (isShop(h.id)) g.view.houses.set(h.id, shell); this.list.push({ h, shell, cut, tag, alert });

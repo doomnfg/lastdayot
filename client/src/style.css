@@ -906,3 +906,34 @@ body:not(.touch):has(#fight) #toasts { padding-right: 300px; }
 .fgrade { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 6px 0; padding: 7px 10px; border: 1px solid var(--q); border-radius: 8px; background: color-mix(in srgb, var(--q) 13%, #0004); font-size: 13px; } .fgrade b { color: var(--q); font-size: 17px; } .fgrade i { font-style: normal; font-weight: 700; } .fgrade small { flex-basis: 100%; text-align: center; }
 .mods h4 { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; } .mods h4 small { display: inline; margin-left: 8px; font-weight: 400; } .mods div.on { box-shadow: inset 3px 0 #7fc06a; padding-left: 8px; }
 .skgear { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; } .skgear i { width: 24px; height: 24px; font-style: normal; } .skgear svg { width: 24px; height: 24px; }
+
+/* 微光小村 */
+.card.hamlet .scroll { max-height: min(52vh, 460px); overflow-y: auto; text-align: left; } .card.hamlet h3 { margin: 12px 0 6px; font-size: 14px; } .card.hamlet .purse { font-size: 14px; color: var(--dim); } .card.hamlet .purse b { color: #ffd76a; }
+.card.hamlet .hrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 5px 0; border: 1px solid #ffffff1a; border-radius: 10px; background: #00000033; } .card.hamlet .hrow > b { flex: 0 0 34px; font-size: 24px; text-align: center; } .card.hamlet .hrow > b :is(img, svg) { width: 32px; height: 32px; }
+.card.hamlet .hrow > span { flex: 1; min-width: 0; } .card.hamlet .hrow small { display: block; color: var(--dim); line-height: 1.5; } .card.hamlet .hrow > i { font-style: normal; color: #ffd76a; } .card.hamlet .hrow > button { flex: none; min-width: 62px; min-height: 38px; } .card.elder em { font-style: normal; } .card.elder em.no, .card.elder .lead.no { color: var(--bad); } .card.elder .lead.ok { color: var(--good); }
+.card.hamlet .hneed { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .card.hamlet .hneed button { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 10px; text-align: left; } .card.hamlet .hneed b { font-size: 24px; } .card.hamlet .hneed b :is(img, svg) { width: 32px; height: 32px; } .card.hamlet .hneed small { display: block; color: var(--dim); } .card.hamlet .hneed .full { border-color: var(--good); opacity: 1; } .card.hamlet .hneed .lack small { color: var(--bad); }
+@media (max-height: 480px) { .card.hamlet .scroll { max-height: 46vh; } }
+/* 異界強化：+4、+5 的名稱、格子光暈與卷軸畫面 */
+.star4 { color: #7fe0ff; } .star5 { color: #ffb0f4; text-shadow: 0 0 8px #c060ff; }
+.slot.star4 { color: inherit; box-shadow: inset 0 0 12px #38b8ff99; } .slot.star5 { color: inherit; text-shadow: none; box-shadow: inset 0 0 14px #d060ffcc, 0 0 8px #b050ff88; } .slot.star4 .up { color: #7fe0ff; } .slot.star5 .up { color: #ffb0f4; }
+.rune { --m: #9a6aff; text-align: center; } .rune h2 svg { width: 34px; height: 34px; vertical-align: -8px; } .rune .enpick { justify-content: center; } .rune .row { justify-content: center; }
+.rune .altar { position: relative; display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 206px; margin: 8px 0 12px; overflow: hidden; border-radius: 8px; background: radial-gradient(circle at 50% 42%, #6a3cf055, #140c26 68%); }
+.rune .altar span { position: absolute; top: 38px; z-index: 1; font-size: 62px; line-height: 1; } .rune .altar b { font-size: 18px; } .rune .altar em { margin-bottom: 10px; font-style: normal; color: var(--dim); } .rune .altar strong { font-size: 19px; color: #8fe8a0; }
+.rune .altar i { position: absolute; top: 2px; left: 50%; width: 144px; height: 144px; translate: -50% 0; border: 2px dashed #a88cff; border-radius: 50%; opacity: .75; animation: runespin 14s linear infinite; } .rune .altar i + i { top: 20px; width: 108px; height: 108px; border: 2px solid #7fe8ff88; border-top-color: transparent; border-bottom-color: transparent; animation-direction: reverse; animation-duration: 9s; }
+.rune.cast .altar i { animation-duration: .7s; border-color: #fff3c4; box-shadow: 0 0 26px #a88cff; } .rune.cast .altar span { animation: runelift 1.3s ease-in both; } .rune.done .altar { animation: runeflash .9s ease-out; } .rune.done .altar span { filter: drop-shadow(0 0 12px #d090ff); }
+@keyframes runespin { to { rotate: 360deg; } } @keyframes runelift { 60% { translate: 0 -8px; filter: brightness(2) drop-shadow(0 0 18px #a88cff); } to { translate: 0 0; filter: brightness(5) drop-shadow(0 0 30px #fff); } } @keyframes runeflash { from { background-color: #fff; box-shadow: 0 0 60px #c9a0ff; filter: brightness(2.4); } }
+@media (max-height: 460px) { .rune .altar { min-height: 128px; } .rune .altar span { top: 12px; font-size: 44px; } .rune .altar i { width: 86px; height: 86px; } .rune .altar i + i { top: 13px; width: 64px; height: 64px; } }
+@media (prefers-reduced-motion: reduce) { .rune .altar i, .rune.cast .altar span, .rune.done .altar { animation: none; } }
+/* 拍賣會的獸人與契約場景 */
+.aucnews { color: #ffd890; } .recipe.runelot { border-color: #7a5ae0; background: linear-gradient(100deg, #3a2470aa, #0000 60%); } .kinlot small.good { color: #9fe0a8; } .kinlot small.no { color: #ff9a8a; }
+.auc.kin .lot { align-items: stretch; } .auc.kin .lot .big { flex: none; width: 170px; height: 200px; overflow: hidden; border: 1px solid #c9a24a88; border-radius: 6px; } .auc.kin .big canvas { display: block; width: 100%; height: 100%; }
+.kinrow { padding: 7px 10px; } .kinrow small { display: block; line-height: 1.5; }
+#heir.pact .act button { flex: 1 1 240px; text-align: left; } #heir.pact .act button b { display: block; font-size: 17px; } #heir.pact .act button small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; line-height: 1.45; opacity: .9; } #heir.pact:not(.ask) .act button { flex: none; text-align: center; }
+@media (max-width: 560px) { .auc.kin .lot .big { width: 118px; height: 140px; } } @media (max-height: 500px) { .auc.kin .lot .big { width: 96px; height: 104px; } #heir.pact .act button { padding: 7px 12px; } #heir.pact .act button small { font-size: 12px; } }
+.auc .row { position: sticky; bottom: -1px; z-index: 1; padding: 6px 0 2px; background: var(--panel); } @media (max-height: 500px) { .auc.kin .lot .big { width: 74px; height: 78px; } .auc.kin .price { margin: 6px 0; padding: 4px 12px; } .auc.kin .mc { margin: 4px 0; } }
+
+.crewtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.crewtabs button { flex: 1 1 104px; min-width: 0; padding: 6px 8px; text-align: left; line-height: 1.25; }
+.crewtabs button small { display: block; opacity: .85; font-size: 11px; }
+@media (max-width: 600px), (max-height: 480px) { .crewtabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .crewtabs button { flex: 0 0 auto; min-height: 44px; } }
+#powers button.surge { box-shadow: 0 0 0 2px #fff8, 0 0 14px 3px #c89aff; }

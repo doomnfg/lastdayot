@@ -10,7 +10,7 @@ test('等級 3 起可選，第一次免費，轉職扣代幣', () => {
   (s as { job: string }).job = 'x'; expect(validateSave(s)).toBe('job 錯誤');
 });
 test('每個職業有兩個不同技能，說明有數字，傷害隨等級提高', () => {
-  const all = J.JOB_IDS.flatMap((id) => J.JOBS4[id].powers); expect(new Set(all).size).toBe(8);
+  const all = J.JOB_IDS.flatMap((id) => J.JOBS4[id].powers); expect(new Set(all).size).toBe(10);
   for (const p of all) { expect(J.POWERS[p].cd).toBeGreaterThan(0); expect(J.POWERS[p].text(5)).toMatch(/\d/); }
   for (const f of Object.values(J.DMG)) expect(f(20)).toBeGreaterThan(f(3));
 });

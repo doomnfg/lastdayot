@@ -191,7 +191,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
   // 內容依樓層產生，見 shared/maze.ts
   maze: {
-    name: '無盡地下迷宮', danger: 5, desc: '沒有盡頭的迷宮，愈往下敵人愈強、物資愈多。每 3 層有一座傳送門，可以直接回家，下次也能從那裡出發。', half: 30, map: [14, 13], lv: 5,
+    name: '無盡地下迷宮', danger: 5, desc: '沒有盡頭的迷宮，愈往下敵人愈強、物資愈多。每 3 層有一座傳送門，可以直接回家，下次也能從那裡出發。第 15 層是安全的小村。', half: 30, map: [14, 13], lv: 5,
     travel: { minutes: 90, food: 7, water: 9 }, ground: ['#3a3634', '#45403c'],
     nodes: {}, boxes: {}, enemies: {}, layout: 'maze',
   },

@@ -1,4 +1,4 @@
-import { CREW_MAX, CREW_NAMES } from './crew.ts';
+import { CREW_MAX, CREW_NAMES, humans } from './crew.ts';
 import type { ItemId } from './items.ts';
 import { DAY, dayOf, hourOf } from './rules.ts';
 import type { SaveData } from './save.ts';
@@ -77,7 +77,7 @@ export function loseEvent(s: SaveData) { if (s.event) s.event.done = true; }
 export const thanks = (hp: number) => (hp >= 70 ? 1.5 : hp >= 35 ? 1 : 0.7);
 /** 救出倖存者的謝禮；有空床位時對方會加入 */
 export function rescueReward(s: SaveData, who: number, hp = 50): { items: [ItemId, number][]; joined: boolean } {
-  const lv = s.player.level, joined = s.crew.length < CREW_MAX && s.builds.filter((b) => b.t === 'bed').length >= s.crew.length + 2;
+  const lv = s.player.level, joined = humans(s) < CREW_MAX && s.builds.filter((b) => b.t === 'bed').length >= humans(s) + 2;
   if (joined) s.crew.push({ id: s.nextId++, who, job: 'gather', food: 70, last: s.time });
   return { joined, items: [['token', Math.round((12 + lv * 2) * thanks(hp))], ...(hp >= 70 ? [['bandage', 3] as [ItemId, number]] : []), ['medkit', 1], [lv >= 10 ? 'skill_book' : 'parts', lv >= 10 ? 1 : 3]] };
 }

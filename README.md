@@ -64,6 +64,9 @@ npm run typecheck
 
 - **冒險者公會**：河谷村廣場西側的公會館。連鎖劇情 `shared/saga.ts`、冒險者隊伍 `shared/rivals.ts`、功勳商店 `shared/merit.ts`、緊急委託 `shared/urgent.ts`。委託表、門檻、信用、抽成、升級考核與鑑定都在 `shared/adventure.ts`，面板在 `client/src/adventure.ts`。委託內容是固定表格，存檔只記代號與進度；`adv.board` 每天 6:00 更換，`adv.list` 是已接下的委託，不會被更換。`shared/quests.ts` 只負責讓 0.85.0 之前接下的每日任務做完。
 - **河谷城的拍賣會與居民**：拍賣規則 `shared/auction.ts`、畫面 `client/src/auction.ts`；街上的居民 `client/src/folk.ts`；世界地圖的任務地點 `shared/errands.ts`。
+- **異界強化卷軸與異界獸人（拍賣會限定）**：卷軸規則 `shared/ascend.ts`、畫面 `client/src/ascend.ts`；獸人規則 `shared/beast.ts`、契約場景與展示模型 `client/src/pact.ts`、專屬技能、全隊效果與追蹤彈 `client/src/kin.ts`。
+- **同行夥伴**：最多 2 位，規則是 `shared/crew.ts` 的 `toggleOut`，現場由 `client/src/buddy.ts` 的 `Mates` 管理；雇來的冒險者（`Merc`）另計。
+- **魔法術士**：只有魔法世界主線能選（`shared/job.ts` 的 `jobLock`）；元素輪替與過載狀態在 `client/src/powers.ts`，不寫入存檔。
 - **自動採集**：按 Q 切換，邏輯在 `client/src/auto.ts`；有敵人靠近時先反擊，手動操作、背包滿、缺工具時停止。生命低於 50% 會自動使用補血物品（`healSlot`），用完且低於 30% 時停止。
 - **防衛戰（特殊地圖）**：塔防玩法，從世界地圖出發，三種難度，評分 S 到 C 對應不同獎勵，每種難度每天可領一次。規則、數值與獎勵在 `shared/td.ts`。中途重新整理頁面，該場不計分。
 - **倖存者**：松樹林、採石場、醫院與加油站有機會出現求救者（地圖紫點），用繃帶 ×2 與乾淨的水 ×1 救回。每人需要一張床，可安排守衛、採集、烹飪或休息；規則在 `shared/crew.ts`。守衛可配發武器與防具，規則在 `shared/crewgear.ts`，繞路在 `client/src/path.ts`。
@@ -75,6 +78,7 @@ npm run typecheck
 - **特殊喪屍**：尖叫者、潛伏者、破牆者；數值在 `shared/zones.ts`，行為在 `client/src/game.ts`。
 - **軍事基地**：1F、B1、B2 是三個區域（`base`、`base_b1`、`base_b2`），地下樓層以 `up` 標示，只能搭電梯進出。佈局與門禁規則在 `shared/worldgen.ts` 的 `base`、`callLift`。
 - **無盡地下迷宮**：樓層、難度、守衛與獎勵在 `shared/maze.ts`；進度存在 `maze` 欄位，走過的樓層保留一天（最多 40 層）。
+- **微光小村**：迷宮第 15 層的安全區，規則與固定地圖在 `shared/hamlet.ts`，現場與面板在 `client/src/hamlet.ts`；進度存在 `maze.town`，分次放入的材料在 `dep` 的 `hamlet:`。每週挑戰仍用原本的 `mazeWorld`。
 - **天氣與季節**：規則、機率與體溫在 `shared/weather.ts`，完全由遊戲時間推算，不寫入存檔；體溫存在 `player.warm`。集雨器與菜圃的速度由 `finishAt` 依天氣、季節計算。
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
 - **技能熟練度**：升級門檻與每次強化的幅度在 `shared/mastery.ts`。

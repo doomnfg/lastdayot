@@ -1,5 +1,5 @@
 import { hasKey, hasTwist, KV, powersOf, TV, twistDmg, twistOf } from '../../shared/jobtree.ts';
-import { POWERS } from '../../shared/job.ts';
+import { MAGE, POWERS } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
 import { atPeak, CV, hasCombo, hasUlt, PV, UV } from '../../shared/perks.ts';
 import { maxFood, maxHp, maxStamina } from '../../shared/rules.ts';
@@ -119,6 +119,7 @@ export class Perks {
   cast(id: PowerId, i: number): boolean {
     const g = this.g, s = g.s, lv = g.p.level;
     if (hasKey(s, 'medic')) this.heal(KV.cast);
+    if (s.branch === 'chrono') { this.haste(MAGE.dash, MAGE.dashSec); g.powers.wave('#b8a0ff', 1.4); }
     if (hasKey(s, 'immortal')) this.shield(KV.ward, KV.wardSec);
     if (hasKey(s, 'warlord')) this.war = KV.warSec;
     if (hasTwist(s, id)) {

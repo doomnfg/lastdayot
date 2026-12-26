@@ -1,3 +1,4 @@
+import { BEAST_TALES, beastOf, PACT } from './beast.ts';
 import { killsOf } from './codex.ts';
 import type { Worker } from './crew.ts';
 import { giveItem } from './inventory.ts';
@@ -28,7 +29,7 @@ export const moodCount = (n: number, w: Worker, roll: () => number) => { const v
 /** 住家舒適度 0～30：床夠不夠、有幾種不同的擺設 */
 export function comfort(s: SaveData): number {
   const beds = s.builds.filter((b) => b.t === 'bed').length, kinds = new Set(s.builds.filter((b) => BUILDS[b.t].decor).map((b) => b.t)).size;
-  return (beds > s.crew.length ? 10 : 0) + Math.min(20, kinds * 4);
+  return (beds > s.crew.filter((w) => !beastOf(w.who)).length ? 10 : 0) + Math.min(20, kinds * 4);
 }
 /** 影響心情的事項：說明與分數 */
 export function moodWhy(s: SaveData, w: Worker, foods: readonly string[]): [string, number][] {
@@ -42,7 +43,7 @@ export function moodWhy(s: SaveData, w: Worker, foods: readonly string[]): [stri
 const BASE = 30;
 /** 每過一小時：心情慢慢靠近目前的生活水準 */
 export function moodHour(s: SaveData, w: Worker, foods: readonly string[]) {
-  const goal = Math.max(friend(w) ? MOOD.friend : 0, Math.min(100, moodWhy(s, w, foods).reduce((a, [, n]) => a + n, BASE))), now = moodOf(w);
+  const goal = Math.max(friend(w) ? MOOD.friend : 0, Math.min(moodCap(w), moodWhy(s, w, foods).reduce((a, [, n]) => a + n, BASE))), now = moodOf(w);
   w.hours = Math.min(1e6, (w.hours ?? 0) + 1); w.mood = Math.round(now + Math.max(-MOOD.step, Math.min(MOOD.step, goal - now)));
 }
 /** 請吃一頓好的：背包或箱子裡的料理，一天一次 */
@@ -52,10 +53,12 @@ export function treat(s: SaveData, w: Worker, id: string): string | null {
   if (w.treat === dayOf(s.time)) return '今天已經請過了，明天再來';
   if (!treats(s).includes(id as ItemId)) return '沒有這道料理';
   if (!payStores(s, { [id]: 1 })) { const i = s.inv.findIndex((x) => x?.id === id); if (i < 0) return '沒有這道料理'; if (--s.inv[i]!.n <= 0) s.inv[i] = null; }
-  w.treat = dayOf(s.time); w.mood = Math.min(100, moodOf(w) + MOOD.treat); w.food = 100; return null;
+  w.treat = dayOf(s.time); w.mood = Math.min(moodCap(w), moodOf(w) + MOOD.treat); w.food = 100; return null;
 }
 
-interface Tale { title: string; say: string; end: string; give?: [ItemId, number]; kill?: [EnemyType, number]; get: [ItemId, number] }
+/** 契約還在的獸人，心情有上限 */
+export const moodCap = (w: Worker) => (w.pact ? PACT.mood : 100);
+export interface Tale { title: string; say: string; end: string; give?: [ItemId, number]; kill?: [EnemyType, number]; get: [ItemId, number] }
 /** 依姓名編號排列，每人兩段 */
 export const TALES: [Tale, Tale][] = [
   [{ title: '父親的工具箱', say: '「我爸是水電工。以前嫌他滿手機油，現在只想再聞一次那個味道。給我一些零件，我想把他教過的東西再做一遍。」', end: '他做出一把歪歪的扳手，掛在床頭。', give: ['parts', 6], get: ['whetstone', 2] },
@@ -83,8 +86,10 @@ export const TALES: [Tale, Tale][] = [
   [{ title: '護身符', say: '「奶奶說布袋裡放炭可以擋煞。我不信這個，不過我想做幾個給大家。」', end: '每個人的枕頭下都多了一個小布袋。', give: ['charcoal', 15], get: ['bandage', 8] },
     { title: '影子', say: '「從逃出來那天，我就覺得有東西跟著我。不是心理作用，你也看過那些看不見的傢伙。」', end: '「今天回頭看，影子就只是影子。」', kill: ['stalker', 8], get: ['adrenaline', 3] }],
 ];
-export const taleOf = (w: Worker) => (friend(w) ? null : TALES[w.who][w.tale ?? 0]);
-export const taleReady = (w: Worker) => !friend(w) && (w.hours ?? 0) >= TALE[w.tale ?? 0].hours && moodOf(w) >= TALE[w.tale ?? 0].mood;
+/** 獸人的故事放在 beast.ts */
+export const talesFor = (who: number) => { const b = beastOf(who); return b ? BEAST_TALES[b.i] : TALES[who]; };
+export const taleOf = (w: Worker) => (friend(w) || w.pact ? null : talesFor(w.who)[w.tale ?? 0]);
+export const taleReady = (w: Worker) => !friend(w) && !w.pact && (w.hours ?? 0) >= TALE[w.tale ?? 0].hours && moodOf(w) >= TALE[w.tale ?? 0].mood;
 /** 聽對方說：從這時開始計算擊倒數 */
 export function hearTale(s: SaveData, w: Worker): string | null {
   const t = taleOf(w); if (!t || !taleReady(w)) return '對方還沒準備好談這件事';

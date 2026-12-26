@@ -61,10 +61,10 @@ describe('河谷村', () => {
   it('強化必定成功、越來越貴，並依任務與聲望開放', () => {
     const s = visit(150); addItem(s.inv, 'iron_bar', 19); addItem(s.inv, 'parts', 7); const gun = newStack('pistol'); s.inv[10] = gun;
     expect(V.forge(s, gun)).toMatch('打鐵爐'); s.village.story = 1; expect(V.forge(s, gun)).toBeNull(); expect(gun.u).toBe(1);
-    expect(V.forge(s, gun)).toMatch('朋友'); s.village.rep = 220; expect(V.forge(s, gun)).toBeNull(); expect(V.forge(s, gun)).toBeNull(); expect(V.forge(s, gun)).toBe('已達最高強化');
+    expect(V.forge(s, gun)).toMatch('朋友'); s.village.rep = 220; expect(V.forge(s, gun)).toBeNull(); expect(V.forge(s, gun)).toBeNull(); expect(V.forge(s, gun)).toBe('鐵匠的手藝到 +3 為止，再往上需要神秘的異界強化卷軸');
     expect([tokens(s), count(s.inv, 'iron_bar'), count(s.inv, 'parts')]).toEqual([30, 0, 0]); expect(weaponOf(gun)!.dmg).toBeCloseTo(item('pistol').weapon!.dmg * 1.36);
     ok(s); expect(moveSlot(s, null, { c: 'inv', i: 10 }, { c: 'equip', i: 5 })).toBeNull(); expect(s.equip[5]!.u).toBe(3); s.inv[2] = { ...newStack('pistol'), u: 2 }; sortSlots(s.inv); expect(s.inv[0]!.u).toBe(2); ok(s);
-    s.inv[0]!.u = 4; expect(validateSave(s)).toBe('inv 錯誤'); s.inv[0] = { ...newStack('hatchet'), u: 1 }; expect(validateSave(s)).toBe('inv 錯誤');
+    s.inv[0]!.u = 6; expect(validateSave(s)).toBe('inv 錯誤'); s.inv[0] = { ...newStack('hatchet'), u: 1 }; expect(validateSave(s)).toBe('inv 錯誤');
     expect(['hatchet', 'small_bag', 'torch', 'wood'].some(canUpgrade)).toBe(false); expect(V.forge(visit(), newStack('hatchet'))).toBe('這件物品不能強化');
   });
   it('防具強化有感，全套滿級可突破減傷上限', () => {

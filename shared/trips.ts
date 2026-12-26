@@ -4,6 +4,7 @@ import type { Slot, Stack } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
 import { pay, stores } from './stock.ts';
+import { kinOf } from './beast.ts';
 import { gunZone } from './guns.ts';
 import { rollLoot, rng } from './worldgen.ts';
 import { ZONES } from './zones.ts';
@@ -55,9 +56,9 @@ export function dispatch(s: SaveData, w: Worker, i: number, seed = Math.floor(Ma
 /** 回到避難所：結算物資與受傷 */
 export function finishTrip(s: SaveData, w: Worker) {
   const { i, to, seed } = w.trip!, t = TRIPS[i], R = rng(seed), hurt = R() < riskOf(w, t), out: Slot[] = Array(40).fill(null);
-  const more = w.sp === 'gather' ? 1.5 : 1;
+  const kin = kinOf(w), more = w.sp === 'gather' || kin === 'wolf' ? 1.5 : 1;
   for (const [id, lo, hi] of t.sure) addStack(out, newStack(id, Math.round((lo + Math.floor(R() * (hi - lo + 1))) * more)));
-  addStack(out, newStack('token', 2 + Math.floor(R() * t.hours)));
+  addStack(out, newStack('token', 2 + Math.floor(R() * t.hours) + (kin === 'cat' ? 8 + Math.floor(R() * 9) : 0)));
   for (const b of w.sp === 'gather' && t.boxes.length ? [...t.boxes, t.boxes[0]] : t.boxes) for (const st of rollLoot(b, Math.floor(R() * 2 ** 31), true, undefined, gunZone(t.z))) if (st) addStack(out, st);
   let got = out.filter((x): x is Stack => !!x);
   // 受傷時只來得及帶回一半

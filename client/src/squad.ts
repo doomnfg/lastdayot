@@ -22,8 +22,8 @@ export class Combo implements Extra {
   private get mates(): { side: Side; x: number; z: number }[] {
     const g = this.g, out: { side: Side; x: number; z: number }[] = [];
     if (g.pet && g.s.pet && g.s.pet.food > 0) out.push({ side: 'pet', x: g.pet.x, z: g.pet.z });
-    if (g.buddy.active) out.push({ side: 'mate', x: g.buddy.x, z: g.buddy.z });
-    else { const u = g.p.zone === 'home' ? g.defense.units.find((c) => c.onDuty && Math.hypot(c.x - g.p.x, c.z - g.p.z) < COMBO.reach) : null; if (u) out.push({ side: 'mate', x: u.x, z: u.z }); }
+    for (const b of g.mates.list) if (b.active) out.push({ side: 'mate', x: b.x, z: b.z });
+    if (!g.mates.active) { const u = g.p.zone === 'home' ? g.defense.units.find((c) => c.onDuty && Math.hypot(c.x - g.p.x, c.z - g.p.z) < COMBO.reach) : null; if (u) out.push({ side: 'mate', x: u.x, z: u.z }); }
     return out;
   }
   get able() { return this.mates.length > 0; }
@@ -63,7 +63,7 @@ export class Combo implements Extra {
 
 /** 畫面上的合擊與夥伴指令列 */
 export function squadBar(g: Game, el: HTMLElement, busy: boolean) {
-  const mate = g.buddy.active, on = !busy && (mate || (g.joint.able && g.joint.energy > 0)); el.hidden = !on; if (!on) return;
+  const mate = g.mates.active, on = !busy && (mate || (g.joint.able && g.joint.energy > 0)); el.hidden = !on; if (!on) return;
   const key = `${mate}:${touch.on}:${keyName('BracketLeft')}:${keyName('BracketRight')}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
@@ -72,5 +72,5 @@ export function squadBar(g: Game, el: HTMLElement, busy: boolean) {
   }
   const c = el.firstElementChild as HTMLElement, k = g.joint.energy / COMBO.full;
   (c.firstElementChild as HTMLElement).style.height = `${k * 100}%`; c.classList.toggle('full', k >= 1);
-  el.querySelectorAll<HTMLElement>('[data-sq]').forEach((b) => { if (b.dataset.sq !== 'combo') b.classList.toggle('on', g.buddy.order === (b.dataset.sq as Order)); });
+  el.querySelectorAll<HTMLElement>('[data-sq]').forEach((b) => { if (b.dataset.sq !== 'combo') b.classList.toggle('on', g.mates.order === (b.dataset.sq as Order)); });
 }

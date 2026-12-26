@@ -1,3 +1,4 @@
+import { farmHand } from './beast.ts';
 import type { SaveData } from './save.ts';
 import { effect, FARM_TWIN, rank } from './skills.ts';
 
@@ -13,7 +14,7 @@ export const seedOdds = (s: SaveData) => SEED_BACK + effect('farmer', rank(s, 'f
 export const twinOdds = (s: SaveData) => effect('farmer', rank(s, 'farmer')) * FARM_TWIN;
 /** 收成 k 份時，額外得到的種子數與多收的份數 */
 export function reap(s: SaveData, k: number, roll = Math.random, bees = false): { seeds: number; twin: number } {
-  const a = seedOdds(s), b = twinOdds(s) + (bees ? BEE_TWIN : 0);
+  const a = seedOdds(s), b = twinOdds(s) + (bees ? BEE_TWIN : 0) + farmHand(s);
   let seeds = 0, twin = 0;
   for (let i = 0; i < k; i++) { if (roll() < a) seeds++; if (b > 0 && roll() < b) twin++; }
   return { seeds, twin };

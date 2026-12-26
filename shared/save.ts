@@ -71,6 +71,7 @@ import type { Quests } from './quests.ts';
 import { advFrom, newAdv, validAdv } from './adventure.ts';
 import type { Adv } from './adventure.ts';
 import type { Worker } from './crew.ts';
+import { isBeast, validRoster } from './beast.ts';
 import { validGear } from './crewgear.ts';
 import type { TdRecord } from './td.ts';
 import { validGene } from './gene.ts';
@@ -122,6 +123,7 @@ import type { Mastery } from './mastery.ts';
 import type { PowerId } from './job.ts';
 import { isDifficulty } from './difficulty.ts';
 import type { Difficulty } from './difficulty.ts';
+import { validHamlet } from './hamlet.ts';
 import { GATE_EVERY, newMaze } from './maze.ts';
 import type { Maze } from './maze.ts';
 import { validRun } from './boon.ts';
@@ -511,8 +513,9 @@ export function validateSave(d: unknown): string | null {
     if (!obj(t) || !num(t.day, 0) || !num(t.total, 0) || !Array.isArray(t.used) || t.used.length > 20 || !t.used.every((n) => num(n, 0))) return 'trade 錯誤';
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
-  if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
+  if (d.crew !== undefined && !(Array.isArray(d.crew) && validRoster(d.crew) && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && (num(w.who, 0, 11) || isBeast(w as { who: number }))
     && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validCrewLv(w) && validMood(w) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
+  if ((d.crew as { out?: true }[] | undefined ?? []).filter((w) => w.out).length > 2) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
@@ -608,6 +611,7 @@ export function validateSave(d: unknown): string | null {
     const m = d.maze, int = (x: unknown, lo: number) => Number.isInteger(x) && num(x, lo, 9999);
     if (!obj(m) || !int(m.d, 1) || !int(m.best, 0) || !int(m.gate, 0) || (m.gate as number) % GATE_EVERY || (m.gate as number) > (m.best as number) || !num(m.resetAt, 0)
       || !obj(m.floors) || Object.keys(m.floors).length > 60 || !Object.entries(m.floors).every(([k, z]) => /^[1-9]\d{0,3}$/.test(k) && area(z)) || (m.grudge !== undefined && !num(m.grudge)) || (m.run !== undefined && !validRun(m.run))) return 'maze 錯誤';
+    if (!validHamlet(m.town, (x, n) => slots(x, n))) return '小村錯誤';
   }
   const s = d.stats;
   if (!obj(s) || !num(s.kills, 0) || !num(s.deaths, 0) || !counts(s.crafted) || !counts(s.built) || !counts(s.visited)) return 'stats 錯誤';

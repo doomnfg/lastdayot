@@ -1,9 +1,9 @@
 import { sellDrink } from '../../shared/yard.ts';
 import { barRows } from './yard.ts';
 import { escortRows } from './escort.ts';
-import { CREW_NAMES, JOBS } from '../../shared/crew.ts';
+import { crewName, JOBS } from '../../shared/crew.ts';
 import { HORDE_RANKS, hordeRank, SIDES } from '../../shared/events.ts';
-import { armorVal, blockVal, canUpgrade, FORGE_MAX, gearName } from '../../shared/forge.ts';
+import { armorVal, blockVal, canUpgrade, gearName, SMITH_MAX, starCls } from '../../shared/forge.ts';
 import { hasEnd } from '../../shared/after.ts';
 import { count } from '../../shared/inventory.ts';
 import type { Slot } from '../../shared/inventory.ts';
@@ -79,11 +79,11 @@ function smith(s: SaveData, cost: CostText, open: boolean) {
     const fix = V.repairPrice(st, V.shopLv(s, 'smith')), up = canUpgrade(st.id);
     if (!fix && !up) return '';
     const lv = st.u ?? 0, lock = V.forgeLock(s, st), next = { ...st, u: lv + 1 }, r = (n: number) => Math.round(n * 10) / 10;
-    const gain = lv >= FORGE_MAX ? '' : weaponOf(st) ? `傷害 ${r(weaponOf(st)!.dmg)} → ${r(weaponOf(next)!.dmg)}` : item(st.id).armor ? `防護 ${armorVal(st)} → ${armorVal(next)}` : `擋下機率 ${Math.round(blockVal(st) * 100)}% → ${Math.round(blockVal(next) * 100)}%`;
+    const gain = lv >= SMITH_MAX ? '' : weaponOf(st) ? `傷害 ${r(weaponOf(st)!.dmg)} → ${r(weaponOf(next)!.dmg)}` : item(st.id).armor ? `防護 ${armorVal(st)} → ${armorVal(next)}` : `擋下機率 ${Math.round(blockVal(st) * 100)}% → ${Math.round(blockVal(next) * 100)}%`;
     const v = `${c}:${i}`, recast = canAffix(st.id) && V.shopLv(s, 'smith') >= V.RECAST_LV;
-    return `<div class="recipe gear"><div class="ic">${item(st.id).icon}</div><div>${gearName(st)}${c === 'equip' ? '<span class="bench">裝備中</span>' : ''}<small>耐久 ${st.d}/${item(st.id).dur}</small>${up ? `<small>${lock ?? `強化到 +${lv + 1}：${gain}<br>${cost(V.forgeCost(s, lv))}`}</small>` : ''}${recast ? `<small>重鑄詞綴${st.a ? `（現有：${st.a.map((a) => AFFIXES[a as keyof typeof AFFIXES].name).join('、')}）` : ''}<br>${cost(V.RECAST_COST)}</small>` : ''}</div><div class="stack">${btn('vfix', v, fix ? `修理 🪙${fix}` : '耐久已滿', open && !!fix && have >= fix)}${up ? btn('vforge', v, lv >= FORGE_MAX ? '已滿級' : '強化', open && !lock && lv < FORGE_MAX && canPay(s, V.forgeCost(s, lv)), true) : ''}${recast ? btn('vrecast', v, '重鑄', open && canPay(s, V.RECAST_COST)) : ''}</div></div>`;
+    return `<div class="recipe gear"><div class="ic">${item(st.id).icon}</div><div><span class="${starCls(st.u)}">${gearName(st)}</span>${c === 'equip' ? '<span class="bench">裝備中</span>' : ''}<small>耐久 ${st.d}/${item(st.id).dur}</small>${up ? `<small>${lock ?? `強化到 +${lv + 1}：${gain}<br>${cost(V.forgeCost(s, lv))}`}</small>` : ''}${recast ? `<small>重鑄詞綴${st.a ? `（現有：${st.a.map((a) => AFFIXES[a as keyof typeof AFFIXES].name).join('、')}）` : ''}<br>${cost(V.RECAST_COST)}</small>` : ''}</div><div class="stack">${btn('vfix', v, fix ? `修理 🪙${fix}` : '耐久已滿', open && !!fix && have >= fix)}${up ? btn('vforge', v, lv >= SMITH_MAX ? '到頂了' : '強化', open && !lock && lv < SMITH_MAX && canPay(s, V.forgeCost(s, lv)), true) : ''}${recast ? btn('vrecast', v, '重鑄', open && canPay(s, V.RECAST_COST)) : ''}</div></div>`;
   })).join('');
-  return `<p class="note">強化必定成功，每件最多 +${FORGE_MAX}。武器每級傷害 +12%，防具每級防護 +20%。</p><p class="note">💬 ${friend(s)}</p><div class="scroll">${list || '<p>你身上沒有可以修理或強化的裝備。</p>'}</div>`;
+  return `<p class="note">強化必定成功，每件最多 +${SMITH_MAX}，再往上需要神秘的異界強化卷軸。武器每級傷害 +12%，防具每級防護 +20%。</p><p class="note">💬 ${friend(s)}</p><div class="scroll">${list || '<p>你身上沒有可以修理或強化的裝備。</p>'}</div>`;
 }
 function clinic(s: SaveData, open: boolean) {
   const free = hasEnd(s, 'cure:blood'), n = V.healPrice(s), have = count(s.inv, 'token');
@@ -94,7 +94,7 @@ function tavern(s: SaveData, open: boolean) {
   const wait = tip && !tip.open, sold = V.usedToday(s, 'tip') >= V.tipLimit(s), days = s.horde.next - dayOf(s.time), w = V.hordeWaves(s);
   const tipRow = row('🗺️', '藏匿箱的下落', [wait ? `在${ZONES[tip.z].name}，到了會標在小地圖上（橘色「藏匿箱」）。` : sold ? '明天 6:00 後再來打聽。' : '得知野外一個裝滿好東西的箱子位置。'], btn('vtip', '', wait ? '已得知' : sold ? '沒有消息' : `打聽 🪙${p(V.TIP_PRICE)}`, open && !wait && !sold && have >= p(V.TIP_PRICE)));
   const intelRow = row('🧟', '下次屍潮的動向', [info ? `${days <= 0 ? '今晚' : `${days} 天後`}從${SIDES[info.side]}側來襲，三波共 ${w.reduce((a, b) => a + b, 0)} 隻（${w.join('、')}）${HORDE_RANKS[hordeRank(s)].lead ? `，${HORDE_RANKS[hordeRank(s)].name}，最後一波有 ${HORDE_RANKS[hordeRank(s)].lead} 隻巨屍` : ''}。` : '得知來襲方向與每波數量，方便提前布防。'], btn('vintel', '', info ? '已得知' : `打聽 🪙${p(V.INTEL_PRICE)}`, open && !info && have >= p(V.INTEL_PRICE)));
-  const hire = h ? row('🍺', CREW_NAMES[h.who], [`專長：${JOBS[h.sp].icon} ${SP_TEXT[h.sp]}`, locked ? `聲望「${V.RANKS[V.HIRE_RANK].name}」開放` : '雇用後住進避難所，需要一張空床；明天換人。'], btn('vhire', '', `雇用 🪙${p(V.HIRE_PRICE)}`, open && !locked && have >= p(V.HIRE_PRICE), true), locked) : '<p>今天沒有人找工作，明天再來看看。</p>';
+  const hire = h ? row('🍺', crewName(h.who), [`專長：${JOBS[h.sp].icon} ${SP_TEXT[h.sp]}`, locked ? `聲望「${V.RANKS[V.HIRE_RANK].name}」開放` : '雇用後住進避難所，需要一張空床；明天換人。'], btn('vhire', '', `雇用 🪙${p(V.HIRE_PRICE)}`, open && !locked && have >= p(V.HIRE_PRICE), true), locked) : '<p>今天沒有人找工作，明天再來看看。</p>';
   return `<div class="scroll"><h3>打聽消息</h3>${tipRow}${intelRow}<h3>找工作的人</h3>${hire}${barRows(s, open)}</div>`;
 }
 export function villagePanel(s: SaveData, id: ShopId, cost: CostText): string {
@@ -117,7 +117,7 @@ export function villageAct(s: SaveData, act: string, v: string): { err?: string;
   if (act === 'vrecast') { const st = gearAt(s, v), err = V.recast(s, st); return err ? { err, msgs: [] } : { msgs: [`重鑄完成：${gearName(st!)}`], big: true }; }
   if (act === 'vtip') return done(V.buyTip(s), `藏匿箱在${ZONES[s.village.tip?.z ?? 'forest'].name}，到了會標在小地圖上`);
   if (act === 'vintel') return done(V.buyIntel(s), '打聽到屍潮的動向了');
-  if (act === 'vhire') { const h = V.hireling(s), err = V.hire(s); return err ? { err, msgs: [] } : { msgs: [`${CREW_NAMES[h!.who]}先出發去避難所了`], big: true }; }
+  if (act === 'vhire') { const h = V.hireling(s), err = V.hire(s); return err ? { err, msgs: [] } : { msgs: [`${crewName(h!.who)}先出發去避難所了`], big: true }; }
   const rep = (n: number, up?: string) => [`聲望 +${n}`, ...(up ? [`村民把你當成「${up}」了！`] : [])];
   if (act === 'vgive') { const r = V.donate(s, Number(v)); return r.err ? { err: r.err, msgs: [] } : { msgs: rep(r.rep!, r.up), big: !!r.up }; }
   if (act === 'vprep') return done(prepare(s, v as 'gate' | 'bow'), v === 'gate' ? '大門加固好了' : '多了一名弓手駐守');
