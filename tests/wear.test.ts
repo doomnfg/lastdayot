@@ -1,3 +1,4 @@
+import { isCharm } from '../shared/charms.ts';
 import { expect, test } from 'vitest';
 import { newStack, validSlot } from '../shared/inventory.ts';
 import { AMULET, BELT, CLOAK, EQUIP_ORDER, item, ITEMS, LEGS, RIGHT } from '../shared/items.ts';
@@ -44,6 +45,6 @@ test('腰帶加體力、披風加保暖並縮短被發現的距離、護身符�
   const d = [BELT, CLOAK, LEGS].map((i) => s.equip[i]!.d!); hurtPlayer(s, 5, 1); expect([BELT, CLOAK, LEGS].map((i) => s.equip[i]!.d!)).toEqual(d.map((x) => x - 1)); expect(s.equip[AMULET]!.d).toBeUndefined();
 });
 test('新部位都有取得方式；公會披風的外觀會蓋過裝備的披風', () => {
-  for (const [id, d] of Object.entries(ITEMS) as [ItemId, ReturnType<typeof item>][]) if (['belt', 'cloak', 'legs', 'amulet'].includes(d.equip ?? '')) expect(recipeById.has(`workbench:${id}`) || recipeById.has(`hand:${id}`), id).toBe(true);
+  for (const [id, d] of Object.entries(ITEMS) as [ItemId, ReturnType<typeof item>][]) if (['belt', 'cloak', 'legs', 'amulet'].includes(d.equip ?? '')) expect(isCharm(id) || recipeById.has(`workbench:${id}`) || recipeById.has(`hand:${id}`), id).toBe(true);
   const s = newSave(); s.equip[CLOAK] = newStack('hide_cloak'); s.equip[AMULET] = newStack('fang_charm'); expect(outfitOf(s).wear).toMatchObject({ cloak: 'hide_cloak', amulet: 'fang_charm' });
 });

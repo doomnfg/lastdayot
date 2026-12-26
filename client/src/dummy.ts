@@ -1,4 +1,4 @@
-import { Meter, dummyId, isDummy } from '../../shared/dummy.ts';
+import { Meter, dummyId, isDummy, isExam } from '../../shared/dummy.ts';
 import { item } from '../../shared/items.ts';
 import { MINUTES_PER_SEC } from '../../shared/rules.ts';
 import type { Building } from '../../shared/save.ts';
@@ -16,7 +16,7 @@ export class Dummies {
   /** 放置、移動或拆除後，讓目標和木樁一致 */
   sync(home: boolean) {
     const g = this.g, want = new Map((home ? g.s.builds : []).filter((b) => b.t === 'dummy').map((b) => [dummyId(b.id), b]));
-    for (const e of g.enemies.filter((x) => isDummy(x.id))) { const b = want.get(e.id); if (!b) g.vanish(e); else { this.place(e, b); want.delete(e.id); } }
+    for (const e of g.enemies.filter((x) => isDummy(x.id) && !isExam(x.id))) { const b = want.get(e.id); if (!b) g.vanish(e); else { this.place(e, b); want.delete(e.id); } }
     for (const [id, b] of want) { g.spawnFoe('walker', b.x * 2 + 1, b.z * 2 + 1, id); const e = g.enemies.at(-1)!; e.actor.root.visible = false; this.place(e, b); }
   }
   private place(e: Enemy, b: Building) { e.x = e.tx = b.x * 2 + 1; e.z = e.tz = b.z * 2 + 1; e.mode = 'idle'; }

@@ -1,4 +1,5 @@
 // 首領寶箱：首領的掉落物裝進寶箱，從空中落在倒下的位置，不直接進背包。
+import { bondBonus } from './bond.ts';
 import { addStack } from './inventory.ts';
 import { bagHere } from './maze.ts';
 import type { ItemId } from './items.ts';
@@ -21,8 +22,9 @@ export interface Score { sec: number; hurts: number; /** 打壞的部位 */ part
 const step = (n: number, at: number[]) => { const i = at.findIndex((x) => n <= x); return i < 0 ? 0 : 3 - i; };
 /** 各項得分：時間、受傷、部位 */
 export const scoreOf = (x: Score) => [step(x.sec, GRADE.sec), step(x.hurts, GRADE.hurts), Math.min(GRADE.parts, x.parts)] as const;
-export function gradeOf(x: Score): Quality {
-  const n = scoreOf(x).reduce((a, b) => a + b, 0), q = GRADE.need.filter((need) => n >= need).length;
+/** more：點金聖甲蟲額外加的分數 */
+export function gradeOf(x: Score, more = 0): Quality {
+  const n = scoreOf(x).reduce((a, b) => a + b, more), q = GRADE.need.filter((need) => n >= need).length;
   return (x.full ? q : Math.min(1, q)) as Quality;
 }
 const GEMS = ['ruby', 'sapphire', 'emerald', 'topaz', 'amethyst'] as const;
@@ -34,6 +36,8 @@ export function chestBonus(q: Quality, level: number, r: () => number = Math.ran
   if (q === 2) return [['token', 20 + level], gem(level >= 12 ? 2 : 1), ['blueprint', 1]];
   return [['token', 45 + level * 2], gem(2), gem(1), ['skill_book', 1], ['blueprint', 2], ...(level >= 12 ? [['titan_bar', 3] as [ItemId, number]] : [])];
 }
+/** 荷官的信物：多一份物資 */
+export const extraChest = (s: SaveData, r: () => number = Math.random): [ItemId, number][] => (r() < bondBonus(s, 'chest') ? chestBonus(1, s.player.level, r) : []);
 /** 把首領的掉落變成地圖上的寶箱；沒有東西就不放 */
 export function putChest(s: SaveData, from: EnemyType, items: Slot[], x: number, z: number, q?: Quality): Bag | null {
   const got = items.filter(Boolean);

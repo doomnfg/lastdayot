@@ -7,8 +7,8 @@ import * as V from '../shared/village.ts';
 const rich = () => { const s = newSave(); s.time = 1440 * 4 + 600; s.village.rep = 400; s.village.story = 2; s.inv = Array(15).fill(null); s.equip[3] = newStack('large_bag'); s.inv = Array(25).fill(null); for (const [id, n] of [['token', 500], ['plank', 60], ['brick', 80], ['iron_bar', 60], ['parts', 40]] as const) addItem(s.inv, id, n); return s; };
 test('投資店鋪：條件、費用與上限', () => {
   const s = newSave(); expect(V.invest(s, 'store').err).toMatch('聲望'); s.village.rep = 50; expect(V.invest(s, 'store').err).toBe('材料不足');
-  const r = rich(); expect(V.invest(r, 'store').rep).toBe(20); expect(V.shopLv(r, 'store')).toBe(1); V.invest(r, 'store'); expect(V.shopLv(r, 'store')).toBe(2); expect(V.invest(r, 'store').err).toBe('已達最高等級'); expect(validateSave(r)).toBeNull();
-  r.village.lv = { store: 3 }; expect(validateSave(r)).toBe('village 錯誤');
+  const r = rich(); expect(V.invest(r, 'store').rep).toBe(20); expect(V.shopLv(r, 'store')).toBe(1); V.invest(r, 'store'); expect(V.shopLv(r, 'store')).toBe(2); expect(V.invest(r, 'store').err).toMatch('萬寶閣'); expect(validateSave(r)).toBeNull();
+  r.village.lv = { store: 4 }; expect(validateSave(r)).toBe('village 錯誤');
 });
 test('投資不會打亂當天的貨單，並追加商品', () => {
   for (let d = 1; d < 40; d++) {

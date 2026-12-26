@@ -58,7 +58,7 @@ export interface LuckDef { name: string; icon: string; kind: 'fate' | 'chance'; 
 export const LUCKS = {
   might: { name: '天命加身', icon: '⚡', kind: 'fate', good: true, text: '近戰、弓與槍械傷害 +60%', stats: { melee: 0.6, ranged: 0.6 } },
   golden: { name: '不壞金身', icon: '🛡️', kind: 'fate', good: true, text: '受到的傷害 −40%，生命上限 +40', stats: { guard: 0.4, vitality: 40 } },
-  fortune: { name: '鴻運當頭', icon: '🌠', kind: 'fate', good: true, text: '打倒首領的代幣與寶石加倍，移動速度 +10%', stats: { swift: 0.1 } },
+  fortune: { name: '鴻運當頭', icon: '🌠', kind: 'fate', good: true, text: '打倒首領的金幣與寶石加倍，移動速度 +10%', stats: { swift: 0.1 } },
   demon: { name: '心魔纏身', icon: '🌑', kind: 'fate', good: false, text: '近戰、弓與槍械傷害 −35%', stats: { melee: -0.35, ranged: -0.35 } },
   brittle: { name: '護體破碎', icon: '💔', kind: 'fate', good: false, text: '受到的傷害 +50%', stats: { guard: -0.5 } },
   wither: { name: '氣血衰敗', icon: '🥀', kind: 'fate', good: false, text: '生命上限 −40，移動速度 −10%', stats: { vitality: -40, swift: -0.1 } },

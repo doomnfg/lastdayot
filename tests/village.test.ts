@@ -44,7 +44,7 @@ describe('河谷村', () => {
     expect(V.buy(s, 'store', 11)).toMatch('聲望'); ok(s);
     s.time += 1440; expect(V.usedToday(s, 'buy:store:0')).toBe(0);
     s.time += 660; expect(V.buy(s, 'store', 1)).toBe('已經打烊了'); s.time -= 660;
-    const poor = visit(1); expect(V.buy(poor, 'store', 0)).toBe('代幣不足'); expect(tokens(poor)).toBe(1);
+    const poor = visit(1); expect(V.buy(poor, 'store', 0)).toBe('金幣不足'); expect(tokens(poor)).toBe(1);
     const full = visit(0); full.inv.forEach((_, i) => { full.inv[i] = newStack('machete'); }); full.inv[0] = newStack('token', 90); expect(V.buy(full, 'store', 0)).toBe('背包已滿'); expect(tokens(full)).toBe(90);
     const b = visit(0), [id, n, t] = V.buysOf(V.villageDay(b))[0]; addItem(b.inv, id, n * 3);
     expect([V.sell(b, 0), V.sell(b, 0), V.sell(b, 0)]).toEqual([null, null, '今天收夠了']); expect(tokens(b)).toBe(t * 2); expect(count(b.inv, id)).toBe(n); ok(b);

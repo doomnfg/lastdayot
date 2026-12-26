@@ -8,6 +8,7 @@ import type { ItemDef } from '../shared/items.ts';
 import * as L from '../shared/lab.ts';
 import { checkLot, goodsOf, payout, priceRange, sellable, takePlain, worth } from '../shared/market.ts';
 import { eatMeal, mealBonus, MEALS, mealWorth } from '../shared/meal.ts';
+import { wearPet } from '../shared/petgear.ts';
 import { recipeById } from '../shared/recipes.ts';
 import { claimRush, endlessOf, RUSH_BOSSES, rushBoss, rushPower, rushSave, rushSupply } from '../shared/rush.ts';
 import { bonus } from '../shared/skills.ts';
@@ -56,7 +57,7 @@ describe('寵物', () => {
     for (let i = 0; i < 3; i++) expect(EV.feedStray(s, 'dog')).toBeNull();
     for (let i = 0; i < 3; i++) expect(EV.feedStray(s, 'cat')).toBeNull();
     expect(s.pet!.kind ?? 'dog').toBe('dog'); expect(EV.switchPet(s, 'cat')).toBeNull(); expect(s.pet!.kind).toBe('cat'); expect(s.kennel).toHaveLength(1);
-    expect(EV.dressPet(s, 'pet_vest')).toBeNull(); expect(EV.petGuard(s.pet!, 100)).toBe(75); expect(validateSave(s)).toBeNull();
+    expect(wearPet(s, 'pet_vest')).toBeNull(); expect(EV.petGuard(s.pet!, 100)).toBe(75); expect(validateSave(s)).toBeNull();
   });
   it('等級不足時不會跟來', () => { const s = newSave(); addItem(s.inv, 'raw_fish', 5); expect(EV.feedStray(s, 'bear')).toContain('等級'); expect(count(s.inv, 'raw_fish')).toBe(5); });
 });

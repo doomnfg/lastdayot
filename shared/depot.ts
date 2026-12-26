@@ -14,7 +14,7 @@ export const depotLock = (s: SaveData) => (depotLeft(s) + DEPOT.days > DEPOT.max
 export function rentDepot(s: SaveData): string | null {
   const err = depotLock(s);
   if (err) return err;
-  if (!pay(s, { token: depotPrice(s) })) return '代幣不足';
+  if (!pay(s, { token: depotPrice(s) })) return '金幣不足';
   s.village.depot = Math.round(Math.max(s.time, s.village.depot ?? 0)) + DEPOT.days * DAY;
   return null;
 }

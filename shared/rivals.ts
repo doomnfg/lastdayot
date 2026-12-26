@@ -63,7 +63,7 @@ export const hired = (s: SaveData): Team | null => { const h = s.adv?.hire; retu
 export function hire(s: SaveData, i: number): string | null {
   if (!TEAMS[i]) return '沒有這支隊伍';
   if (hired(s)) return `${hired(s)!.lead}正在和你同行`;
-  if (stock(s, 'token') < hireCost(s)) return '代幣不足';
+  if (stock(s, 'token') < hireCost(s)) return '金幣不足';
   pay(s, { token: hireCost(s) }); s.adv.hire = { team: i, until: Math.round(s.time) + HIRE_MIN }; return null;
 }
 /** 同行的冒險者：用和倖存者相同的戰鬥規則，裝備與等級跟著你的證件成長；id 為負數，不會存進避難所 */

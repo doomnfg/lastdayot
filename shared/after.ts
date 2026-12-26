@@ -17,7 +17,7 @@ export const AFTER: Record<string, AfterDef> = {
   'signal:static': { text: '你習慣了安靜：潛行時被發現的距離再減少 20%。', bonus: { stealth: 0.2 } },
   'eden:symbiosis': { text: '伊甸學會了幫忙而不是代勞：弓與槍械傷害 +10%，經驗 +10%。', bonus: { ranged: 0.1, xp: 0.1 } },
   'eden:commons': { text: '大家共同維護的工廠，每 3 天送來一箱零件與能源電池。', gift: { every: 3, from: '河谷村工坊', note: '箱蓋上貼著十幾張便條，每一張都是使用說明。', items: [['parts', 4], ['energy_cell', 15], ['scrap', 6]] } },
-  'eden:throne': { text: '巡邏機每天送來代幣；但時時刻刻都在監視的人很難入睡，自然恢復速度降低。', bonus: { regen: -0.25 }, gift: { every: 1, from: '巡邏機', note: '「管理員，今日街道秩序良好。」', items: [['token', 14]] } },
+  'eden:throne': { text: '巡邏機每天送來金幣；但時時刻刻都在監視的人很難入睡，自然恢復速度降低。', bonus: { regen: -0.25 }, gift: { every: 1, from: '巡邏機', note: '「管理員，今日街道秩序良好。」', items: [['token', 14]] } },
   'eden:silence': { text: '安靜下來的世界教會你傾聽：潛行時被發現的距離再減少 15%，採集雙倍機率 +10%。', bonus: { stealth: 0.15, harvest: 0.1 } },
   'rift:stars': { text: '門另一側的旅人每 3 天留下謝禮。', gift: { every: 3, from: '門後的旅人', note: '袋口用一縷星光繫著。', items: [['mana_crystal', 15], ['medkit', 2], ['blueprint', 1]] } },
   'rift:spring': { text: '村裡的孩子學會了治療術：醫療品效果 +20%。', bonus: { heal: 0.2 } },
@@ -30,7 +30,7 @@ export const AFTER: Record<string, AfterDef> = {
   'raven:unmasked': { text: '阿辰住進避難所，會慢慢修好受損的牆與家具；路上不再有人攔路，移動消耗的食物與水分減半。' },
   'raven:home': { text: '阿辰住進避難所，會慢慢修好受損的牆與家具。可以找他聊天。' },
   'raven:debt': { text: '路上不再有人攔路，移動消耗的食物與水分減半。' },
-  'raven:crown': { text: '掠奪者每天上繳代幣；但村民對你有戒心，村莊物價 +10%。', gift: { every: 1, from: '渡鴉的手下', note: '紙條上只有一隻紅色的鳥。', items: [['token', 12]] } },
+  'raven:crown': { text: '掠奪者每天上繳金幣；但村民對你有戒心，村莊物價 +10%。', gift: { every: 1, from: '渡鴉的手下', note: '紙條上只有一隻紅色的鳥。', items: [['token', 12]] } },
 };
 export const endOf = (s: SaveData, plot: PlotId) => s.after?.[plot]?.end;
 /** 阿辰是否回家同住 */

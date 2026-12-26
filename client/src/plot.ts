@@ -20,7 +20,7 @@ export function pickPlot(m: HTMLElement, set: (id: PlotId) => void) {
 const endings = (id: PlotId, got: string[]) => `<div class="ends">${PLOTS[id].endings.map((e) => (got.includes(`${id}:${e.id}`) ? `<div><b>${e.icon} ${e.name}</b><small>已達成</small></div>` : `<div class="off ${e.secret ? 'fate' : ''}"><b>${e.secret ? '♾️ 隱藏結局' : '❔ 未達成'}</b><small>${e.secret ? '輪迴後重走這條主線：' : ''}${e.hint}</small></div>`)).join('')}</div>`;
 /** 結局對世界的影響 */
 const after = (p: PlotId, e: string) => `<p class="after">🌍 世界的改變：${AFTER[`${p}:${e}`].text}</p>`;
-const prize = (r: PlotStep) => `<p>獲得代幣 ×${r.token}、${r.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}、經驗 ${r.xp}</p>`;
+const prize = (r: PlotStep) => `<p>獲得金幣 ×${r.token}、${r.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}、經驗 ${r.xp}</p>`;
 
 export function plotPanel(ui: UI, found?: string) {
   const g = ui.g, s = g.s, close = () => ui.closePlot();
@@ -47,7 +47,7 @@ export function plotPanel(ui: UI, found?: string) {
   const loop = () => {
     const n = loopOf(s) + 1, pc = (v: number) => `+${Math.round(v * n * 100)}%`;
     const m = modal(`<div class="card wide"><h2>♾️ 開始輪迴 ${n}？</h2><p>同一個存檔會回到第 1 天重新開始，並可重新選擇主線。</p>
-      <ul><li><b>保留：</b>${KEPT}</li><li class="bad"><b>失去：</b>${LOST}</li><li><b>世界變難：</b>敵人生命 ${pc(LOOP.hp)}、傷害 ${pc(LOOP.dmg)}</li><li><b>獎勵變好：</b>經驗 ${pc(LOOP.xp)}、稀有武器機率 ${pc(LOOP.rare)}、喪屍 ${Math.round(LOOP.token * n * 100)}% 機率多掉 1 代幣</li><li><b>永久加成：</b>遠近傷害 +${6 * n}%、生命上限 +${12 * n}、採集雙倍 +${6 * n}%、箱子多一份物資 +${10 * n}%</li><li><b>劇情改變：</b>重走達成過結局的主線時，你會記得上一輪，並有機會改變命運，走到隱藏結局</li></ul>
+      <ul><li><b>保留：</b>${KEPT}</li><li class="bad"><b>失去：</b>${LOST}</li><li><b>世界變難：</b>敵人生命 ${pc(LOOP.hp)}、傷害 ${pc(LOOP.dmg)}</li><li><b>獎勵變好：</b>經驗 ${pc(LOOP.xp)}、稀有武器機率 ${pc(LOOP.rare)}、喪屍 ${Math.round(LOOP.token * n * 100)}% 機率多掉 1 金幣</li><li><b>永久加成：</b>遠近傷害 +${6 * n}%、生命上限 +${12 * n}、採集雙倍 +${6 * n}%、箱子多一份物資 +${10 * n}%</li><li><b>劇情改變：</b>重走達成過結局的主線時，你會記得上一輪，並有機會改變命運，走到隱藏結局</li></ul>
       <p>開始前會先替目前進度建立備份，可在標題的存檔選單還原；但備份只留最近 5 份，繼續玩約 25 分鐘後就會被覆蓋。</p><p class="err" role="alert"></p><div class="row"><button class="danger" id="lpgo">確定，開始輪迴</button><button class="main" id="lpno">再想想</button></div></div>`);
     $('lpno').onclick = () => chapter();
     $('lpgo').onclick = async () => {

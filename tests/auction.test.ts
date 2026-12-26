@@ -27,7 +27,7 @@ describe('友克鑫拍賣會', () => {
     const s = city(), o = openLot(s, 0); if ('err' in o) throw new Error(o.err);
     const p = nextBid(o.show); expect(youBid(o.show)).toBe(p); expect(o.show.lead).toBe(YOU); expect(stock(s, 'token')).toBe(999);
     expect(winLot(s, o.st!, p)).toBeNull(); expect(stock(s, 'token')).toBe(999 - p); expect(s.inv).toContainEqual(o.st); expect(lotDone(s, 0)).toBe(true); expect(openLot(s, 0)).toHaveProperty('err'); expect(validateSave(s)).toBeNull();
-    expect(winLot(s, o.st!, 99999)).toBe('代幣不足');
+    expect(winLot(s, o.st!, 99999)).toBe('金幣不足');
     const v = city(); v.village.tier = 1; v.village.fund = 0; expect(openLot(v, 0)).toHaveProperty('err');
   });
   it('委託：成交扣物品並付款，流標退回，名額兩次；鎖定的不列出', () => {

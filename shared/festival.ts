@@ -86,7 +86,7 @@ export const waresOf = (d: FestDef): Ware[] => ([
   { id: 'blueprint', n: 2, price: 25, max: 3 }, { id: 'skill_book', n: 1, price: 45, max: 2 }, { id: 'token', n: 15, price: 15, max: 10 },
   ...[...SUPPLY, ...d.special].map(([id, n, price, max]) => ({ id, n, price, max })),
 ] as Omit<Ware, 'own'>[]).map((w, i, all) => ({ ...w, own: i < 2 || i >= all.length - d.special.length }));
-/** 兌換商品；代幣以背包加避難所的箱櫃合計，優先使用背包 */
+/** 兌換商品；金幣以背包加避難所的箱櫃合計，優先使用背包 */
 export function festBuy(s: SaveData, i: number): string | null {
   const d = festOf(s), w = d && waresOf(d)[i];
   if (!d || !w) return '活動已經結束';

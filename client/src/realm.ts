@@ -19,7 +19,7 @@ export function gateHtml(s: SaveData) {
   return `<div class="card wide realm"><h2>${w.icon} ${w.name}・${badge(s)}</h2><p>${w.desc}</p><div class="facts">
     <div><small>建議等級</small><b class="${low ? 'err' : ''}">${d.lv}（目前 ${s.player.level}）</b></div><div><small>入口剩餘時間</small><b>${Math.floor(left / 60)} 小時 ${left % 60} 分</b></div>
     <div><small>地形</small><b>${n.rooms === 1 ? '一張地圖直達首領' : `${n.rooms} 個房間，清空才能前進`}</b></div><div><small>首領</small><b>${n.won ? '已擊敗' : w.boss}</b></div></div>
-    <p>首領會掉落代幣、寶石${gradeRank(n.g) ? '與稀有武器' : '，偶爾有稀有武器'}${gradeRank(n.g) >= 2 ? `，必定掉落${GENE_TIERS[(gradeRank(n.g) - 1) as GeneTier].name}基因優化液` : ''}${gradeRank(n.g) >= 3 ? `，${n.g === 'S' ? '必定' : '有機會'}取得專屬武器「${item(w.gear).name}」` : ''}。人在裡面時，入口不會倒數。</p>
+    <p>首領會掉落金幣、寶石${gradeRank(n.g) ? '與稀有武器' : '，偶爾有稀有武器'}${gradeRank(n.g) >= 2 ? `，必定掉落${GENE_TIERS[(gradeRank(n.g) - 1) as GeneTier].name}基因優化液` : ''}${gradeRank(n.g) >= 3 ? `，${n.g === 'S' ? '必定' : '有機會'}取得專屬武器「${item(w.gear).name}」` : ''}。人在裡面時，入口不會倒數。</p>
     ${planBox(s)}
     ${d.press ? `<p class="err">威壓：敵人更快、出手更密，你的減傷最多只算 ${d.press.guard * 100}%；首領會狂暴兩次並叫來手下。</p>` : ''}<p class="err">${body ? '你的遺物還在裡面。' : ''}進去後，要打倒首領才會出現出口。倒下時物品會留在裡面，入口關閉後就再也拿不回來。</p>
     <div class="row"><button id="stay">先不要</button><button id="enter" class="main">進入</button></div></div>`;
@@ -47,7 +47,7 @@ const planBox = (s: SaveData, fresh: string[] = []) => {
 export function winHtml(s: SaveData, p: RealmPrize) {
   const w = REALMS[s.realm!.now!.w], d = JOBS4[w.job], plans = p.plans.length ? `${planBox(s, p.plans)}<p>已經永久學會，可以在工作台製作。</p>` : '';
   if (!p.job && !p.again) return `<div class="card realm"><h2>${w.boss}掉落了設計圖</h2>${plans}<div class="row"><button id="stay" class="main">收下</button></div></div>`;
-  if (!p.job) return `<div class="card realm"><h2>隱藏任務達成</h2><p>你已經會${d.name}的傳承，改為取得技能書 ×2 與代幣 ×40。</p>${plans}<div class="row"><button id="stay" class="main">知道了</button></div></div>`;
+  if (!p.job) return `<div class="card realm"><h2>隱藏任務達成</h2><p>你已經會${d.name}的傳承，改為取得技能書 ×2 與金幣 ×40。</p>${plans}<div class="row"><button id="stay" class="main">知道了</button></div></div>`;
   return `<div class="card wide realm"><h2>${d.icon} 神秘職業：${d.name}</h2><p>你完成了這個世界沒說出口的請求。${d.desc}</p><div class="jobs4"><section class="on">${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level)}</small><small class="cd">冷卻 ${POWERS[x].cd} 秒</small></div>`).join('')}</section></div>
     <p>${s.job ? `會取代目前的「${JOBS4[s.job].name}」${s.branch ? '並清除進階分支' : ''}，職業樹的分配會清空，熟練度保留。` : ''}現在轉職免費；之後也能在職業畫面（G）轉職，費用與一般轉職相同。</p>${plans}<div class="row"><button id="stay">之後再說</button><button id="turn" class="main">現在轉職</button></div></div>`;
 }

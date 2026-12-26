@@ -38,7 +38,7 @@ export function sellFish(s: SaveData, i: number): string | null {
   useToday(s, `fish:${b.id}`);
   return null;
 }
-/** 把所有還收的漁獲一次賣掉；回傳得到的代幣 */
+/** 把所有還收的漁獲一次賣掉；回傳得到的金幣 */
 export function sellAllFish(s: SaveData): { token: number; err?: string } {
   let token = 0;
   for (let i = 0; i < FISH_BUYS.length; i++) for (;;) {
@@ -55,7 +55,7 @@ export function buyTackle(s: SaveData, i: number): string | null {
   if (repRank(s) < o.rank) return `聲望達到「${RANKS[o.rank].name}」才賣`;
   if (!salesLeft(s, o)) return '今天賣完了';
   const undo = snapshot(s);
-  if (!pay(s, { token: priceOf(s, o.price) })) return '代幣不足';
+  if (!pay(s, { token: priceOf(s, o.price) })) return '金幣不足';
   if (giveItem(s, o.id, o.n)) { undo(); return '背包已滿'; }
   useToday(s, `tackle:${o.id}`);
   return null;

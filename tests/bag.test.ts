@@ -35,7 +35,7 @@ test('可堆疊的物品一格至少 50 個，有耐久或可裝備的一格一�
     else if (id !== 'farm_robot') expect(d.stack, id).toBeGreaterThanOrEqual(50);
   }
 });
-test('彈藥一格 99 發，代幣一格 999 枚', () => {
+test('彈藥一格 99 發，金幣一格 999 枚', () => {
   for (const id of Object.keys(ITEMS)) if (item(id).cat === '彈藥') expect(item(id).stack, id).toBe(99);
   const s = newSave(); s.inv.fill(null); addItem(s.inv, 'token', 1000); addItem(s.inv, 'ammo_9mm', 100); expect(s.inv.filter(Boolean).map((x) => x!.n)).toEqual([999, 1, 99, 1]); expect(validateSave(s)).toBeNull();
 });

@@ -14,7 +14,7 @@ export const PARTS = ['body', 'head', 'arm', 'leg'] as const;
 export type Part = (typeof PARTS)[number];
 export const PART_NAME: Record<Part, string> = { body: '身體', head: '頭部', arm: '手臂', leg: '腿部' };
 export const PART_TIP: Record<Part, string> = {
-  body: '傷害穩定', head: '有機會爆頭造成 2.4 倍傷害，沒中要害則傷害較低；可以打壞首領的角或頭飾', arm: '累積傷害後折斷，攻擊力下降；首領會少一招並多掉材料', leg: '累積傷害後打斷，移動變慢且無法衝撞；首領會多掉材料',
+  body: '傷害穩定，不會打壞部位', head: '有機會爆頭造成 2.4 倍傷害，沒中要害則傷害較低；可以打壞首領的角或頭飾，職業技能也算', arm: '累積傷害後折斷，攻擊力下降；首領會少一招並多掉材料，職業技能也算', leg: '累積傷害後打斷，移動變慢且無法衝撞；首領會多掉材料，職業技能也算',
 };
 export const HEAD = { p: { melee: 0.3, ranged: 0.42 }, hit: 2.4, miss: 0.75 };
 /** 打手腳的傷害倍率；累積到生命上限的 at 比例就折斷 */

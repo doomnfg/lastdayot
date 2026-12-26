@@ -13,9 +13,9 @@ test('機率合計 100，抽出的比例相符', () => {
   for (const g of T.GRADES) expect(Math.abs(n[g] / N * 100 - T.ODDS[g])).toBeLessThan(0.6);
   for (let i = 0; i < 500; i++) expect(['S', 'SS', 'SSS']).toContain(T.rollGrade(R(), true));
 });
-test('第一次免費直接獲得，之後扣代幣並可選擇', () => {
+test('第一次免費直接獲得，之後扣金幣並可選擇', () => {
   const s = newSave(), a = T.rollTalent(s, () => 0.99) as T.Talent; expect(a.g).toBe('C'); expect(s.talent.has).toBe(a);
-  expect(T.rollTalent(s)).toMatch('代幣不足'); expect(s.talent.total).toBe(1); addItem(s.inv, 'token', 70);
+  expect(T.rollTalent(s)).toMatch('金幣不足'); expect(s.talent.total).toBe(1); addItem(s.inv, 'token', 70);
   const b = T.rollTalent(s, () => 0) as T.Talent; expect(b).toEqual({ id: 'warlord', g: 'SSS' }); expect(count(s.inv, 'token')).toBe(40); expect(s.talent.has).toBe(a); expect(T.rollTalent(s)).toMatch('請先決定'); expect(count(s.inv, 'token')).toBe(40); expect(validateSave(s)).toBeNull();
   T.settleTalent(s, true); expect(s.talent.has).toEqual(b); expect(s.talent.next).toBeUndefined(); expect(bonus(s, 'melee')).toBeCloseTo(0.6);
   T.rollTalent(s, () => 0.99); T.settleTalent(s, false); expect(s.talent.has).toEqual(b);

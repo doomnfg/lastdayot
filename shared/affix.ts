@@ -15,7 +15,7 @@ export const AFFIXES = {
   sharp: { name: '鋒銳', desc: '傷害 +20%', apply: (w) => ({ ...w, dmg: w.dmg * 1.2 }) },
   swift: { name: '迅捷', desc: '攻擊間隔 −15%', apply: (w) => ({ ...w, cd: w.cd * 0.85 }) },
   sturdy: { name: '耐用', desc: `${pct(FX.sturdy)} 機率不損耗耐久` },
-  greed: { name: '貪婪', desc: `擊倒敵人時 ${pct(FX.greed)} 機率多掉 1 枚代幣` },
+  greed: { name: '貪婪', desc: `擊倒敵人時 ${pct(FX.greed)} 機率多掉 1 枚金幣` },
   thrift: { name: '省彈', desc: `${pct(FX.thrift)} 機率不消耗彈藥`, ammo: true },
 } satisfies Record<string, AffixDef>;
 export type AffixId = keyof typeof AFFIXES;

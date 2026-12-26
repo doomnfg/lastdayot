@@ -17,7 +17,7 @@ import { CAVE_CELL, hash, rng } from './worldgen.ts';
 import type { World } from './worldgen.ts';
 import { ZONES } from './zones.ts';
 
-/** 微光小村：無盡迷宮第 15 層的安全區，用迷宮帶回的代幣與素材擴建。進度記在 maze.town */
+/** 微光小村：無盡迷宮第 15 層的安全區，用迷宮帶回的金幣與素材擴建。進度記在 maze.town */
 export type HallId = 'store' | 'smith' | 'inn' | 'shop' | 'altar' | 'guild';
 export type KitId = 'med' | 'ammo' | 'scout';
 export interface Hamlet { /** 設施等級 */ lv: Partial<Record<HallId, number>>; /** 救回來的店主 */ folk: HallId[]; /** 倉庫 */ box?: Slot[]; /** 雜貨鋪今天賣掉的份數 */ sold?: { day: number; n: Partial<Record<string, number>> }; /** 選好的起始道具，以及上次領取是哪一天 */ kit?: KitId; kitDay?: number }
@@ -74,7 +74,7 @@ export function buildHall(s: SaveData, id: HallId, only?: string): { n: number; 
 export const fixPrice = (s: SaveData, st: Slot) => repairPrice(st, hallLv(s, 'smith') > 1 ? 1 : 0);
 export function fixGear(s: SaveData, st: Slot): string | null {
   const n = fixPrice(s, st); if (!hallLv(s, 'smith')) return '鐵匠鋪還沒蓋好'; if (!st || !n) return '耐久已滿';
-  if (!pay(s, { token: n })) return '代幣不足';
+  if (!pay(s, { token: n })) return '金幣不足';
   st.d = item(st.id).dur; return null;
 }
 export const honeCost = (s: SaveData, st: NonNullable<Slot>): Cost => { const c = FORGE_COST[st.u ?? 0]; return { ...c, token: Math.ceil(c.token! * [1, 1, 0.85, 0.7][hallLv(s, 'smith')] - 1e-9) }; };
@@ -89,7 +89,7 @@ export function hone(s: SaveData, st: Slot): string | null {
 export const INN = { price: 8, food: [0, 60, 80, 100], min: 60, last: 21 };
 export function restInn(s: SaveData): string | null {
   const lv = hallLv(s, 'inn'), p = s.player; if (!lv) return '旅店還沒蓋好';
-  if (!pay(s, { token: INN.price })) return '代幣不足';
+  if (!pay(s, { token: INN.price })) return '金幣不足';
   s.time += INN.min; p.hp = maxHp(s); p.food = Math.max(p.food, INN.food[lv]); p.water = Math.max(p.water, INN.food[lv]); p.warm = 100;
   if (lv > 1) cure(s, WOUND_IDS);
   if (lv > 2) (s.maze.run ??= { boons: {}, deep: HAMLET }).rest = 1;
@@ -107,7 +107,7 @@ export const dayNo = (s: SaveData) => Math.floor(s.time / DAY);
 export const goodsLeft = (s: SaveData, i: number) => { const t = townOf(s).sold; return GOODS[i][3] - (t?.day === dayNo(s) ? t.n[GOODS[i][0]] ?? 0 : 0); };
 export function buyGoods(s: SaveData, i: number): string | null {
   const g = GOODS[i]; if (!g || hallLv(s, 'shop') < g[4]) return '還沒有賣這個'; if (goodsLeft(s, i) < 1) return '今天賣完了';
-  const undo = snapshot(s); if (!pay(s, { token: g[2] })) return '代幣不足';
+  const undo = snapshot(s); if (!pay(s, { token: g[2] })) return '金幣不足';
   if (giveItem(s, g[0], g[1])) { undo(); return '背包已滿'; }
   const t = town(s); if (t.sold?.day !== dayNo(s)) t.sold = { day: dayNo(s), n: {} };
   t.sold!.n[g[0]] = (t.sold!.n[g[0]] ?? 0) + 1; return null;
@@ -124,7 +124,7 @@ export function pray(s: SaveData, drop: BoonId | null, r: () => number = Math.ra
   if (run.offer) return '先選好眼前的祝福'; if (prayLeft(s) < 1) return '這一趟已經祈願過了';
   if (drop && !boonRank(s, drop)) return '沒有這個祝福'; if (drop === 'phoenix' && run.used) return '不屈已經用掉，不能交換';
   if (!drop && !(Object.keys(BOONS) as BoonId[]).some((id) => boonRank(s, id) < BOONS[id].max)) return '所有祝福都已滿級';
-  if (!pay(s, { token: prayCost(s, drop ? 'swap' : 'more') })) return '代幣不足';
+  if (!pay(s, { token: prayCost(s, drop ? 'swap' : 'more') })) return '金幣不足';
   if (drop) { const n = boonRank(s, drop) - 1; if (n) run.boons[drop] = n; else delete run.boons[drop]; s.player.hp = Math.min(s.player.hp, maxHp(s)); }
   run.pray = (run.pray ?? 0) + 1; if (!offerBoons(s, r, drop ?? undefined)) offerBoons(s, r); return null;
 }

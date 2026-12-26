@@ -1,6 +1,7 @@
 import { addStack } from './inventory.ts';
 import type { Slot, Stack } from './inventory.ts';
 import { item } from './items.ts';
+import { CHARMS, isCharm } from './charms.ts';
 import { quick, RECIPES } from './recipes.ts';
 import type { Cost } from './recipes.ts';
 import type { SaveData } from './save.ts';
@@ -27,6 +28,7 @@ function base(id: string): Cost | null {
 }
 /** 分解一格物品可得的材料；null 代表不能分解，空陣列代表數量太少 */
 export function yields(st: Stack): [string, number][] | null {
+  if (isCharm(st.id)) return [['rift_shard', CHARMS[st.id].scrap]];
   const cost = base(st.id), d = item(st.id);
   if (!cost) return null;
   const keep = d.dur ? WORN + (1 - WORN) * Math.max(0, Math.min(1, (st.d ?? d.dur) / d.dur)) : 1;
@@ -42,7 +44,7 @@ export function preview(box: Slot[]): [string, number][] {
   return [...sum];
 }
 /** 強化過、附魔過、有詞綴或傳說武器，分解前要再確認一次 */
-export const precious = (st: Slot) => !!st && !!(st.u || st.h || st.e || st.a?.length || item(st.id).weapon?.legend);
+export const precious = (st: Slot) => !!st && !!(isCharm(st.id) || st.u || st.h || st.e || st.a?.length || item(st.id).weapon?.legend);
 /** 分解機器內所有能分解的物品；材料放進背包，放不下的放儲物箱，仍放不下就完全不動 */
 export function recycle(s: SaveData, box: Slot[]): [string, number][] | string {
   const out = preview(box);

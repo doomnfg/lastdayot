@@ -30,7 +30,7 @@ it('迷宮商人：買、賣、現金上限，偷竊後記恨三天', () => {
   expect(n / 4000).toBeGreaterThan(0.09); expect(n / 4000).toBeLessThan(0.14);
   const s = newSave(); s.player.zone = 'maze'; M.gotoFloor(s, 9); const st = M.mazeFloor(s); s.inv.fill(null);
   const wares = P.waresOf(st.seed, 9); expect(wares).toHaveLength(6); expect(wares[0].id).toBe('home_scroll');
-  expect(P.buyWare(s, st, 0)).toBe('身上的代幣不足'); addItem(s.inv, 'token', 100); const cash = P.cashOf(st, 9); expect(P.buyWare(s, st, 0)).toBeNull(); expect(P.cashOf(st, 9)).toBe(cash + 12); expect(count(s.inv, 'token')).toBe(88); expect(P.buyWare(s, st, 0)).toBe('已經賣完了');
+  expect(P.buyWare(s, st, 0)).toBe('身上的金幣不足'); addItem(s.inv, 'token', 100); const cash = P.cashOf(st, 9); expect(P.buyWare(s, st, 0)).toBeNull(); expect(P.cashOf(st, 9)).toBe(cash + 12); expect(count(s.inv, 'token')).toBe(88); expect(P.buyWare(s, st, 0)).toBe('已經賣完了');
   s.inv[5] = { ...newStack('medkit'), n: 5 }; expect(P.sellSlot(s, st, 5)).toBe(16); expect(count(s.inv, 'medkit')).toBe(0); expect(count(s.inv, 'token')).toBe(104); s.inv[5] = { ...newStack('skill_book'), n: 40 }; expect(P.sellSlot(s, st, 5)).toMatch('只剩'); expect(P.canSell(s, s.inv.findIndex((x) => x?.id === 'token'))).toBe(0);
   // 任何貨買進再賣回都不會賺錢
   for (let q = 0; q < 200; q++) for (const w of P.waresOf(q, 30)) expect(P.offerFor(w.id, w.n), w.id).toBeLessThan(w.price);

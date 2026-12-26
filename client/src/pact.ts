@@ -44,7 +44,7 @@ export function playPact(who: number, pick: (free: boolean) => void, end: () => 
   const finish = () => { if (over) return; over = true; cancelAnimationFrame(id); clearInterval(type); removeEventListener('resize', size); removeEventListener('keydown', key, true); el.remove(); a.dispose(); dust.dispose(); dm.dispose(); end(); };
   const choose = (free: boolean) => {
     if (state !== 'ask') return; state = 'done'; pick(free); el.classList.remove('ask');
-    if (free) { rip = 0; sfx.rare(); speak(`${k.icon} ${b.name}`, '「……你花了那麼多代幣，就為了撕掉它？」\n對方沉默了一會，跟在你身後走出布幕。「那我自己決定。我跟你走。」'); } else { sfx.pick(); speak(`${k.icon} ${b.name}`, '「明白了。契約上寫什麼，我就做什麼。」'); }
+    if (free) { rip = 0; sfx.rare(); speak(`${k.icon} ${b.name}`, '「……你花了那麼多金幣，就為了撕掉它？」\n對方沉默了一會，跟在你身後走出布幕。「那我自己決定。我跟你走。」'); } else { sfx.pick(); speak(`${k.icon} ${b.name}`, '「明白了。契約上寫什麼，我就做什麼。」'); }
     act.innerHTML = ''; const x = document.createElement('button'); x.className = 'main'; x.textContent = '一起回避難所'; x.onclick = (e) => { e.stopPropagation(); finish(); }; act.append(x); x.focus();
   };
   const ask = () => {

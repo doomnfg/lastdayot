@@ -69,7 +69,7 @@ export function pitPanel(s: SaveData): string {
     const b = P.boutOf(s);
     if (!b) return `${head}<p class="note">今天的 ${P.BOUTS} 場比賽都打完了，明天 6:00 再來。</p>`;
     const side = (k: 0 | 1) => { const f = F[k ? b.b : b.a]; return `<div class="fighter"><b>${f.icon} ${f.title}・${f.name}</b><p>${f.say}</p>${stat('力量', f.pow, 26)}${stat('速度', f.spd, 20)}${stat('防守', f.def, 20)}${stat('暴擊', f.luck, 20)}${stat('體力', P.fightHp(f), 230)}<button class="main" data-act="pitbet" data-v="${k}" ${have >= pick.chip ? '' : 'disabled'}>押 ${f.name}<small>賠率 ${x(b.odds[k])}・贏得 ${Math.floor(pick.chip * b.odds[k])}</small></button></div>`; };
-    return `${head}<p class="note">🪙 ${have}・今天第 ${b.n + 1}/${P.BOUTS} 場。賠率含本金，只使用遊戲內代幣。</p>${chips('pitchip', P.PIT_CHIPS, pick.chip, have)}<div class="versus">${side(0)}<span>VS</span>${side(1)}</div>`;
+    return `${head}<p class="note">🪙 ${have}・今天第 ${b.n + 1}/${P.BOUTS} 場。賠率含本金，只使用遊戲內金幣。</p>${chips('pitchip', P.PIT_CHIPS, pick.chip, have)}<div class="versus">${side(0)}<span>VS</span>${side(1)}</div>`;
   }
   const left = P.duelsLeft(s), best = p?.best ?? 0;
   const rows = F.map((f, i) => {
@@ -81,7 +81,7 @@ export function pitPanel(s: SaveData): string {
 /** 畫面上方的對戰資訊 */
 export function pitBar(g: Game): string {
   const w = g.show, d = g.duel, bar = (n: string, hp: number, max: number) => `<span><i style="width:${Math.max(0, hp / max * 100)}%"></i><u>${n} ${Math.ceil(Math.max(0, hp))}</u></span>`;
-  if (w) return `<div class="alarm event">🎫 押 ${w.names[w.t.side]} ${w.t.bet} 代幣・對主持人按 E 可直接看結果</div><div class="parts duel">${bar(w.names[0], w.hp[0], w.max[0])}${bar(w.names[1], w.hp[1], w.max[1])}</div>`;
+  if (w) return `<div class="alarm event">🎫 押 ${w.names[w.t.side]} ${w.t.bet} 金幣・對主持人按 E 可直接看結果</div><div class="parts duel">${bar(w.names[0], w.hp[0], w.max[0])}${bar(w.names[1], w.hp[1], w.max[1])}</div>`;
   if (d) { const e = g.enemies.find((o) => o.id === 'pit'), f = P.FIGHTERS[d.i]; return `<div class="alarm">🥊 對戰 ${f.title}・${f.name}${d.bet ? `・押自己 ${d.bet}（${x(d.odds)}）` : ''}</div>${e ? `<div class="parts duel">${bar(f.name, e.hp, e.max)}</div>` : ''}`; }
   return '';
 }

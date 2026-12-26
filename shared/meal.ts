@@ -1,3 +1,4 @@
+import { bondBonus } from './bond.ts';
 import { mutByItem } from './mutate.ts';
 import type { SaveData } from './save.ts';
 
@@ -65,7 +66,7 @@ export const MEALS: Record<string, Meal> = {
 export const PILL_LONG = 0.2;
 export const isPill = (id: string) => id.startsWith('pill_') && !!MEALS[id];
 /** 現在吃下去會持續幾分鐘 */
-export const mealMin = (s: SaveData, id: string) => Math.round(MEALS[id].min * (isPill(id) ? 1 + PILL_LONG * (s.skills.alchemy ?? 0) : 1));
+export const mealMin = (s: SaveData, id: string) => Math.round(MEALS[id].min * (isPill(id) ? 1 + PILL_LONG * (s.skills.alchemy ?? 0) : 1 + bondBonus(s, 'meal')));
 /** 持續時間的說明，單位為小時 */
 export const mealHours = (s: SaveData, id: string) => Math.round(mealMin(s, id) / 6) / 10;
 export interface MealState { id: string; until: number; /** 變種果實當配菜增加的比例 */ plus?: number }

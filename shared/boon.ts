@@ -15,7 +15,7 @@ export const BOONS = {
   flame: { name: '烈焰', icon: '🔥', max: 3, unit: 0.2, text: (v) => `攻擊 ${v} 機率點燃敵人` },
   frost: { name: '寒霜', icon: '❄️', max: 3, unit: 0.25, text: (v) => `攻擊 ${v} 機率讓敵人變慢` },
   thorns: { name: '荊棘', icon: '🌵', max: 3, unit: 0.6, text: (v) => `被近身擊中時，反彈 ${v} 傷害` },
-  greed: { name: '貪婪', icon: '🪙', max: 2, unit: 0.15, text: (v) => `擊倒敵人 ${v} 機率多得 1 代幣` },
+  greed: { name: '貪婪', icon: '🪙', max: 2, unit: 0.15, text: (v) => `擊倒敵人 ${v} 機率多得 1 金幣` },
   phoenix: { name: '不屈', icon: '🕊️', max: 1, unit: 0.5, text: (v) => `倒下時以 ${v} 生命復活一次` },
 } satisfies Record<string, BoonDef>;
 export type BoonId = keyof typeof BOONS;

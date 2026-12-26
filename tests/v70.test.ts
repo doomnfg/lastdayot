@@ -67,7 +67,7 @@ test('巢穴裡有守護者與空地，潛行比走路不容易吵醒', () => {
   }
   expect(alarmRate(3, 'sneak')).toBeLessThan(alarmRate(3, 'walk')); expect(alarmRate(3, 'still')).toBeLessThan(0);
 });
-test('孵蛋：扣材料、等一天、孵出寵物，重複孵出換成代幣', () => {
+test('孵蛋：扣材料、等一天、孵出寵物，重複孵出換成金幣', () => {
   for (const id of EGG_IDS) {
     const s = new70(), b: B70 = { id: 900, t: 'incubator', x: 2, z: 2, dir: 0, tier: 0, hp: 100 }; s.builds.push(b);
     expect(layEgg(s, b, id)).toBeTruthy(); add70(s.inv, id, 2); expect(layEgg(s, b, id)).toBe('保溫材料不足');

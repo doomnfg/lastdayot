@@ -1,3 +1,5 @@
+import { CHARM_IDS, charmOf, CHARMS, SOLD } from '../shared/charms.ts';
+import { TOME_IDS } from '../shared/tomes.ts';
 import { EGG_IDS } from '../shared/nest.ts';
 import { BADGE_SHOP } from '../shared/bounty.ts';
 import { PILL } from '../shared/crosstrade.ts';
@@ -41,6 +43,8 @@ describe('內容完整性', () => {
     const got = new Set<string>(['star_scroll', 'boss_horn', 'boss_wing', 'boss_blade', 'empty_bottle', 'dirty_water', 'serum', 'home_scroll', 'rift_shard', 'curio', 'guild_seal', ...REALM_FISH, ...REALM_IDS.map((w) => REALMS[w].gear), ...GEM_IDS, 'hunter_badge', ...BADGE_SHOP.map((o) => o.id), ...Object.values(PILL), ...FEST_IDS.flatMap((id) => [FESTS[id].coin, FESTS[id].food, FESTS[id].hat])]); // 血清在「黎明」結局後由診所販售
     [...CATCH, ...SEA_CATCH].forEach((c) => got.add(c[0])); // 釣竿只需原木與繩索
     const has = (c: object) => Object.keys(c).every((k) => got.has(k));
+    CHARM_IDS.filter((id) => charmOf(CHARMS[id].boss!) === id || SOLD.includes(id)).forEach((x) => got.add(x)); // 首領寶箱與拍賣會，見 charms.test.ts
+    TOME_IDS.forEach((x) => got.add(x)); // 古籍，來源見 academy.test.ts
     EGG_IDS.forEach((x) => got.add(x)); // 巢穴偷來的蛋
     for (const k of MUT_IDS) got.add(MUTS[k].out); // 作物突變
     for (const k of HERD_IDS) if (HERD[k].out) got.add(HERD[k].out!); // 野外引誘回來的動物

@@ -41,7 +41,7 @@ export function dye(s: SaveData, p: DyePart, c: number | null): string | null {
   if (!COLORS[c]) return '沒有這個顏色';
   if (now === c) return null;
   const cost = dyePrice(p);
-  if (cost && count(s.inv, 'token') < cost) return `代幣不足，需要 ${cost} 枚`;
+  if (cost && count(s.inv, 'token') < cost) return `金幣不足，需要 ${cost} 枚`;
   if (cost) removeItem(s.inv, 'token', cost);
   (s.look ??= { dye: {} }).dye[p] = c;
   return null;

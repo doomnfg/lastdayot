@@ -41,7 +41,7 @@ describe('職業技能樹', () => {
     }
     for (const id of Object.keys(POWERS) as PowerId[]) expect(T.twistText(id, 30).length).toBeGreaterThan(5);
   });
-  it('轉職與改選進階會清空分配、保留熟練度；重置收代幣', () => {
+  it('轉職與改選進階會清空分配、保留熟練度；重置收金幣', () => {
     const s = hero(); addItem(s.inv, 'token', 400); T.growNode(s, 'p', 'dash'); T.growNode(s, 'r'); expect(chooseBranch(s, 'berserker')).toBeNull(); expect(T.treeUsed(s)).toBe(2);
     const base = BRANCHES.berserker.unit; expect(bonus(s, 'melee')).toBeCloseTo(base + 0.04); T.growNode(s, 'b'); expect(bonus(s, 'melee')).toBeCloseTo(base * 1.25 + 0.04);
     chooseBranch(s, 'guardian'); expect(T.treeUsed(s)).toBe(0); T.growNode(s, 'c', 'roar'); const own = count(s.inv, 'token'); expect(T.resetTree(s)).toBeNull(); expect(count(s.inv, 'token')).toBe(own - T.TREE.cost); expect(T.resetTree(s)).toMatch('沒有');

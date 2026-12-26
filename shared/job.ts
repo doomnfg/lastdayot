@@ -120,16 +120,16 @@ export const JOBS4: Record<JobId, JobDef> = {
   dragoon: { name: '龍騎士', icon: '🐉', desc: '一手龍火、一手寒冰，正面燒穿整群敵人。', powers: ['breath', 'freeze'] },
 };
 export const isJob = (x: unknown): x is JobId => typeof x === 'string' && Object.hasOwn(JOBS4, x);
-/** 現在能不能選這個職業（不含等級與代幣）；已經是該職業的不受影響 */
+/** 現在能不能選這個職業（不含等級與金幣）；已經是該職業的不受影響 */
 export const jobLock = (s: SaveData, id: JobId): string | null => (id === 'mage' && worldOf(s) !== 'magic' ? '魔法術士：魔法世界主線限定' : isMystery(id) && !s.realm?.jobs.includes(id) ? '要先在異世界完成隱藏任務' : null);
 export const jobCost = (s: SaveData) => (s.job ? JOB_COST : 0);
-/** 第一次免費，之後轉職要付代幣；gift：剛在異世界解鎖，當場轉職免費 */
+/** 第一次免費，之後轉職要付金幣；gift：剛在異世界解鎖，當場轉職免費 */
 export function chooseJob(s: SaveData, id: JobId, gift = false): string | null {
   if (s.player.level < JOB_LV) return `等級 ${JOB_LV} 才能選擇職業`;
   if (s.job === id) return '已經是這個職業';
   const lock = jobLock(s, id); if (lock) return lock;
   const cost = gift && isMystery(id) ? 0 : jobCost(s);
-  if (count(s.inv, 'token') < cost) return `轉職需要 ${cost} 代幣`;
+  if (count(s.inv, 'token') < cost) return `轉職需要 ${cost} 金幣`;
   if (cost) removeItem(s.inv, 'token', cost);
   s.job = id;
   delete s.branch;

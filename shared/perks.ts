@@ -15,13 +15,13 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 export interface UltDef { name: string; icon: string; text: string }
 export const ULTS: Record<UltGroup, [UltDef, UltDef]> = {
   戰鬥: [{ name: '破軍', icon: '💥', text: `每第 ${UV.quake} 次近戰命中，震波對周圍 ${UV.quakeR} 公尺造成該擊 ${pct(UV.quakeDmg)} 傷害並擊退` }, { name: '穿雲', icon: '🌠', text: `每第 ${UV.burst} 次射擊命中會爆炸，對 ${UV.burstR} 公尺內造成該擊 ${pct(UV.burstDmg)} 傷害` }],
-  採集: [{ name: '一擊到底', icon: '🪓', text: `採集時 ${pct(UV.fell)} 機率一次採完整個資源點，材料全拿` }, { name: '尋寶直覺', icon: '🧭', text: `開新箱子時多一份物資的機率 +${pct(UV.luck)}，擊倒感染者多得代幣的機率 +${pct(UV.coin)}` }],
+  採集: [{ name: '一擊到底', icon: '🪓', text: `採集時 ${pct(UV.fell)} 機率一次採完整個資源點，材料全拿` }, { name: '尋寶直覺', icon: '🧭', text: `開新箱子時多一份物資的機率 +${pct(UV.luck)}，擊倒感染者多得金幣的機率 +${pct(UV.coin)}` }],
   生存: [{ name: '鐵骨', icon: '🛡️', text: `每 ${UV.iron} 秒完全擋下一次傷害` }, { name: '生生不息', icon: '🌱', text: `${UV.rest} 秒沒有受傷後，每秒恢復 ${pct(UV.heal)} 生命上限` }],
   製作: [{ name: '大師之手', icon: '✨', text: `手作與工作台製作時，${pct(UV.twin)} 機率多做出一份` }, { name: '戰地補給', icon: '🎒', text: `使用醫療品後 ${UV.ration} 秒內受到的傷害 −${pct(UV.guard)}` }],
 };
 export const ULTS2: Record<UltGroup, [UltDef, UltDef]> = {
   戰鬥: [{ name: '斬將', icon: '🩸', text: `每擊倒一個敵人，${UV.streakSec} 秒內傷害 +${pct(UV.streak)}，最多疊 ${UV.streakMax} 層` }, { name: '破勢', icon: '🔨', text: `對大型敵人與首領傷害 +${pct(UV.big)}，累積的部位傷勢加倍，更快打壞角、翅膀與武器` }],
-  採集: [{ name: '大地饋贈', icon: '🌏', text: `採完一個資源點時，${pct(UV.gift)} 機率多得金屬錠或零件` }, { name: '滿載而歸', icon: '🧺', text: `開新箱子時 ${pct(UV.full)} 機率多得 ${UV.fullN[0]}–${UV.fullN[1]} 枚代幣` }],
+  採集: [{ name: '大地饋贈', icon: '🌏', text: `採完一個資源點時，${pct(UV.gift)} 機率多得金屬錠或零件` }, { name: '滿載而歸', icon: '🧺', text: `開新箱子時 ${pct(UV.full)} 機率多得 ${UV.fullN[0]}–${UV.fullN[1]} 枚金幣` }],
   生存: [{ name: '不死身', icon: '💫', text: `受到致命傷害時不會倒下，並恢復到 ${pct(UV.undying)} 生命，每 ${UV.undyingCd} 秒一次` }, { name: '疾風身法', icon: '🌪️', text: `翻滾消耗的體力 −${pct(UV.light)}，驚險閃避時恢復 ${pct(UV.evade)} 生命上限` }],
   製作: [{ name: '精工', icon: '⚒️', text: `做出的武器與防具有 ${pct(UV.fine)} 機率自帶強化 +1` }, { name: '火藥行家', icon: '🧨', text: `製作子彈、箭矢與炸彈時，數量 +${pct(UV.powder)}` }],
 };

@@ -17,7 +17,7 @@ export function outfitPanel(ui: UI) {
     const m = modal(`<div class="card wide outfit"><h2>外觀與染色</h2><div class="cols"><div class="dollbox"><div id="doll"></div><button class="main" id="facego">🙂 捏臉</button></div><div>
       <div class="opts">${DYE_PARTS.map((k) => `<button data-part="${k}" class="${k === part ? 'on' : ''}">${DYE_NAME[k]}<small>${(GEARS as DyePart[]).includes(k) ? (worn(k) ? item(worn(k)!.id).name : '未裝備') : '免費'}</small></button>`).join('')}</div>
       <div class="dyes">${COLORS.map(([n, c], i) => `<button data-dye="${i}" style="--c:${c}" class="${now === i ? 'on' : ''}" title="${n}" aria-label="${n}" aria-pressed="${now === i}"></button>`).join('')}</div>
-      <p>${cost ? `每次染色 ${cost} 代幣（持有 ${own}）。顏色記在部位上，換裝備也會保留。` : '便服與頭髮可以免費更換。'}${part === 'shirt' && worn('body') ? '身體裝備會蓋住上衣。' : ''}</p>
+      <p>${cost ? `每次染色 ${cost} 金幣（持有 ${own}）。顏色記在部位上，換裝備也會保留。` : '便服與頭髮可以免費更換。'}${part === 'shirt' && worn('body') ? '身體裝備會蓋住上衣。' : ''}</p>
       <p class="err" role="alert">${err}</p><div class="row"><button data-dye="x" ${now === undefined ? 'disabled' : ''}>恢復原色</button><button id="bare">${s.look?.bare ? '顯示頭部裝備' : '隱藏頭部裝備'}</button><button class="main" id="ofok">完成</button></div></div></div></div>`);
     showDoll(m.querySelector('#doll')!, outfitOf(s), 'body');
     m.querySelector<HTMLElement>('#facego')!.onclick = () => facePanel(s.look ?? { dye: {} }, { ok: '儲存', done: (l) => { s.look = l; ui.save(); draw(); }, back: () => draw() });

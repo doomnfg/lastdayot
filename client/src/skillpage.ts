@@ -105,15 +105,15 @@ export function skillPage(g: Game, host: SkillHost) {
     };
     const lanes = mine.map((id, i) => {
       const m = masteryOf(s, id), r = rankOf(m), to = STEPS[r], from = STEPS[r - 1] ?? 0;
-      return `<section><header><kbd>${'ZXV'[i]}</kbd><b>${POWERS[id].icon}</b><strong>${POWERS[id].name}<small>熟練度 ${r}/${STEPS.length} 級${to ? `・${m.n}/${to} 次` : ''}</small></strong><i><u style="width:${to ? (m.n - from) / (to - from) * 100 : 100}%"></u></i></header>${cell('p', id)}${cell('c', id)}${cell('x', id)}<em>▼</em>${cell('f', id)}</section>`;
+      return `<section><header><kbd>${'ZXV'[i]}</kbd><b>${POWERS[id].icon}</b><strong>${POWERS[id].name}<small>熟練度 ${r}/${STEPS.length} 級${to ? `・${m.n}/${to}・書院可進修` : ''}</small></strong><i><u style="width:${to ? (m.n - from) / (to - from) * 100 : 100}%"></u></i></header>${cell('p', id)}${cell('c', id)}${cell('x', id)}<em>▼</em>${cell('f', id)}</section>`;
     }).join('');
     const r = nodeRank(s, k, id), max = nodeMax(k, id), lock = nodeLock(s, k, id), full = r >= max, pc = (n: number) => `${Math.round(n * 1000) / 10}%`;
     const amt = (n: number) => (XTRA[id].pct ? pc(n * XTRA[id].unit) : `${Math.round(n * XTRA[id].unit * 10) / 10}`), plus = (f: (n: number) => string) => `<p>${r ? `目前：${f(r)}` : '尚未投入'}</p><p class="next">${full ? '已達上限' : `下一級：${f(r + 1)}`}</p>`;
     const info = k === 'r' ? plus((n) => `${root.text} +${pc(root.unit * n)}`) : k === 'b' ? `<p>${br!.passive}</p>${plus((n) => `被動效果 ×${1 + TREE.branch * n}`)}` : k === 'k' ? `<p>${KEYS[job].text}</p>`
       : k === 'f' ? twists(id, r > 0) : `${plus(k === 'p' ? (n) => `${POWERS[id].gain} +${Math.round(n * POWER_UP * 100)}%` : k === 'c' ? (n) => `冷卻 −${Math.round(n * COOL_UP * 100)}%（${Math.round(POWERS[id].cd * (1 - n * COOL_UP) * 10) / 10} 秒）` : (n) => `${XTRA[id].name} +${amt(n)}`)}<p class="next">${POWERS[id].text(s.player.level, powerMul(s, id), extraOf(s, id))}</p>`;
     const [icon, name] = face(k, id);
-    return `<div class="skbody jtree"><div class="jthead"><strong>${JOBS4[job].icon} ${JOBS4[job].name}${br ? `・${br.icon} ${br.name}` : ''}</strong><span>已分配 <b>${used}</b> 點・上限 ${POOL_MAX(s)}</span><button id="jtreset" class="${armed === 'tree' ? 'danger' : ''}" ${used ? '' : 'disabled'}>${armed === 'tree' ? '確定重置？' : `重置（🪙 ${TREE.cost}）`}</button></div>
-      <p class="lead">附近有敵人時施放職業技能會提升熟練度，每升一級得 1 點，可以分配到任何一條路線。轉職時分配會清空並退回點數，熟練度保留。</p>
+    return `<div class="skbody jtree"><div class="jthead"><strong>${JOBS4[job].icon} ${JOBS4[job].name}${br ? `・${br.icon} ${br.name}` : ''}</strong><span>已分配 <b>${used}</b> 點・上限 ${POOL_MAX(s)}</span><button id="jtjob" class="main">轉職／改進階（G）</button><button id="jtreset" class="${armed === 'tree' ? 'danger' : ''}" ${used ? '' : 'disabled'}>${armed === 'tree' ? '確定重置？' : `重置（🪙 ${TREE.cost}）`}</button></div>
+      <p class="lead">附近有敵人時施放職業技能會提升熟練度，每升一級得 1 點，可以分配到任何一條路線。鎮上的書院也能用課程、技能書與測驗提升。轉職時分配會清空並退回點數，熟練度保留。</p>
       <div class="jtroot">${cell('r')}${br ? cell('b') : ''}</div><em class="jtdown">▼</em><div class="jtlanes n${mine.length}">${lanes}</div><em class="jtdown">▼</em><div class="jtroot">${cell('k')}</div>
       ${br ? '' : next.length ? `<div class="jtbranch"><strong>職業進階<small>等級 ${branchLv(next[0])} 開放，得到第三條路線</small></strong><span>${next.map((x) => `${BRANCHES[x].icon} ${BRANCHES[x].name}`).join('、')}</span><button id="skjob" ${s.player.level < branchLv(next[0]) ? 'disabled' : ''}>選擇進階（G）</button></div>` : ''}</div>
       <aside class="skinfo gold"><b class="ic">${icon}</b><strong>${name}<small>${k === 'k' ? '奧義' : id ? POWERS[id].name : '職業本領'}・${r}/${max}</small></strong><div>${pips(r, max)}${info}${lock && !r ? `<p class="miss">${lock}</p>` : ''}</div><button class="main" id="jtgrow" ${full || lock || left < 1 ? 'disabled' : ''}>${full ? '已達上限' : lock ? '尚未解鎖' : left < 1 ? '職業點數不足' : '投入 1 點'}</button></aside>`;
@@ -160,6 +160,7 @@ export function skillPage(g: Game, host: SkillHost) {
     all('node', (v) => { node = v as NodePick; armed = ''; sfx.pick(); draw(); });
     m.querySelectorAll<HTMLElement>('[data-twist]').forEach((b) => { b.onclick = () => { const err = swapTwist(s, node.split(':')[1] as PowerId, Number(b.dataset.twist) as 1 | 2); if (!err) { sfx.pick(); host.save(); } done(err); }; });
     on('jtgrow', () => { const [k, id] = node.split(':') as [NodeKind, PowerId], err = growNode(s, k, id); if (!err) { sfx.craft(); host.save(); } done(err); });
+    on('jtjob', () => host.job());
     on('jtreset', () => { if (armed !== 'tree') { armed = 'tree'; return draw(); } const err = resetTree(s); done(err); host.save(); });
     on('skult', () => { const [k, n] = ultAt(pick as UltPick); done(pickUlt(s, k, n, skillPoints(s))); host.save(); });
     all('use', (v) => { const out = usePreset(s, Number(v)); if (typeof out === 'string') return done(out); done(null); host.toast(`已套用配點「${s.presets![Number(v)]!.name}」${out.note ? `；${out.note}` : ''}`, out.note ? 'info' : 'good'); host.save(); });

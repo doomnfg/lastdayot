@@ -206,7 +206,7 @@ export function takeLuck(s: SaveData, kind: 'fate' | 'chance', r: Rand = Math.ra
   s.player.hp = now.luck === 'spring' ? maxHp(s) : Math.min(s.player.hp, maxHp(s));
   return now.luck;
 }
-/** 各級獎勵：代幣、寶石數與等級、稀有武器與詞綴數、專屬裝備機率 */
+/** 各級獎勵：金幣、寶石數與等級、稀有武器與詞綴數、專屬裝備機率 */
 const PRIZE: Record<RealmGrade, { token: [number, number]; gems: number; depth: number; rare: number; affix: number; items: [ItemId, number][]; gear: number }> = {
   D: { token: [20, 30], gems: 1, depth: 4, rare: 0.35, affix: 1, items: [['rift_shard', 1], ['medkit', 1], ['parts', 3]], gear: 0 },
   C: { token: [35, 50], gems: 1, depth: 9, rare: 1, affix: 1, items: [['rift_shard', 2], ['medkit', 2], ['parts', 5], ['blueprint', 1]], gear: 0 },
@@ -226,7 +226,7 @@ export function winRealm(s: SaveData, r: Rand = Math.random): RealmPrize | null 
   out.plans = dropPlans(s, now.w, now.g, r);
   return secretDone(now) ? reward(log, out) : out;
 }
-/** 隱藏任務的獎勵：解鎖神秘職業，已解鎖過則改發技能書與代幣 */
+/** 隱藏任務的獎勵：解鎖神秘職業，已解鎖過則改發技能書與金幣 */
 function reward(log: RealmLog, out: RealmPrize): RealmPrize {
   const { job } = REALMS[log.now!.w]; log.now!.paid = true;
   if (log.jobs.includes(job)) { out.again = true; out.items.push(['skill_book', 2], ['token', 40]); } else { log.jobs.push(job); out.job = job; }

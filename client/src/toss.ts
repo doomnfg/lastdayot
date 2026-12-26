@@ -166,7 +166,7 @@ export class Toss {
   private boom(t: Thing) {
     const g = this.g, big = t.id === 'dynamite', r = TOSS[t.id].r;
     sfx.boom(); g.view.shake = Math.max(g.view.shake, 0.9); g.powers.wave('#ffb04a', r, t.x, t.z); g.powers.wave('#fff0c0', r * 0.6, t.x, t.z);
-    g.blast(t.x, t.z, r, (big ? dynamiteDmg : grenadeDmg)(g.p.level), ['knock']); this.rouse(t, big ? 30 : 18); g.blastMe(t.x, t.z, r * 0.8, big ? SELF.dynamite : SELF.grenade);
+    g.act(() => g.blast(t.x, t.z, r, (big ? dynamiteDmg : grenadeDmg)(g.p.level), ['knock'])); this.rouse(t, big ? 30 : 18); g.blastMe(t.x, t.z, r * 0.8, big ? SELF.dynamite : SELF.grenade);
     if (g.paused) return;
     if (!big) { g.shaft.spark(t.x, t.z, r); return; }
     const n = g.shatter(t.x, t.z, r); if (n) g.ui.toast(`炸開 ${n} 處礦脈`, 'good');

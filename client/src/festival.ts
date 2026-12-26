@@ -22,7 +22,7 @@ export function festPanel(s: SaveData): string {
   const wares = [true, false].map((k) => `<h3>${k ? `${d.name}限定` : '補給與材料'}</h3>${all.map((w, i) => (w.own === k ? ware(w, i) : '')).join('')}`).join('');
   return `<p class="say">「${d.hello}」</p><p class="note">活動到 ${F.dateText(s.fest!.to)} 為止・期間加成：${d.buff.text}</p>
     <div class="job upbox"><div>每日禮物<small>${c.icon} ${c.name} ×10、${item(d.food).icon} ${item(d.food).name} ×2，加上一份驚喜</small></div>${btn('fgift', '', gift ? '領取' : '明天再來', gift)}</div>
-    <div class="scroll"><h3>任務線・${Q.hallOf(s).quest.title}</h3>${questBox(s)}<h3>活動首領</h3><div class="recipe"><div class="ic">${d.icon}</div><div>${d.bossName}<small>${boss ? '今天出現在松樹林，小地圖會標出位置。建議等級 8 以上。' : '今天已經擊敗，明天會再出現。'}</small><small>擊敗可得 ${c.icon} ${c.name} ×${F.DROP.boss}、代幣與技能書</small></div></div>
+    <div class="scroll"><h3>任務線・${Q.hallOf(s).quest.title}</h3>${questBox(s)}<h3>活動首領</h3><div class="recipe"><div class="ic">${d.icon}</div><div>${d.bossName}<small>${boss ? '今天出現在松樹林，小地圖會標出位置。建議等級 8 以上。' : '今天已經擊敗，明天會再出現。'}</small><small>擊敗可得 ${c.icon} ${c.name} ×${F.DROP.boss}、金幣與技能書</small></div></div>
     <h3>節慶會場</h3><div class="recipe"><div class="ic">${Q.hallOf(s).icon}</div><div>${Q.hallOf(s).name}<small>${Q.hallOf(s).desc}建議等級 10 以上，在世界地圖上出發，活動結束就關閉。</small><small>打倒兩隻首領後可得 ${c.icon} ${c.name} ×${F.DROP.hall}，裡面還有十個節慶禮物箱</small></div></div>
     <h3>兌換<small>擊倒喪屍有機會掉落 ${c.icon} ${c.name}；限定區每個節慶都不同</small></h3><p class="note">持有 ${c.icon} ${own}（背包 ${bag}・箱櫃 ${own - bag}），不用帶在身上，兌換時先用背包的。</p>${wares}
     <h3>接下來的活動</h3><p class="note">${F.upcoming(now).map((f) => `${F.FESTS[f.id].icon} ${F.FESTS[f.id].name}：${F.dateText(f.from)}–${F.dateText(f.to)}`).join('<br>')}</p></div>`;

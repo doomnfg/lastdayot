@@ -50,7 +50,7 @@ export class Guide {
       el.innerHTML = `<small>新手引導 ${i + 1}/${STEPS.length}</small><b>${step.title}</b><p>${touch.on ? step.pad : step.pc}</p><button>${i === STEPS.length - 1 ? '開始冒險' : '跳過引導'}</button>`;
       el.querySelector('button')!.onclick = () => {
         const all = g.s.guide === STEPS.length - 1; delete g.s.guide;
-        if (all && !g.s.codes?.includes(GIFT_KEY)) { (g.s.codes ??= []).push(GIFT_KEY); for (const [id, n] of PRIZE) g.give(id, n); sfx.level(); this.ui.toast('完成新手引導！獲得罐頭、水與代幣', 'good'); }
+        if (all && !g.s.codes?.includes(GIFT_KEY)) { (g.s.codes ??= []).push(GIFT_KEY); for (const [id, n] of PRIZE) g.give(id, n); sfx.level(); this.ui.toast('完成新手引導！獲得罐頭、水與金幣', 'good'); }
         this.ui.save();
       };
     }

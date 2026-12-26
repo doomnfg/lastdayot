@@ -23,6 +23,7 @@ import { archers, houseHp, PREP, prepare, prepared, SIEGE, siegeBest, siegeLock 
 import { wealth } from '../../shared/growth.ts';
 import { fundCost, fundLock } from '../../shared/town.ts';
 import { growthHtml } from './town.ts';
+import { wanAct, wanPanel } from './wanbao.ts';
 import { enchanterHere, enchanterIn } from '../../shared/enchanter.ts';
 import { ZONES } from '../../shared/zones.ts';
 
@@ -47,8 +48,8 @@ function chief(s: SaveData, cost: CostText) {
 }
 /** 店鋪的投資等級與下一級回饋 */
 function investRow(s: SaveData, id: ShopId, cost: CostText) {
-  const lv = V.shopLv(s, id), next = V.INVEST[lv], lock = V.investLock(s, id), perk = V.INVEST_PERK[id];
-  return `<div class="job upbox"><div><b>${V.SHOPS[id].name} 等級 ${lv + 1}</b><span class="pips">${'●'.repeat(lv + 1)}${'○'.repeat(V.INVEST.length - lv)}</span>${lv ? `<small>目前：${perk[lv - 1]}</small>` : ''}${next ? `<small>下一級：${perk[lv]}・房屋耐久 ${houseHp(s, id)} → ${Math.round(houseHp(s, id) / (1 + lv * 0.25) * (1 + (lv + 1) * 0.25))}・聲望 +${next.rep}<br>${lock ? `${lock}<br>${cost(next.cost)}` : '材料可以分次放入，放滿後按「投資」'}</small>` : ''}</div>${btn('vinvest', id, next ? '投資' : '已滿級', !lock && !!next && canPay(s, restOf(s, `shop:${id}`, next.cost)), true)}</div>${next && !lock ? partsRow(s, `shop:${id}`, next.cost) : ''}`;
+  const lv = V.shopLv(s, id), next = V.investOf(id, lv), lock = V.investLock(s, id), perk = V.INVEST_PERK[id];
+  return `<div class="job upbox"><div><b>${V.shopName(s, id)} 等級 ${lv + 1}</b><span class="pips">${'●'.repeat(lv + 1)}${'○'.repeat(V.maxLv(id) - lv)}</span>${lv ? `<small>目前：${perk[lv - 1]}</small>` : ''}${next ? `<small>下一級：${perk[lv]}・房屋耐久 ${houseHp(s, id)} → ${Math.round(houseHp(s, id) / (1 + lv * 0.25) * (1 + (lv + 1) * 0.25))}・聲望 +${next.rep}<br>${lock ? `${lock}<br>${cost(next.cost)}` : '材料可以分次放入，放滿後按「投資」'}</small>` : ''}</div>${btn('vinvest', id, next ? '投資' : '已滿級', !lock && !!next && canPay(s, restOf(s, `shop:${id}`, next.cost)), true)}</div>${next && !lock ? partsRow(s, `shop:${id}`, next.cost) : ''}`;
 }
 function siege(s: SaveData, cost: CostText) {
   if (siegeLock(s, 0)) return `<p>${siegeLock(s, 0)}，村長才會請你協助防守。</p>`;
@@ -101,20 +102,22 @@ function tavern(s: SaveData, open: boolean) {
 export function villagePanel(s: SaveData, id: ShopId, cost: CostText): string {
   const d = V.SHOPS[id], open = V.shopOpen(id, s.time), o = d.open;
   const body = id === 'chief' ? chief(s, cost) : id === 'store' ? store(s, cost, open) : id === 'smith' ? smith(s, cost, open) : id === 'clinic' ? clinic(s, open) : tavern(s, open);
-  return `<h2>${d.name}</h2><p class="note">🪙 ${count(s.inv, 'token')}・${V.RANKS[V.repRank(s)].name}${o ? `・營業 ${hour(o[0])}–${hour(o[1])}` : ''}${id === 'store' ? '・每天 6:00 換貨' : ''}</p>${open ? '' : `<p class="note bad">已經打烊了（現在 ${clock(s.time)}），請在營業時間再來。</p>`}${id === 'chief' ? '' : investRow(s, id, cost)}${body}`;
+  const wan = id === 'store' && V.isWan(s);
+  return `<h2>${V.shopName(s, id)}</h2><p class="note">🪙 ${count(s.inv, 'token')}・${V.RANKS[V.repRank(s)].name}${o ? `・營業 ${hour(o[0])}–${hour(o[1])}` : ''}${id === 'store' ? '・每天 6:00 換貨' : ''}</p>${open ? '' : `<p class="note bad">已經打烊了（現在 ${clock(s.time)}），請在營業時間再來。</p>`}${wan ? wanPanel(s, open, () => body) : id === 'chief' ? body : body.replace('<div class="scroll">', () => `<div class="scroll">${investRow(s, id, cost)}`)}`;
 }
 
 /** 處理村莊按鈕；不是村莊的動作回傳 null */
 export function villageAct(s: SaveData, act: string, v: string): { err?: string; msgs: string[]; big?: boolean } | null {
   const done = (err: string | null, msg = '成交！') => (err ? { err, msgs: [] } : { msgs: [msg] });
   const [a, b] = v.split(':');
+  if (act.startsWith('wan')) return wanAct(s, act, v);
   if (act === 'vbuy') return done(V.buy(s, a as 'store' | 'clinic', Number(b)));
   if (act === 'vbar') return done(sellDrink(s, v));
   if (act === 'vsell') return done(V.sell(s, Number(v)));
   if (act === 'vheal') return done(V.heal(s), '傷口處理好了，生命已補滿');
   if (act === 'vfix') { const st = gearAt(s, v); return done(V.smithRepair(s, st), st ? `${item(st.id).name}修好了` : ''); }
   if (act === 'vforge') { const st = gearAt(s, v), err = V.forge(s, st); return err ? { err, msgs: [] } : { msgs: [`強化成功：${gearName(st!)}`], big: true }; }
-  if (act === 'vinvest') { const r = V.invest(s, v as ShopId); return r.err ? { err: r.err, msgs: [] } : { msgs: [`${V.SHOPS[v as ShopId].name}整修完成，外觀煥然一新，繁榮度 ${wealth(s)}`, ...(r.up ? [`聲望 +${r.rep}，村民把你當成「${r.up}」了！`] : [`聲望 +${r.rep}`])], big: true }; }
+  if (act === 'vinvest') { const r = V.invest(s, v as ShopId); return r.err ? { err: r.err, msgs: [] } : { msgs: [`${V.shopName(s, v as ShopId)}整修完成，外觀煥然一新，繁榮度 ${wealth(s)}`, ...(r.up ? [`聲望 +${r.rep}，村民把你當成「${r.up}」了！`] : [`聲望 +${r.rep}`])], big: true }; }
   if (act === 'vrecast') { const st = gearAt(s, v), err = V.recast(s, st); return err ? { err, msgs: [] } : { msgs: [`重鑄完成：${gearName(st!)}`], big: true }; }
   if (act === 'vtip') return done(V.buyTip(s), `藏匿箱在${ZONES[s.village.tip?.z ?? 'forest'].name}，到了會標在小地圖上`);
   if (act === 'vintel') return done(V.buyIntel(s), '打聽到屍潮的動向了');

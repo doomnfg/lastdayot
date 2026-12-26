@@ -28,7 +28,7 @@ export const WEATHERS: Record<Weather, { name: string; icon: string; /** 敵人�
   snow: { name: '雪', icon: '🌨️', sight: 0.85, speed: 0.92, rain: 1, text: '移動變慢，體溫下降更快' },
   acid: { name: '酸雨', icon: '☣️', sight: 0.85, speed: 1, rain: 0, grow: 0.5, text: '在戶外會持續扣血並腐蝕防具，集雨器停擺，作物生長減半' },
   sand: { name: '沙塵暴', icon: '🌪️', sight: 0.45, speed: 0.85, rain: 1, grow: 0.8, text: '幾乎看不見遠方，移動變慢，在戶外水分流失加快；喪屍也很難發現你' },
-  freeze: { name: '寒流', icon: '🥶', sight: 0.85, speed: 0.92, rain: 1, grow: 0.3, text: '體溫下降速度 2.5 倍，穿再暖也擋不住，待在火源旁最安全' },
+  freeze: { name: '寒流', icon: '🥶', sight: 0.85, speed: 0.92, rain: 1, grow: 0.3, text: '體溫下降速度 2.5 倍，穿再暖也擋不住（戴火焰護符例外），待在火源旁最安全' },
 };
 export const seasonAt = (t: number) => Math.floor(t / DAY / SEASON_DAYS) % 4;
 export const seasonOf = (t: number) => SEASONS[seasonAt(t)];
@@ -113,6 +113,7 @@ export function workDone(start: number, now: number, pace: Pace): number {
 // ---------- 體溫 ----------
 /** 防具的保暖值，合計達 WARM_FULL 就不怕冷 */
 export const WARM: Record<string, number> = {
+  flame_charm: 60,
   jade_robe: 34, jade_wraps: 10, jade_boots: 12, war_armor: 30, war_gauntlets: 12, war_boots: 14, bone_armor: 26, bone_claws: 10, bone_boots: 12, dragon_mail: 46, dragon_claws: 14, dragon_boots: 18,
   polar_hood: 24, polar_coat: 60, polar_gloves: 14, polar_boots: 20,
   cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, gas_mask: 14, bamboo_hat: 12, rabbit_ears: 14, jade_crown: 14, war_plume: 14, bone_crown: 14, dragon_horns: 16, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45, wool_coat: 55,
@@ -126,6 +127,11 @@ export const WARM_FULL = 80;
 export const HOT_FOOD: Record<string, number> = { fried_egg: 8, cream_stew: 40, cooked_meat: 10, cooked_fish: 10, veggie_soup: 30, stew: 35, grilled_squid: 10, steamed_grouper: 20, seafood_soup: 35, grilled_corn: 10, baked_potato: 20, tomato_stew: 35, corn_soup: 35, herb_tea: 30, herb_steak: 15, farm_feast: 60, bread: 8, pumpkin_soup: 40, hotpot: 70, braised_crucian: 20, sweet_carp: 20, eel_rice: 25, shrimp_rice: 15, smoked_trout: 10, catfish_pot: 55, grilled_saury: 12, takoyaki: 20, lobster_feast: 25, puffer_pot: 45, spirit_soup: 45, iron_grill: 20, bone_broth: 50, twin_platter: 30, star_feast: 60 };
 export const warmth = (equip: Slot[]) => equip.reduce((a, e) => a + (e ? WARM[e.id] ?? 0 : 0), 0);
 export const warmOf = (s: SaveData) => s.player.warm ?? 100;
+/** 火焰護符：寒流不再有失溫下限，冰系攻擊帶走的體溫減半 */
+export const HEARTH = { chill: 0.5 };
+export const hearth = (equip: Slot[]) => equip.some((e) => e?.id === 'flame_charm');
+/** 冰系攻擊帶走體溫的倍率 */
+export const chillCut = (equip: Slot[]) => (hearth(equip) ? HEARTH.chill : 1);
 /** 低於此值移動變慢；歸零後持續失血 */
 export const CHILLY = 30;
 export interface Around { /** 附近有火源 */ fire: boolean; /** 在自己鋪的地板上 */ roof: boolean; /** 手持火把 */ torch: boolean }
@@ -135,7 +141,7 @@ export function warmRate(s: SaveData, at: Around): number {
   if (at.fire) return 3;
   if ((!seasonOf(s.time).cold && zone !== 'snowcamp') || !outdoor(zone) || zone === 'village') return 0.8;
   const h = (s.time % DAY) / 60, night = h >= 20 || h < 5.5, now = weatherIn(zone, s.time), icy = now === 'freeze';
-  return -0.25 * Math.max(icy ? 0.3 : 0, 1 - warmth(s.equip) / WARM_FULL) * (night ? 1.4 : 1) * (icy ? 2.5 : now === 'snow' ? 1.5 : 1) * (at.roof ? 0.4 : 1) * (at.torch ? 0.6 : 1) * (1 - mealBonus(s, 'cozy')) * coldMul(s);
+  return -0.25 * Math.max(icy && !hearth(s.equip) ? 0.3 : 0, 1 - warmth(s.equip) / WARM_FULL) * (night ? 1.4 : 1) * (icy ? 2.5 : now === 'snow' ? 1.5 : 1) * (at.roof ? 0.4 : 1) * (at.torch ? 0.6 : 1) * (1 - mealBonus(s, 'cozy')) * coldMul(s);
 }
 /** 推進體溫；歸零時扣血 */
 export function tickWarm(s: SaveData, min: number, at: Around) {

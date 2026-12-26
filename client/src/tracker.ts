@@ -7,6 +7,8 @@ import { questNow } from '../../shared/festquest.ts';
 import { eventNow, EVENTS } from '../../shared/happen.ts';
 import { questName, questOf, questProg } from '../../shared/quests.ts';
 import { owned, whereFrom } from '../../shared/follow.ts';
+import { courseReady } from '../../shared/academy.ts';
+import { POWERS } from '../../shared/job.ts';
 import { item } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { storyOf, storyReady, storyText } from '../../shared/village.ts';
@@ -38,6 +40,7 @@ export function tracks(s: SaveData): Track[] {
     const c = Object.entries(f.cost), lack = c.filter(([id, n]) => owned(s, id) < n!);
     out.push({ id: `f:${f.name}`, icon: '🧰', name: f.name, text: lack.length ? lack.slice(0, 3).map(([id, n]) => `${item(id).name} ${owned(s, id)}/${n}${whereFrom(id) ? `（${whereFrom(id)}）` : ''}`).join('、') + (lack.length > 3 ? '…' : '') : '材料齊了，回去製作', f: c.reduce((a, [id, n]) => a + Math.min(1, owned(s, id) / n!), 0) / c.length, ok: !lack.length });
   }
+  if (courseReady(s)) out.push({ id: 'study', icon: '🎓', name: `進修・${POWERS[s.acad!.on!.id].name}`, text: '課程完成，回書院領取', f: 1, ok: true });
   if (story) out.push({ id: 'story', icon: '🏘️', name: story.name, text: storyReady(s) ? '回河谷村回報' : storyText(s, story), ok: storyReady(s) });
   s.quests.list.forEach((q, i) => {
     if (!q.on || q.done) return;

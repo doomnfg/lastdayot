@@ -11,7 +11,7 @@ import { repRank } from './village.ts';
 /** 村莊擺攤：把多的物資放上攤位定價，依真實時間慢慢賣掉，關掉遊戲也會繼續賣 */
 export interface Lot { id: ItemId; n: number; /** 單價相對參考價的倍率 */ p: number; /** 累積的銷售進度（件） */ acc: number; /** 裝備逐件記錄，保留耐久與強化；依序賣出 */ g?: Stack[] }
 export interface Stall { lots: Lot[]; cash: number; /** 上次結算的真實時間（毫秒） */ at: number; sold: number }
-export const STALL = { slots: 3, /** 每格每小時賣出的參考價值（代幣） */ rate: 2.5, cap: 24, max: 200, /** 裝備賣得比一般物資快 */ gear: 2, /** 同款裝備一格最多幾件 */ gears: 10 };
+export const STALL = { slots: 3, /** 每格每小時賣出的參考價值（金幣） */ rate: 2.5, cap: 24, max: 200, /** 裝備賣得比一般物資快 */ gear: 2, /** 同款裝備一格最多幾件 */ gears: 10 };
 export const PRICES = [0.7, 1, 1.5, 2, 3];
 export const newStall = (now: number): Stall => ({ lots: [], cash: 0, at: now, sold: 0 });
 /** 聲望越高，能用的攤位格越多（3 到 7 格）；升格成鎮與城各再多 1 格 */
@@ -77,7 +77,7 @@ export function dropLot(s: SaveData, i: number, now: number): string | null {
   settle(s, now); const l = s.stall?.lots[i]; if (!l) return '已經賣完了';
   const back = snapshot(s); if (l.g ? l.g.some((x) => addStack(s.inv, x) > 0) : giveItem(s, l.id, l.n)) { back(); return '背包已滿'; } s.stall!.lots.splice(i, 1); return null;
 }
-/** 收下貨款；不滿 1 代幣的零頭留在攤位 */
+/** 收下貨款；不滿 1 金幣的零頭留在攤位 */
 export function collect(s: SaveData, now: number): number | string {
   settle(s, now); const t = s.stall, n = Math.floor((t?.cash ?? 0) + 1e-6); if (!t || n < 1) return '還沒有貨款';
   const back = snapshot(s); if (giveItem(s, 'token', n)) { back(); return '背包已滿'; } t.cash = Math.max(0, t.cash - n); return n;

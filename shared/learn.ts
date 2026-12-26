@@ -19,13 +19,15 @@ export const BOSS_PLANS: Partial<Record<EnemyType, ItemId[]>> = {
   foreman: ['titan_helmet', 'titan_vest', 'titan_gloves', 'titan_boots', 'titan_belt', 'titan_pants'],
   // 槍械的設計圖只放在監獄，其他首領給近戰、弓與防具
   warden: ['dragon_shotgun', 'frost_smg', 'judge_rifle'],
-  chimera: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots', 'meteor_belt', 'meteor_pants', 'meteor_cloak'],
+  chimera: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots', 'meteor_belt', 'meteor_pants', 'meteor_cloak', 'pet_meteor'],
   captain: ['meteor_sword'],
   bloodlord: ['crimson_blade', 'crimson_shield'],
 };
 export const PLAN_BOSSES = Object.keys(BOSS_PLANS) as EnemyType[];
+/** 套裝以外，各世界首領另外會掉的設計圖 */
+const MORE: Partial<Record<RealmId, ItemId[]>> = { ember: ['pet_dragon'] };
 /** 異世界套裝：SETS 的鍵名與世界相同 */
-export const plansOf = (w: RealmId) => SETS[w].parts as ItemId[];
+export const plansOf = (w: RealmId) => [...(SETS[w].parts as ItemId[]), ...(MORE[w] ?? [])];
 export const PLAN_IDS: ItemId[] = [...PLAN_BOSSES.flatMap((t) => BOSS_PLANS[t]!), ...REALM_IDS.flatMap(plansOf)];
 const NEED = new Set<string>(PLAN_IDS);
 export const needPlan = (id: string) => NEED.has(id);

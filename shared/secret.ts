@@ -42,7 +42,7 @@ export function lurkers(z: ZoneId, seed: number): EnemyType[] {
   const R = rng(seed ^ hash('lurk')), t = LURK[z];
   return t && R() < AMBUSH ? Array.from({ length: 2 + Math.floor(R() * 2) }, () => t) : [];
 }
-/** 第一次在這張地圖找到地窖時回傳代幣數 */
+/** 第一次在這張地圖找到地窖時回傳金幣數 */
 export function firstFind(s: SaveData, z: ZoneId): number {
   if (s.secrets?.includes(z)) return 0;
   (s.secrets ??= []).push(z);

@@ -1,5 +1,7 @@
 import { inert } from '../../shared/dummy.ts';
 import { hurtPet, RARE_PET, petDamage, petDef, petGuard, petMaxHp } from '../../shared/events.ts';
+import { petSum, PET_CHILL, petWarm, wearOf } from '../../shared/petgear.ts';
+import { chillOf } from '../../shared/snow.ts';
 import { EVO, evoOf } from '../../shared/petevo.ts';
 import { petKnows, PX } from '../../shared/petskill.ts';
 import { isItem, item } from '../../shared/items.ts';
@@ -21,11 +23,14 @@ export class PetUnit {
   private far = 0;
   private g: Game;
   constructor(g: Game, x: number, z: number) {
-    const p = g.s.pet!; this.actor = new Actor(p.kind ?? 'dog'); this.actor.barding(p.kind ?? 'dog', p.gear); const evo = evoOf(p); if (evo) this.actor.evolve(p.kind ?? 'dog', evo.color, EVO.size); this.fly = p.kind === 'drone' || p.kind === 'hawk' || p.kind === 'griffin';
-    this.g = g; this.x = x; this.z = z;
+    const p = g.s.pet!; this.g = g; this.actor = new Actor(p.kind ?? 'dog'); this.dress(); const evo = evoOf(p); if (evo) this.actor.evolve(p.kind ?? 'dog', evo.color, EVO.size); this.fly = p.kind === 'drone' || p.kind === 'hawk' || p.kind === 'griffin';
+    this.x = x; this.z = z;
     g.view.world.add(this.actor.root);
     this.actor.root.position.set(x, 0, z);
   }
+  /** 依防具與項圈換上外觀 */
+  dress() { const p = this.g.s.pet!; this.actor.barding(p.kind ?? 'dog', wearOf(p.gear), wearOf(p.collar), p.gear, p.collar); }
+  private chill = 0;
   private foe(): Enemy | null {
     const g = this.g, pet = g.s.pet!, guard = pet.mode === 'home';
     let best: Enemy | null = null, bd = 9;
@@ -70,7 +75,7 @@ export class PetUnit {
   }
   update(dt: number) {
     const g = this.g, pet = g.s.pet!, foe = pet.food > 0 ? this.foe() : null;
-    this.cd -= dt; this.ult -= dt;
+    this.cd -= dt; this.ult -= dt; this.chill -= dt;
     if (foe && pet.evo && this.ult <= 0 && Math.hypot(foe.x - this.x, foe.z - this.z) < (pet.kind === 'bear' ? 3.5 : 6)) { this.unleash(); return; }
     let tx = g.p.x, tz = g.p.z, stop = 2.1, speed = 0;
     if (foe) { tx = foe.x; tz = foe.z; stop = 0.9 + ENEMIES[foe.t].scale * 0.3; }
@@ -80,7 +85,7 @@ export class PetUnit {
     else if (pet.mode === 'home') { tx = 1.5; tz = 4.5; stop = 1.2; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
     if (d > stop) {
-      const top = petDef(pet).speed + (g.mount.def ? 5 : 0); speed = Math.min(foe || pick ? top : Math.max(5.2, top - 0.4), (d - stop) * 3 + 1);
+      const top = petDef(pet).speed * (1 + petSum(pet, 'speed')) * (this.chill > 0 ? 1 - PET_CHILL.slow : 1) + (g.mount.def ? 5 : 0); speed = Math.min(foe || pick ? top : Math.max(5.2, top - 0.4), (d - stop) * 3 + 1);
       let a = Math.atan2(dx, dz);
       if (!this.fly && !foe && g.nav && blocked(g.cs, this.x, this.z, tx, tz)) a = g.nav.dir(this.x, this.z) ?? a;
       const nx = this.x + Math.sin(a) * speed * dt, nz = this.z + Math.cos(a) * speed * dt, q = this.fly ? { x: nx, z: nz } : resolve(g.cs, nx, nz, 0.3);
@@ -100,9 +105,13 @@ export class PetUnit {
     r.position.set(this.x, 0, this.z);
     this.actor.update(dt, speed); if (this.fly) this.actor.soar(dt, !!foe && d < 2);
   }
-  hurt(dmg: number) {
-    const g = this.g;
-    this.actor.hit(); dmg = petGuard(g.s.pet!, dmg);
+  /** 替主人承受的傷害：最低剩 1 點，不會因此倒下 */
+  share(dmg: number) { const p = this.g.s.pet!, n = Math.min(p.hp - 1, Math.max(1, Math.round(dmg))); if (n <= 0) return; p.hp -= n; this.actor.hit(); this.g.ui.float(`守護 -${n}`, this.x, this.z, 'hurt'); }
+  hurt(dmg: number, from: Enemy) {
+    const g = this.g, pet = g.s.pet!, back = petSum(pet, 'thorn');
+    if (chillOf(from.t, 0) && !petWarm(pet)) this.chill = PET_CHILL.sec;
+    if (back) { g.powers.wave('#ff8a3a', 0.9, from.x, from.z); g.damage(from, Math.max(1, Math.round(dmg * back)), false, true); }
+    this.actor.hit(); dmg = petGuard(pet, dmg, from.t);
     g.ui.float(`-${dmg}`, this.x, this.z, 'hurt');
     if (hurtPet(g.s, dmg)) { g.ui.toast(`${petDef(g.s.pet!).name}受了重傷，回避難所休養 8 小時`, 'bad'); g.syncVisitors(); g.ui.save(); }
   }

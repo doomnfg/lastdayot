@@ -3,13 +3,13 @@ import type { Card } from './cards.ts';
 import type { SaveData } from './save.ts';
 import { pay, stock } from './stock.ts';
 
-/** 村莊賭場：只使用遊戲內代幣，不能用真錢買賣 */
+/** 村莊賭場：只使用遊戲內金幣，不能用真錢買賣 */
 type Roll = () => number;
 export const CHIPS = [1, 5, 10, 25, 50];
 /** 每一注的上限，以及一次開獎的總下注上限 */
 export const MAX_BET = 100, MAX_TOTAL = 300;
 export const purse = (s: SaveData) => stock(s, 'token');
-export const stake = (s: SaveData, n: number): string | null => (!Number.isInteger(n) || n < 1 ? '請先下注' : pay(s, { token: n }) ? null : '代幣不足');
+export const stake = (s: SaveData, n: number): string | null => (!Number.isInteger(n) || n < 1 ? '請先下注' : pay(s, { token: n }) ? null : '金幣不足');
 
 // ---------- 二十一點 ----------
 export interface Bj { bet: number; shoe: Card[]; me: Card[]; dealer: Card[]; done: boolean; doubled: boolean; back: number; text: string }
@@ -53,7 +53,7 @@ export const OUTSIDE: Record<string, { name: string; odds: number; hit: (n: numb
 const numberOf = (k: string) => (/^n([0-9]|[12][0-9]|3[0-6])$/.test(k) ? Number(k.slice(1)) : -1);
 export const rouletteName = (k: string) => OUTSIDE[k]?.name ?? `數字 ${numberOf(k)}`;
 export const rouletteSpin = (r: Roll = Math.random) => Math.floor(r() * 37);
-/** 開出 n 時拿回的代幣（含本金） */
+/** 開出 n 時拿回的金幣（含本金） */
 export const rouletteBack = (bets: Bets, n: number) => Object.entries(bets).reduce((a, [k, v]) => a + (Object.hasOwn(OUTSIDE, k) ? OUTSIDE[k].hit(n) ? v * (OUTSIDE[k].odds + 1) : 0 : numberOf(k) === n ? v * 36 : 0), 0);
 
 // ---------- 骰寶 ----------
@@ -72,9 +72,9 @@ export const sicboBack = (bets: Bets, d: number[]) => Object.entries(bets).reduc
 export const betTotal = (b: Bets) => Object.values(b).reduce((a, n) => a + n, 0);
 /** 加一注；超過上限時回傳原因 */
 export function addBet(b: Bets, k: string, n: number, have: number): string | null {
-  if ((b[k] ?? 0) + n > MAX_BET) return `每一項最多下 ${MAX_BET} 代幣`;
-  if (betTotal(b) + n > MAX_TOTAL) return `一次最多下 ${MAX_TOTAL} 代幣`;
-  if (betTotal(b) + n > have) return '代幣不足';
+  if ((b[k] ?? 0) + n > MAX_BET) return `每一項最多下 ${MAX_BET} 金幣`;
+  if (betTotal(b) + n > MAX_TOTAL) return `一次最多下 ${MAX_TOTAL} 金幣`;
+  if (betTotal(b) + n > have) return '金幣不足';
   b[k] = (b[k] ?? 0) + n;
   return null;
 }

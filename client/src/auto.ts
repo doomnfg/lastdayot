@@ -137,7 +137,7 @@ export class Auto {
     const w = g.handItem ? weaponOf(g.handItem) : undefined;
     if (w?.ammo && !this.usable(g.handItem)) { this.stop('沒有彈藥也沒有其他武器，自動採集已停止', 'bad'); return [0, 0]; }
     const range = w?.range ?? 1.6;
-    if (!wall && d <= range) { g.attack(true); if (w?.ammo || d < Math.min(range * 0.8, ENEMIES[e.t].range)) return [0, 0]; }
+    if (!wall && d <= range) { g.act(() => g.attack(true)); if (w?.ammo || d < Math.min(range * 0.8, ENEMIES[e.t].range)) return [0, 0]; }
     if (!wall && d < 2.5) return [e.x - p.x, e.z - p.z];
     return this.path(e, dt, null) ?? [e.x - p.x, e.z - p.z];
   }

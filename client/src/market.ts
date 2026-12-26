@@ -13,7 +13,7 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const left = (at: number) => { const h = Math.max(0, Math.ceil((at + M_DAYS * 864e5 - Date.now()) / 36e5)); return h > 24 ? `剩 ${Math.floor(h / 24)} 天` : `剩 ${h} 小時`; };
 const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 
-/** 送出一筆交易。物品或代幣已先從存檔扣下並記在 s.deals；Server 明確拒絕時退回，連不上時保留到下次重送 */
+/** 送出一筆交易。物品或金幣已先從存檔扣下並記在 s.deals；Server 明確拒絕時退回，連不上時保留到下次重送 */
 async function settle(g: Game, player: number, d: Deal, save: () => void): Promise<string | null> {
   const done = () => { g.s.deals = g.s.deals!.filter((x) => x.run !== d.run); if (!g.s.deals.length) delete g.s.deals; };
   try {
@@ -59,10 +59,10 @@ export async function marketPage(g: Game, player: number, save: () => void, clos
       const have = stock(g.s, 'token'), rows = data!.lots.filter((x) => (!cat || item(x.item).cat === cat) && item(x.item).name.includes(find.trim())).sort((a, b) => a.price / a.n / worth(a.item) - b.price / b.n / worth(b.item));
       list.replaceChildren(...rows.map((x) => {
         const row = lotRow(x.item, x.n, x.price, `${x.own ? '你的掛單' : x.name}・單價 ${(x.price / x.n).toFixed(x.price / x.n < 10 ? 1 : 0)}・${left(x.at)}`);
-        act(row, x.own ? '自己的' : sure === x.id ? '確定購買？' : have < x.price ? '代幣不足' : '購買', x.own || have < x.price || !data!.buys, () => {
+        act(row, x.own ? '自己的' : sure === x.id ? '確定購買？' : have < x.price ? '金幣不足' : '購買', x.own || have < x.price || !data!.buys, () => {
           if (sure !== x.id) { sure = x.id; fill(); return; }
           sure = 0;
-          if (!pay(g.s, { token: x.price })) { say('代幣不足'); return; }
+          if (!pay(g.s, { token: x.price })) { say('金幣不足'); return; }
           void deal({ op: 'buy', run: newRun(), id: x.id, item: x.item, n: x.n, price: x.price }, `買到 ${item(x.item).name} ×${x.n}`);
         });
         return row;
@@ -82,15 +82,15 @@ export async function marketPage(g: Game, player: number, save: () => void, clos
     if (pick) {
       const id = pick, most = Math.min(sellable(g.s, id), lotMax(id)), f = el('div', 'sellform'), n = document.createElement('input'), p = document.createElement('input'), tip = el('small', ''), lab = (t: string, x: HTMLElement) => { const l = el('label', '', t); l.append(x); return l; };
       n.type = p.type = 'number'; n.min = '1'; n.max = String(most); n.value = String(most); n.inputMode = p.inputMode = 'numeric';
-      const fit = (reset: boolean) => { const k = Math.max(1, Math.min(most, Math.floor(Number(n.value) || 1))), [lo, hi] = priceRange(id, k); p.min = String(lo); p.max = String(hi); if (reset) p.value = String(Math.max(lo, Math.min(hi, Math.round(worth(id) * k)))); tip.textContent = `價格範圍 ${lo}–${hi}，賣出後實拿 ${payout(Math.max(1, Number(p.value) || 1))} 代幣`; };
+      const fit = (reset: boolean) => { const k = Math.max(1, Math.min(most, Math.floor(Number(n.value) || 1))), [lo, hi] = priceRange(id, k); p.min = String(lo); p.max = String(hi); if (reset) p.value = String(Math.max(lo, Math.min(hi, Math.round(worth(id) * k)))); tip.textContent = `價格範圍 ${lo}–${hi}，賣出後實拿 ${payout(Math.max(1, Number(p.value) || 1))} 金幣`; };
       n.oninput = () => fit(true); p.oninput = () => fit(false); fit(true);
-      f.append(el('b', '', item(id).name), lab(`數量（最多 ${most}）`, n), lab('總價（代幣）', p), tip);
+      f.append(el('b', '', item(id).name), lab(`數量（最多 ${most}）`, n), lab('總價（金幣）', p), tip);
       act(f, full ? '今天已滿' : '掛單', full, () => {
         const k = Number(n.value), price = Number(p.value), [lo, hi] = priceRange(id, Math.max(1, k));
         if (!Number.isInteger(k) || k < 1 || k > most) { say(`數量需在 1 到 ${most} 之間`); return; }
-        if (!Number.isInteger(price) || price < lo || price > hi) { say(`價格需在 ${lo} 到 ${hi} 代幣之間`); return; }
+        if (!Number.isInteger(price) || price < lo || price > hi) { say(`價格需在 ${lo} 到 ${hi} 金幣之間`); return; }
         if (!takePlain(g.s, id, k)) { say('物品數量不足'); return; }
-        g.ui.dirty(); void deal({ op: 'post', run: newRun(), item: id, n: k, price }, '已上架，賣出後到「我的掛單」領取代幣');
+        g.ui.dirty(); void deal({ op: 'post', run: newRun(), item: id, n: k, price }, '已上架，賣出後到「我的掛單」領取金幣');
       });
       box.append(f);
     }
@@ -99,9 +99,9 @@ export async function marketPage(g: Game, player: number, save: () => void, clos
   const mine = () => {
     const list = el('div', 'lots');
     list.append(...data!.mine.map((x) => {
-      const row = lotRow(x.item, x.n, x.price, x.state === 'sold' ? `已賣出，可領 ${payout(x.price)} 代幣` : x.state === 'late' ? '到期未賣出' : `販售中・${left(x.at)}`);
+      const row = lotRow(x.item, x.n, x.price, x.state === 'sold' ? `已賣出，可領 ${payout(x.price)} 金幣` : x.state === 'late' ? '到期未賣出' : `販售中・${left(x.at)}`);
       if (x.state === 'sold') row.classList.add('sold');
-      act(row, x.state === 'sold' ? '領取代幣' : '收回物品', false, () => void deal({ op: 'take', run: newRun(), id: x.id }, x.state === 'sold' ? '代幣已入袋' : '已收回，放不下的會掉在腳邊'));
+      act(row, x.state === 'sold' ? '領取金幣' : '收回物品', false, () => void deal({ op: 'take', run: newRun(), id: x.id }, x.state === 'sold' ? '金幣已入袋' : '已收回，放不下的會掉在腳邊'));
       return row;
     }));
     if (!data!.mine.length) list.textContent = '你沒有掛單。';

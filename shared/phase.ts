@@ -12,6 +12,8 @@ const FORM: Partial<Record<Shape, Omit<Move, 'k' | 'name'>>> = {
   march: { min: 1.5, max: 15, wind: 0.8, cd: 6, dmg: 1.15, r: 2.2, n: 7 },
   cage: { min: 1, max: 15, wind: 1.05, cd: 7, dmg: 1, r: 1.9, n: 8 },
 };
+/** 只取招式形狀，給沒有第二階段的敵人用 */
+export const formMove = (k: 'star' | 'march' | 'cage', name: string): Move => ({ k, name, ...FORM[k]! });
 const p = (pre: string, color: string, k: 'star' | 'march' | 'cage', name: string, look: MoveLook, say: string, n?: number): Phase => ({ pre, color, say, look, move: { k, name, ...FORM[k]!, ...(n ? { n } : {}) } });
 export const PHASES: Partial<Record<EnemyType, Phase>> = {
   boss: p('暴怒', '#ff7a3a', 'star', '崩山裂地', 'rock', '捶著胸口怒吼，腳下的岩層裂開了！'),

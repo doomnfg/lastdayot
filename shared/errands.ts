@@ -1,5 +1,7 @@
 import { goalHint, goalName, jobOf, jobReady, KINDS, progOf, RANKS } from './adventure.ts';
 import type { Goal } from './adventure.ts';
+import { courseReady } from './academy.ts';
+import { POWERS } from './job.ts';
 import { bountyOf } from './bounty.ts';
 import { questName, questOf, questProg } from './quests.ts';
 import { GRADE_IDS, gatesOpen } from './realm.ts';
@@ -39,6 +41,7 @@ export function errands(s: SaveData): Errand[] {
     const left = j.goals.map((g, i) => ({ g, i })).filter(({ g, i }) => p[i] < g.n), at = left.map(({ g }) => whereGoal(s, g));
     out.push({ icon, name, text: left.map(({ g, i }) => `${goalName(g)} ${p[i]}/${g.n}`).join('、'), z: [...new Set(at.flatMap((x) => x.z))], note: at.map((x) => x.note).filter(Boolean).join('；') || undefined });
   }
+  if (courseReady(s)) out.push({ icon: '🎓', name: `進修・${POWERS[s.acad!.on!.id].name}`, text: '課程完成，回書院領取', z: ['village'], ok: true });
   if (story) { const ok = storyReady(s); out.push({ icon: '🏘️', name: story.name, text: ok ? '回河谷村回報' : storyText(s, story), z: ok ? ['village'] : story.kill ? hauntsOf([story.kill[0]], s.player.level) : [], ok }); }
   for (const q of s.quests.list) {
     if (!q.on || q.done) continue;

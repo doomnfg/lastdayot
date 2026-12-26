@@ -2,6 +2,7 @@ import { DOOR, FURN, hallWalls, THICK } from '../../shared/townmap.ts';
 import type { FurnKind, Hall, HallId, Tier } from '../../shared/townmap.ts';
 import { box, cyl, geo, ico } from './models.ts';
 import type { Part, V3 } from './models.ts';
+import { WAN_WALL } from './wanart.ts';
 
 /** 河谷村、鎮、城的建築模型。外殼與剖面共用同一份室內，人走進去時只顯示剖面 */
 const STYLE: Record<HallId, { name: string; icon: string; color: string; roof: string; wall: string; trim: string; big?: true }> = {
@@ -79,7 +80,7 @@ export const shellGeo = (h: Hall, lv: number, tier: Tier) => geo(`town:${h.id}:$
   return out;
 });
 /** 剖面：只留矮牆，看得到室內 */
-export const cutGeo = (h: Hall, tier: Tier) => geo(`cut:${h.id}:${tier}`, () => hallWalls(h).flatMap((r) => { const x = r.x - h.x, z = r.z - h.z, c = tier ? '#928c82' : shade(STYLE[h.id].wall, 0.9), low = z > h.d / 2 - THICK ? 0.45 : 1.15; return [box(r.w, low, r.d, [x, low / 2, z], c), box(r.w + 0.08, 0.1, r.d + 0.08, [x, low + 0.04, z], woodOf(h.id))]; }));
+export const cutGeo = (h: Hall, tier: Tier, wan = false) => geo(`cut:${h.id}:${tier}:${wan}`, () => hallWalls(h).flatMap((r) => { const x = r.x - h.x, z = r.z - h.z, c = wan ? WAN_WALL.wall : tier ? '#928c82' : shade(STYLE[h.id].wall, 0.9), low = z > h.d / 2 - THICK ? 0.45 : 1.15; return [box(r.w, low, r.d, [x, low / 2, z], c), box(r.w + 0.08, 0.1, r.d + 0.08, [x, low + 0.04, z], wan ? WAN_WALL.top : woodOf(h.id))]; }));
 
 const GOODS = ['#c8553a', '#e0a83a', '#5f9ac8', '#7ac07a', '#c87a9a', '#e8dcc0', '#8a6ac0'];
 /** 一排架子上的東西；w 為寬 */

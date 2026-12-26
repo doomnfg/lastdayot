@@ -49,7 +49,7 @@ describe('有隔間的區域', () => {
       expect(Math.hypot(e.x - start.x, e.z - start.z), `${zone} ${seed}`).toBeLessThan(1.6);
     }
   });
-  it('技能書寶箱必有一本書；藥櫃只開出醫療物資、醫護服與代幣', () => {
+  it('技能書寶箱必有一本書；藥櫃只開出醫療物資、醫護服與金幣', () => {
     for (let i = 0; i < 50; i++) {
       expect(count(rollLoot('skillchest', i), 'skill_book')).toBe(1);
       for (const s of rollLoot('medcab', i)) if (s) expect(['醫療', '材料', '貨幣', '防具']).toContain(item(s.id).cat);
@@ -159,21 +159,21 @@ describe('農作機器人', () => {
   });
 });
 
-describe('代幣與拉霸機', () => {
-  it('扣代幣、依機率給獎，代幣不足不能玩', () => {
+describe('金幣與拉霸機', () => {
+  it('扣金幣、依機率給獎，金幣不足不能玩', () => {
     const s = newSave(); expect(spin(s, 0)).toMatch('需要');
     addItem(s.inv, 'token', 40);
     expect(spin(s, 2, 0, 0)).toEqual({ kind: 'legend', id: 'blood_blade', n: 1 }); expect(count(s.inv, 'token')).toBe(30);
     addItem(s.inv, 'token', 10); expect(spin(s, 2, 0.1)).toMatchObject({ kind: 'jackpot' }); expect(spin(s, 2, 0.3)).toMatchObject({ kind: 'rare' }); expect(spin(s, 2, 0.6)).toMatchObject({ kind: 'back', n: 20 }); expect(spin(s, 2, 0.99)).toMatchObject({ kind: 'none' });
   });
-  it('小獎退回的代幣平均低於投入，不能無限玩', () => {
+  it('小獎退回的金幣平均低於投入，不能無限玩', () => {
     for (const m of MACHINES) {
       const tiers = Object.keys(m.odds) as (keyof typeof m.odds)[], sell = tiers.reduce((a, k) => { const w = m.pool[k].reduce((x, p) => x + p[2], 0); return a + m.odds[k] * m.pool[k].reduce((x, [id, n, q]) => x + worth(id) * PAY * n * q / w, 0); }, m.back * m.tokens);
       expect(sell, m.name).toBeLessThan(m.bet); expect(tiers.reduce((a, k) => a + m.odds[k], m.back)).toBeLessThan(1); expect(m.odds.legend).toBeLessThan(m.odds.jackpot); expect(m.odds.jackpot).toBeLessThan(m.odds.rare);
       for (const k of tiers) for (const [id, n] of m.pool[k]) { expect(ITEMS).toHaveProperty(id); expect(n).toBeLessThanOrEqual(ITEMS[id].stack); }
     }
   });
-  it('兩種商人不同天來；旅行商人收代幣，賣出再買回不會賺', () => {
+  it('兩種商人不同天來；旅行商人收金幣，賣出再買回不會賺', () => {
     for (let d = 1; d < 90; d++) expect(EV.traderDay(d) && EV.gamblerDay(d)).toBe(false);
     for (let d = 3; d < 90; d += 3) {
       const o = EV.tradeOffers(d); expect(o).toHaveLength(7); expect(o.slice(0, 5).every((x) => x.give === 'token')).toBe(true); expect(o.slice(5).every((x) => x.get === 'token')).toBe(true);

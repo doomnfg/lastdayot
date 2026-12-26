@@ -207,12 +207,12 @@ export class TdGame {
     const st = w && T.statsAt(s.map, w), up = w && w.lv < T.MAX_LV ? T.statsAt(s.map, { ...w, lv: w.lv + 1 }) : null, tip = w && T.boosted(s.map, w.x, w.z) ? T.MAPS[s.map].boost!.tip : '', f = (x: number) => Math.round(x * 10) / 10;
     const msg = this.el.querySelector('.tdmsg')?.textContent ?? '';
     const keep = this.el.querySelector('.tdask');
-    this.el.innerHTML = hint(`<div class="tdtop"><b>${T.MAPS[s.map].icon} ${T.MAPS[s.map].name}・${d.name}</b><span>🌊 第 ${s.wave}/${d.waves} 波</span><span class="${s.hp <= 6 ? 'no' : ''}">❤️ 基地 ${s.hp}/${T.BASE_HP}</span><span>💰 ${s.gold}</span>
+    this.el.innerHTML = hint(`<div class="tdtop"><b>${T.MAPS[s.map].icon} ${T.MAPS[s.map].name}・${d.name}</b><span>🌊 第 ${s.wave}/${d.waves} 波</span><span class="${s.hp <= 6 ? 'no' : ''}">❤️ 基地 ${s.hp}/${T.BASE_HP}</span><span title="蓋塔與升級用，只在這一場有效">🧱 <em class="tdname">建材點</em> ${s.gold}</span>
       <button data-t="speed">速度 ×${this.speed}（F）</button><button data-t="quit">離開（Esc）</button></div>
       <div class="tdnext">${can ? `<button class="main" data-t="wave">${s.wave ? `提前開始第 ${next} 波（獎金 ${10 + Math.round(s.rest)}）` : '開始第 1 波'}・空白鍵</button><small>${s.rest ? `${Math.ceil(s.rest)} 秒後自動開始・` : ''}下一波：${Object.entries(n).map(([t, k]) => `${T.FOES[t as T.FoeType].name} ×${k}`).join('、')}</small>` : `<small>${s.over ? '' : s.queue.length ? '敵人來襲…' : '最後一波！'}</small>`}</div>
       <div class="tdmsg" role="status"></div>
-      <div class="tdbar">${w && st ? `<div class="tdsel"><b>${st.icon} ${st.name} 等級 ${w.lv}</b><small>傷害 ${f(st.dmg)}${up ? ` → ${f(up.dmg)}` : ''}・每秒 ${f(1 / st.cd)} 次・射程 ${f(st.range)}${up ? ` → ${f(up.range)}` : ''}${st.slow ? `・減速 ${Math.round(st.slow * 100)}%` : ''}${tip ? `・${tip}` : ''}</small><button class="main" data-t="up" ${up && s.gold >= T.upgradeCost(w) ? '' : 'disabled'}>${up ? `升級 💰${T.upgradeCost(w)}（U）` : '已滿級'}</button><button data-t="sell">出售 💰${T.sellValue(w)}</button></div>`
-        : T.TOWER_IDS.map((t, i) => { const o = T.TOWERS[t]; return `<button data-t="tool:${t}" class="tdtool ${this.tool === t ? 'on' : ''} ${s.gold < o.cost ? 'poor' : ''}"><i>${i + 1}</i><b>${o.icon} ${o.name}</b><small>💰${o.cost}・${o.desc}</small></button>`; }).join('')}</div>`);
+      <div class="tdbar">${w && st ? `<div class="tdsel"><b>${st.icon} ${st.name} 等級 ${w.lv}</b><small>傷害 ${f(st.dmg)}${up ? ` → ${f(up.dmg)}` : ''}・每秒 ${f(1 / st.cd)} 次・射程 ${f(st.range)}${up ? ` → ${f(up.range)}` : ''}${st.slow ? `・減速 ${Math.round(st.slow * 100)}%` : ''}${tip ? `・${tip}` : ''}</small><button class="main" data-t="up" ${up && s.gold >= T.upgradeCost(w) ? '' : 'disabled'}>${up ? `升級 🧱${T.upgradeCost(w)}（U）` : '已滿級'}</button><button data-t="sell">出售 🧱${T.sellValue(w)}</button></div>`
+        : T.TOWER_IDS.map((t, i) => { const o = T.TOWERS[t]; return `<button data-t="tool:${t}" class="tdtool ${this.tool === t ? 'on' : ''} ${s.gold < o.cost ? 'poor' : ''}"><i>${i + 1}</i><b>${o.icon} ${o.name}</b><small>🧱${o.cost}・${o.desc}</small></button>`; }).join('')}</div>`);
     this.el.querySelector('.tdmsg')!.textContent = msg;
     if (keep) this.el.append(keep);
   }

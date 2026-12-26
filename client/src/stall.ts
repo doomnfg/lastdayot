@@ -28,7 +28,7 @@ export class StallRun implements Extra {
   get marks(): Mark[] { return this.on ? [{ ...AT, name: '攤位', color: '#ffd890' }] : []; }
   get spots(): Spot[] {
     const g = this.g, cash = Math.floor(g.s.stall?.cash ?? 0);
-    return this.on && !g.siege ? [{ x: AT.x, z: AT.z + 0.8, r: 1.1, hint: cash ? `我的攤位（貨款 ${cash} 代幣）` : '我的攤位', use: () => { settle(g.s, Date.now()); sfx.pick(); g.ui.openPanel({ title: '我的攤位', stall: true, x: AT.x, z: AT.z }); } }] : [];
+    return this.on && !g.siege ? [{ x: AT.x, z: AT.z + 0.8, r: 1.1, hint: cash ? `我的攤位（貨款 ${cash} 金幣）` : '我的攤位', use: () => { settle(g.s, Date.now()); sfx.pick(); g.ui.openPanel({ title: '我的攤位', stall: true, x: AT.x, z: AT.z }); } }] : [];
   }
 }
 export function stallPanel(s: SaveData): string {

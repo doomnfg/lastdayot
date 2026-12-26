@@ -6,9 +6,14 @@ export const EQUIP_ORDER: EquipSlot[] = ['head', 'body', 'feet', 'bag', 'hands',
 export const EQUIP_LENS = [4, 7, EQUIP_ORDER.length];
 export const HANDS = 4, RIGHT = 5, LEFT = 6, BELT = 7, CLOAK = 8, LEGS = 9, AMULET = 10;
 
+import type { PetWear } from './petgear.ts';
 import type { Bonus } from './sets.ts';
 import type { LegendId } from './legend.ts';
 import { I } from './icons.ts';
+import { CHARM_IDS, charmDesc, CHARMS } from './charms.ts';
+import type { CharmId } from './charms.ts';
+import { TOME_IDS, TOMES } from './tomes.ts';
+import type { TomeId } from './tomes.ts';
 
 export interface ItemDef {
   name: string;
@@ -32,6 +37,8 @@ export interface ItemDef {
   veil?: number;
   /** 護身符的加成，算法與套裝相同 */
   charm?: Partial<Bonus>;
+  /** 寵物裝備，見 petgear.ts */
+  pet?: PetWear;
   /** 可照明 */
   light?: boolean;
   weapon?: { dmg: number; range: number; cd: number; ammo?: string; pellets?: number; noise?: number; /** 彈道隨機偏移（弧度） */ spread?: number; /** 傳說武器的專屬效果 */ legend?: LegendId };
@@ -157,7 +164,7 @@ export const ITEMS = {
   grouper: { name: '石斑魚', icon: I.grouper, stack: 50, cat: '食物', desc: '在漁港海釣取得，清蒸最補。', use: { food: 10, hp: -6 } },
   tuna: { name: '黑鮪魚', icon: I.tuna, stack: 50, cat: '食物', desc: '稀有海魚。做成生魚片，或高價賣給漁販。', use: { food: 14, hp: -4 } },
   lanternfish: { name: '燈籠魚', icon: I.lanternfish, stack: 50, cat: '食物', desc: '來自深海的稀有魚，夜裡比較容易釣到。漁販願意出高價。', use: { food: 6, hp: -10 } },
-  coelacanth: { name: '腔棘魚', icon: I.coelacanth, stack: 50, cat: '食物', desc: '傳說中的活化石，非常罕見。漁販會用一大筆代幣收購。', use: { food: 10, hp: -10 } },
+  coelacanth: { name: '腔棘魚', icon: I.coelacanth, stack: 50, cat: '食物', desc: '傳說中的活化石，非常罕見。漁販會用一大筆金幣收購。', use: { food: 10, hp: -10 } },
   grilled_squid: { name: '烤魷魚', icon: I.grilled_squid, stack: 50, cat: '食物', use: { food: 34, water: 4, hp: 10 } },
   steamed_grouper: { name: '清蒸石斑', icon: I.steamed_grouper, stack: 50, cat: '食物', desc: '廚房料理，恢復大量生命。', use: { food: 50, water: 15, hp: 40 } },
   sashimi: { name: '生魚片拼盤', icon: I.sashimi, stack: 50, cat: '食物', desc: '廚房料理，用黑鮪魚做的頂級美食。', use: { food: 75, water: 20, hp: 60 } },
@@ -203,7 +210,7 @@ export const ITEMS = {
   adrenaline: { name: '強心針', icon: I.adrenaline, stack: 50, cat: '醫療', desc: '危急時的救命藥。', use: { hp: 130, food: 5, water: 5 } },
   // 貨幣與書籍
   serum: { name: '七號血清', icon: I.serum, stack: 50, cat: '醫療', desc: '用解藥配方製成。達成「黎明」結局後，河谷村診所才有賣。', use: { hp: 200 } },
-  token: { name: '代幣', icon: I.token, stack: 999, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
+  token: { name: '金幣', icon: I.token, stack: 999, cat: '貨幣', desc: '在河谷村消費，或向旅行商人換貨、玩拉霸機。' },
   // 節慶活動
   candy_cane: { name: '拐杖糖', icon: I.candy_cane, stack: 999, cat: '貨幣', desc: '聖誕節活動期間由喪屍掉落，向避難所的節慶使者兌換獎品。可以留到明年。' },
   firework: { name: '煙火筒', icon: I.firework, stack: 999, cat: '貨幣', desc: '新年活動期間由喪屍掉落，向避難所的節慶使者兌換獎品。可以留到明年。' },
@@ -375,9 +382,13 @@ export const ITEMS = {
   fang_charm: { name: '狼牙護符', icon: I.fang_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { melee: 0.08 }, desc: '近戰傷害 +8%。護符不會損壞。' },
   hawk_charm: { name: '鷹眼護符', icon: I.hawk_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { ranged: 0.08 }, desc: '弓與槍械傷害 +8%。護符不會損壞。' },
   herb_charm: { name: '藥草香囊', icon: I.herb_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { heal: 0.2, regen: 0.3 }, desc: '醫療品效果 +20%，自然恢復 +30%。護符不會損壞。' },
+  flame_charm: { name: '火焰護符', icon: I.flame_charm, stack: 1, cat: '防具', equip: 'amulet', desc: '寒流時只要保暖達到 80 就完全不失溫；冰系攻擊帶走的體溫減半。護符不會損壞。' },
   swift_charm: { name: '疾風墜飾', icon: I.swift_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { speed: 0.06, needs: 0.05 }, desc: '移動速度 +6%，食物與水分消耗 −5%。護符不會損壞。' },
   guard_charm: { name: '守護聖符', icon: I.guard_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { guard: 0.06 }, desc: '受到的傷害再 −6%。護符不會損壞。' },
   rift_charm: { name: '裂隙墜飾', icon: I.rift_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { melee: 0.12, ranged: 0.12, guard: 0.05 }, desc: '近戰與遠程傷害 +12%，受到的傷害再 −5%。護符不會損壞。' },
+  // 特殊護身符：首領與拍賣會限定，見 charms.ts
+  ...Object.fromEntries(TOME_IDS.map((id) => [id, { name: TOMES[id].name, icon: I[id], stack: 50, cat: '書籍', desc: `${TOMES[id].desc}捐給河谷村書院的藏書閣後永久生效：${TOMES[id].text}。` }])) as Record<TomeId, ItemDef>,
+  ...Object.fromEntries(CHARM_IDS.map((id) => [id, { name: CHARMS[id].name, icon: I[id], stack: 1, cat: '防具', equip: 'amulet', desc: charmDesc(id) }])) as Record<CharmId, ItemDef>,
   leather_gloves: { name: '皮手套', icon: I.leather_gloves, stack: 1, cat: '防具', dur: 120, equip: 'hands', armor: 3, grip: 0.1 },
   combat_gloves: { name: '戰鬥手套', icon: I.combat_gloves, stack: 1, cat: '防具', dur: 200, equip: 'hands', armor: 6, grip: 0.15 },
   // 防具
@@ -390,8 +401,16 @@ export const ITEMS = {
   boots: { name: '皮靴', icon: I.boots, stack: 1, cat: '防具', dur: 140, equip: 'feet', armor: 7, speed: 0.08 },
   leather_cap: { name: '皮帽', icon: I.leather_cap, stack: 1, cat: '防具', dur: 110, equip: 'head', armor: 8 },
   steel_boots: { name: '鐵頭靴', icon: I.steel_boots, stack: 1, cat: '防具', dur: 200, equip: 'feet', armor: 11, speed: 0.05 },
-  pet_vest: { name: '寵物皮甲', icon: I.pet_vest, stack: 50, cat: '材料', desc: '在寵物面板（F）穿上，受到的傷害 −25%。' },
-  pet_plate: { name: '寵物鋼甲', icon: I.pet_plate, stack: 50, cat: '材料', desc: '在寵物面板（F）穿上，受到的傷害 −45%。' },
+  pet_vest: { name: '寵物皮甲', icon: I.pet_vest, stack: 50, cat: '材料', desc: '在寵物面板（F）放進防具格。', pet: { slot: 'armor', cut: 0.25, look: { c: '#8a5a34', d: '#5f3c22', style: 'plain' } } },
+  pet_plate: { name: '寵物鋼甲', icon: I.pet_plate, stack: 50, cat: '材料', desc: '在寵物面板（F）放進防具格。', pet: { slot: 'armor', cut: 0.45, look: { c: '#9aa4ac', d: '#5c666e', style: 'plain' } } },
+  pet_titan: { name: '鈦合金寵物鎧', icon: I.pet_titan, stack: 50, cat: '材料', desc: '輕薄的鈦合金甲片，跑起來沒有負擔。', pet: { slot: 'armor', cut: 0.52, hp: 0.15, look: { c: '#7f93d8', d: '#dfe8ff', style: 'plate' } } },
+  pet_polar: { name: '極地寵物裘', icon: I.pet_polar, stack: 50, cat: '材料', desc: '厚毛領與霜核內襯，雪地裡也暖呼呼。', pet: { slot: 'armor', cut: 0.5, warm: true, look: { c: '#5f8fb8', d: '#f4f8ff', style: 'fur' } } },
+  pet_meteor: { name: '隕鐵寵物鎧', icon: I.pet_meteor, stack: 50, cat: '材料', desc: '甲縫裡還透著餘溫，咬上來的敵人會先後悔。', pet: { slot: 'armor', cut: 0.6, hp: 0.25, thorn: 0.2, look: { c: '#3f3a48', d: '#ff8a3a', style: 'ember' } } },
+  pet_dragon: { name: '龍鱗寵物鎧', icon: I.pet_dragon, stack: 50, cat: '材料', desc: '雙龍褪下的鱗片，一半溫熱，一半微涼。', pet: { slot: 'armor', cut: 0.65, hp: 0.35, fire: 0.5, look: { c: '#b8322c', d: '#ffd76a', style: 'scale' } } },
+  collar_claw: { name: '利爪項圈', icon: I.collar_claw, stack: 50, cat: '材料', desc: '掛著一排鐵爪，讓牠更有鬥志。', pet: { slot: 'collar', dmg: 0.15, look: { c: '#8a2a26', d: '#d8dee4', style: 'plain' } } },
+  collar_swift: { name: '疾風項圈', icon: I.collar_swift, stack: 50, cat: '材料', desc: '繫著隨風飄動的布條。', pet: { slot: 'collar', speed: 0.15, look: { c: '#2f8f86', d: '#c8fff0', style: 'plain' } } },
+  collar_heal: { name: '治癒項圈', icon: I.collar_heal, stack: 50, cat: '材料', desc: '塞滿草藥的小布囊，聞起來很安心。', pet: { slot: 'collar', regen: 2, look: { c: '#4f8a45', d: '#ffb0c8', style: 'plain' } } },
+  collar_ward: { name: '守護項圈', icon: I.collar_ward, stack: 50, cat: '材料', desc: '刻著主人名字的小盾牌。', pet: { slot: 'collar', ward: 0.15, look: { c: '#3f5f9a', d: '#ffd76a', style: 'plain' } } },
   gas_mask: { name: '防毒面具', icon: I.gas_mask, stack: 1, cat: '防具', dur: 160, equip: 'head', armor: 6, desc: '戴著就不怕酸雨與沙塵暴，但會慢慢損耗。' },
   fur_cap: { name: '毛皮帽', icon: I.fur_cap, stack: 1, cat: '防具', dur: 120, equip: 'head', armor: 5, desc: '冬天保暖用。' },
   wool_coat: { name: '羊毛大衣', icon: I.wool_coat, stack: 1, cat: '防具', dur: 170, equip: 'body', armor: 16, desc: '非常保暖，防護也比毛皮大衣好。' },

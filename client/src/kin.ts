@@ -72,7 +72,7 @@ export class KinRun implements Extra {
     const at = this.where(w); return at && behind(e, at) ? BORN.back : 1;
   }
   private where(w: Worker): At | null { return this.g.mates.list.find((b) => b.who === w) ?? this.g.defense.units.find((u) => u.w === w) ?? null; }
-  /** 米菈打倒敵人時多撿到代幣 */
+  /** 米菈打倒敵人時多撿到金幣 */
   fell(w: Worker, e: Enemy) {
     if (!w.out || kinOf(w) !== 'cat' || isAnimal(e.t) || Math.random() >= BORN.coin) return;
     const n = BORN.coins[0] + Math.floor(Math.random() * (BORN.coins[1] - BORN.coins[0] + 1)); this.g.give('token', n);

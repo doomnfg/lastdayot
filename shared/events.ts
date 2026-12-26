@@ -12,12 +12,12 @@ import { bonus } from './skills.ts';
 import { petKnows, PX, validPetSkills } from './petskill.ts';
 import type { PetSkill } from './petskill.ts';
 import { EVO, EVO_LV, EVOS } from './petevo.ts';
+import { FIERY, petRegen, petSum, validWorn } from './petgear.ts';
 import { irand, rng } from './worldgen.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
 // ---------- 寵物 ----------
 export type PetKind = 'dog' | 'cat' | 'hawk' | 'bear' | 'griffin' | 'drake' | 'drone';
-export type PetGear = 'pet_vest' | 'pet_plate';
 export interface Pet {
   hp: number; food: number; level: number; xp: number;
   /** follow：跟隨玩家；home：留守避難所 */
@@ -27,7 +27,9 @@ export interface Pet {
   pack: Slot[];
   /** 種類；沒有記錄時為狗 */
   kind?: PetKind;
-  gear?: PetGear;
+  /** 防具與項圈，見 petgear.ts */
+  gear?: ItemId;
+  collar?: ItemId;
   /** 學會的技能，見 petskill.ts */
   sk?: PetSkill[];
   /** 已經進化，見 petevo.ts */
@@ -65,13 +67,11 @@ export const isPet = (x: unknown): x is PetKind => typeof x === 'string' && Obje
 /** 進化後換成新的名字與圖示 */
 const GROWN: Partial<Record<PetKind, PetDef>> = {};
 export const petDef = (p: Pick<Pet, 'kind' | 'evo'>): PetDef => { const k = p.kind ?? 'dog'; return p.evo ? GROWN[k] ??= { ...PETS[k], name: EVOS[k].name, icon: EVOS[k].icon } : PETS[k]; };
-export const PET_GEAR: Record<PetGear, { cut: number }> = { pet_vest: { cut: 0.25 }, pet_plate: { cut: 0.45 } };
-export const isGear = (x: unknown): x is PetGear => typeof x === 'string' && Object.hasOwn(PET_GEAR, x);
 export const PET_NAME = PETS.dog.name;
 export const PET_PACK = 6;
 export const TAME_NEED = PETS.dog.need;
-export const petMaxHp = (p: Pick<Pet, 'level' | 'kind' | 'sk' | 'evo'>) => Math.round((70 + p.level * 10) * petDef(p).hp * (p.evo ? EVO.hp : 1) * (petKnows(p, 'tough') ? 1 + PX.tough : 1));
-export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (s.pet?.evo ? EVO.dmg : 1) * (1 + bonus(s, 'beast') + (petKnows(s.pet, 'fierce') ? PX.fierce : 0)));
+export const petMaxHp = (p: Pick<Pet, 'level' | 'kind' | 'sk' | 'evo' | 'gear' | 'collar'>) => Math.round((70 + p.level * 10) * petDef(p).hp * (p.evo ? EVO.hp : 1) * (petKnows(p, 'tough') ? 1 + PX.tough : 1) * (1 + petSum(p, 'hp')));
+export const petDamage = (s: SaveData) => Math.round((6 + (s.pet?.level ?? 0) * 2) * (s.pet ? petDef(s.pet).dmg : 1) * (s.pet?.evo ? EVO.dmg : 1) * (1 + bonus(s, 'beast') + (petKnows(s.pet, 'fierce') ? PX.fierce : 0) + petSum(s.pet, 'dmg')));
 export const petXpNeed = (p: Pet) => 40 * p.level;
 export const PET_MAX_LEVEL = 10;
 /** 跟在身邊、沒有休養也沒有餓壞的寵物是不是這一種 */
@@ -112,17 +112,6 @@ export function switchPet(s: SaveData, k: PetKind): string | null {
   next.mode = 'follow'; s.pet = next;
   return null;
 }
-/** 穿上寵物護甲，換下的放回背包 */
-export function dressPet(s: SaveData, g: PetGear): string | null {
-  const p = s.pet;
-  if (!p) return '沒有寵物';
-  if (p.gear === g) return '已經穿著了';
-  if (!count(s.inv, g)) return `背包裡沒有${item(g).name}`;
-  payCost(s.inv, { [g]: 1 });
-  const old = p.gear; p.gear = g;
-  if (old && giveItem(s, old)) { p.gear = old; giveItem(s, g); return '背包已滿'; }
-  return null;
-}
 export function feedPet(s: SaveData): string | null {
   const p = s.pet;
   if (!p) return '沒有寵物';
@@ -136,14 +125,16 @@ export function feedPet(s: SaveData): string | null {
 }
 export function tickPet(s: SaveData, min: number) {
   // 在家休息的不會餓，慢慢養傷
-  for (const q of s.kennel ?? []) q.hp = Math.min(petMaxHp(q), q.hp + min * 0.1);
+  for (const q of s.kennel ?? []) q.hp = Math.min(petMaxHp(q), q.hp + min * 0.1 * petRegen(q));
   const p = s.pet;
   if (!p) return;
   p.food = Math.max(0, p.food - min * 100 / 2880);
-  if (p.food > 0) p.hp = Math.min(petMaxHp(p), p.hp + min * 0.06);
+  if (p.food > 0) p.hp = Math.min(petMaxHp(p), p.hp + min * 0.06 * petRegen(p));
 }
-/** 護甲減少後的傷害 */
-export const petGuard = (p: Pet, dmg: number) => Math.max(1, Math.round(dmg * (1 - (p.gear ? PET_GEAR[p.gear].cut : 0))));
+/** 護甲減少後的傷害；by 為打牠的敵人 */
+export const petGuard = (p: Pet, dmg: number, by?: EnemyType) => Math.max(1, Math.round(dmg * (1 - petSum(p, 'cut')) * (by && FIERY.has(by) ? 1 - petSum(p, 'fire') : 1)));
+/** 守護項圈：主人生命偏低時分擔的比例，沒有就是 0 */
+export const petWard = (s: SaveData, low: boolean) => (low && s.pet && petWith(s, s.pet.kind ?? 'dog') && s.pet.hp > 1 ? petSum(s.pet, 'ward') : 0);
 /** 受傷；倒下時回傳 true，之後回避難所休養 */
 export function hurtPet(s: SaveData, dmg: number): boolean {
   const p = s.pet;
@@ -171,8 +162,8 @@ export function catTreat(R: () => number): [ItemId, number] {
 const whole = (x: unknown, lo: number, hi: number) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 export const validPet = (x: unknown, slots: (v: unknown) => boolean): boolean => {
   const t = x as Pet;
-  return typeof t === 'object' && t !== null && whole(t.hp, 0, 1000) && whole(t.food, 0, 100) && whole(t.level, 1, 99) && whole(t.xp, 0, 1e9) && whole(t.downUntil, 0, 1e12)
-    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && (t.gear === undefined || isGear(t.gear)) && validPetSkills(t) && (t.evo === undefined || (t.evo === true && t.level >= EVO_LV));
+  return typeof t === 'object' && t !== null && whole(t.hp, 0, 3000) && whole(t.food, 0, 100) && whole(t.level, 1, 99) && whole(t.xp, 0, 1e9) && whole(t.downUntil, 0, 1e12)
+    && (t.mode === 'follow' || t.mode === 'home') && slots(t.pack) && (t.kind === undefined || isPet(t.kind)) && validWorn(t) && validPetSkills(t) && (t.evo === undefined || (t.evo === true && t.level >= EVO_LV));
 };
 export const validKennel = (k: unknown, tames: unknown, pet: unknown, slots: (v: unknown) => boolean): boolean => {
   if (tames !== undefined && !(typeof tames === 'object' && tames !== null && Object.entries(tames).every(([a, n]) => isPet(a) && Number.isInteger(n) && whole(n, 0, 99)))) return false;
@@ -268,16 +259,16 @@ export interface Offer { give: ItemId; giveN: number; get: ItemId; getN: number;
 const TRADER_EVERY = 3;
 export const traderDay = (d: number) => d % TRADER_EVERY === 2;
 export const traderHere = (t: number) => { const h = hourOf(t); return traderDay(dayOf(t)) && h >= 9 && h < 18; };
-/** 旅行商人：帶著拉霸機，只收代幣 */
+/** 旅行商人：帶著拉霸機，只收金幣 */
 export const gamblerDay = (d: number) => d % TRADER_EVERY === 0;
 export const gamblerHere = (t: number) => { const h = hourOf(t); return gamblerDay(dayOf(t)) && h >= 9 && h < 19; };
 export const gamblerIn = (t: number) => { let k = hourOf(t) >= 19 ? 1 : 0; while (!gamblerDay(dayOf(t) + k)) k++; return k; };
-/** 旅行商人的稀有貨：[物品, 數量, 代幣, 最早出現日] */
+/** 旅行商人的稀有貨：[物品, 數量, 金幣, 最早出現日] */
 export const TOKEN_GOODS: [ItemId, number, number, number][] = [
   ['skill_book', 1, 45, 1], ['adrenaline', 1, 14, 1], ['medkit', 2, 16, 1], ['parts', 3, 15, 1], ['large_bag', 1, 38, 1], ['ammo_9mm', 25, 14, 3],
   ['ammo_rifle', 10, 18, 6], ['pistol', 1, 45, 3], ['farm_robot', 1, 60, 6], ['shotgun', 1, 70, 6], ['smg', 1, 75, 6], ['plate_vest', 1, 65, 6], ['rifle', 1, 90, 9],
 ];
-/** 收購物資付代幣：[物品, 數量, 代幣] */
+/** 收購物資付金幣：[物品, 數量, 金幣] */
 const TOKEN_BUYS: [ItemId, number, number][] = [['iron_bar', 6, 5], ['leather', 5, 5], ['stew', 3, 5], ['jerky', 6, 5], ['hide', 6, 4], ['mushroom', 10, 5], ['cooked_meat', 6, 4], ['carrot', 15, 5]];
 /** 距離下次來訪的天數；0 表示今天會來或正在 */
 export const traderIn = (t: number) => { let k = hourOf(t) >= 18 ? 1 : 0; while (!traderDay(dayOf(t) + k)) k++; return k; };

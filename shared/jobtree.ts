@@ -10,7 +10,7 @@ import type { SaveData } from './save.ts';
 /** 職業技能樹裡不屬於單一技能的節點：職業本領、進階本領與奧義 */
 export interface JobTree { r?: number; b?: number; k?: 1 }
 export type NodeKind = 'p' | 'c' | 'x' | 'f' | 'r' | 'b' | 'k';
-/** 威力與冷卻的上限、變招需要該技能先投入的點數、本領上限、奧義需要全樹投入的點數、重置代幣 */
+/** 威力與冷卻的上限、變招需要該技能先投入的點數、本領上限、奧義需要全樹投入的點數、重置金幣 */
 export const TREE = { cap: 5, twist: 3, root: 3, key: 8, cost: 20, branch: 0.25 };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -116,7 +116,7 @@ export function clearTree(s: Pick<SaveData, 'mastery' | 'jtree'>) {
 }
 export function resetTree(s: SaveData): string | null {
   if (!treeUsed(s)) return '還沒有分配過職業點數';
-  if (count(s.inv, 'token') < TREE.cost) return `重置需要 ${TREE.cost} 代幣`;
+  if (count(s.inv, 'token') < TREE.cost) return `重置需要 ${TREE.cost} 金幣`;
   removeItem(s.inv, 'token', TREE.cost); clearTree(s);
   return null;
 }

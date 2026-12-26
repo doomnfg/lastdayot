@@ -113,7 +113,7 @@ export class Convoy implements Extra {
     g.quest({ k: 'escort' });
     this.clear(); g.drop('wagon'); sfx.victory(); g.powers.wave('#ffd76a', 3, this.x, this.z);
     g.give('token', p.token); for (const [id, n] of p.items) g.give(id, n); g.gain(p.xp);
-    g.ui.toast(`平安抵達！獲得代幣 ×${p.token}、聲望 +${p.rep}${p.safe ? '，隊伍毫髮無傷，報酬 +50%' : ''}`, 'good');
+    g.ui.toast(`平安抵達！獲得金幣 ×${p.token}、聲望 +${p.rep}${p.safe ? '，隊伍毫髮無傷，報酬 +50%' : ''}`, 'good');
     if (p.rank) g.ui.toast(`河谷村把你視為「${p.rank}」了`, 'good');
     g.checkCodex(); g.ui.dirty(); g.ui.save();
   }

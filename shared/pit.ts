@@ -8,7 +8,7 @@ import { rng } from './worldgen.ts';
 
 export { FIGHTERS };
 export type { Fighter };
-/** 地下競技場：觀戰下注，或自己下場單挑；只使用遊戲內代幣，倒下不會掉落物品 */
+/** 地下競技場：觀戰下注，或自己下場單挑；只使用遊戲內金幣，倒下不會掉落物品 */
 export const PIT_CHIPS = [5, 10, 25, 50, 100];
 /** 每天可下注的場次與可下場的次數 */
 export const BOUTS = 12, DUELS = 6, SELF_MAX = 50;
@@ -57,7 +57,7 @@ export function placeBet(s: SaveData, side: 0 | 1, bet: number, r: () => number 
   const bout = boutOf(s);
   if (!bout) return '今天的比賽都結束了，明天 6:00 再來';
   if (!PIT_CHIPS.includes(bet) || (side !== 0 && side !== 1)) return '下注金額不正確';
-  if (!pay(s, { token: bet })) return '代幣不足';
+  if (!pay(s, { token: bet })) return '金幣不足';
   const { win, log } = brawl(FIGHTERS[bout.a], FIGHTERS[bout.b], r), back = win === side ? Math.floor(bet * bout.odds[side]) : 0;
   useToday(s, 'pit:bout');
   if (back) pitOf(s).due = back;
@@ -78,11 +78,11 @@ export function startDuel(s: SaveData, i: number, bet: number): Duel | string {
   if (lock) return lock;
   if (bet !== 0 && (!PIT_CHIPS.includes(bet) || bet > SELF_MAX)) return '下注金額不正確';
   const odds = selfOdds(s, i);
-  if (bet && !pay(s, { token: bet })) return '代幣不足';
+  if (bet && !pay(s, { token: bet })) return '金幣不足';
   useToday(s, 'pit:duel');
   return { i, bet, odds };
 }
-/** 結算；回傳應交付的代幣、物品與經驗 */
+/** 結算；回傳應交付的金幣、物品與經驗 */
 export function endDuel(s: SaveData, d: Duel, won: boolean): { token: number; item?: [ItemId, number]; xp: number; first: boolean } {
   const p = pitOf(s), f = FIGHTERS[d.i];
   if (!won) { p.lost++; return { token: 0, xp: 0, first: false }; }

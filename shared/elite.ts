@@ -23,6 +23,6 @@ export function eliteOf(seed: number, id: string, lv: number, tier: number): Eli
   const a = ELITE_IDS[Math.floor(h('a') * ELITE_IDS.length)], rest = ELITE_IDS.filter((x) => x !== a);
   return tier >= 2 && h('two') < 0.6 ? [a, rest[Math.floor(h('b') * rest.length)]] : [a];
 }
-/** 額外掉落：依等級的代幣，與各種稀有物的機率 */
+/** 額外掉落：依等級的金幣，與各種稀有物的機率 */
 export const eliteToken = (lv: number, n: number) => Math.round((3 + lv * 0.15) * (1 + (n - 1) * 0.5));
 export const ELITE_LOOT = { gem: 0.2, blueprint: 0.25, rare: 0.1, curio: 0.12 };

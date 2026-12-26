@@ -45,7 +45,7 @@ export const FURN: Record<HallId, Furn[]> = {
   smith: [f('counter', 1.2, top('smith') + BACK, 3.2, 0.8), f('forge', -3.4, top('smith') + 1.2, 1.9, 1.5), f('anvil', -3, 0.4, 1, 0.6), f('rack', 4.4, 0.8, 0.4, 2.4)],
   tavern: [f('counter', 0, top('tavern') + BACK, 5, 0.8), f('shelf', 0, top('tavern') + 0.6, 5, 0.45), f('table', -3.4, 1.2, 1.8, 1.2), f('table', 3.4, 1.2, 1.8, 1.2), f('barrels', 4.6, -2.8, 0.9, 0.9)],
   bakery: [f('counter', 0.6, top('bakery') + BACK, 3, 0.8), f('oven', -2.5, top('bakery') + 1.1, 1.5, 1.4), f('shelf', 1, top('bakery') + 0.6, 3, 0.45), f('table', 2, 1.4, 1.6, 1.1)],
-  library: [f('desk', 0, top('library') + BACK, 2.8, 0.8), f('books', -2.6, top('library') + 0.6, 2.4, 0.45), f('books', 2.6, top('library') + 0.6, 2.4, 0.45), f('books', -4, 0.8, 0.45, 2.8), f('table', 1.8, 1.2, 1.8, 1.2)],
+  library: [f('desk', 0, top('library') + BACK, 2.8, 0.8), f('books', -2.6, top('library') + 0.6, 2.4, 0.45), f('books', 2.6, top('library') + 0.6, 2.4, 0.45), f('books', -4, 0.8, 0.45, 2.8), f('books', 4, 0.8, 0.45, 2.8), f('table', 1.9, 1.2, 1.6, 1.1), f('table', -1.9, 1.2, 1.6, 1.1)],
   auction: [f('desk', 0, top('auction') + BACK, 2.4, 0.8), f('safe', -4, top('auction') + 0.8, 1.4, 1), f('safe', 4, top('auction') + 0.8, 1.4, 1), f('pew', -3, 0.6, 2.8, 0.6), f('pew', 3, 0.6, 2.8, 0.6), f('pew', -3, 2.2, 2.8, 0.6), f('pew', 3, 2.2, 2.8, 0.6)],
   bank: [f('counter', 0, top('bank') + BACK, 4.4, 0.8), f('safe', -2.6, top('bank') + 0.8, 1.4, 1), f('safe', 2.6, top('bank') + 0.8, 1.4, 1)],
   temple: [f('altar', 0, top('temple') + BACK, 2.4, 0.9), f('pew', -2.2, 0.8, 2, 0.6), f('pew', 2.2, 0.8, 2, 0.6), f('pew', -2.2, 2.2, 2, 0.6), f('pew', 2.2, 2.2, 2, 0.6)],

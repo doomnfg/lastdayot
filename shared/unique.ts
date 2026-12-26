@@ -14,7 +14,7 @@ const kills = (...t: EnemyType[]) => (s: SaveData) => t.reduce((a, k) => a + (s.
 const trips = (s: SaveData) => Object.entries(s.stats.visited).reduce((a, [z, n]) => a + (z !== 'home' && z !== 'village' && Object.hasOwn(ZONES, z) ? n : 0), 0);
 export const UNIQUES: Record<UniqueId, UniqueDef> = {
   gale: { name: '疾風步', icon: '🌪️', lv: 5, text: `擊倒敵人後 ${U.galeSec} 秒內移動速度 +${pct(U.gale)}`, goals: [{ text: '擊倒奔跑者', n: 15, val: kills('runner') }, { text: '前往野外地區', n: 6, val: trips }] },
-  greedeye: { name: '貪婪之眼', icon: '👁️', lv: 5, text: `開新箱子時 ${pct(U.eye)} 機率找到 ${U.eyeN} 枚代幣`, goals: [{ text: '閱讀技能書', n: 2, val: (s) => s.books }, { text: '前往野外地區', n: 10, val: trips }] },
+  greedeye: { name: '貪婪之眼', icon: '👁️', lv: 5, text: `開新箱子時 ${pct(U.eye)} 機率找到 ${U.eyeN} 枚金幣`, goals: [{ text: '閱讀技能書', n: 2, val: (s) => s.books }, { text: '前往野外地區', n: 10, val: trips }] },
   salvager: { name: '點石成金', icon: '⚙️', lv: 6, text: `採完樹木或礦石時 ${pct(U.salvage)} 機率得到 1 個機械零件`, goals: [{ text: '釣到魚', n: 12, val: (s) => s.stats.crafted.raw_fish ?? 0 }, { text: '完成公會委託', n: 3, val: (s) => s.quests.total }] },
   frenzy: { name: '嗜血狂戰', icon: '🩸', lv: 8, text: `擊倒敵人後 ${U.frenzySec} 秒內傷害 +${pct(U.frenzy)}`, goals: [{ text: '擊倒感染者', n: 80, val: (s) => s.stats.kills }] },
   mirage: { name: '殘影', icon: '👥', lv: 8, text: `翻滾時機剛好躲過攻擊，會讓 ${U.mirageR} 公尺內的敵人暈眩 ${U.mirageSec} 秒`, goals: [{ text: '潛行背刺', n: 15, val: (s) => s.codex.tally.backstab ?? 0 }] },

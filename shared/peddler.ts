@@ -31,7 +31,7 @@ export function buyWare(s: SaveData, st: ZoneState, i: number): string | null {
   const rack = shelf(st, s.maze.d), w = waresOf(st.seed, s.maze.d)[i];
   if (!w || !rack[i] || i >= SHOP_N || stolen(st)) return '已經賣完了';
   const cost = wareCost(s, w);
-  if (count(s.inv, 'token') < cost) return '身上的代幣不足';
+  if (count(s.inv, 'token') < cost) return '身上的金幣不足';
   const before = s.inv.map((x) => x && { ...x });
   removeItem(s.inv, 'token', cost);
   if (giveItem(s, w.id, w.n)) { s.inv = before; return '背包已滿'; }
@@ -39,7 +39,7 @@ export function buyWare(s: SaveData, st: ZoneState, i: number): string | null {
   const c = rack[SHOP_N]; if (c) c.n = Math.min(999, c.n + cost); else rack[SHOP_N] = { ...newStack('token'), n: Math.min(999, cost) };
   return null;
 }
-/** 店主願意付的代幣；不收的回傳 0 */
+/** 店主願意付的金幣；不收的回傳 0 */
 export const offerFor = (id: string, n: number) => (id === 'token' ? 0 : Math.floor(worth(id) * n * PAY));
 /** 賣掉背包裡的一整格；有改造、附魔或磨損的不收 */
 export function sellSlot(s: SaveData, st: ZoneState, i: number): number | string {
@@ -47,7 +47,7 @@ export function sellSlot(s: SaveData, st: ZoneState, i: number): number | string
   if (!x || stolen(st)) return '沒有東西可賣';
   const pay = canSell(s, i);
   if (!pay) return '店主不收這個';
-  if (pay > cash) return `店主只剩 ${cash} 枚代幣`;
+  if (pay > cash) return `店主只剩 ${cash} 枚金幣`;
   const before = s.inv.map((y) => y && { ...y });
   s.inv[i] = null;
   if (giveItem(s, 'token', pay)) { s.inv = before; return '背包已滿'; }

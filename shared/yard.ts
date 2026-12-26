@@ -144,7 +144,7 @@ export function takeBrew(s: SaveData, b: Building): { id: ItemId; n: number } | 
   if (!(w.n -= n)) delete b.brew;
   return { id, n };
 }
-/** 酒館收購：每瓶的代幣與每天的瓶數 */
+/** 酒館收購：每瓶的金幣與每天的瓶數 */
 export const BAR: [ItemId, number][] = [['juice', 1], ['wine1', 2], ['wine2', 4], ['wine3', 8]];
 export const BAR_MAX = 10;
 export const barLeft = (s: SaveData) => BAR_MAX - usedToday(s, 'bar');

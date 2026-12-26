@@ -1,6 +1,7 @@
 import { isItem, item } from './items.ts';
 import type { ItemId } from './items.ts';
 import { AUCTION_ONLY } from './ascend.ts';
+import { isCharm } from './charms.ts';
 import type { SaveData } from './save.ts';
 import { hash } from './worldgen.ts';
 
@@ -12,7 +13,7 @@ export interface Gift { name: string; items: [ItemId, number][] }
  */
 export const GIFTS: Record<number, Gift> = {
   3565101981: { name: '求生包', items: [['canned', 10], ['water', 10], ['bandage', 10], ['wood', 20]] },
-  3712576307: { name: '代幣', items: [['token', 200]] },
+  3712576307: { name: '金幣', items: [['token', 200]] },
   3983192492: { name: '技能書', items: [['skill_book', 3]] },
   3772195263: { name: '工匠包', items: [['parts', 10], ['iron_bar', 20], ['repair_kit', 3]] },
   3816746606: { name: '彈藥包', items: [['ammo_9mm', 99], ['ammo_rifle', 99], ['shell', 60]] },
@@ -55,6 +56,7 @@ export function parseCode(x: Record<string, unknown>, now: number): CodeRow | st
   for (const it of x.items as unknown[]) {
     const [id, n] = Array.isArray(it) ? it : [];
     if (!isItem(id) || !Number.isInteger(n) || n < 1 || n > (item(id).stack === 1 ? 10 : 9999)) return '物品或數量錯誤；不能堆疊的物品最多 10 個';
+    if (isCharm(id)) return `${item(id).name}只能從首領或拍賣會取得`;
     if (AUCTION_ONLY.has(id)) return `${item(id).name}只能從拍賣會取得`;
     if (items.some(([o]) => o === id)) return '同一種物品請只列一次';
     items.push([id, n]);

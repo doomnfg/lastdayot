@@ -22,7 +22,7 @@ export const DIFFS: Record<Diff, DiffDef> = {
   hard: { name: '困難', waves: 16, gold: 200, hp: 1.35, desc: '16 波，敵人強悍', path: [[-1, 4], [5, 4], [5, 1], [10, 1], [10, 6], [14, 6]] },
 };
 export const DIFF_IDS = Object.keys(DIFFS) as Diff[];
-/** 防衛戰地圖：路線、場景與特殊地形；難度（波數、資金、血量）另外選 */
+/** 防衛戰地圖：路線、場景與特殊地形；難度（波數、建材點、血量）另外選 */
 export type MapId = 'meadow' | 'snow' | 'ruins' | 'desert' | 'swamp' | 'volcano';
 type Path = [number, number][];
 export interface MapDef {
@@ -71,7 +71,7 @@ export const MAPS: Record<MapId, MapDef> = {
   },
 };
 export const MAP_IDS = Object.keys(MAPS) as MapId[];
-/** 每天輪替的推薦地圖，領獎時代幣多一半 */
+/** 每天輪替的推薦地圖，領獎時金幣多一半 */
 export const FEATURED_BONUS = 1.5;
 export const featuredMap = (day: number): MapId => MAP_IDS[((day - 1) % MAP_IDS.length + MAP_IDS.length) % MAP_IDS.length];
 const has = (cells: Path | undefined, x: number, z: number) => !!cells?.some((c) => c[0] === x && c[1] === z);
@@ -140,7 +140,7 @@ export function canPlace(s: TdState, x: number, z: number): boolean {
 export function placeTower(s: TdState, t: TowerType, x: number, z: number): Tower | string {
   if (s.over) return '戰鬥已結束';
   if (!canPlace(s, x, z)) return '這裡不能蓋塔';
-  if (s.gold < TOWERS[t].cost) return '資金不足';
+  if (s.gold < TOWERS[t].cost) return '建材點不足';
   const w: Tower = { id: s.next++, t, x, z, lv: 1, cd: 0, spent: TOWERS[t].cost };
   s.gold -= w.spent; s.towers.push(w);
   return w;
@@ -148,7 +148,7 @@ export function placeTower(s: TdState, t: TowerType, x: number, z: number): Towe
 export function upgradeTower(s: TdState, w: Tower): string | null {
   if (w.lv >= MAX_LV) return '已是最高等級';
   const c = upgradeCost(w);
-  if (s.gold < c) return '資金不足';
+  if (s.gold < c) return '建材點不足';
   s.gold -= c; w.spent += c; w.lv++;
   return null;
 }
@@ -249,7 +249,7 @@ export function recordTd(s: SaveData, diff: Diff, total: number): boolean {
   s.td.best[diff] = total;
   return true;
 }
-/** 推薦地圖的代幣較多 */
+/** 推薦地圖的金幣較多 */
 export const rewardOf = (diff: Diff, grade: Exclude<Grade, 'F'>, featured: boolean): TdReward => { const r = TD_REWARDS[diff][grade]; return featured ? { ...r, items: r.items.map(([id, n]) => [id, id === 'token' ? Math.ceil(n * FEATURED_BONUS) : n]) } : r; };
 /** 領獎：每種難度每天一次。背包放不下的部分以 left 回傳，由呼叫端放在地上 */
 export function claimTd(s: SaveData, diff: Diff, grade: Grade, map?: MapId): { reward: TdReward; left: Slot[] } | string {

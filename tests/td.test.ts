@@ -71,7 +71,7 @@ describe('防衛戰', () => {
     expect(T.paceAt('snow', 3, 4)).toBeGreaterThan(1); expect(T.paceAt('swamp', 5, 4)).toBeLessThan(1); expect(T.paceAt('swamp', 0, 2)).toBe(1);
     const s = T.newTd('easy', 'ruins'); T.startWave(s); expect(new Set(s.queue.map((q) => q.p)).size).toBe(2);
   });
-  it('推薦地圖每天輪替，代幣多一半', () => {
+  it('推薦地圖每天輪替，金幣多一半', () => {
     expect(new Set([1, 2, 3, 4, 5, 6].map(T.featuredMap)).size).toBe(6);
     const s = newSave(), out = T.claimTd(s, 'normal', 'S', T.featuredMap(1)); if (typeof out === 'string') throw new Error(out); expect(out.reward.items[0]).toEqual(['token', 38]);
   });

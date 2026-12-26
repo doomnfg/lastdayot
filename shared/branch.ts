@@ -42,13 +42,13 @@ export const isBranch = (x: unknown): x is BranchId => typeof x === 'string' && 
 export const branchesOf = (j: JobId) => (Object.keys(BRANCHES) as BranchId[]).filter((id) => BRANCHES[id].job === j);
 export const branchBonus = (s: SaveData, stat: string) => { const b = s.branch && BRANCHES[s.branch]; return b?.stat === stat ? b.unit * (1 + TREE.branch * (s.jtree?.b ?? 0)) : 0; };
 export const branchCost = (s: SaveData) => (s.branch ? BRANCH_COST : 0);
-/** 第一次免費；之後改選要付代幣。轉職會清除分支 */
+/** 第一次免費；之後改選要付金幣。轉職會清除分支 */
 export function chooseBranch(s: SaveData, id: BranchId): string | null {
   if (BRANCHES[id].job !== s.job) return '與目前的職業不符';
   if (s.player.level < branchLv(id)) return `等級 ${branchLv(id)} 才能進階`;
   if (s.branch === id) return '已經是這個分支';
   const cost = branchCost(s);
-  if (count(s.inv, 'token') < cost) return `改選分支需要 ${cost} 代幣`;
+  if (count(s.inv, 'token') < cost) return `改選分支需要 ${cost} 金幣`;
   if (cost) removeItem(s.inv, 'token', cost);
   if (s.branch) clearTree(s);
   s.branch = id;

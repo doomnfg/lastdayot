@@ -32,7 +32,7 @@ export const MEETS: Meet[] = [
     { label: '照座標去看看', outs: [[5, { text: '座標是一處埋好的儲備點，標記的人沒有回來拿。', give: [['ammo_rifle', 8], ['medkit', 1]], min: 40, xp: 40 }], [4, { text: '那是掠奪者的誘餌。', min: 40, foes: ['raider', 'gunner'] }]] },
     { label: '拆下電池與零件', outs: sure({ text: '收音機安靜了。你把還能用的零件收進背包。', give: [['parts', 2], ['scrap', 4]] }) } ] },
   { id: 'kid', icon: '🧒', name: '賣石頭的孩子', text: '一個小孩坐在箱子上，面前擺著五顆石頭：「一顆五塊，會發光的。」', opts: [
-    { label: '買一顆（5 代幣）', need: ['token', 5], outs: [[2, { text: '你擦掉泥土，石頭真的會發光。', give: [['topaz1', 1]], xp: 20, rep: 2 }], [5, { text: '就是普通的石頭。小孩笑得很開心，你也是。', give: [['stone', 1]], rep: 5, xp: 15 }], [3, { text: '石頭裡夾著銀色的紋路。', give: [['silver_ore', 5]], xp: 20, rep: 2 }]] },
+    { label: '買一顆（5 金幣）', need: ['token', 5], outs: [[2, { text: '你擦掉泥土，石頭真的會發光。', give: [['topaz1', 1]], xp: 20, rep: 2 }], [5, { text: '就是普通的石頭。小孩笑得很開心，你也是。', give: [['stone', 1]], rep: 5, xp: 15 }], [3, { text: '石頭裡夾著銀色的紋路。', give: [['silver_ore', 5]], xp: 20, rep: 2 }]] },
     { label: '送小孩一罐食物', need: ['canned', 1], outs: sure({ text: '「那石頭都給你！」對方抱著罐頭跑回村子的方向。', give: [['stone', 5]], rep: 7, xp: 20 }) },
     { label: '搖搖頭走開', outs: sure({ text: '「下次買喔！」聲音跟了你很久。' }) } ] },
   { id: 'cart', icon: '🛒', name: '拋錨的馬車', text: '商隊的馬車斷了一根軸，車夫滿頭大汗：「天黑前走不了，貨就完了。」', lv: 3, opts: [
@@ -43,7 +43,7 @@ export const MEETS: Meet[] = [
     { label: '喝一口', outs: [[7, { text: '水很甜，疲憊好像也被沖掉了。', hp: 0.3, water: 40 }], [3, { text: '喝下去才看見上游躺著什麼。你吐了一路。', hp: -0.1, water: -15 }]] },
     { label: '把空瓶裝滿', need: ['empty_bottle', 3], outs: sure({ text: '你仔細濾過才裝瓶。', give: [['water', 3]], min: 10 }) } ] },
   { id: 'team', icon: '🐺', name: '灰狼隊的賭注', text: '布蘭靠在路牌上：「聽說你接了不少委託。比腕力，輸的請喝酒。」', lv: 6, opts: [
-    { label: '比就比（押 10 代幣）', need: ['token', 10], outs: [[5, { text: '桌子裂了，你贏了。布蘭大笑著付錢。', give: [['token', 22]], merit: 3, xp: 30 }], [5, { text: '你的手背碰到桌面。「下次記得多吃點肉！」', xp: 20 }]] },
+    { label: '比就比（押 10 金幣）', need: ['token', 10], outs: [[5, { text: '桌子裂了，你贏了。布蘭大笑著付錢。', give: [['token', 22]], merit: 3, xp: 30 }], [5, { text: '你的手背碰到桌面。「下次記得多吃點肉！」', xp: 20 }]] },
     { label: '交換情報', outs: sure({ text: '你們各自標了幾個危險的地點，算是扯平。', merit: 2, xp: 25, min: 10 }) } ] },
   { id: 'grave', icon: '🪦', name: '無名的墳', text: '三座新墳，其中一座還沒有墓碑。旁邊插著一把鏟子。', opts: [
     { label: '用木板做一塊墓碑', need: ['plank', 2], outs: [[6, { text: '你不知道名字，只刻了日期。起身時，在土裡看見一枚徽章。', give: [['token', 10]], rep: 4, xp: 40 }], [4, { text: '風停了一下。你覺得肩膀輕了些。', hp: 0.25, xp: 40 }]] },
@@ -53,7 +53,7 @@ export const MEETS: Meet[] = [
     { label: '走過去打招呼', outs: [[6, { text: '一對老夫婦留你吃了頓飯，不肯收錢。', food: 45, water: 25, xp: 20, min: 40 }], [2, { text: '「剛好缺人手！」你幫忙劈柴，帶走了一包燻肉。', give: [['jerky', 4]], min: 60, xp: 25 }], [3, { text: '爐子旁沒有人，肉也不是你想的那種肉。', foes: ['raider', 'raider'] }]] },
     { label: '繞開，不冒險', outs: sure({ text: '你遠遠看著那道煙，直到它消失。', xp: 8 }) } ] },
   { id: 'curse', icon: '🎲', name: '戴面具的賭徒', text: '「三個杯子，一顆骰子。猜中，我的東西是你的。」面具後面的聲音分不出男女。', lv: 8, opts: [
-    { label: '押上 15 代幣', need: ['token', 15], outs: [[4, { text: '骰子就在你指的杯子底下。面具歪了一下，像是在笑。', give: [['curio', 1], ['token', 15]], xp: 30 }], [6, { text: '杯子是空的。「再會。」你一眨眼，桌子和人都不見了。', xp: 15 }]] },
+    { label: '押上 15 金幣', need: ['token', 15], outs: [[4, { text: '骰子就在你指的杯子底下。面具歪了一下，像是在笑。', give: [['curio', 1], ['token', 15]], xp: 30 }], [6, { text: '杯子是空的。「再會。」你一眨眼，桌子和人都不見了。', xp: 15 }]] },
     { label: '掀翻桌子', outs: [[1, { text: '三個杯子底下都是空的。賭徒留下錢袋逃了。', give: [['token', 14]], xp: 25 }], [1, { text: '「沒有風度。」一陣劇痛從手腕竄上來。', hp: -0.22 }]] },
     { label: '不賭', outs: sure({ text: '「聰明人總是走得比較無聊。」' }) } ] },
 ];

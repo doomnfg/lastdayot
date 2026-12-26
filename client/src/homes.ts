@@ -78,7 +78,7 @@ export async function homesPage(g: Game, player: number, save: () => void, lock:
       }));
       if (!rows.length) list.textContent = data!.homes.length ? '沒有符合的暱稱。' : '目前沒有其他人開放參觀。';
     };
-    box.append(el('p', 'note', '按「求援」，朋友的角色分身會來幫你守下一次屍潮，一次一位。守住後你多拿代幣與急救包，朋友也會收到謝禮；朋友本人不用在線上，也不會有損失。'));
+    box.append(el('p', 'note', '按「求援」，朋友的角色分身會來幫你守下一次屍潮，一次一位。守住後你多拿金幣與急救包，朋友也會收到謝禮；朋友本人不用在線上，也不會有損失。'));
     q.oninput = () => { find = q.value; fill(); }; fill(); box.append(el('h3', '', '朋友的避難所'), bar, list);
   };
   const load = async () => { try { data = await homes.list(player); if (live()) draw(); } catch (e) { if (live()) { box.textContent = ''; say(`無法讀取：${why(e)}`); } } };

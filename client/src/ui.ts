@@ -15,6 +15,7 @@ import { foeName, recipeOpen, worldOf, WORLDS } from '../../shared/world.ts';
 import { BAG_TABS, bagMul, capacity, count, HOTBAR, LOCKED, matches, moveSlot, newStack, offhand, quickMove, stowMatches, slotOf, sortBag, sortSlots } from '../../shared/inventory.ts';
 import type { Ref, Slot, Stack } from '../../shared/inventory.ts';
 import * as EV from '../../shared/events.ts';
+import * as PG from '../../shared/petgear.ts';
 import { EQUIP_ORDER, item, LEFT, RIGHT } from '../../shared/items.ts';
 import { BUILDS, DESKS, isDesk, quick, RECIPES, recipeById } from '../../shared/recipes.ts';
 import type { BuildType, Cost, Desk, Recipe } from '../../shared/recipes.ts';
@@ -26,7 +27,7 @@ import { depotBoxes, depotLeft, depotLock, depotPrice, DEPOT, rentDepot } from '
 import { dreamOf, sleepDream } from '../../shared/dream.ts';
 import { saveSet, SETS, wearSet } from '../../shared/loadout.ts';
 import { bountyAct, bountyPanel } from './bounty.ts';
-import { bountyIndex } from '../../shared/bounty.ts';
+import { bountyIndex, STARS, WAKES } from '../../shared/bounty.ts';
 import { crossAct, crossPanel } from './cross.ts';
 import { autoList, isMaker, lineInfo, makeTitle, setAuto } from '../../shared/line.ts';
 import { petEvo, petSkills } from './petui.ts';
@@ -62,7 +63,7 @@ import { skillPoints } from '../../shared/skills.ts';
 import { ready as uniqueReady } from '../../shared/unique.ts';
 import { questOf } from '../../shared/quests.ts';
 import { letterTo, quitJob, takeExam, takeJob, appraise, GRADE, jobOf, RANKS } from '../../shared/adventure.ts';
-import { guildPanel, guildTabs } from './adventure.ts';
+import { guildPanel, guildTabs, TAB_HOST } from './adventure.ts';
 import type { GuildTab } from './adventure.ts';
 import { CREW_FOOD, CREW_MAX, crewName, hasFire, humans, JOBS, OUT_MAX, toggleOut } from '../../shared/crew.ts';
 import type { Job, Worker } from '../../shared/crew.ts';
@@ -168,16 +169,19 @@ import { difficultyOf } from '../../shared/difficulty.ts';
 import { SPOILS } from '../../shared/spoils.ts';
 import { LIMB, PART_NAME } from '../../shared/fight.ts';
 import { ruleOf } from '../../shared/weekly.ts';
-import { errandReady, heartsOf } from '../../shared/bond.ts';
+import { BOND_IDS, BONDS, errandReady, heartsOf, isBond } from '../../shared/bond.ts';
+import type { BondId } from '../../shared/bond.ts';
+import { swapBoard } from '../../shared/adventure.ts';
 import { dayKey, festOf, giftReady } from '../../shared/festival.ts';
 import { festAct, festPanel } from './festival.ts';
 import { hallOf, hallOpen, zoneName } from '../../shared/festquest.ts';
-import { INVEST, shopLv } from '../../shared/village.ts';
+import { investOf, isWan, shopLv, shopText } from '../../shared/village.ts';
 import { packKit, following, toggleFollow } from '../../shared/follow.ts';
 import { putIn, restOf } from '../../shared/put.ts';
 import { partsRow } from './parts.ts';
 import { fundCost } from '../../shared/town.ts';
-import { headName, lotPanel, roomOf, townAct } from './town.ts';
+import { headName, LOT_HOST, lotPanel, roomOf, townAct } from './town.ts';
+import { setAcadPage } from './academy.ts';
 import { kitAll, kitPage } from './kit.ts';
 import { goalsPage, nextStep } from './way.ts';
 import { errands } from '../../shared/errands.ts';
@@ -185,7 +189,7 @@ import type { EnemyType } from '../../shared/zones.ts';
 import { LORDS, lordsOf, pickLord, ranked, SHADE, SHADE_RANK, shadeRank, shadesOf, SQUAD, squadOf, starOf } from '../../shared/shadow.ts';
 import { trackFold, trackHtml, trackPick } from './tracker.ts';
 import { outfitPanel } from './outfit.ts';
-import { bondAct, bondPanel, hearts } from './bond.ts';
+import { bondAct, bondPage, bondPanel, bondStrip, hearts, rosterPanel, withBond } from './bond.ts';
 import { bedOf, bedOwner, bedText, leaveBed } from '../../shared/beds.ts';
 import { bedNear } from './beds.ts';
 import { ELEM } from './powers.ts';
@@ -247,6 +251,8 @@ export class UI implements Hooks {
   private sel: Ref | null = null;
   /** 正在看交情分頁；said 為 NPC 剛才的回應 */
   private bondOn = false;
+  /** 公會名冊目前點開的人 */
+  bondWho: BondId | null = null;
   /** 冒險者公會的分頁 */
   guildTab: GuildTab = 'board';
   /** 正在確認要放棄的委託 */
@@ -444,7 +450,7 @@ export class UI implements Hooks {
   /** 把材料放進投資或升級；放滿後由玩家按按鈕完成 */
   private putParts(key: string, only: string) {
     const s = this.g.s, [k, id] = key.split(':'), b = k === 'box' ? s.builds.find((o) => o.id === Number(id)) : undefined;
-    const cost = key === 'shop:fund' ? fundCost(s) : k === 'shop' ? INVEST[shopLv(s, id as ShopId)]?.cost : b && R.nextStorage(b)?.cost;
+    const cost = key === 'shop:fund' ? fundCost(s) : k === 'shop' ? investOf(id as ShopId, shopLv(s, id as ShopId))?.cost : b && R.nextStorage(b)?.cost;
     if (cost && putIn(s, key, cost, only || undefined)) { sfx.build(); this.save(); } else { sfx.error(); this.toast('手邊沒有還缺的材料', 'bad'); }
     this.sel = null; this.stale = true;
   }
@@ -530,7 +536,7 @@ export class UI implements Hooks {
       pick = null; diff ??= 'normal';
       m.querySelectorAll('.map button').forEach((b) => b.classList.toggle('on', b === special));
       const t = TD.TD_TRAVEL, sTd = g.s.td;
-      $('zinfo').innerHTML = `蓋塔守住基地，依表現評為 S 到 C 並領取獎勵，每種難度每天可領一次。路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${leaving ? '' : '（走到區域邊緣才能出發）'}<span class="tdmaps">${TD.MAP_IDS.map((k) => `<button data-tdm="${k}" class="${k === arena ? 'on' : ''}">${k === TD.featuredMap(R.dayOf(g.s.time)) ? '<em>今日推薦・代幣 +50%</em>' : ''}${tdPlan(k, diff!)}<b>${TD.MAPS[k].icon} ${TD.MAPS[k].name}</b><small>${TD.MAPS[k].desc}</small></button>`).join('')}</span><span class="diffs">${TD.DIFF_IDS.map((d) => { const best = sTd.best[d]; return `<button data-d="${d}" class="${d === diff ? 'on' : ''}"><b>${TD.DIFFS[d].name}</b><small>${TD.DIFFS[d].desc}</small><small>${best ? `最佳 ${best} 分（${TD.gradeOf(best)}）` : '尚未挑戰'}${TD.tdClaimed(g.s, d) ? '・今日已領獎' : ''}</small></button>`; }).join('')}</span>`;
+      $('zinfo').innerHTML = `蓋塔守住基地，依表現評為 S 到 C 並領取獎勵，每種難度每天可領一次。路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${leaving ? '' : '（走到區域邊緣才能出發）'}<span class="tdmaps">${TD.MAP_IDS.map((k) => `<button data-tdm="${k}" class="${k === arena ? 'on' : ''}">${k === TD.featuredMap(R.dayOf(g.s.time)) ? '<em>今日推薦・金幣 +50%</em>' : ''}${tdPlan(k, diff!)}<b>${TD.MAPS[k].icon} ${TD.MAPS[k].name}</b><small>${TD.MAPS[k].desc}</small></button>`).join('')}</span><span class="diffs">${TD.DIFF_IDS.map((d) => { const best = sTd.best[d]; return `<button data-d="${d}" class="${d === diff ? 'on' : ''}"><b>${TD.DIFFS[d].name}</b><small>${TD.DIFFS[d].desc}</small><small>${best ? `最佳 ${best} 分（${TD.gradeOf(best)}）` : '尚未挑戰'}${TD.tdClaimed(g.s, d) ? '・今日已領獎' : ''}</small></button>`; }).join('')}</span>`;
       m.querySelectorAll<HTMLElement>('[data-d]').forEach((b) => { b.onclick = () => { diff = b.dataset.d as Diff; m.querySelectorAll('[data-d]').forEach((o) => o.classList.toggle('on', o === b)); m.querySelector('[data-tdm=meadow] svg')!.outerHTML = tdPlan('meadow', diff); }; });
       m.querySelectorAll<HTMLElement>('[data-tdm]').forEach((b) => { b.onclick = () => { arena = b.dataset.tdm as TD.MapId; m.querySelectorAll('[data-tdm]').forEach((o) => o.classList.toggle('on', o === b)); }; });
       ($('go') as HTMLButtonElement).disabled = !leaving;
@@ -539,7 +545,7 @@ export class UI implements Hooks {
     const show = (z: ZoneId) => {
       const d = ZONES[z], t = d.travel, st = g.s.zones[z];
       const lock = g.p.level < (d.lv ?? 1), refresh = z !== 'home' && z !== 'village' && z !== 'maze' && st ? (st.resetAt > g.s.time + t.minutes ? `資源約 ${Math.ceil((st.resetAt - g.s.time) / 60)} 小時後重生。` : '資源已重生。') : '';
-      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${z === 'festhall' ? hallOf(g.s).desc : ''}${d.desc}${isTrail(z) ? `探索筆記 ${foundIn(g.s, z).length}/${TRAIL.n}。` : ''}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : inRealm(g.s) ? '（要先離開異世界才能出發）' : g.def.up ? `（先${g.world.lift ? '搭電梯' : mineTo(g.p.zone, 'up') ? '爬豎井' : '走樓梯'}回 ${mineTo(g.p.zone, 'up') ? 'B1' : '1F'}，再走到區域邊緣才能出發）` : g.p.zone === 'maze' ? '（從第 1 層的梯子或傳送門離開）' : '（走到區域邊緣才能出發）'}`;
+      $('zinfo').textContent = `${lock ? `需要等級 ${d.lv} 才能前往。` : ''}${z === 'festhall' ? hallOf(g.s).desc : ''}${shopText(g.s, d.desc)}${isTrail(z) ? `探索筆記 ${foundIn(g.s, z).length}/${TRAIL.n}。` : ''}${z === here ? '' : `路程 ${t.minutes} 分鐘，消耗食物 ${t.food}、水分 ${t.water}。${refresh}`}${leaving ? '' : inRealm(g.s) ? '（要先離開異世界才能出發）' : g.def.up ? `（先${g.world.lift ? '搭電梯' : mineTo(g.p.zone, 'up') ? '爬豎井' : '走樓梯'}回 ${mineTo(g.p.zone, 'up') ? 'B1' : '1F'}，再走到區域邊緣才能出發）` : g.p.zone === 'maze' ? '（從第 1 層的梯子或傳送門離開）' : '（走到區域邊緣才能出發）'}`;
       if (z === 'maze' && z !== here && !lock && gatesOf(g.s).length) {
         const row = document.createElement('span'), all = [1, ...gatesOf(g.s).slice(0, 5).reverse()];
         row.className = 'gates'; row.innerHTML = `起始樓層：${all.map((d) => `<button data-from="${d}" class="${d === floor ? 'on' : ''}">第 ${d} 層${isHamlet(g.s, d) ? '・小村' : ''}</button>`).join('')}`;
@@ -582,7 +588,7 @@ export class UI implements Hooks {
     this.skillsOpen = true; this.g.paused = true;
     skillPage(this.g, { close: () => this.closeSkills(), job: () => { this.closeSkills(); this.openJob(); }, talent: () => { this.closeSkills(); this.openTalent(); }, save: () => this.save(), toast: (x, k) => this.toast(x, k) });
   }
-  /** 天賦：第一次免費抽取，之後用代幣重抽並決定是否更換 */
+  /** 天賦：第一次免費抽取，之後用金幣重抽並決定是否更換 */
   openTalent() {
     if (this.g.s.week !== undefined) return this.toast('挑戰中無法使用');
     const g = this.g, s = g.s, t = s.talent;
@@ -597,7 +603,7 @@ export class UI implements Hooks {
         ${bank.length ? `<div class="row"><button data-tl="fuse" class="${lock ? '' : 'main'}" ${lock ? 'disabled' : ''} title="${lock ?? ''}">合成（已選 ${pick.length}/${FUSE}）</button><button data-tl="has" ${one ? '' : 'disabled'}>設為目前</button><button data-tl="alt" ${one ? '' : 'disabled'}>設為備用</button><button data-tl="drop" ${one ? '' : 'disabled'}>${sure ? '確定丟棄？' : '丟棄'}</button></div>` : ''}`;
       const body = t.next ? `${card(t.has!, '目前')}${card(t.next, '新抽到')}` : t.has ? card(t.has, '目前的天賦') + alt : '<div class="talent none"><b class="grade">？</b><span>尚未覺醒天賦</span></div>';
       const acts = t.next ? '<button class="main" id="tltake">換成新天賦</button><button id="tlkeep">保留原本的</button>'
-        : `${t.alt ? '<button data-tl="swap">切換到備用天賦</button>' : ''}<button class="main" id="tlroll" ${own < cost ? 'disabled' : ''}>${cost ? `重抽（代幣 ${own}/${cost}）` : '免費抽取天賦'}</button><button id="tldone">關閉（T）</button>`;
+        : `${t.alt ? '<button data-tl="swap">切換到備用天賦</button>' : ''}<button class="main" id="tlroll" ${own < cost ? 'disabled' : ''}>${cost ? `重抽（金幣 ${own}/${cost}）` : '免費抽取天賦'}</button><button id="tldone">關閉（T）</button>`;
       const m = modal(`<div class="card talents"><h2>角色天賦</h2><div class="pair">${body}</div><table><tr>${[...GRADES].reverse().map((x) => `<th class="g${x}">${x}</th>`).join('')}</tr><tr>${[...GRADES].reverse().map((x) => `<td>${ODDS[x]}%</td>`).join('')}</tr></table><p>共 ${Object.keys(TALENTS).length} 種天賦，同時只有一種生效。再抽 ${PITY - t.miss} 次內必得 S 級以上。</p><p class="err" role="alert">${err}</p><div class="row">${acts}</div>${store}</div>`);
       m.querySelectorAll<HTMLElement>('[data-bank]').forEach((b) => { b.onclick = () => { const i = Number(b.dataset.bank); sure = false; pick = pick.includes(i) ? pick.filter((x) => x !== i) : [...pick, i].slice(-FUSE); sfx.pick(); draw(); }; });
       m.querySelectorAll<HTMLElement>('[data-tl]').forEach((b) => { b.onclick = () => {
@@ -637,14 +643,14 @@ export class UI implements Hooks {
   /** 主線劇情；found 為剛調查到的內容 */
   openPlot(found?: string) { if (this.g.s.week !== undefined) return this.toast('挑戰中無法使用'); this.plotOpen = true; this.g.paused = true; plotPanel(this, found); }
   closePlot() { this.plotOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
-  /** 職業：第一次免費，轉職要付代幣 */
+  /** 職業：第一次免費，轉職要付金幣 */
   openJob() {
     const g = this.g, s = g.s;
     this.jobOpen = true; g.paused = true;
     const draw = (err = '') => {
       const cost = jobCost(s), own = count(s.inv, 'token'), low = s.player.level < JOB_LV;
       const top = document.querySelector('#modal .card')?.scrollTop ?? 0;
-      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 代幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級得 1 點職業點數。轉職會清空職業樹的分配並退回點數，熟練度保留。</p>${s.job ? `<div class="job jbtree"><b>🎖️ 職業技能樹</b><small>已分配 ${treeUsed(s)} 點，還有 ${treeLeft(s)} 點可用</small><button id="jbtree" class="${treeLeft(s) > 0 ? 'main' : ''}">打開職業樹</button></div>` : ''}${s.branch === 'monarch' ? this.armyHtml(ranked(shadesOf(s))) : ''}<div class="jobs4">${[...JOB_IDS.filter((x) => s.job === x || !jobLock(s, x)), ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x), extraOf(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 代幣）` : '選擇'}</button>${isMystery(id) ? heirRow(s, realmOfJob(id)) : id === 'mage' ? `<small class="cd">轉職送魔晶 ×${MAGE.gift}（身上不足 ${MAGE.gift} 顆時）。用工作台可製作「星辰法杖」與魔晶；你拿法杖時有 ${MAGE.save * 100}% 機率不消耗魔晶。</small>${on ? `<button data-attire>${s.look?.plain ? '穿上法師長袍與尖帽' : '收起法師長袍與尖帽'}</button>` : ''}` : ''}</section>`; }).join('')}</div>${s.job !== 'mage' && jobLock(s, 'mage') ? `<p class="note">🔒 ${jobLock(s, 'mage')}</p>` : ''}${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
+      const m = modal(`<div class="card wide"><h2>職業</h2><p>${low ? `等級 ${JOB_LV} 才能選擇職業。` : s.job ? `轉職需要 ${cost} 金幣（持有 ${own}）。` : '選擇一個職業，第一次免費。'}技能會隨等級變強，按 Z、X 施放。附近有敵人時施放可累積熟練度，每升一級得 1 點職業點數。轉職會清空職業樹的分配並退回點數，熟練度保留。</p>${s.job ? `<div class="job jbtree"><b>🎖️ 職業技能樹</b><small>已分配 ${treeUsed(s)} 點，還有 ${treeLeft(s)} 點可用</small><button id="jbtree" class="${treeLeft(s) > 0 ? 'main' : ''}">打開職業樹</button></div>` : ''}${s.branch === 'monarch' ? this.armyHtml(ranked(shadesOf(s))) : ''}<div class="jobs4">${[...JOB_IDS.filter((x) => s.job === x || !jobLock(s, x)), ...MYSTERY_IDS.filter((x) => unlocked(s, x))].map((id) => { const d = JOBS4[id], on = s.job === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p>${d.powers.map((x, i) => `<div><b><kbd>${'ZX'[i]}</kbd>${POWERS[x].icon} ${POWERS[x].name}</b><small>${POWERS[x].text(s.player.level, powerMul(s, x), extraOf(s, x))}</small><small class="cd">冷卻 ${coolOf(s, x)} 秒</small></div>`).join('')}<button data-job="${id}" class="${on || s.job ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的職業' : s.job ? `轉職（${cost} 金幣）` : '選擇'}</button>${isMystery(id) ? heirRow(s, realmOfJob(id)) : id === 'mage' ? `<small class="cd">轉職送魔晶 ×${MAGE.gift}（身上不足 ${MAGE.gift} 顆時）。用工作台可製作「星辰法杖」與魔晶；你拿法杖時有 ${MAGE.save * 100}% 機率不消耗魔晶。</small>${on ? `<button data-attire>${s.look?.plain ? '穿上法師長袍與尖帽' : '收起法師長袍與尖帽'}</button>` : ''}` : ''}</section>`; }).join('')}</div>${s.job !== 'mage' && jobLock(s, 'mage') ? `<p class="note">🔒 ${jobLock(s, 'mage')}</p>` : ''}${this.branchHtml()}<p class="err" role="alert">${err}</p><button id="jbdone">關閉（G）</button></div>`);
       m.querySelectorAll<HTMLElement>('[data-job]').forEach((b) => { b.onclick = () => {
         const err = chooseJob(s, b.dataset.job as JobId);
         if (err) { sfx.error(); return draw(err); }
@@ -671,7 +677,7 @@ export class UI implements Hooks {
     if (isMystery(s.job) && !branchesOf(s.job).length) return `<h3 class="brhead">${JOBS4[s.job].name}<small>這個神秘職業還沒有進階；舊技能的熟練度都保留著</small></h3>`;
     if (!s.job) return '';
     const cost = branchCost(s), need = branchLv(branchesOf(s.job)[0]), low = s.player.level < need, own = count(s.inv, 'token');
-    return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${need} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 代幣，並清空職業樹的分配` : '選一條，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small>${d.trait ? `<small class="trait">${d.trait}</small>` : ''}<div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level, powerMul(s, d.power), extraOf(s, d.power))}</small><small class="cd">冷卻 ${coolOf(s, d.power)} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 代幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
+    return `<h3 class="brhead">${JOBS4[s.job].name}進階<small>${low ? `等級 ${need} 開放（目前 ${s.player.level}）` : s.branch ? `改選需要 ${cost} 金幣，並清空職業樹的分配` : '選一條，第一次免費'}</small></h3><div class="jobs4 branches">${branchesOf(s.job).map((id) => { const d = BRANCHES[id], x = POWERS[d.power], on = s.branch === id; return `<section class="${on ? 'on' : ''}"><h3>${d.icon} ${d.name}</h3><p>${d.desc}</p><small>被動：${d.passive}</small>${d.trait ? `<small class="trait">${d.trait}</small>` : ''}<div><b><kbd>V</kbd>${x.icon} ${x.name}</b><small>${x.text(s.player.level, powerMul(s, d.power), extraOf(s, d.power))}</small><small class="cd">冷卻 ${coolOf(s, d.power)} 秒</small></div><button data-branch="${id}" class="${on || s.branch ? '' : 'main'}" ${on || low || own < cost ? 'disabled' : ''}>${on ? '目前的分支' : s.branch ? `改選（${cost} 金幣）` : '選擇'}</button></section>`; }).join('')}</div>`;
   }
   /** 影子軍團：可出戰的將軍圖鑑與影子兵 */
   private armyHtml(army: EnemyType[]) {
@@ -714,7 +720,7 @@ export class UI implements Hooks {
       m.querySelectorAll<HTMLElement>('[data-ach]').forEach((b) => { b.onclick = () => {
         const a = claimAch(s, b.dataset.ach!);
         if (typeof a === 'string') { sfx.error(); m.querySelector('.err')!.textContent = a; return; }
-        sfx.quest(); this.toast(`領取「${a.name}」：代幣 ×${a.token}${a.items.map(([id, n]) => `、${item(id).name} ×${n}`).join('')}`, 'good'); g.checkCodex(); this.save(); draw(body.scrollTop);
+        sfx.quest(); this.toast(`領取「${a.name}」：金幣 ×${a.token}${a.items.map(([id, n]) => `、${item(id).name} ×${n}`).join('')}`, 'good'); g.checkCodex(); this.save(); draw(body.scrollTop);
       }; });
       const err = (t: string) => { sfx.error(); m.querySelector('.err')!.textContent = t; };
       m.querySelector<HTMLElement>('[data-rank]')?.addEventListener('click', () => {
@@ -789,7 +795,7 @@ export class UI implements Hooks {
     m.querySelector<HTMLElement>('#lkno')!.onclick = () => this.closeMap();
   }
   /** 換樓層的轉場；期間暫停，且不受 Esc 影響 */
-  private fade(text: string, ms: number, go: () => void) {
+  fade(text: string, ms: number, go: () => void) {
     const el = document.createElement('div');
     el.id = 'fade'; el.innerHTML = `<b>${text}</b>`; document.body.append(el);
     this.g.paused = true;
@@ -920,6 +926,8 @@ export class UI implements Hooks {
     this.pickMust = false; this.card(winHtml(s, p)); const b = document.getElementById('turn');
     if (b) b.onclick = () => { const err = take(); if (err) { sfx.error(); return this.toast(err, 'bad'); } this.closeMap(); sfx.fanfare(); };
   }
+  /** 播放全螢幕場景時停住遊戲，結束後呼叫 closeMap */
+  freeze() { this.g.keys.clear(); this.mapOpen = true; this.g.paused = true; }
   closeMap() { if (this.pickMust) return; this.mapOpen = false; closeModal(); this.g.paused = false; }
   sync(s: SaveStatus) {
     const [t, c] = { saved: ['已存檔', 'var(--good)'], saving: ['存檔中…', 'var(--dim)'], offline: ['📴 離線・進度存在裝置', 'var(--accent)'], conflict: ['存檔衝突', 'var(--bad)'], expired: ['需要重新登入', 'var(--bad)'], error: ['存檔失敗', 'var(--bad)'] }[s];
@@ -927,7 +935,7 @@ export class UI implements Hooks {
   }
 
   // ---------- 物品操作 ----------
-  private arr(c: Ref['c']) { const g = this.g; return c === 'inv' ? g.s.inv : c === 'equip' ? g.s.equip : g.panel?.slots ?? null; }
+  private arr(c: Ref['c']): Slot[] | null { const g = this.g; return c === 'inv' ? g.s.inv : c === 'equip' ? g.s.equip : c === 'pet' ? PG.PET_SLOTS.map((k) => { const id = PG.wornBy(g.s.pet, k); return id ? { id, n: 1 } : null; }) : g.panel?.slots ?? null; }
   private after(err: string | null) {
     if (err) { sfx.error(); this.toast(err, 'bad'); } else sfx.pick();
     this.sel = null; this.stale = true;
@@ -935,18 +943,33 @@ export class UI implements Hooks {
     const b = this.g.panel?.build; if (b && isShow(b.t)) { this.g.drawBuild(b); this.save(); }
   }
   private mul() { return this.g.panel?.bag ? Infinity : R.storageMul(this.g.panel?.build); }
-  private move(a: Ref, b: Ref) { this.after(moveSlot(this.g.s, this.g.panel?.slots ?? null, a, b, undefined, this.mul())); }
+  /** 寵物裝備格目前打開的挑選清單 */
+  private petPick: PG.PetSlot | null = null;
+  /** 穿脫後立刻換外觀；不重開面板，捲動位置才不會跳掉 */
+  private petWorn(err: string | null, msg = '') {
+    const g = this.g, p = g.s.pet; this.sel = null; this.stale = true; if (err) { sfx.error(); this.toast(err, 'bad'); return; }
+    if (p) p.hp = Math.min(p.hp, EV.petMaxHp(p)); g.pet?.dress(); this.petPick = null; sfx.build(); if (msg) this.toast(msg, 'good'); this.save();
+  }
+  private petMove(a: Ref, b: Ref) {
+    const g = this.g; if (a.c === 'pet' && b.c === 'pet') return; const r = a.c === 'pet' ? b : a, slot = PG.PET_SLOTS[(a.c === 'pet' ? a : b).i], list = this.arr(r.c); if (!list || r.c === 'equip') return this.petWorn('寵物裝備只能放回背包或馱袋');
+    if (a.c === 'pet') { const at = list[r.i]; return this.petWorn(at && PG.wearOf(at.id)?.slot === slot && at.id !== PG.wornBy(g.s.pet, slot) ? PG.wearPet(g.s, at.id, { list, i: r.i }) : PG.bareNow(g.s, slot, { list, i: r.i })); }
+    const st = list[r.i], w = PG.wearOf(st?.id); if (!st) return;
+    this.petWorn(!w ? '這不是寵物的裝備' : w.slot !== slot ? `這是${PG.PET_SLOT_NAME[w.slot]}，請放進${PG.PET_SLOT_NAME[w.slot]}格` : PG.wearPet(g.s, st.id, { list, i: r.i }));
+  }
+  private move(a: Ref, b: Ref) { if (a.c === 'pet' || b.c === 'pet') return this.petMove(a, b); this.after(moveSlot(this.g.s, this.g.panel?.slots ?? null, a, b, undefined, this.mul())); }
   /** 點一下只顯示說明，點兩下快速轉移；移動與交換只能用拖曳 */
   private tap(r: Ref) {
     const l = this.lastTap, now = performance.now(), st = this.arr(r.c)?.[r.i];
     if (l && l.r.c === r.c && l.r.i === r.i && now - l.t < DOUBLE_MS) { this.lastTap = null; this.sel = null; return this.quick(r); }
     this.lastTap = st ? { r, t: now } : null;
     this.sel = st ? r : null; this.stale = true;
+    if (r.c === 'pet' && !st) { const k = PG.PET_SLOTS[r.i]; this.petPick = this.petPick === k ? null : k; sfx.pick(); }
   }
   /** 右鍵：有容器時轉移，否則使用、裝備或卸下 */
   private quick(r: Ref): void {
     const g = this.g, a = this.arr(r.c), st = a?.[r.i];
     if (!a || !st) return;
+    if (r.c === 'pet') return this.petWorn(PG.bareNow(g.s, PG.PET_SLOTS[r.i]));
     // 工作台與熔爐只有 1 格，背包物品點兩下仍是使用或裝備；要放進去請用拖曳
     if (isNook(g.panel?.build?.t) && r.c === 'inv') return this.primary(r);
     if (g.panel?.slots && r.c === 'inv' && st.k) return this.after(LOCKED);
@@ -955,7 +978,7 @@ export class UI implements Hooks {
   }
   private lock(r: Ref) {
     const st = this.arr(r.c)?.[r.i];
-    if (!st || r.c === 'box') return;
+    if (!st || r.c === 'box' || r.c === 'pet') return;
     if (st.k) delete st.k; else st.k = 1;
     sfx.pick(); this.stale = true; this.save();
   }
@@ -1037,7 +1060,13 @@ export class UI implements Hooks {
       this.g.cleanBags(); this.save(); return;
     }
     if (act === 'bondtab') { this.bondOn = v === '1'; if (this.g.panel) this.g.panel.poker = false; this.said = ''; this.stale = true; return; }
-    if (act === 'advtab') { this.guildTab = v as GuildTab; this.quitAsk = ''; this.said = ''; this.stale = true; return; }
+    if (act === 'acadtab') { setAcadPage(v); sfx.pick(); this.stale = true; return; }
+    if (act === 'examback') { this.openPanel({ title: '書院', lot: 'library', x: this.g.p.x, z: this.g.p.z }); return; }
+    if (act === 'examgo') { const err = this.g.exam.start(v); if (err) { sfx.error(); this.toast(err, 'bad'); this.stale = true; } return; }
+    if (act === 'bondopen') { this.said = ''; if (this.g.panel?.quest) { this.guildTab = 'bond'; this.bondWho = v as BondId; } else this.bondOn = true; this.stale = true; return; }
+    if (act === 'bondwho') { this.said = ''; this.bondWho = isBond(v) ? v : null; this.stale = true; return; }
+    if (act === 'advswap') { const err = swapBoard(this.g.s); if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.craft(); this.toast('公會長換上了一批新的委託', 'good'); this.save(); } this.stale = true; return; }
+    if (act === 'advtab') { this.bondWho = null; this.guildTab = v as GuildTab; this.quitAsk = ''; this.said = ''; this.stale = true; return; }
     if (act === 'pktab') { if (this.g.panel) { this.g.panel.poker = true; this.bondOn = false; } this.stale = true; return; }
     if (act === 'cslot' && this.roll) return;
     if (this.casino.act(act, v)) { if (act === 'cslot' || act === 'cgame') { this.endSpin(); this.lastSpin = null; } return; }
@@ -1049,7 +1078,7 @@ export class UI implements Hooks {
     if (out) {
       if (act === 'vinvest' && !out.err) this.g.redrawHouse(v as ShopId);
       if (out.err) { sfx.error(); this.toast(out.err, 'bad'); }
-      else { if (out.big) sfx.fanfare(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
+      else { if (out.big) sfx.fanfare(); else if (act === 'wantab' || !out.msgs.length) sfx.pick(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
       this.stale = true; return;
     }
     const g = this.g, sel = this.sel, a = sel && this.arr(sel.c), st = sel && a?.[sel.i];
@@ -1181,14 +1210,17 @@ export class UI implements Hooks {
       const b = g.panel?.build; if (!b) return;
       const out = act === 'layegg' ? (isEgg(v) ? layEgg(g.s, b, v) : '沒有這種蛋') : hatchEgg(g.s, b);
       if (typeof out === 'string') { sfx.error(); this.toast(out, 'bad'); return; }
-      if (out) { const d = EV.PETS[out.kind]; sfx.fanfare(); g.powers.wave('#ffd76a', 3); g.syncVisitors(); this.toast(out.dup ? `已經有${d.name}了，這隻送給河谷村照顧，換得代幣 ×240` : `${d.icon} ${d.name}孵出來了！${g.s.pet?.kind === out.kind ? '按 F 查看牠' : '在家按 F 可以換牠出門'}`, 'good'); }
+      if (out) { const d = EV.PETS[out.kind]; sfx.fanfare(); g.powers.wave('#ffd76a', 3); g.syncVisitors(); this.toast(out.dup ? `已經有${d.name}了，這隻送給河谷村照顧，換得金幣 ×240` : `${d.icon} ${d.name}孵出來了！${g.s.pet?.kind === out.kind ? '按 F 查看牠' : '在家按 F 可以換牠出門'}`, 'good'); }
       else { sfx.craft(); this.toast('蛋放進孵化箱了', 'good'); }
       g.drawBuild(b); this.dirty(); this.save();
     } else if (act === 'petfeed') {
       const err = EV.feedPet(g.s);
       if (err) { sfx.error(); this.toast(err, 'bad'); } else { sfx.eat(); this.save(); }
-    } else if (act === 'petgear' || act === 'petswap') {
-      const err = act === 'petgear' ? (EV.isGear(v) ? EV.dressPet(g.s, v) : '無法使用') : g.p.zone !== 'home' ? '回避難所才能換' : EV.isPet(v) ? EV.switchPet(g.s, v) : '沒有這隻寵物';
+    } else if (act === 'petopen') { this.petPick = this.petPick === v ? null : v as PG.PetSlot; sfx.pick();
+    } else if (act === 'petbare') { return this.petWorn(PG.bareNow(g.s, v as PG.PetSlot));
+    } else if (act === 'petgear') { return this.petWorn(PG.wearPet(g.s, v), `穿上${PG.wearOf(v) ? item(v).name : ''}了`);
+    } else if (act === 'petswap') {
+      const err = g.p.zone !== 'home' ? '回避難所才能換' : EV.isPet(v) ? EV.switchPet(g.s, v) : '沒有這隻寵物';
       if (err) { sfx.error(); this.toast(err, 'bad'); }
       else { sfx.build(); g.pet?.actor.dispose(); g.pet = null; g.syncVisitors(); this.closePanel(); g.petPanel(); this.save(); }
     } else if (act === 'lineopen') {
@@ -1318,19 +1350,21 @@ export class UI implements Hooks {
     if (W.WARM[st.id]) t.push(`保暖 ${W.WARM[st.id]}`);
     if (W.HOT_FOOD[st.id]) t.push(`體溫 +${W.HOT_FOOD[st.id]}`);
     if (MEALS[st.id]) t.push(`<span class="good">${MEALS[st.id].text}，持續 ${mealHours(this.g.s, st.id)} 小時</span>`);
+    if (d.pet) t.push(`<span class="good">寵物${PG.PET_SLOT_NAME[d.pet.slot]}：${PG.wearText(st.id)}</span>`);
     if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`, `按 P 或點一下右鍵舉盾：受到的傷害 −${PARRY.cut * 100}%；在被打中前一瞬間舉起就是完美格擋，不受傷，還會讓敵人露出破綻`);
     if (d.vigor) t.push(`體力上限 +${d.vigor}`);
     if (d.veil) t.push(`潛行時被發現的距離 −${Math.round(d.veil * 100)}%`);
     if (d.grip) t.push(`攻擊與採集加快 ${Math.round(d.grip * 100)}%`);
     if (st.d !== undefined) t.push(`耐久 ${st.d}/${d.dur}`);
     if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', R.healOf(this.g.s, st.id)], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
-    const c = this.sel!.c, verb = c === 'equip' ? '卸下' : c === 'box' ? '取出' : isToss(st.id) ? '準備投擲' : d.use ? '使用' : d.equip ? '裝備' : d.weapon ? '拿在右手' : '';
+    const c = this.sel!.c; if (c === 'pet') return `<b>${d.name}</b><p>${[t.join('・'), d.desc].filter(Boolean).join('<br>')}</p><button data-act="petbare" data-v="${d.pet!.slot}">卸下</button>`;
+    const verb = c === 'equip' ? '卸下' : c === 'box' ? '取出' : isToss(st.id) ? '準備投擲' : d.use ? '使用' : d.equip ? '裝備' : d.weapon ? '拿在右手' : '';
     const b = (a: string, l: string) => `<button data-act="${a}">${l}</button>`;
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在${isFirearm(st.id) ? '槍械工作台' : '工作台'}可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const lg = d.weapon?.legend;
     const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.e ? [`<span class="fx" style="color:${enchantColor(st.e)}">✦ 附魔 ${enchantName(st.e)}：${enchantText(st.e)}</span>`] : []), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/6<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i><br><i class="${worn >= 6 ? 'ok' : ''}">6 件：${kit.text[2]}</i></span>`] : [])].join('');
-    return `<b class="${(isBag(st.id) ? '' : starCls(st.u)) || (lg ? 'rnl' : st.a ? `rn${st.a.length}` : '')}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
+    return `<b class="${(isBag(st.id) ? '' : starCls(st.u)) || (lg ? 'rnl' : st.a ? `rn${st.a.length}` : '')}">${gearName(st)}</b>${extra}<p>${[t.join('・'), shopText(this.g.s, d.desc ?? '')].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
   private jobRoom(b: Building, r: Recipe) {
@@ -1362,10 +1396,16 @@ export class UI implements Hooks {
   private petHead(pet: EV.Pet) {
     const g = this.g, d = EV.petDef(pet), max = EV.petMaxHp(pet), down = pet.downUntil - g.s.time;
     const bar = (v: number, top: number, c: string, t: string) => `<div class="bar" style="--c:${c}"><i style="width:${v / top * 100}%"></i><span>${t}</span></div>`;
-    const gears = (Object.keys(EV.PET_GEAR) as EV.PetGear[]).map((id) => { const n = count(g.s.inv, id), on = pet.gear === id; return `<button data-act="petgear" data-v="${id}" ${on || !n ? 'disabled' : ''} title="受到的傷害 −${EV.PET_GEAR[id].cut * 100}%">${item(id).icon} ${item(id).name}${on ? '（穿著）' : `（持有 ${n}）`}</button>`; }).join('');
     return `<div class="job">${d.icon} 等級 ${pet.level}・攻擊 ${EV.petDamage(g.s)}${pet.level < EV.PET_MAX_LEVEL ? `・經驗 ${pet.xp}/${EV.petXpNeed(pet)}` : ''}<p class="note">${d.trait}${pet.kind === 'cat' ? `（目前 ${Math.round((0.1 + 0.015 * pet.level) * 100)}%）` : ''}</p>${down > 0 ? `<p class="bad">重傷休養中，還要 ${Math.ceil(down / 60)} 小時</p>` : ''}
       ${bar(pet.hp, max, '#b8443a', `生命 ${Math.ceil(pet.hp)} / ${max}`)}${bar(pet.food, 100, '#b57f35', `飽足 ${Math.ceil(pet.food)}${pet.food <= 0 ? '（太餓，不肯戰鬥）' : ''}`)}
-      <div class="row"><button data-act="petfeed">餵食（${d.eats}）</button><button data-act="petmode">${pet.mode === 'follow' ? '改為留守避難所' : '改為跟隨'}</button></div><div class="crops">${gears}</div></div><h2>馱袋</h2>`;
+      <div class="row"><button data-act="petfeed">餵食（${d.eats}）</button><button data-act="petmode">${pet.mode === 'follow' ? '改為留守避難所' : '改為跟隨'}</button></div></div>${this.petKit(pet)}<h2>馱袋</h2>`;
+  }
+  /** 防具與項圈兩格；清單由物品資料產生，之後新增裝備不用改這裡 */
+  private petKit(pet: EV.Pet) {
+    const s = this.g.s, home = pooled(s), cell = PG.PET_SLOTS.map((k, i) => { const id = PG.wornBy(pet, k); return `<div class="pw ${this.petPick === k ? 'on' : ''}">${this.slot(id ? { id, n: 1 } : null, 'pet', i, '', `<small>${PG.PET_SLOT_NAME[k]}</small>`)}<div><b>${id ? item(id).name : `沒有${PG.PET_SLOT_NAME[k]}`}</b><small>${id ? PG.wearText(id) : '拖曳裝備到這裡，或從清單挑選'}</small><button data-act="petopen" data-v="${k}">${this.petPick === k ? '收起' : id ? '更換' : '挑選'}</button></div></div>`; }).join('');
+    const k = this.petPick, list = k ? PG.wearChoices(s, pet, k) : [], now = k && PG.wornBy(pet, k);
+    const pick = !k ? '' : `<div class="pwlist">${list.map(({ id, n }) => `<button data-act="petgear" data-v="${id}" ${id === now ? 'disabled' : ''}><span class="ic">${item(id).icon}</span><span><b>${item(id).name}</b> ×${n}${id === now ? '（穿著）' : ''}<small>${PG.wearText(id)}</small></span></button>`).join('') || `<p class="note">${home ? '背包和家裡的箱子' : '背包'}沒有可以穿的${PG.PET_SLOT_NAME[k]}，可以在工作台製作。</p>`}${home ? '' : '<p class="note">回到避難所時，也會列出家中箱子裡的裝備。</p>'}</div>`;
+    return `<div class="petkit"><div class="pws">${cell}</div>${pick}</div>`;
   }
   /** 其他寵物，放在馱袋下面才不會把格子擠掉 */
   private petRest() {
@@ -1484,12 +1524,12 @@ export class UI implements Hooks {
     if (b && isEstate(b.t)) return estatePanel(g, b, (c) => this.cost(c), (b.box ?? []).map((s, i) => this.slot(s, 'box', i)).join(''));
     if (p?.fest) return `<h2>${p.title}</h2>${festPanel(g.s)}`;
     if (p?.bond) return `<h2>${p.title}</h2>${bondPanel(g.s, p.bond, this.said)}`;
-    if (p?.quest) { const t = this.guildTab; return `<h2>${p.title}</h2>${guildTabs(g.s, t, hearts(heartsOf(g.s, 'giver')) + (errandReady(g.s, 'giver') ? ' ❗' : ''))}${t === 'want' ? bountyPanel(g.s) : t === 'bond' ? bondPanel(g.s, 'giver', this.said) : guildPanel(g.s, t, this.playerName, this.quitAsk)}`; }
+    if (p?.quest) { const t = this.guildTab; return `<h2>${p.title}</h2>${guildTabs(g.s, t, BOND_IDS.some((id) => BONDS[id].at === '冒險者公會' && errandReady(g.s, id)) ? '❗' : '')}${t === 'want' ? bountyPanel(g.s) : t === 'bond' ? (this.bondWho ? shopText(g.s, bondPage(g.s, this.bondWho, this.said)) : shopText(g.s, rosterPanel(g.s))) : `${TAB_HOST[t] ? bondStrip(g.s, TAB_HOST[t]!) : ''}${guildPanel(g.s, t, this.playerName, this.quitAsk)}`}`; }
     const who = p?.shop ?? null;
     const tabs = who ? `<div class="tabs"><button data-act="bondtab" data-v="0" class="${this.bondOn || p!.poker ? '' : 'on'}">店鋪</button>${p!.shop === 'tavern' ? `<button data-act="pktab" data-v="" class="${p!.poker ? 'on' : ''}">🃏 德州撲克</button>` : ''}<button data-act="bondtab" data-v="1" class="${this.bondOn ? 'on' : ''}">交情 ${hearts(heartsOf(g.s, who))}${errandReady(g.s, who) ? ' ❗' : ''}</button></div>` : '';
-    const headed = (html: string) => (who === 'chief' ? html.replaceAll('村長', headName(g.s)).replaceAll('村公所', p!.title) : html);
+    const headed = (html: string) => (who === 'store' ? shopText(g.s, html) : who === 'chief' ? html.replaceAll('村長', headName(g.s)).replaceAll('村公所', p!.title) : html);
     if (who && this.bondOn) return headed(`<h2>${p!.title}</h2>${tabs}${bondPanel(g.s, who, this.said)}`);
-    if (p?.lot) return lotPanel(g.s, p.lot);
+    if (p?.lot) return withBond(g.s, LOT_HOST[p.lot], lotPanel(g.s, p.lot), this.bondOn, p.title, this.said);
     if (p?.shop === 'tavern' && p.poker) return `<h2>${p.title}</h2>${tabs}${this.casino.pokerHtml()}`;
     if (p?.cross) return `<h2>${p.title}</h2>${crossPanel(g.s, (c) => this.cost(c))}`;
     if (p?.pit) return pitPanel(g.s);
@@ -1499,10 +1539,10 @@ export class UI implements Hooks {
     if (p?.peddler) return peddlerPanel(g.s, g.zone);
     if (p?.snow) return snowPanel(g.s);
     if (p?.boat) return boatPanel(g.s, g.p.zone === 'island');
-    if (p?.casino) return this.casino.html(() => this.slotHtml(this.casino.machine));
+    if (p?.casino) return withBond(g.s, 'dealer', this.casino.html(() => this.slotHtml(this.casino.machine)), this.bondOn, p.title, this.said);
     if (p?.inn) {
       const why = innLock(g.s); this.innWhy = why;
-      return `<h2>${p.title}</h2><p class="note">「樓上有乾淨的床，外面有人守夜，放心睡。」</p><p class="note">💬 ${rumor(g.s)}</p><div class="job"><b>住宿一晚・🪙 ${innPrice(g.s)}</b><p>睡到清晨 6 點，生命全滿、身體回暖。食物與水分照常消耗。有時會做夢，醒來後得到一天的增益。</p>${dreamOf(g.s) ? `<p class="good">${dreamOf(g.s)!.icon} 昨晚的夢「${dreamOf(g.s)!.name}」：${dreamOf(g.s)!.effect}</p>` : ''}${innSkips(g.s) ? '<p class="note bad">今晚避難所有屍潮。住在這裡時不會發生，會順延到下次在家過夜。</p>' : ''}</div><div class="row" style="margin-top:12px"><button class="main" data-act="innstay" ${why ? 'disabled' : ''}>${why ?? '投宿'}</button></div>`;
+      return withBond(g.s, 'inn', `<h2>${p.title}</h2><p class="note">「樓上有乾淨的床，外面有人守夜，放心睡。」</p><p class="note">💬 ${shopText(g.s, rumor(g.s))}</p><div class="job"><b>住宿一晚・🪙 ${innPrice(g.s)}</b><p>睡到清晨 6 點，生命全滿、身體回暖。食物與水分照常消耗。有時會做夢，醒來後得到一天的增益。</p>${dreamOf(g.s) ? `<p class="good">${dreamOf(g.s)!.icon} 昨晚的夢「${dreamOf(g.s)!.name}」：${dreamOf(g.s)!.effect}</p>` : ''}${innSkips(g.s) ? '<p class="note bad">今晚避難所有屍潮。住在這裡時不會發生，會順延到下次在家過夜。</p>' : ''}</div><div class="row" style="margin-top:12px"><button class="main" data-act="innstay" ${why ? 'disabled' : ''}>${why ?? '投宿'}</button></div>`, this.bondOn, p.title, this.said);
     }
     if (p?.shop) { this.shopOpen = shopOpen(p.shop, g.s.time); return headed(tabs + villagePanel(g.s, p.shop, (c) => this.cost(c))); }
     if (p?.slot !== undefined) return this.slotHtml(p.slot);
@@ -1524,7 +1564,7 @@ export class UI implements Hooks {
         const left = o.stock - EV.tradeUsed(g.s, i), have = stock(g.s, o.give);
         return `<div class="recipe ${left ? '' : 'locked'}"><div class="ic">${item(o.get).icon}</div><div>${item(o.get).name}${o.getN > 1 ? ` ×${o.getN}` : ''}<small>用 ${item(o.give).icon} <span class="${have < o.giveN ? 'no' : ''}">${item(o.give).name} ${have}/${o.giveN}</span>・剩 ${left} 次</small></div><button data-act="trade" data-v="${i}" ${left && have >= o.giveN ? '' : 'disabled'}>${left ? '交換' : '換完'}</button></div>`;
       }).join('');
-      return `<h2>${p.title}</h2><p class="note">${gambler ? `以代幣交易稀有物資，也收購你的東西。19:00 離開。持有 🪙 ${stock(g.s, 'token')}。` : '只收物資，不收錢。每 3 天帶新貨來，18:00 離開。'}數量以背包加避難所箱櫃合計，先用背包的。</p><div class="scroll">${rows}</div>`;
+      return `<h2>${p.title}</h2><p class="note">${gambler ? `以金幣交易稀有物資，也收購你的東西。19:00 離開。持有 🪙 ${stock(g.s, 'token')}。` : '只收物資，不收錢。每 3 天帶新貨來，18:00 離開。'}數量以背包加避難所箱櫃合計，先用背包的。</p><div class="scroll">${rows}</div>`;
     }
     const pet = p?.pet && g.s.pet;
     const petHead = pet ? this.petHead(pet) : '';
@@ -1559,8 +1599,9 @@ export class UI implements Hooks {
       return tab === '全部' || (tab === '手工' ? r.at === 'hand' : tab === '其他' ? ['食物', '醫療', '彈藥'].includes(c) : c === tab);
     });
     const head = at === 'gem_bench' ? this.gemHead() : at === 'gun_bench' ? this.modHead(true) || '<p class="note">點左側的槍械，可以加裝或拆下配件。</p>' : at ? this.modHead(false) + this.bagHead() || '<p class="note">點左側的武器或背包，可以在這裡改造或強化。</p>' : '';
+    // 寶石與配件清單可能很長，和配方一起捲動；放在外面時，視窗底下的項目會按不到
     const shared = p?.bench ? `<div class="tabs desks">${DESKS.map((d) => `<button data-act="desk" data-v="${d}" class="${d === at ? 'on' : ''}">${BUILDS[d].icon} ${BUILDS[d].name}</button>`).join('')}</div><p class="note">村民共用，沒有儲存格。${pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。'}</p>` : '';
-    return `<h2>${b ? BUILDS[b.t].name : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${shared}${b && at === 'workbench' ? this.benchBox(b) : ''}${head}${this.poolNote()}${tabs2 ? `<div class="tabs">${TABS.filter((t) => at || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div>` : at === 'gem_bench' ? '<h3>合成</h3>' : '<h3>製作</h3>'}<div class="scroll">${list.map((r) => this.recipe(r, !at && r.at !== 'hand')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    return `<h2>${b ? BUILDS[b.t].name : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${shared}${b && at === 'workbench' ? this.benchBox(b) : ''}${tabs2 ? head : ''}${this.poolNote()}${tabs2 ? `<div class="tabs">${TABS.filter((t) => at || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}<div class="scroll">${tabs2 ? '' : `${head}<h3>${at === 'gem_bench' ? '合成' : '製作'}</h3>`}${list.map((r) => this.recipe(r, !at && r.at !== 'hand')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}${this.g.p.zone === 'home' ? '<button data-act="kitgo" title="照出門清單從箱子補齊，多的收回去">補貨</button><button data-act="kitset" class="mini" title="出門清單" aria-label="設定出門清單">⚙️</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
@@ -1570,8 +1611,8 @@ export class UI implements Hooks {
     const pc = (n: number) => `${+(n * 100).toFixed(1)}%`, tiers = Object.keys(WINS) as Tier[], kind = last?.kind, none = 1 - m.back - tiers.reduce((a, k) => a + m.odds[k], 0);
     const text = this.roll ? '轉動中…' : !last ? '三個圖案相同就中獎' : kind === 'none' ? '沒中，再接再厲' : `${kind === 'back' ? '小獎：' : `${WINS[kind as Tier].name}！`}${item(last.id!).name} ×${last.n}`;
     return `<h2>${m.name}<small class="purse">${m.theme}</small></h2><div class="reels ${last && !this.roll ? last.kind : ''}">${this.faces(m).map((f) => `<b>${f}</b>`).join('')}</div><p class="spinmsg" role="status">${text}</p>
-      <button class="main spin" data-act="spin" ${this.roll || have < m.bet ? 'disabled' : ''}>投入 ${m.bet} 代幣（持有 ${have}）</button>
-      <div class="scroll odds">${tiers.map((k) => `<div class="${k}"><b>${WINS[k].icon} ${WINS[k].name} ${pc(m.odds[k])}</b>${m.pool[k].map(([id, n]) => `<span title="${item(id).desc ?? ''}">${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('')}</div>`).join('')}<div><b>🪙 小獎 ${pc(m.back)}</b><span>代幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(none)}</b></div></div>`;
+      <button class="main spin" data-act="spin" ${this.roll || have < m.bet ? 'disabled' : ''}>投入 ${m.bet} 金幣（持有 ${have}）</button>
+      <div class="scroll odds">${tiers.map((k) => `<div class="${k}"><b>${WINS[k].icon} ${WINS[k].name} ${pc(m.odds[k])}</b>${m.pool[k].map(([id, n]) => `<span title="${item(id).desc ?? ''}">${item(id).icon} ${item(id).name}${n > 1 ? `×${n}` : ''}</span>`).join('')}</div>`).join('')}<div><b>🪙 小獎 ${pc(m.back)}</b><span>金幣 ×${m.tokens}</span></div><div><b>沒中 ${pc(none)}</b></div></div>`;
   }
   /** 三個轉輪目前的圖案：直接用這台機器的獎品 */
   private faces(m: Machine): string[] {
@@ -1594,7 +1635,7 @@ export class UI implements Hooks {
     const main = g.handItem, ammo = main && item(main.id).weapon?.ammo;
     $('hotbar').innerHTML = `<div class="held">${this.equipSlot(LEFT)}<small>左手</small></div><div class="held gap">${this.equipSlot(RIGHT)}<small>${ammo ? `${count(g.s.inv, ammo)} 發` : '右手'}</small></div>${g.s.inv.slice(0, HOTBAR).map((s, i) => this.slot(s, 'inv', i)).join('')}`;
     const again = !w.hidden; // 視窗原本就開著，不是剛打開
-    w.classList.toggle('gaming', !!(g.panel?.casino || g.panel?.poker)); w.hidden = !this.open; document.body.classList.toggle('winopen', this.open);
+    w.classList.toggle('gaming', !!(g.panel?.casino || g.panel?.poker)); w.classList.toggle('study', g.panel?.lot === 'library' || g.panel?.title === '測驗結果' || !!g.panel?.quest || !!g.panel?.bond || (g.panel?.shop === 'store' && isWan(g.s)) || this.bondOn); w.hidden = !this.open; document.body.classList.toggle('winopen', this.open);
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, side = w.querySelector('.right')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
       // 重畫會換掉所有元素，先記下各區的捲動位置
@@ -1666,7 +1707,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const title = titleOf(g.s);
     const tl = g.s.talent.has;
     $('vitals').innerHTML = (title || tl ? `<small class="title">${tl ? `<b class="g${tl.g}">${tl.g}</b> ${TALENTS[tl.id].name}` : ''}${title ? `「${title}」` : ''}</small>` : '') + bar('生命', p.hp, mhp, '#b8443a') + bar('體力', g.stamina, R.maxStamina(g.s), '#c9a53a', false) + bar('食物', p.food, R.maxFood(g.s), '#b57f35') + bar('水分', p.water, R.maxFood(g.s), '#3f86ab') + (W.seasonOf(g.s.time).cold || W.warmOf(g.s) < 99 ? bar('體溫', W.warmOf(g.s), 100, '#c9743a') : '') + bar(`等級 ${p.level}`, p.xp, need, '#6d8f4e', false) + (g.pet ? `<div class="bar" style="--c:#a5744a"><i style="width:${g.pet.hpRatio * 100}%"></i><span><b>${EV.petDef(g.s.pet!).name}</b>${g.s.pet!.food < 20 ? '肚子餓' : `等級 ${g.s.pet!.level}`}</span></div>` : '') + (g.sneak ? `<b class="sneak">潛行中・${g.enemies.some((e) => e.mode !== 'idle' && Math.hypot(e.x - p.x, e.z - p.z) < 14) ? '已被發現' : '未被發現'}</b>` : '') + this.boons();
-    $('vitals').innerHTML += woundChips(g.s);
+    $('vitals').innerHTML += g.charms.chip + woundChips(g.s);
     const vit = $('vitals'), rows = `${vit.childElementCount}:${innerWidth}:${document.body.classList.contains('touch')}`; // 數值列數會變，地點與動態要接在它下方
     if (vit.dataset.rows !== rows) { vit.dataset.rows = rows; document.body.style.setProperty('--vh', `${vit.offsetHeight}px`); }
     $('clock').innerHTML = `<b>${g.place}</b>第 ${R.dayOf(g.s.time)} 天 ${R.clock(g.s.time)}${R.isNight(g.s.time) ? '・夜晚' : ''}${this.sky()}${this.moon()}${this.news()}`;
@@ -1713,13 +1754,18 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (touch.on && $('goal').innerHTML !== hint($('goal').innerHTML)) $('goal').innerHTML = hint($('goal').innerHTML);
     padFrame(g, Object.values(this.alerts).some(Boolean));
   }
+  /** 畫面中央的登場字幕，幾秒後自動消失 */
+  banner(top: string, name: string, sub: string, color: string) {
+    document.getElementById('banner')?.remove(); const o = document.createElement('div'); o.id = 'banner'; o.setAttribute('role', 'status'); o.style.setProperty('--c', color);
+    o.innerHTML = `<small>${top}</small><b>${name}</b><i>${sub}</i>`; document.body.append(o); setTimeout(() => o.remove(), 4200);
+  }
   /** 交戰中的首領血條 */
   private bossbar() {
     const g = this.g, e = g.enemies.find((x) => (isBoss(x.t) || bountyIndex(x.id) >= 0) && x.id !== 'pit' && x.mode !== 'idle' && Math.hypot(x.x - g.p.x, x.z - g.p.z) < 32), el = $('boss');
     el.hidden = !e;
     const d = g.dummies.live, dl = $('dps'); dl.hidden = !d || !!e; if (d) dl.innerHTML = `<small>${d.icon} ${d.name}</small><b>${d.dps.toFixed(1)}</b><small>每秒傷害・最高 ${d.top}・${d.hits} 擊</small>`;
     if (g.den.on) { dl.hidden = false; dl.innerHTML = `<small>怪物屋</small><b>${g.den.left ? `剩 ${g.den.left}` : '來襲中'}</b>`; }
-    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : `${e.phase ? `${PHASES[e.t]!.pre}・` : ''}${e.title ?? foeName(e.t)}`}</b>${weakKnown(g.s, e.t) ? `<span title="弱點">弱點 ${weakIcons(e.t)}</span>` : ''}${e.open ? '<span>破綻！</span>' : ''}${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${isBoss(e.t) && SPOILS[e.t] ? `<span class="limbs">${(['head', 'arm', 'leg'] as const).map((k) => { const no = k === 'head' ? e.hurt.noHead : k === 'arm' ? e.hurt.noArm : e.hurt.noLeg, n = Math.min(1, (e.hurt[k] ?? 0) / e.max / (k === 'head' ? LIMB.head : LIMB.at.big)); return `<i class="${no ? 'no' : ''} ${g.part === k ? 'aim' : ''}" style="--n:${Math.round(n * 100)}%">${SPOILS[e.t]![k][0]}</i>`; }).join('')}</span>` : `${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}`}${duo(e.hp / e.max, e.rage === undefined && e !== g.raidBoss && isBoss(e.t) && !!PHASES[e.t] ? PHASES[e.t]!.color : '')}`;
+    if (e) el.innerHTML = `<b>${e === g.raidBoss ? `${bossOf(g.s.week!).name}・${Math.ceil(e.hp).toLocaleString()}` : `${e.phase ? `${e.wake ? WAKES[e.wake].name : PHASES[e.t]!.pre}・` : ''}${e.title ?? foeName(e.t)}`}</b>${weakKnown(g.s, e.t) ? `<span title="弱點">弱點 ${weakIcons(e.t)}</span>` : ''}${e.open ? '<span>破綻！</span>' : ''}${e.t === 'ringmaster' ? `<span>${MASKS[e.form].icon} ${MASKS[e.form].name}</span>` : ''}${isBoss(e.t) && SPOILS[e.t] ? `<span class="limbs">${(['head', 'arm', 'leg'] as const).map((k) => { const no = k === 'head' ? e.hurt.noHead : k === 'arm' ? e.hurt.noArm : e.hurt.noLeg, n = Math.min(1, (e.hurt[k] ?? 0) / e.max / (k === 'head' ? LIMB.head : LIMB.at.big)); return `<i class="${no ? 'no' : ''} ${g.part === k ? 'aim' : ''}" style="--n:${Math.round(n * 100)}%">${SPOILS[e.t]![k][0]}</i>`; }).join('')}</span>` : `${e.hurt.noArm ? '<span>斷臂</span>' : ''}${e.hurt.noLeg ? '<span>斷腿</span>' : ''}`}${duo(e.hp / e.max, e.rage === undefined && e !== g.raidBoss && isBoss(e.t) && !!PHASES[e.t] ? PHASES[e.t]!.color : '')}`;
   }
   /** 季節與天氣 */
   private sky() {
@@ -1847,7 +1893,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (g.p.zone === 'home') for (const b of g.s.builds) c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k);
     const fire = campOf(g.s); if (fire) dot(fire.x * 2 + 1, fire.z * 2 + 1, 3.2, '#ff7a2a');
     g.world.tunnels?.forEach((t, i) => { if (spotted(g.zone, `t${i}`)) label(t.x, t.z, '密道', '#b7a6ff'); });
-    for (const e of g.enemies) if (e.title && (e.mode !== 'idle' || Math.hypot(e.x - g.p.x, e.z - g.p.z) < 22)) label(e.x, e.z, e.title.split('・')[1], '#ff6a4a');
+    for (const e of g.enemies) if (e.title && (e.mode !== 'idle' || Math.hypot(e.x - g.p.x, e.z - g.p.z) < 22)) label(e.x, e.z, e.title.split('・')[1], STARS[/^★*/.exec(e.title)![0].length - 1]?.color ?? '#ff6a4a');
     if (g.p.zone === 'base_b1') for (const b of g.world.boxes) if (b.t === 'safe' && g.boxState(b) !== 'empty') label(b.x, b.z, '指揮官保險箱', '#6fd0ff');
     for (const b of g.world.boxes) if (b.t === 'cellar') { if (spotted(g.zone, CELLAR) && g.boxState(b) !== 'empty') label(b.x, b.z, '地窖', '#ffd23a'); } else dot(b.x, b.z, 2.2, { closed: b.t === 'stash' || b.t === 'airdrop' || b.t === 'warchest' ? '#ff9d3c' : b.t === 'skillchest' ? '#c58bff' : b.t === 'safe' || b.t === 'labsafe' ? '#6fe08a' : b.t === 'armory' || b.t === 'evidence' || b.t === 'gunrack' || b.t === 'modcase' ? '#ff8a5c' : b.t === 'jewel' || b.t === 'seachest' || b.t === 'prizebox' ? '#ff8ab8' : '#f0d060', opened: '#a8905a', empty: '#6b665c' }[g.boxState(b)]);
     for (const e of g.enemies) {

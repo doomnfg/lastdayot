@@ -1,3 +1,4 @@
+import { WAKES } from '../../shared/bounty.ts';
 import * as THREE from 'three';
 import { CONE, inside, usable, WIDTH } from '../../shared/moves.ts';
 import { LORD_MOVES, LORD_STAGES } from '../../shared/lord.ts';
@@ -26,6 +27,8 @@ const GEO = {
 const mat = (opacity: number, color = '#ff3a2a') => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
 
 /** 首領招式：標示範圍、倒數、判定命中 */
+/** 變身後的招牌技；五星懸賞用新得到的特性 */
+const signOf = (e: Enemy) => (e.wake ? WAKES[e.wake].move : PHASES[e.t]!.move);
 export class Moves {
   private g: Game;
   private list: Hazard[] = [];
@@ -46,10 +49,10 @@ export class Moves {
     if (e.moveCd > 0) return false;
     // S 級異世界首領一開場就會用半血招式，狂暴後再加絕招
     const lord = e.rage !== undefined && this.g.press;
-    const can = lord ? usable(e.t, dist, 0.4, e.hurt.noArm, e.hurt.noLeg, e.form, e.rage ? LORD_MOVES[e.t] : []) : this.g.raidBoss === e ? usable(e.t, dist, this.g.raidStage ? 0.4 : 1, e.hurt.noArm, e.hurt.noLeg, e.form, RAID_MOVES) : usable(e.t, dist, e.hp / e.max, e.hurt.noArm, e.hurt.noLeg, e.form, e.phase && !e.hurt.noHead ? [PHASES[e.t]!.move] : [], e.hurt.noHead);
+    const can = lord ? usable(e.t, dist, 0.4, e.hurt.noArm, e.hurt.noLeg, e.form, e.rage ? LORD_MOVES[e.t] : []) : this.g.raidBoss === e ? usable(e.t, dist, this.g.raidStage ? 0.4 : 1, e.hurt.noArm, e.hurt.noLeg, e.form, RAID_MOVES) : usable(e.t, dist, e.hp / e.max, e.hurt.noArm, e.hurt.noLeg, e.form, e.phase && (e.wake || !e.hurt.noHead) ? [signOf(e)] : [], e.hurt.noHead);
     if (!can.length) return false;
     // 剛變身時一定先放招牌技
-    const sign = e.phase === 1 ? can.find((x) => x === PHASES[e.t]!.move) : undefined, m = sign ?? can[Math.floor(Math.random() * can.length)]; if (sign) e.phase = 2;
+    const sign = e.phase === 1 ? can.find((x) => x === signOf(e)) : undefined, m = sign ?? can[Math.floor(Math.random() * can.length)]; if (sign) e.phase = 2;
     e.mode = 'windup'; e.skill = 'move'; e.timer = m.wind; e.moveCd = m.wind + m.cd * (lord ? lord.move * LORD_STAGES[e.rage!].cd : this.g.raidBoss === e ? RAID_STAGES[this.g.raidStage].cd : e.hp < e.max / 2 ? 0.7 : 1);
     this.g.ui.float(`${m.name}！`, e.x, e.z, 'crit'); this.cast(e, m);
     return true;

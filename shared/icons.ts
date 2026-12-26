@@ -44,6 +44,8 @@ const mark = (c: string, d: string) => C(16, 16, 14, '#8a6a2a') + C(16, 16, 12, 
 const M = '#ffeec0';
 const card = (a: string, stripe: string, extra: string) => T('rotate(-12 16 16)', R(3, 8, 26, 17, a, 2.5) + R(3, 11, 26, 3.4, stripe, 0, '') + extra);
 const egg = (c: string, extra: string) => P('M16 3c6 0 10 9 10 15a10 10 0 0 1-20 0C6 12 10 3 16 3z', c) + extra + E(12, 11, 2, 3.6, '#ffffff88', '');
+/** 項圈：皮環加上垂飾 */
+const collar = (c: string, extra: string) => `<ellipse cx="16" cy="13" rx="12" ry="8" fill="none" stroke="${O}" stroke-width="6.500"/><ellipse cx="16" cy="13" rx="12" ry="8" fill="none" stroke="${c}" stroke-width="4"/>${extra}`;
 const dogArmor = (c: string, hi: string) => P('M4 13c3-6 20-7 24-2l1 9-4 3-3-4H11l-3 4-4-3z', c) + P('M7 13c4-4 14-4 18-1l-1 3H8z', hi, '') + L('M10 19v7M22 19v7', '#6a4a2a', 2) + paw(16, 16, 1, '#fff5dc');
 
 // ---------- 食物 ----------
@@ -98,11 +100,22 @@ const shield = (c: string, hi: string, rim: string, extra = '') => P('M16 1c5 3 
 const belt = (c: string, buckle: string, extra = '') => P('M1 12c9 5 21 5 30 0v8c-9 5-21 5-30 0z', c) + L('M2 14c9 5 19 5 28 0M2 19.500c9 4.500 19 4.500 28 0', '#ffffff44', 1) + extra + R(10.5, 11.5, 11, 11, buckle, 1.5) + R(13.5, 14.5, 5, 5, '#2a221a', 0.5) + L('M16 17h6', '#fff4', 1.6);
 const cloak = (c: string, dk: string, trim: string, extra = '') => P('M11 4C5 8 4 20 2 30c9-3 19-3 28 0C28 20 27 8 21 4z', c) + P('M16 8c-3 7-4 15-4 20h8c0-5-1-13-4-20z', dk) + L('M8 11C7 17 6 23 5 28M24 11c1 6 2 12 3 17', '#00000044', 1.4) + P('M9 7c1-6 13-6 14 0-3 4-11 4-14 0z', trim) + C(16, 8.5, 2, GOLD) + extra;
 const trousers = (c: string, dk: string, extra = '') => P('M7 2h18l3 28h-9l-3-17-3 17H4z', c) + R(7, 2, 18, 4, dk, 0.5) + L('M16 6v7M9 11l-1 15M23 11l1 15', '#00000044', 1.2) + extra;
+/** 特殊護身符的鍊子；上方的扣環顏色各不相同 */
+const charmBase = (c: string) => L('M5 1c0 7 5 10 11 11 6-1 11-4 11-11', c, 2) + C(16, 11, 2.2, c);
 const amulet = (gem: string, extra = '') => L('M6 1c0 10 5 14 10 16 5-2 10-6 10-16', '#c9b27a', 1.8) + C(16, 22, 8, '#8a6a3a') + C(16, 22, 5.8, gem) + extra;
 const pack = (c: string, dk: string, hi: string, extra = '') => L('M12 5c0-5 8-5 8 0', dk, 2.2) + P('M6 13c0-11 20-11 20 0v13c0 2-1 4-4 4H10c-3 0-4-2-4-4z', c) + P('M7 12C8 3 24 3 25 12z', hi, '') + extra;
 /** 異次元漩渦 */
 const portal = (x: number, y: number, r: number) => C(x, y, r, '#12082a') + spin(x, y, at(x - 7.5, y - 7.5, 1, L('M7.5 7.500c1-2 4-1 3 2s-7 3-7-2 7-7 10-3', '#c98aff', 1.8) + L('M7.5 1.700c-4 .3-6 3-5.7 6M7.5 13.300c4-.3 6-3 5.7-6', '#5ff0ff', 1.2)));
 const pocket = (c: string) => R(9.5, 18, 13, 9, c, 2) + L('M9.5 21h13', O, 1);
+
+/** 古籍：線裝書配上各自的書皮顏色與封面圖案 */
+const tome = (c: string, mark: string) => P('M6 4h18v23H6z', '#e8dcb8') + P('M4 5h18v23H4z', c) + P('M4 5h4v23H4z', '#00000033', '') + L('M4 9h4M4 14h4M4 19h4M4 24h4', '#f4ead0', 1.2) + R(10, 8, 9, 13, '#f6ecce', 1) + mark + L('M12 24.500h5', GOLD, 1.4);
+const TOME_ICONS = {
+  tome_forest: tome('#3f7a4a', leaf(14.5, 19, 0, 0.62)), tome_quarry: tome('#8a7a5a', P('M11 19l3-7 2 3 1.500-2 1 6z', '#6f6a62')), tome_clinic: tome('#c8504a', cross(14.5, 14.5, 3.6, '#c8504a')),
+  tome_drill: tome('#5a6a3a', L('M11.500 18.500l6-8M17.500 18.500l-6-8', '#3a4048', 1.8)), tome_snow: tome('#5a90b8', L('M14.500 10v9M10.800 12.300l7.400 4.400M18.200 12.300l-7.400 4.400', '#3f7fae', 1.4)), tome_zero: tome('#4aa890', C(14.5, 14.5, 3.4, '#f6ecce', '#2f8a72', 2)),
+  tome_wall: tome('#8a5a3a', C(14.5, 11.5, 1.6, '#8a3a24', '') + L('M14.500 13v3.500M11.500 13.500l3 1.500 3-1.500M12.500 19l2-2.500 2 2.500', '#8a3a24', 1.4)), tome_rail: tome('#3a4a7a', L('M12 10v9M17 10v9M11 12h7M11 15h7M11 18h7', '#3a4a7a', 1.2)), tome_mask: tome('#a03a78', P('M11 11h7v4c0 3-2 4-3.500 4.500C13 19 11 18 11 15z', '#e8b04a') + L('M12.500 13.500h1M15.500 13.500h1M13 16.500h3', O, 1.1)),
+  tome_dark: tome('#3a3448', P('M16.500 10a4.800 4.800 0 1 0 1 7.500 5 5 0 0 1-1-7.500z', '#3a3448', '')), tome_deep: tome('#6a4aa8', L('M11 11h7M12 14h5M13 17h3M14 20h1', '#6a4aa8', 1.6)), tome_noname: tome('#b8934a', L('M12 11.500h5M12 14.500h5M12 17.500h3', '#c8b88a', 1.1)),
+};
 
 export const ICONS = {
   // 材料
@@ -146,6 +159,10 @@ export const ICONS = {
   egg_griffin: egg('#8fc4e8', P('M8 14l3 3 3-3 3 3 3-3 3 3 2-2 1 4-3 3-3-3-3 3-3-3-3 3-2-3z', '#fff5dc', '')) + P('M2 25c5 6 23 6 28 0l-3 6H5z', '#b98a4a'),
   egg_drake: egg('#d8502e', P('M12 9l2.5 3-2.5 3-2.5-3zM19 7l2.5 3-2.5 3-2.5-3zM15.5 15l2.5 3-2.5 3-2.5-3zM22 15l2.5 3-2.5 3-2.5-3z', '#ffb04a', '')) + P('M4 26c2-4 4-1 5-5 2 3 4 0 5 4 1-3 3-4 5-1 1-3 3-1 4-3 1 3 4 2 5 5l-3 5H7z', '#ff8a2a'),
   pet_vest: dogArmor('#a8642e', '#d08a4a'), pet_plate: dogArmor('#7f8c96', '#c3ced6'),
+  pet_titan: dogArmor('#6f86d8', '#dfe8ff') + L('M8 11l3 5M16 9v3M24 11l-3 5', '#f4f8ff', 1.4), pet_polar: dogArmor('#4f86b8', '#a8d4f0') + [5, 9.5, 14, 18.5, 23, 27].map((x, i) => C(x, i % 2 ? 9 : 10.5, 2.9, '#f8fbff')).join(''),
+  pet_meteor: dogArmor('#36323f', '#5a5464') + L('M7 15l4-3 3 4 5-5 3 4 4-2M12 24l3-3 4 3', '#ff8a3a', 1.6), pet_dragon: dogArmor('#b02a26', '#e8584a') + [8, 13, 18, 23].map((x) => P(`M${x - 2.4} 10L${x} 3l2.4 7z`, '#ffd76a')).join('') + L('M6 19c2 2 4 2 5 0M21 19c2 2 4 2 5 0', '#ffd76a', 1.4),
+  collar_claw: collar('#a83430', [10, 16, 22].map((x) => P(`M${x - 2} 20h4l-2 9z`, '#e4eaf0')).join('')), collar_swift: collar('#2f8f86', P('M15 20l-9 9 11-4zM17 20l9 9-11-4z', '#c8fff0')),
+  collar_heal: collar('#4f8a45', C(16, 24, 5.4, '#ffd0de') + P('M14.600 20.500h2.800v2.200h2.200v2.800h-2.200v2.200h-2.800v-2.200h-2.200v-2.800h2.200z', '#e0506a', '')), collar_ward: collar('#3f5f9a', P('M10 19h12v5c0 3-3 5-6 6-3-1-6-3-6-6z', '#ffd76a') + P('M13 21h6v3c0 2-1 3-3 4-2-1-3-2-3-4z', '#3f5f9a', '')),
   // 食物：農產與原料
   egg: egg('#f6e6cf', ''), milk: P('M8 8h16l-2 21H10z', '#dff0f6') + P('M8.7 14h14.600l-1.5 14.500H10.200z', '#fffdf6', '') + E(16, 8, 8, 2.4, '#eef8fb') + L('M11.5 17l.6 8', '#e0d9c6', 1.6) + P('M24 12h4v9h-5', 'none', '#cfe4ec', 1.8),
   mushroom: C(16, 13, 14, '#5fe0c833', '') + P('M12 17h8l1 10c0 3-10 3-10 0z', '#e6f7f0') + P('M3 17C3 1 29 1 29 17c-6 3-20 3-26 0z', '#35b8a0') + C(10, 11, 2.4, '#b8fff0', '') + C(18, 7.5, 2, '#b8fff0', '') + C(23, 13, 2.2, '#b8fff0', ''),
@@ -304,6 +321,17 @@ export const ICONS = {
   medic_pants: trousers('#fafcfc', '#5ac0b0', cross(10, 11, 2.6, RED)), jade_pants: trousers('#7fe0c0', '#e8c05a', L('M6 28h7M20 28h7', '#fff', 2.2)), war_pants: trousers('#a82c26', '#5a2a18', P('M7 8h6v8H6.500zM19 8h6l.5 8H19zM6 19h6l-1 8H5zM20 19h6l1 8h-6z', '#c8962e')), bone_pants: trousers('#4a4458', '#2a2436', L('M10 8L8.500 27M22 8l1.500 19', '#ece4cc', 2.4) + C(9.5, 17, 2.2, '#ece4cc') + C(22.5, 17, 2.2, '#ece4cc')), dragon_pants: P('M7 2h9v11l-3 17H4z', '#e0502a') + P('M25 2h-9v11l3 17h9z', '#4f9fe0') + R(7, 2, 18, 4, '#4a2018', 0.5) + L('M7 11c2 2 4 2 6 0M6 18c2 2 4 2 6 0M5 25c2 2 4 2 6 0M19 11c2 2 4 2 6 0M20 18c2 2 4 2 6 0M21 25c2 2 4 2 6 0', '#ffffff99', 1.3),
   // 外部配件：護身符
   fang_charm: L('M6 1c0 10 5 13 10 14 5-1 10-4 10-14', '#8a5a34', 2) + P('M12 13h8c1 7-1 13-5 18-3-5-4-11-3-18z', '#f4ecd6') + R(11, 11, 10, 4, '#8a5a34', 1), hawk_charm: amulet('#e8b84a', C(16, 22, 2.8, '#1c1810') + C(17, 21, 0.9, '#fff', '')), herb_charm: L('M8 1c0 7 4 9 8 10 4-1 8-3 8-10', '#c9b27a', 1.8) + P('M12 13h8c6 5 7 16-4 17-11-1-10-12-4-17z', '#7ab05a') + R(11, 11, 10, 3.5, '#d8b060', 1) + P('M16 28c-5-4-4-9 0-11 4 2 5 7 0 11z', '#3f7a34'), swift_charm: amulet('#5ac8e0', L('M12 20h6M13 23h7M12 25.500h4', '#fff', 1.4)), guard_charm: amulet('#e8eef4', P('M16 17.500l4 1.500c0 4-1 6-4 8-3-2-4-4-4-8z', '#4a7ad0')), rift_charm: amulet('#6a30c8', P('M16 16.500l2.500 5.500-2.500 5.500-2.500-5.500z', '#7ff4ff')),
+  flame_charm: L('M6 1c0 10 5 13 10 14 5-1 10-4 10-14', '#c08a4a', 2) + C(16, 21.5, 9, '#4a2014') + P('M16 12.500c1 4 6 5.500 6 10.500a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500 1.500 1 2 2 2 3 1.500-2 2-4 1.500-7z', '#ff7a2a') + P('M16.200 19c.6 2 2.800 2.800 2.800 5a3 3 0 0 1-6 0c0-2 2.400-2.800 3.200-5z', '#ffe07a', ''),
+  ice_charm: charmBase('#c9e6f4') + P('M16 11l7 8-7 12-7-12z', '#8fe0ff') + P('M16 11v20l-7-12z', '#d8f6ff', '') + L('M16 15v11M12.500 18l7 5M19.500 18l-7 5', '#fff', 1.4),
+  gear_charm: charmBase('#c9a24a') + T('translate(16 21.500)', [0, 45, 90, 135].map((a) => `<rect x="-2.200" y="-9.500" width="4.400" height="19" rx="1" fill="#b8742a" stroke="#4a2c10" transform="rotate(${a})"/>`).join('')) + C(16, 21.5, 6.6, '#e0a040') + C(16, 21.5, 2.8, '#4a2c10') + L('M9 30l3-2 2 2 3-2 3 2 3-2', '#ffd27a', 1.4),
+  lock_charm: charmBase('#9aa6ae') + P('M12 17v-3c0-5 8-5 8-1', 'none', '#7c8890', 2.6) + R(8.5, 17, 15, 13, '#aab6be', 2.5) + P('M8.500 23l6-1 1 3 4-3 4 1v7h-15z', '#76828a', '') + L('M17 17l-3 5 4 3-3 5', '#1c2226', 1.8),
+  moon_charm: charmBase('#a8646a') + C(16, 21.5, 9, '#5a0a18') + P('M20 14a8.500 8.500 0 1 0 4 11 7 7 0 1 1-4-11z', '#ff4a5a') + P('M21 20c2 3 2.500 4 2.500 5.200a2.500 2.500 0 0 1-5 0C18.500 24 19 23 21 20z', '#ff9aa4', ''),
+  chaos_charm: charmBase('#8a6ac0') + P('M4 21.500c6-9 18-9 24 0-6 9-18 9-24 0z', '#f4ecff') + C(16, 21.5, 5.6, '#8a30e0') + P('M16 15.900a5.600 5.600 0 0 1 4.800 8.400L16 21.500z', '#ff8a3a', '') + P('M16 15.900a5.600 5.600 0 0 0-4.800 8.400L16 21.500z', '#5ad0ff', '') + P('M16 17l1.200 4.500L16 26l-1.200-4.500z', '#12081c', ''),
+  gill_charm: charmBase('#4a9a94') + P('M16 11c9 3 11 12 5 19-1-3-3-4-5-4s-4 1-5 4c-6-7-4-16 5-19z', '#1f8a86') + L('M11 17c2 1 3 3 3 6M8.500 20c2 1 3 3 3 5M21 17c-2 1-3 3-3 6M23.500 20c-2 1-3 3-3 5', '#8ff4e4', 1.6) + C(16, 15.5, 1.8, '#d8fff8', ''),
+  phoenix_charm: charmBase('#e0b04a') + P('M17 10c8 5 8 13 0 21-8-7-8-15 0-21z', '#ff6a2a') + P('M17 15c4 4 4 9 0 14-4-4-4-10 0-14z', '#ffd24a', '') + L('M17 13v18M17 19l4-3M17 23l4-3M17 21l-4-3M17 25l-4-3', '#a82c10', 1.3),
+  hourglass_charm: charmBase('#c9b27a') + P('M10.500 13h11c0 5-4 6-4 8.500s4 3.500 4 8.500h-11c0-5 4-6 4-8.500s-4-3.500-4-8.500z', '#dff4ff') + P('M12 16h8c-1 3-3 3.500-4 5-1-1.500-3-2-4-5z', '#f0b84a', '') + P('M11.500 29.500c1-3 3-4 4.500-4s3.500 1 4.500 4z', '#f0b84a', '') + R(8.5, 11, 15, 3, '#a8742a', 1) + R(8.5, 28.5, 15, 3, '#a8742a', 1),
+  scarab_charm: charmBase('#e8c050') + L('M8 17l-3-2M7 22H3.500M8 27l-3 3M24 17l3-2M25 22h3.500M24 27l3 3', '#a8781a', 1.8) + P('M16 14c8 0 9 6 8 10-1 5-4 7-8 7s-7-2-8-7c-1-4 0-10 8-10z', '#ffd24a') + P('M11 15c0-6 10-6 10 0z', '#e0a020') + L('M16 15v16', '#8a5a10', 1.4) + C(16, 21, 2.4, '#3fb8c8'),
+  twin_charm: charmBase('#b8c4dc') + T('rotate(-14 13 22)', `<ellipse cx="12" cy="21.500" rx="6" ry="8" fill="#8a96b4" stroke="${O}"/><ellipse cx="12" cy="21.500" rx="4" ry="6" fill="#c8f0ff"/>`) + T('rotate(14 20 22)', `<ellipse cx="20" cy="21.500" rx="6" ry="8" fill="#8a96b4" stroke="${O}"/><ellipse cx="20" cy="21.500" rx="4" ry="6" fill="#e4d0ff"/>`) + L('M18 24l4-6M10 24l3-5', '#fff', 1.3),
   // 防具：腳
   sandals: P('M3 22c0-5 6-5 12-5s14 0 15 5c0 3-27 3-27 0z', '#d8b060') + L('M5 23h23', '#9a7430', 1.5) + L('M10 18c0-9 9-9 12-1M16 11l4 9', '#b88a3a', 2.6), boots: boot('#a8642e', '#4a2c14', L('M14 7l5 1M14 11l5 1M15 15l5 1', '#f0d8a8', 1.3)), steel_boots: boot('#4a3a2c', '#2a2018', P('M20 17l8 3c2 1 2 3 2 5h-9z', '#c3ced6') + L('M14 7l5 1M14 11l5 1', '#8a7a64', 1.3)), medic_shoes: shoe('#fff', '#5ac0b0', cross(20, 18.5, 2.8, RED)), sneakers: shoe('#e8402e', '#fff', L('M13 19c4 0 9-1 13-2', '#fff', 2.2) + L('M14 11l-3 3M17 13.500l-3 3', '#fff', 1.4) + bolt(4, 13, 0.4, '#ffe04a', '')), polar_boots: boot('#4f86c0', '#24466e', R(7, 1, 15, 6, '#fff', 3) + L('M13 12l6 0M13 16h6', '#dff4ff', 1.4)), titan_boots: boot('#6a6fe0', '#3f4299', P('M9 9h11v4H9z', '#a9aeff') + C(14.5, 18, 1.8, '#5ff0ff')), meteor_boots: boot('#54407a', '#2f2148', L('M10 9h9M11 14l5 4 4-1 7 5', '#ff8a3a', 1.9)),
   // 防具：盾
@@ -312,6 +340,7 @@ export const ICONS = {
   small_bag: P('M9 12C9 2 23 2 23 12', 'none', '#6a3a18', 2.6) + P('M7 12h18l2 13c0 3-2 4-4 4H9c-2 0-4-1-4-4z', '#c08a4c') + P('M7 11h18v6c-5 4-13 4-18 0z', '#a06a30') + C(16, 18.5, 2, GOLD), large_bag: pack('#5f8a4a', '#33502a', '#8ab86e', pocket('#4a7038') + R(2.5, 16, 4.5, 10, '#4a7038', 1.5) + R(25, 16, 4.5, 10, '#4a7038', 1.5)), huge_bag: R(5, 1, 22, 6, '#d8b060', 3) + C(7.5, 4, 1.5, '#8a6a2a', '') + T('translate(0 3) scale(1 .92)', pack('#d0602a', '#7a3010', '#f08a4a', pocket('#a84818') + L('M10 5v13M22 5v13', '#7a3010', 1.7) + R(1.5, 14, 5, 13, '#a84818', 1.5) + R(25.5, 14, 5, 13, '#a84818', 1.5))), tactical_bag: pack('#6a6a48', '#2c2c1e', '#7d7d58', P('M8 9c3-2 5 2 8 0l3 3-4 3-6-1zM20 14l5-1v5l-4 1z', '#454630', '') + R(8.5, 17, 15, 10, '#4c4d35', 1) + L('M8.5 20.300h15M8.5 23.600h15M12 17v10M16 17v10M20 17v10', '#8a8a64', 1)),
   dimension_bag: aura('#a85aff66', 15.5) + pack('#4a2a8a', '#22104a', '#6a44b8', portal(16, 19, 7.5)) + glint(27, 5, 4) + glint(5, 8, 3, '#5ff0ff', true),
   // 書籍
+  ...TOME_ICONS,
   star_scroll: aura('#8f5aff77', 15.5) + P('M7 7h18v18H7z', '#2c1a5c') + R(3, 3, 26, 5, '#e0b84a', 2.5) + R(3, 24, 26, 5, '#e0b84a', 2.5) + star(16, 16, 7, '#7fe8ff', '#1c0f42') + glint(27, 12, 3.5) + glint(5, 19, 3, '#ff9af0', true),
   home_scroll: P('M7 7h18v18H7z', '#f3e2b4') + R(3, 3, 26, 5, '#c08a4c', 2.5) + R(3, 24, 26, 5, '#c08a4c', 2.5) + P('M16 9.500l7 6h-2v6h-4v-4h-2v4h-4v-6H9z', '#3f8fd8'), skill_book: P('M5 4h19c2 0 3 1 3 3v21H8c-2 0-3-1-3-3z', '#2f6fd0') + P('M8 25h19v3H8c-3 0-3-3 0-3z', '#fdf6e0') + L('M9 4.500v20', '#1c4a94', 1.5) + star(18, 14.5, 6.5, '#ffe04a', O),
   // 近戰武器

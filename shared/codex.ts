@@ -1,6 +1,8 @@
 import { owns } from './merit.ts';
 import { SAGA_STEPS } from './saga.ts';
 import { trailSum } from './trail.ts';
+import { CHARM_IDS, charmsGot } from './charms.ts';
+import { given, TOME_IDS } from './tomes.ts';
 import { campLv } from './snow.ts';
 import { FIGHTERS } from './fighters.ts';
 import { POND_FISH, pondKinds, REALM_FISH, realmKinds, seaKinds } from './fishing.ts';
@@ -17,7 +19,7 @@ import type { SaveData } from './save.ts';
 import { GRADES } from './talent.ts';
 import { clears } from './realm.ts';
 import { setCount, SETS } from './sets.ts';
-import { BOND_IDS, heartsOf } from './bond.ts';
+import { BOND_IDS, FAMILY, heartsOf } from './bond.ts';
 import { RECIPES } from './recipes.ts';
 import { ENEMIES, MAP_IDS, isAnimal, isBoss, isHuman } from './zones.ts';
 import type { EnemyType } from './zones.ts';
@@ -87,7 +89,7 @@ export function codexKill(s: SaveData, t: EnemyType): boolean {
 // ---------- 成就 ----------
 export const ACH_GROUPS = ['戰鬥', '首領', '探索', '基地', '成長', '收藏', '村莊', '挑戰'] as const;
 export type AchGroup = (typeof ACH_GROUPS)[number];
-/** 難度：決定點數、代幣與基本獎品 */
+/** 難度：決定點數、金幣與基本獎品 */
 export type AchTier = 'b' | 's' | 'g' | 'p';
 export const ACH_TIER: Record<AchTier, { name: string; icon: string; pts: number; token: number; item?: [ItemId, number] }> = {
   b: { name: '銅', icon: '🥉', pts: 5, token: 25 }, s: { name: '銀', icon: '🥈', pts: 10, token: 60, item: ['skill_book', 1] },
@@ -208,6 +210,10 @@ export const ACHS: Ach[] = [
   A('meteor', '收藏', 'g', '☄️', '天外之火', '用熔爐煉出 15 個隕鐵錠', 15, (s) => made(s, 'meteor_bar'), { item: ['blueprint', 5], title: '鍛星者' }),
   A('pond', '收藏', 'b', '🐟', '池塘之主', '在水塘釣到全部 6 種淡水魚', POND_FISH.length, pondKinds, { line: 'fishes', item: ['bait', 15] }),
   A('sea', '收藏', 's', '🌊', '討海人', '在漁港釣到 6 種海魚', 6, seaKinds, { line: 'fishes', title: '討海人' }),
+  A('charm1', '收藏', 's', '📿', '護符收藏家', '收集 3 種首領或拍賣會限定的護身符', 3, (s) => charmsGot(s).length, { line: 'charm', item: ['rift_shard', 3] }),
+  A('charm2', '收藏', 'p', '🪬', '萬靈護佑', '收齊全部 10 種限定護身符', CHARM_IDS.length, (s) => charmsGot(s).length, { line: 'charm', item: ['rift_shard', 10], title: '萬靈護佑' }),
+  A('tome1', '收藏', 's', '📚', '惜字如金', '捐贈 4 本古籍給書院', 4, (s) => given(s).length, { line: 'tome', item: ['skill_book', 2] }),
+  A('tome2', '收藏', 'p', '🏯', '萬卷樓', '集滿藏書閣的全部 12 本古籍', TOME_IDS.length, (s) => given(s).length, { line: 'tome', item: ['skill_book', 6], title: '萬卷樓主' }),
   A('realmfish', '收藏', 'g', '🐠', '界外釣客', '釣到異世界魚池的全部 5 種魚', REALM_FISH.length, realmKinds, { line: 'fishes', item: ['rift_shard', 3], title: '界外釣客' }),
   A('echo1', '成長', 'g', '🦋', '改變命運', '在二週目達成任一隱藏結局', 1, fated, { line: 'echo', item: ['gene2', 1], title: '逆命者' }),
   A('echo5', '成長', 'p', '✨', '每一條路的盡頭', '達成五條主線的隱藏結局', 5, fated, { line: 'echo', item: ['gene3', 2], title: '改寫命運的人' }),
@@ -230,6 +236,10 @@ export const ACHS: Ach[] = [
   A('heart', '村莊', 'g', '💞', '生死之交', '與任一位村民達到五顆心', 1, (s) => BOND_IDS.filter((id) => heartsOf(s, id) >= 5).length, { item: ['sapphire2', 1], title: '知心人' }),
   A('bounty', '村莊', 's', '📌', '賞金新手', '完成 5 張懸賞', 5, (s) => s.bounty?.total ?? 0, { line: 'bounty', item: ['hunter_badge', 5] }),
   A('bounty2', '村莊', 'g', '🤠', '賞金之王', '完成 30 張懸賞', 30, (s) => s.bounty?.total ?? 0, { line: 'bounty', item: ['hunter_badge', 15], title: '賞金之王' }),
+  A('bounty3', '村莊', 'g', '💢', '通緝終結者', '打倒 10 隻四星以上的懸賞目標', 10, (s) => s.bounty?.hi ?? 0, { item: ['hunter_badge', 12], title: '通緝終結者' }),
+  A('bounty4', '村莊', 'p', '🏹', '傳說獵人', '打倒 1 隻五星懸賞「傳說獵物」', 1, (s) => s.bounty?.top ?? 0, { item: ['gene2', 1], title: '傳說獵人' }),
+  A('family', '村莊', 'p', '🏡', '全村的家人', '與每一位村民都達到五顆心', 15, (s) => FAMILY.filter((id) => heartsOf(s, id) >= 5).length, { item: ['gene3', 1], title: '全村的家人' }),
+  A('wan', '村莊', 'g', '🏯', '萬寶閣貴客', '在萬寶閣累積消費 2500 金幣，拿到金卡', 2500, (s) => s.village.wan?.spent ?? 0, { title: '萬寶閣貴客' }),
   A('cross', '村莊', 's', '🧳', '以物換物', '和行商墨白交易 10 次', 10, (s) => s.cross?.total ?? 0, { item: ['pill_power', 1], title: '跨界商人' }),
 
   A('pit1', '挑戰', 'b', '🥊', '擂台新人', '在地下競技場擊敗 3 位選手', 3, (s) => s.pit?.best ?? 0, { line: 'pit', item: ['painkiller', 3] }),

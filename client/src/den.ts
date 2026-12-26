@@ -46,6 +46,6 @@ export class DenFight {
     for (const b of g.world.boxes) if (b.id.startsWith(DEN_KEY)) g.drawBox(b);
     sfx.denopen(); g.powers.wave('#ffd23a', 6, d.x, d.z); g.give('token', n); g.gain(40 + g.s.maze.d * 12);
     count1(g.s, 'den');
-    g.ui.toast(`清光怪物屋！寶箱解鎖了，另外獲得代幣 ×${n}`, 'good'); g.ui.save();
+    g.ui.toast(`清光怪物屋！寶箱解鎖了，另外獲得金幣 ×${n}`, 'good'); g.ui.save();
   }
 }

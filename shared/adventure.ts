@@ -1,3 +1,5 @@
+import { bondBonus, closeTo, HEART_OFF, heartsOf } from './bond.ts';
+import { usedToday, useToday } from './village.ts';
 import type { ItemId } from './items.ts';
 import { item } from './items.ts';
 import { giveItem } from './inventory.ts';
@@ -15,6 +17,7 @@ import { validUrgent } from './urgent.ts';
 import type { Urgent } from './urgent.ts';
 import type { SaveData } from './save.ts';
 import { pay, snapshot, stock } from './stock.ts';
+import { rollTome, TOME_PITY } from './tomes.ts';
 import { foeName } from './world.ts';
 import { rng } from './worldgen.ts';
 import { ZONE_IDS, ZONES } from './zones.ts';
@@ -155,7 +158,7 @@ export const SAGAS: Saga[] = [
     ask: '第七人還活著，也不算活著。他守在門後，不讓裡面的東西出來，已經守了九年。',
     sides: [
       { name: '接替他，讓他休息', say: '「……終於等到換班了。」', job: ['換班', '清掉門後的東西，他才能真正離開。', [kill(1, 'chimera'), kill(8, 'mutant')], [['gene2', 1]]], end: '他走出研究所，在陽光下坐了很久。公會的老隊伍聽說這件事，都說跟你出門不談價錢。', perk: 'mates', gain: '雇用冒險者隊伍半價', color: '#c8a04a' },
-      { name: '留下補給，讓他守完', say: '「告訴隊長，第七小隊沒有逃。」', job: ['最後的補給', '他需要能再撐九年的東西。', [bring('titan_bar', 8), bring('medkit', 6), realm('C')], [['gene2', 1]]], end: '門關上了。公會長把第七塊名牌掛在大廳正中央，下面刻著：仍在執勤。', perk: 'honor', gain: '所有委託的代幣酬勞 +10%', color: '#b0483a' },
+      { name: '留下補給，讓他守完', say: '「告訴隊長，第七小隊沒有逃。」', job: ['最後的補給', '他需要能再撐九年的東西。', [bring('titan_bar', 8), bring('medkit', 6), realm('C')], [['gene2', 1]]], end: '門關上了。公會長把第七塊名牌掛在大廳正中央，下面刻著：仍在執勤。', perk: 'honor', gain: '所有委託的金幣酬勞 +10%', color: '#b0483a' },
     ] },
 ];
 /** 第三段依立場分成 a、b */
@@ -175,7 +178,7 @@ export const GATE: { lv: number; armor: number; weapon: number; mate?: true }[] 
 ];
 /** 升到下一級需要完成幾件同級以上的委託 */
 export const NEED = [3, 4, 5, 6, 7, 8];
-/** 各等級委託的代幣與經驗；機密委託多四成 */
+/** 各等級委託的金幣與經驗；機密委託多四成 */
 export const PAY = [{ token: 8, xp: 45 }, { token: 14, xp: 100 }, { token: 24, xp: 210 }, { token: 42, xp: 400 }, { token: 68, xp: 700 }, { token: 105, xp: 1150 }, { token: 160, xp: 1900 }];
 /** 依證件等級的公會抽成與同時可接件數 */
 export const FEE = [0.2, 0.18, 0.16, 0.14, 0.12, 0.09, 0.05], LIMIT = [3, 3, 4, 4, 5, 5, 6];
@@ -212,10 +215,11 @@ export const busy = (a: Adv) => a.list.filter((x) => { const j = jobOf(x.id); re
 /** 完成後得到的功勳 */
 export const meritOf = (j: Job) => (j.exam ? 10 * (j.rank + 1) : Math.round((j.rank + 1) * (j.saga ? 5 : j.kind === 'secret' ? 3 : 2)));
 export interface Prize { merit: number; gross: number; fee: number; token: number; xp: number; items: [ItemId, number][] }
-export function prizeOf(a: Adv, j: Job): Prize {
+/** more：公會長信物的加成 */
+export function prizeOf(a: Adv, j: Job, more = 0): Prize {
   const p = PAY[j.rank], m = j.kind === 'secret' ? 1.4 : 1, gross = j.exam ? 0 : Math.round(p.token * m * (sagaPerk({ adv: a }, 'honor') ? 1.1 : 1)), fee = Math.round(gross * feeOf(a));
   const curio = j.exam || j.rank < 2 ? 0 : j.rank < 4 ? 1 : j.rank < 6 ? 2 : 3;
-  return { merit: meritOf(j), gross, fee, token: gross - fee, xp: Math.round(p.xp * m), items: j.exam ? GIFTS[j.rank + 1] : [...j.items, ...(curio ? [['curio', curio] as [ItemId, number]] : [])] };
+  return { merit: Math.round(meritOf(j) * (1 + more)), gross, fee, token: gross - fee, xp: Math.round(p.xp * m * (1 + more)), items: j.exam ? GIFTS[j.rank + 1] : [...j.items, ...(curio ? [['curio', curio] as [ItemId, number]] : [])] };
 }
 
 const place = (z: ZoneId) => ZONES[z].name.replace(' 1F', '');
@@ -257,6 +261,9 @@ export function refreshBoard(s: SaveData): boolean {
   const day = questDay(s.time); if (s.adv.day === day) return false;
   s.adv.day = day; delete s.adv.taken; draw(s, day); rollWeek(s.adv, day); return true;
 }
+/** 公會長三顆心：每天可以整面換一次，已接下的不受影響 */
+export const swapLock = (s: SaveData): string | null => (!closeTo(s, 'master') ? '公會長三顆心後開放' : usedToday(s, 'advswap') ? '今天換過了' : null);
+export function swapBoard(s: SaveData): string | null { const why = swapLock(s); if (why) return why; const was = s.adv.board.join(); for (let k = 1; k < 6 && (k === 1 || s.adv.board.join() === was); k++) draw(s, s.adv.day + 100003 * k); useToday(s, 'advswap'); return null; }
 /** 不能接這件委託的原因 */
 export function jobLock(s: SaveData, id: string): string | null {
   const a = s.adv, j = jobOf(id);
@@ -310,7 +317,7 @@ export function quitJob(s: SaveData, k: number): { paid: number; credit: number 
 /** 交件；經驗由呼叫端給予 */
 export function finishJob(s: SaveData, k: number): { job: Job; prize: Prize; up?: number; /** 連鎖劇情的結局 */ end?: SagaSide } | string {
   const a = s.adv, st = a.list[k]; if (!st || !jobReady(s, st)) return '委託尚未完成';
-  const job = jobOf(st.id), prize = prizeOf(a, job), undo = snapshot(s), cost: Record<string, number> = {};
+  const job = jobOf(st.id), prize = prizeOf(a, job, bondBonus(s, 'guild')), undo = snapshot(s), cost: Record<string, number> = {};
   for (const g of job.goals) if (g.k === 'bring') cost[g.id] = g.n;
   if (Object.keys(cost).length) pay(s, cost);
   for (const [id, n] of [['token', prize.token] as [ItemId, number], ...prize.items]) if (n && giveItem(s, id, n)) { undo(); return '背包已滿'; }
@@ -353,14 +360,14 @@ export const GRADE = ['尋常', '珍稀', '傳世'];
 const RAW = [[0, 0], [0, 0], [0.27, 0.03], [0.33, 0.05], [0.39, 0.09], [0.44, 0.14], [0.48, 0.22]];
 /** 連鎖劇情「公開真相」後，珍稀與傳世更常見；「替溫硯保密」後不收鑑定費 */
 export const oddsOf = (s: SaveData): [number, number] => { const [r, e] = RAW[s.adv.rank], k = sagaPerk(s, 'truth') ? 1.25 : 1; return [r * k, e * k]; };
-export const judgeFee = (s: SaveData) => (sagaPerk(s, 'judge') ? 0 : JUDGE.fee);
+export const judgeFee = (s: SaveData) => (sagaPerk(s, 'judge') ? 0 : Math.ceil(JUDGE.fee * (closeTo(s, 'judge') ? 0.5 : 1) * (1 - heartsOf(s, 'judge') * HEART_OFF)));
 export function appraise(s: SaveData, r: () => number = Math.random): { id: ItemId; n: number; grade: number } | string {
   const a = s.adv; if (a.rank < JUDGE.rank) return `${RANKS[JUDGE.rank]} 級冒險者才有鑑定權`;
-  if (stock(s, 'curio') < 1) return '沒有未鑑定遺物'; if (stock(s, 'token') < judgeFee(s)) return '代幣不足';
+  if (stock(s, 'curio') < 1) return '沒有未鑑定遺物'; if (stock(s, 'token') < judgeFee(s)) return '金幣不足';
   const x = r(), [rare, epic] = oddsOf(s), grade = x < epic ? 2 : x < epic + rare ? 1 : 0, [k, m] = LOTS[grade][Math.floor(r() * LOTS[grade].length)];
-  const id = k === 'gem' ? rollGem(m, r) : k, n = k === 'gem' ? 1 : m, undo = snapshot(s); pay(s, judgeFee(s) ? { curio: 1, token: judgeFee(s) } : { curio: 1 });
-  if (giveItem(s, id, n)) { undo(); return '背包已滿'; }
-  return { id, n, grade };
+  const undo = snapshot(s), book = rollTome(s, { curio: true }, (t) => stock(s, t) > 0, r), id = book ?? (k === 'gem' ? rollGem(m, r) : k), n = book || k === 'gem' ? 1 : m; pay(s, judgeFee(s) ? { curio: 1, token: judgeFee(s) } : { curio: 1 });
+  if (giveItem(s, id, n)) { undo(); if (book) (s.acad!.miss ??= {})[book] = TOME_PITY.curio - 1; return '背包已滿'; }
+  return { id, n, grade: book ? 2 : grade };
 }
 
 export function validAdv(x: unknown): boolean {

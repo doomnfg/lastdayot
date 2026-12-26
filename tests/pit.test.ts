@@ -14,7 +14,7 @@ test('場地：大廳走得到擂台與出口，關上閘門後擂台封閉；�
 test('賠率讓莊家保有優勢，任何一方長期都不划算', () => {
   for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) { const p = P.winRate(a, b); if (a === b || p <= 0.2 || p >= 0.8) continue; expect(p * P.oddsOf(p)).toBeLessThan(0.95); expect(p * P.oddsOf(p)).toBeGreaterThan(0.85); }
 });
-test('下注：扣代幣、彩金先記在存檔、每天 12 場', () => {
+test('下注：扣金幣、彩金先記在存檔、每天 12 場', () => {
   const s = guest(); let seen = 0;
   for (let i = 0; i < P.BOUTS; i++) {
     const was = count(s.inv, 'token'), t = P.placeBet(s, 0, 10); if (typeof t === 'string') throw new Error(t);
@@ -22,7 +22,7 @@ test('下注：扣代幣、彩金先記在存檔、每天 12 場', () => {
     expect(P.takeDue(s)).toBe(t.back); expect(P.takeDue(s)).toBe(0); seen++;
   }
   expect(seen).toBe(12); expect(P.boutOf(s)).toBeNull(); expect(P.placeBet(s, 0, 10)).toMatch('明天'); s.time += 1440; expect(P.boutOf(s)!.n).toBe(0);
-  expect(P.placeBet(s, 0, 7)).toMatch('金額'); expect(P.placeBet(guest(3), 1, 5)).toBe('代幣不足');
+  expect(P.placeBet(s, 0, 7)).toMatch('金額'); expect(P.placeBet(guest(3), 1, 5)).toBe('金幣不足');
 });
 test('單挑：依序挑戰、首勝獎勵只給一次、每天 6 場、押注輸了沒收', () => {
   const s = guest(500, 2); expect(P.startDuel(s, 1, 0)).toMatch('先擊敗');

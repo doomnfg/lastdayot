@@ -3,6 +3,7 @@ import { killsOf } from '../../shared/codex.ts';
 import { bestOf } from '../../shared/fights.ts';
 import { item } from '../../shared/items.ts';
 import { BOSS_PLANS, planKnown } from '../../shared/learn.ts';
+import { charmOf, charmsGot } from '../../shared/charms.ts';
 import { formText, PHASES } from '../../shared/phase.ts';
 import type { Building, SaveData } from '../../shared/save.ts';
 import { BOSSES, figureRank, SHELF } from '../../shared/shelf.ts';
@@ -26,7 +27,7 @@ export function bossPage(s: SaveData): string {
       <div class="bnums"><span><small>擊倒</small><b>${n}</b></span><span><small>最快</small><b>${best === undefined ? '－' : clock(best)}</b></span><span><small>雕像</small><b>${next ? `${n}/${next}` : '滿'}</b></span></div>
       <small>出沒：${where(t)}</small><small class="${weakKnown(s, t) ? 'ok' : ''}">${weakKnown(s, t) ? `弱點：${weakIcons(t)} ${weakText(t)}` : '弱點還不清楚'}</small>
       <small><b style="color:${ph.color}">第二階段「${ph.pre}」</b>${ph.move.name}：${formText(t)}</small>
-      <div class="bdrops">${ENEMIES[t].drops.map(([id, lo, hi, p]) => `<span title="${item(id).name}">${item(id).icon}<b>${item(id).name}</b><small>${lo === hi ? lo : `${lo}–${hi}`} 個・${Math.round(Math.min(1, p) * 100)}%</small></span>`).join('')}${plans.map((id) => `<span class="${planKnown(s, id) ? 'have' : ''}">${item(id).icon}<b>${item(id).name}</b><small>設計圖${planKnown(s, id) ? '・已學會' : ''}</small></span>`).join('')}</div></section>`;
+      <div class="bdrops">${ENEMIES[t].drops.map(([id, lo, hi, p]) => `<span title="${item(id).name}">${item(id).icon}<b>${item(id).name}</b><small>${lo === hi ? lo : `${lo}–${hi}`} 個・${Math.round(Math.min(1, p) * 100)}%</small></span>`).join('')}${plans.map((id) => `<span class="${planKnown(s, id) ? 'have' : ''}">${item(id).icon}<b>${item(id).name}</b><small>設計圖${planKnown(s, id) ? '・已學會' : ''}</small></span>`).join('')}${[charmOf(t)].map((id) => (id ? `<span class="${charmsGot(s).includes(id) ? 'have' : 'unseen'}">${item(id).icon}<b>${charmsGot(s).includes(id) ? item(id).name : '？？？'}</b><small>限定護身符</small></span>` : '')).join('')}</div></section>`;
   };
   return `<p>打倒過 <b>${got.length}</b> / ${BOSSES.length} 隻首領。同一隻打倒 ${SHELF.at.join('、')} 次，分別得到${SHELF.name.join('、')}雕像，在避難所蓋「首領收藏架」就能擺出來。掉落機率以普通難度計算，最快時間只算從滿血打到倒下的場次。</p>
     ${fights.length ? `<h3>最近的首領戰</h3><div class="fights">${fights.map((n, i) => `<details ${i ? '' : 'open'}><summary><b>${n.win ? '🏆' : '💀'} ${foeName(n.t)}</b><span>${clock(n.sec)}・每秒 ${Math.round(n.dmg / Math.max(1, n.sec)).toLocaleString()}・第 ${n.day} 天</span></summary>${fightBody(n)}</details>`).join('')}</div>` : '<p class="note">打完一場首領戰，這裡會留下傷害占比與受傷次數，可以拿來比較裝備。</p>'}

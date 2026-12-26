@@ -137,7 +137,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     enemies: { listener: 11, rat: 9, walker: 4, crawler: 4, runner: 2, stalker: 2, conductor: 1 }, layout: 'tunnel',
   },
   mall: {
-    name: '購物中心', danger: 4, desc: '櫥窗裡的假人不全是假的。北端舞台上有小丑等著觀眾。珠寶櫃與服飾架有代幣和名牌跑鞋。', half: 38, map: [70, 88], lv: 10,
+    name: '購物中心', danger: 4, desc: '櫥窗裡的假人不全是假的。北端舞台上有小丑等著觀眾。珠寶櫃與服飾架有金幣和名牌跑鞋。', half: 38, map: [70, 88], lv: 10,
     travel: { minutes: 95, food: 7, water: 9 }, ground: ['#5f6455', '#6a6f5e'],
     nodes: { tree: 10, grass: 8, pebble: 6 }, boxes: { jewel: 4, rack: 4, vending: 4, crate: 4, cabinet: 3, medcab: 3, military: 2, car: 4, skillchest: 1 },
     enemies: { mannequin: 10, walker: 9, runner: 5, bloater: 3, stalker: 1, screamer: 1, clown: 1 }, layout: 'mall',

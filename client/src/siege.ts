@@ -1,6 +1,6 @@
 import { archers, prepared, climbers, GATE_HP, GATE_PLUS, houseHp, RAID_WAVES, SIEGE, siegeGrade, siegeWave } from '../../shared/siege.ts';
 import { BOUND } from '../../shared/townmap.ts';
-import { SHOPS } from '../../shared/village.ts';
+import { shopName } from '../../shared/village.ts';
 import type { ShopId } from '../../shared/village.ts';
 import type { EnemyType } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
@@ -66,7 +66,7 @@ export class Siege {
     this.g = g; this.diff = diff; this.raid = raid;
     const hp = GATE_HP + prepared(g.s, 'gate') * GATE_PLUS;
     this.gate = { id: 'gate', name: '大門', ...GATE, hp, max: hp };
-    this.houses = g.world.houses!.map((h) => ({ ...h, name: SHOPS[h.id].name, hp: houseHp(g.s, h.id), max: houseHp(g.s, h.id) }));
+    this.houses = g.world.houses!.map((h) => ({ ...h, name: shopName(g.s, h.id), hp: houseHp(g.s, h.id), max: houseHp(g.s, h.id) }));
     this.queue = siegeWave(diff, 0);
     this.archers = Array.from({ length: archers(g.s) }, (_, i) => new Archer(g, i));
   }

@@ -5,7 +5,7 @@ import { chooseJob, DMG, JOB_IDS, JOBS4, MYSTERY_IDS, POWERS } from '../shared/j
 import { newSave, validateSave } from '../shared/save.ts';
 import { bonus } from '../shared/skills.ts';
 
-test('等級 15 開放，只能選自己職業的分支；改選收代幣，轉職會清除', () => {
+test('等級 15 開放，只能選自己職業的分支；改選收金幣，轉職會清除', () => {
   const s = newSave(); s.player.level = 14; chooseJob(s, 'warrior'); expect(B.chooseBranch(s, 'berserker')).toMatch('等級 15'); s.player.level = 15;
   expect(B.chooseBranch(s, 'sniper')).toMatch('不符'); expect(B.chooseBranch(s, 'berserker')).toBeNull(); expect(bonus(s, 'melee')).toBeCloseTo(0.12); expect(validateSave(s)).toBeNull();
   expect(B.chooseBranch(s, 'guardian')).toMatch('80'); addItem(s.inv, 'token', 200); expect(B.chooseBranch(s, 'guardian')).toBeNull(); expect(count(s.inv, 'token')).toBe(120); expect(bonus(s, 'melee')).toBe(0);

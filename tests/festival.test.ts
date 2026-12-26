@@ -43,7 +43,7 @@ test('商人與拉霸機也以背包加儲物箱合計；不在避難所時只�
     expect(doTrade(s, 0), `${d}`).toBeNull(); expect([count(s.inv, o.give), count(box, o.give), count(s.inv, o.get)]).toEqual([0, 0, o.getN]);
   }
   s.inv.fill(null); box.fill(null); addItem(box, 'token', 10); expect(typeof spin(s, 2, 0.99)).toBe('object'); expect(count(box, 'token')).toBe(0);
-  addItem(box, 'token', 10); s.player.zone = 'village'; expect(spin(s, 2, 0.99)).toBe(`需要 ${MACHINES[2].bet} 枚代幣`); expect(validateSave(s)).toBeNull();
+  addItem(box, 'token', 10); s.player.zone = 'village'; expect(spin(s, 2, 0.99)).toBe(`需要 ${MACHINES[2].bet} 枚金幣`); expect(validateSave(s)).toBeNull();
 });
 test('兌換清單：每個節慶 19 項、不重複組合、順序與舊紀錄相容，全部換完仍是有效存檔', () => {
   for (const id of F.FEST_IDS) {

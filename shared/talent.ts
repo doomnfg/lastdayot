@@ -52,7 +52,7 @@ export function rollTalent(s: SaveData, r: () => number = Math.random): Talent |
   const t = s.talent, cost = rollCost(s);
   if (t.next) return '請先決定要不要更換天賦';
   if (t.has && bankOf(s).length >= BANK_MAX) return '天賦庫已滿，請先合成或丟棄';
-  if (cost && count(s.inv, 'token') < cost) return `代幣不足，需要 ${cost} 枚`;
+  if (cost && count(s.inv, 'token') < cost) return `金幣不足，需要 ${cost} 枚`;
   if (cost) removeItem(s.inv, 'token', cost);
   const g = rollGrade(r(), t.miss >= PITY - 1), ids = Object.keys(TALENTS), got = { id: ids[Math.floor(r() * ids.length)], g };
   t.total++; t.miss = isHigh(g) ? 0 : t.miss + 1;

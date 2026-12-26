@@ -19,7 +19,7 @@ export const GEMS: Record<GemKind, GemDef> = {
   sapphire: { name: '藍寶石', arms: ['elite', [0.08, 0.15, 0.25], (n) => `對巨型與首領傷害 +${pct(n)}`], wear: ['guard', [0.02, 0.04, 0.07], (n) => `減傷 +${pct(n)}`] },
   emerald: { name: '綠寶石', arms: ['crit', [0.04, 0.08, 0.13], (n) => `${pct(n)} 機率造成兩倍傷害`], wear: ['regen', [0.2, 0.4, 0.7], (n) => `自然恢復 +${pct(n)}`] },
   topaz: { name: '黃玉', arms: ['haste', [0.04, 0.08, 0.12], (n) => `攻擊間隔 −${pct(n)}`], wear: ['speed', [0.02, 0.04, 0.06], (n) => `移動速度 +${pct(n)}`] },
-  amethyst: { name: '紫水晶', arms: ['leech', [0.02, 0.04, 0.06], (n) => `造成傷害的 ${pct(n)} 轉為生命`], wear: ['luck', [0.05, 0.1, 0.16], (n) => `擊倒敵人時 ${pct(n)} 機率多掉 1 枚代幣`] },
+  amethyst: { name: '紫水晶', arms: ['leech', [0.02, 0.04, 0.06], (n) => `造成傷害的 ${pct(n)} 轉為生命`], wear: ['luck', [0.05, 0.1, 0.16], (n) => `擊倒敵人時 ${pct(n)} 機率多掉 1 枚金幣`] },
 };
 export const GEM_KINDS = Object.keys(GEMS) as GemKind[];
 export const GEM_IDS = GEM_KINDS.flatMap((k) => [1, 2, 3].map((n) => `${k}${n}` as ItemId));

@@ -1,4 +1,5 @@
 import { AUCTION_ONLY } from '../../shared/ascend.ts';
+import { isCharm } from '../../shared/charms.ts';
 import { CODE_ITEMS } from '../../shared/code.ts';
 import type { CodeRow } from '../../shared/code.ts';
 import { item, ITEMS } from '../../shared/items.ts';
@@ -8,7 +9,7 @@ import { modal } from './ui.ts';
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const cats = [...new Set((Object.keys(ITEMS) as ItemId[]).map((id) => item(id).cat))];
-const choices = cats.map((c) => `<optgroup label="${c}">${(Object.keys(ITEMS) as ItemId[]).filter((id) => item(id).cat === c && !AUCTION_ONLY.has(id)).map((id) => `<option value="${id}">${item(id).name}</option>`).join('')}</optgroup>`).join('');
+const choices = cats.map((c) => `<optgroup label="${c}">${(Object.keys(ITEMS) as ItemId[]).filter((id) => item(id).cat === c && !AUCTION_ONLY.has(id) && !isCharm(id)).map((id) => `<option value="${id}">${item(id).name}</option>`).join('')}</optgroup>`).join('');
 const gifts = (c: CodeRow) => c.items.map(([id, n]) => `${item(id).name}×${n}`).join('、');
 
 /** 密語管理：新增、查看與刪除自訂密語；密語與名稱一律以純文字放入 */

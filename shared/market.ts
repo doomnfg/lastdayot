@@ -6,14 +6,14 @@ import { RECIPES } from './recipes.ts';
 import type { SaveData } from './save.ts';
 import { sources } from './stock.ts';
 
-/** 玩家市集：用代幣掛單買賣。物品在掛單時離開存檔，由資料庫保管到賣出或收回 */
+/** 玩家市集：用金幣掛單買賣。物品在掛單時離開存檔，由資料庫保管到賣出或收回 */
 export const M_POSTS = 10, M_BUYS = 20, M_OPEN = 8;
 /** 掛單保留天數與賣出時的手續費 */
 export const M_DAYS = 3, M_FEE = 0.05;
 /** 價格範圍：參考價的倍率 */
 export const M_LOW = 0.5, M_HIGH = 3;
 export const M_MAX = 999;
-/** 原料與只能搜到的物品的參考價（代幣）；其餘由配方推算 */
+/** 原料與只能搜到的物品的參考價（金幣）；其餘由配方推算 */
 const VALUE: Partial<Record<ItemId, number>> = {
   wood: 0.1, stone: 0.1, fiber: 0.1, berries: 0.15, cloth: 0.3, hide: 0.7, scrap: 0.4, iron_ore: 0.4, copper_ore: 0.4, silver_ore: 1.5, titan_ore: 3, meteor_ore: 6, frost_core: 3, blood_crystal: 7, charcoal: 0.25, tape: 0.7, nails: 0.1, parts: 5, gunpowder: 0.8, blueprint: 12, empty_bottle: 0.1, alcohol: 0.8, seeds: 0.3, herb: 0.5,
   water: 0.5, dirty_water: 0.1, canned: 0.7, soda: 0.7, raw_meat: 0.4, mushroom: 0.5, carrot: 0.3, corn: 0.4, tomato: 0.4, potato: 0.4, raw_fish: 0.4, mackerel: 0.7, squid: 1, grouper: 3, tuna: 9, lanternfish: 14, coelacanth: 45,
@@ -48,7 +48,7 @@ export function worth(id: string): number {
   memo.set(id, v);
   return v;
 }
-/** 一筆掛單總價的範圍（代幣）；範圍過小時至少留 1 代幣的空間 */
+/** 一筆掛單總價的範圍（金幣）；範圍過小時至少留 1 金幣的空間 */
 export function priceRange(id: string, n: number): [number, number] {
   const v = worth(id) * n, lo = Math.max(1, Math.ceil(v * M_LOW));
   return [lo, Math.max(lo + 1, Math.floor(v * M_HIGH))];
@@ -60,7 +60,7 @@ export const checkLot = (id: unknown, n: unknown, price: unknown): string | null
   if (!isItem(id) || !worth(id)) return '這個物品不能交易';
   if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > lotMax(id)) return `一次最多 ${lotMax(id)} 個`;
   const [lo, hi] = priceRange(id, n as number);
-  return Number.isInteger(price) && (price as number) >= lo && (price as number) <= hi ? null : `價格需在 ${lo} 到 ${hi} 代幣之間`;
+  return Number.isInteger(price) && (price as number) >= lo && (price as number) <= hi ? null : `價格需在 ${lo} 到 ${hi} 金幣之間`;
 };
 
 export interface Lot { id: number; item: ItemId; n: number; price: number; at: number; name: string; own: boolean }
@@ -133,7 +133,7 @@ export const M_WHY = { post: `今天的掛單次數已用完，或架上已有 $
 export interface LotRow { id: number; item: string; n: number; price: number; at: number; seller: number; name: string }
 export interface MineRow { id: number; item: string; n: number; price: number; at: number; buyer: number | null }
 export interface TakenRow { item: string; n: number; price: number; buyer: number | null }
-/** 收回掛單的結果：賣出得代幣，沒賣出拿回物品 */
+/** 收回掛單的結果：賣出得金幣，沒賣出拿回物品 */
 export const gainOf = (r: TakenRow): [ItemId, number] => (r.buyer === null ? [r.item as ItemId, r.n] : ['token', payout(r.price)]);
 export function marketOf(lots: LotRow[], mine: MineRow[], c: { posts: number; buys: number; open: number }, me: number, now: number): Market {
   return {

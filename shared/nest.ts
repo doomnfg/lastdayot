@@ -20,7 +20,7 @@ export const nestIn = (z: ZoneId) => NESTS.find((n) => n.zone === z);
 export const EGG = {
   /** 吵醒守護者的警覺值上限 */ alarm: 100, /** 抱著蛋的移動速度 */ slow: 0.86, /** 被守護者打中幾次蛋會破 */ cracks: 3,
   /** 守護者至少比玩家慢多少，留下逃跑的機會 */ pace: 0.95, /** 孵化需要的遊戲分鐘 */ hours: 24,
-  /** 重複孵出同一種時改給的代幣 */ dup: 240,
+  /** 重複孵出同一種時改給的金幣 */ dup: 240,
 };
 export const EGGS: Record<EggId, { kind: PetKind; name: string }> = { egg_griffin: { kind: 'griffin', name: '獅鷲' }, egg_drake: { kind: 'drake', name: '幼龍' } };
 export const EGG_IDS = Object.keys(EGGS) as EggId[];
@@ -48,7 +48,7 @@ export const validHatch = (b: { t: unknown; egg?: unknown }): boolean => {
   const e = b.egg as Hatch | undefined;
   return e === undefined || (b.t === 'incubator' && typeof e === 'object' && e !== null && isEgg(e.id) && Number.isFinite(e.at) && e.at >= 0);
 };
-/** 孵化；回傳錯誤，或孵出的種類（已經有同一種時 dup 為真，改給代幣） */
+/** 孵化；回傳錯誤，或孵出的種類（已經有同一種時 dup 為真，改給金幣） */
 export function hatchEgg(s: SaveData, b: Building): string | { kind: PetKind; dup: boolean } {
   if (!b.egg) return '孵化箱是空的';
   if (hatchLeft(s, b)) return '還沒孵化';

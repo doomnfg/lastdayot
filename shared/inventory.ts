@@ -85,7 +85,8 @@ export interface Carry { inv: Slot[]; equip: Slot[] }
 export const bagMul = (c: Pick<Carry, 'equip'>) => (c.equip[3] && item(c.equip[3].id).endless ? Infinity : 1);
 /** 放進玩家的背包，回傳放不下的數量 */
 export const giveItem = (c: Carry, id: string, n = 1) => addItem(c.inv, id, n, bagMul(c));
-export interface Ref { c: 'inv' | 'equip' | 'box'; i: number }
+/** pet：寵物裝備格，由 petgear.ts 處理，不經過 moveSlot */
+export interface Ref { c: 'inv' | 'equip' | 'box' | 'pet'; i: number }
 export const capacity = (c: Carry) => BASE_SLOTS + (c.equip[3] ? (item(c.equip[3].id).slots ?? 0) + (c.equip[3].u ?? 0) * BAG_STEP : 0);
 
 /** 背包改變後調整格數，並把超過單格上限的疊拆開；放不下時回傳 false 且不變動 */

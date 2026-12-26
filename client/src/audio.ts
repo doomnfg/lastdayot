@@ -236,7 +236,7 @@ export async function renderSound(id: SoundId): Promise<AudioBuffer> {
 }
 /** 聲音設定裡的試聽清單 */
 export const SOUNDS: [string, [SoundId, string][]][] = [
-  ['收穫', [['coin', '代幣'], ['loot', '撿起物品'], ['chest', '打開寶箱'], ['rare', '稀有物品'], ['fanfare', '大獎'], ['secret', '發現密室'], ['level', '升級'], ['quest', '任務完成'], ['goal', '目標達成']]],
+  ['收穫', [['coin', '金幣'], ['loot', '撿起物品'], ['chest', '打開寶箱'], ['rare', '稀有物品'], ['fanfare', '大獎'], ['secret', '發現密室'], ['level', '升級'], ['quest', '任務完成'], ['goal', '目標達成']]],
   ['戰鬥', [['slash', '刀劍'], ['heft', '重武器'], ['poke', '長矛'], ['heavy', '蓄力重擊'], ['hit', '命中'], ['crit', '致命一擊'], ['down', '擊倒'], ['hurt', '受傷'], ['block', '格擋'], ['dodge', '驚險閃避'], ['beep', '生命偏低']]],
   ['射擊與爆炸', [['shot', '手槍'], ['shotgun', '霰彈槍'], ['smg', '衝鋒槍'], ['rifle', '步槍'], ['zap', '能量槍'], ['bow', '弓'], ['turret', '砲塔'], ['boom', '爆炸']]],
   ['腳步與坐騎', [['step', '草地'], ['stepstone', '石地'], ['stepwood', '木地板'], ['stepsnow', '雪地'], ['gallop', '奔馳'], ['neigh', '馬鳴'], ['ignite', '發動引擎'], ['engine', '引擎'], ['roll', '翻滾']]],

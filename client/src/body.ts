@@ -350,6 +350,8 @@ export function legParts(id: string, c: string, k: number): { thigh: Part[]; shi
     default: return { thigh: [], shin: [] };
   }
 }
+/** 墜子的位置；發光的墜子要另外疊一層 */
+export const amuletAt = (over: boolean): [number, number, number] => { const d = over ? 0.056 : 0.024; return [0, 0.09, chest(0, 0.1, d) + 0.006]; };
 /** 掛在胸前的護身符 */
 export function amuletParts(id: string, over: boolean): Part[] {
   const d = over ? 0.056 : 0.024, y = 0.1, z = chest(0, y, d), cord = id === 'fang_charm' || id === 'herb_charm' ? '#6a4426' : '#cbb47a';
@@ -357,5 +359,19 @@ export function amuletParts(id: string, over: boolean): Part[] {
   const string = [-1, 1].map((k) => { const p = [[0.095, 0.262], [0.07, 0.2], [0.035, 0.145], [0.004, y + 0.022]].map(([x, yy]) => new THREE.Vector3(k * x, yy, chest(x, Math.min(yy, 0.22), d) - (yy > 0.23 ? 0.03 : 0))); return { g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 10, 0.0052, 5), at: [0, 0, 0] as V3, c: cord, s: true as const, k: METAL }; });
   if (id === 'fang_charm') return [...string, slab(0.026, 0.016, 0.02, [0, y + 0.016, z], '#8a5a34'), spike(0.014, 0.066, [0, y - 0.022, z + 0.004], c, HIDE, [Math.PI, 0, 0.12]), ...[-1, 1].map((k) => spike(0.009, 0.04, [k * 0.024, y - 0.006, z], c, HIDE, [Math.PI, 0, k * 0.2]))];
   if (id === 'herb_charm') return [...string, ball(0.027, 0.033, 0.02, [0, y - 0.012, z + 0.004], c), slab(0.026, 0.01, 0.026, [0, y + 0.016, z + 0.003], '#d8b060', CLOTH)];
+  const yc = y - 0.01, zc = z + 0.006;
+  switch (id) {
+    case 'flame_charm': return [...string, disk(0.027, 0.01, [0, yc - 0.006, zc - 0.002], '#4a2014'), spike(0.016, 0.046, [0, yc + 0.006, zc + 0.006], '#ff7a2a', CLOTH, undefined, 6), ball(0.0165, 0.015, 0.011, [0, yc - 0.014, zc + 0.006], '#ff7a2a', CLOTH), spike(0.008, 0.026, [0, yc - 0.004, zc + 0.016], '#ffe07a', CLOTH, undefined, 5), ...[-1, 1].map((k) => spike(0.007, 0.026, [k * 0.014, yc + 0.002, zc + 0.006], '#ff9a3a', CLOTH, [0, 0, -k * 0.25], 5))];
+    case 'ice_charm': return [...string, spike(0.017, 0.05, [0, yc - 0.022, zc], '#8fe0ff', METAL, [Math.PI, 0, 0], 5), spike(0.017, 0.026, [0, yc + 0.014, zc], '#d8f6ff', METAL, undefined, 5), ...[-1, 1].map((k) => spike(0.007, 0.028, [k * 0.018, yc - 0.004, zc], '#bfeaff', METAL, [Math.PI, 0, k * 0.4], 5))];
+    case 'gear_charm': return [...string, disk(0.022, 0.016, [0, yc, zc], '#e0a040'), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => slab(0.011, 0.011, 0.013, [Math.sin(i * 0.785) * 0.026, yc + Math.cos(i * 0.785) * 0.026, zc], '#b8742a', METAL, [0, 0, -i * 0.785])), disk(0.009, 0.02, [0, yc, zc], '#4a2c10')];
+    case 'lock_charm': return [...string, slab(0.044, 0.036, 0.018, [0, yc - 0.008, zc], '#aab6be', METAL), ...[-1, 1].map((k) => slab(0.007, k < 0 ? 0.026 : 0.014, 0.008, [k * 0.013, yc + (k < 0 ? 0.021 : 0.016), zc], '#76828a', METAL)), slab(0.005, 0.034, 0.004, [0.004, yc - 0.008, zc + 0.01], '#1c2226', METAL, [0, 0, 0.45])];
+    case 'moon_charm': return [...string, disk(0.028, 0.012, [0, yc, zc], '#5a0a18'), ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => { const a = Math.PI / 2 + i * 0.36, r = 0.0095 - Math.abs(i) * 0.0016; return ball(r, r, 0.006, [Math.sin(a) * -0.016, yc + Math.cos(a) * 0.018, zc + 0.008], '#ff4a5a', METAL); }), ball(0.006, 0.009, 0.006, [0.008, yc - 0.036, zc], '#ff8a94', METAL)];
+    case 'chaos_charm': return [...string, ball(0.036, 0.021, 0.012, [0, yc, zc], '#f4ecff', METAL), ball(0.014, 0.014, 0.009, [0, yc, zc + 0.008], '#8a30e0', METAL), ball(0.004, 0.011, 0.005, [0, yc, zc + 0.015], '#12081c', METAL), ...[-1, 0, 1].map((k) => spike(0.005, 0.02, [k * 0.018, yc + 0.026 - Math.abs(k) * 0.006, zc], ['#ff8a3a', '#ffe04a', '#5ad0ff'][k + 1], METAL, [0, 0, -k * 0.5]))];
+    case 'gill_charm': return [...string, ball(0.026, 0.034, 0.012, [0, yc - 0.004, zc], '#1f8a86', METAL), ...[-1, 1].flatMap((k) => [0, 1].map((i) => slab(0.014, 0.004, 0.005, [k * 0.012, yc + 0.004 - i * 0.013, zc + 0.011], '#8ff4e4', METAL, [0, 0, k * 0.5])))];
+    case 'phoenix_charm': return [...string, ball(0.015, 0.042, 0.007, [0, yc - 0.018, zc], '#ff6a2a', METAL, [0, 0, 0.12]), ball(0.008, 0.026, 0.007, [0.001, yc - 0.024, zc + 0.003], '#ffd24a', METAL, [0, 0, 0.12]), slab(0.003, 0.08, 0.004, [0, yc - 0.018, zc + 0.008], '#a82c10', METAL, [0, 0, 0.12])];
+    case 'hourglass_charm': return [...string, ...[-1, 1].map((k) => slab(0.034, 0.006, 0.02, [0, yc - 0.004 + k * 0.03, zc], '#a8742a', METAL)), ...[-1, 1].map((k) => spike(0.014, 0.028, [0, yc - 0.004 + k * 0.014, zc], k < 0 ? '#f0b84a' : '#dff4ff', METAL, k > 0 ? [Math.PI, 0, 0] : undefined, 8))];
+    case 'scarab_charm': return [...string, ball(0.023, 0.028, 0.014, [0, yc - 0.008, zc], '#ffd24a', METAL), ball(0.013, 0.011, 0.011, [0, yc + 0.021, zc], '#e0a020', METAL), slab(0.003, 0.046, 0.004, [0, yc - 0.01, zc + 0.013], '#8a5a10', METAL), ball(0.006, 0.006, 0.005, [0, yc + 0.004, zc + 0.014], '#3fb8c8', METAL)];
+    case 'twin_charm': return [...string, ...[-1, 1].flatMap((k) => [disk(0.019, 0.01, [k * 0.018, yc - 0.004, zc], '#8a96b4'), disk(0.0135, 0.013, [k * 0.018, yc - 0.004, zc], k < 0 ? '#c8f0ff' : '#e4d0ff')])];
+  }
   return [...string, disk(0.03, 0.014, [0, y - 0.008, z + 0.004], '#a8863a'), ball(0.02, 0.02, 0.012, [0, y - 0.008, z + 0.012], c, m)];
 }

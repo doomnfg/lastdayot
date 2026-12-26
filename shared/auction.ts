@@ -1,3 +1,4 @@
+import { bondBonus, closeTo } from './bond.ts';
 import { rollAffix } from './affix.ts';
 import { newStack } from './inventory.ts';
 import type { Stack } from './inventory.ts';
@@ -14,6 +15,8 @@ import { rng } from './worldgen.ts';
 import { RUNE } from './ascend.ts';
 import { BEASTS, beastLock, KIN, sworn } from './beast.ts';
 import { crewNeed } from './crewlv.ts';
+import { CHARMS, isCharm, SOLD } from './charms.ts';
+import type { CharmId } from './charms.ts';
 
 /** 友克鑫拍賣會：河谷城開放。每天五件拍品與玩家委託的東西，和 NPC 買家輪流喊價 */
 export const AUCTION = { lots: 5, consign: 2, fee: 0.1, /** 一批物資的參考總價上限 */ batch: 150 };
@@ -30,6 +33,7 @@ const special = (id: string) => (RARE.has(id) ? 380 : FEST.test(id) ? 40 : id.st
 const OTHER: Partial<Record<ItemId, number>> = { gene2: 110, gene3: 320, rift_shard: 40, curio: 20, guild_seal: 25, star_scroll: 350 };
 /** 裝備在拍賣會的估價 */
 export function valueOf(x: Stack): number {
+  if (isCharm(x.id)) return CHARMS[x.id].price ?? 0;
   if (!item(x.id).dur) return (worth(x.id) || (OTHER[x.id as ItemId] ?? 0)) * x.n;
   if (worth(x.id)) return gearWorth(x);
   const full = item(x.id).dur!; return special(x.id) * (0.3 + 0.7 * Math.min(1, (x.d ?? full) / full)) * (1 + (x.u ?? 0) * 0.15 + (x.a?.length ?? 0) * 0.15 + (x.e ? 0.2 : 0)) + (x.g ?? []).reduce((a, k) => a + worth(k) * 0.6, 0);
@@ -53,14 +57,24 @@ export function runeDay(day: number): number {
   while (beastOn(k * 4 + d) || k * 4 + d < 1) d = (d + 1) % 4;
   return day % 4 === d ? Math.floor(R() * 3) : -1;
 }
+/** 每六天有一天出現一種；busy 為已經有特別拍品的日子。四種輪完才重複。回傳取代第幾件普通拍品 */
+export function charmDay(day: number, busy: (d: number) => boolean): { id: CharmId; at: number } | null {
+  if (day < 1) return null;
+  const k = Math.floor(day / 6), R = rng(k * 6151 + 907), first = Math.floor(R() * 6), at = Math.floor(R() * 3);
+  for (let i = 0; i < 6; i++) { const d = k * 6 + (first + i) % 6; if (d < 1 || busy(d)) continue; if (d !== day) return null; const O = rng(Math.floor(k / 4) * 3571 + 29), l = [...SOLD]; for (let j = l.length - 1; j; j--) { const m = Math.floor(O() * (j + 1)); [l[j], l[m]] = [l[m], l[j]]; } return { id: l[k % 4], at }; }
+  return null;
+}
+/** 大約每六天一次的限定護身符；不和獸人、卷軸同一天，也不影響它們的日子 */
+export const charmLot = (day: number) => charmDay(day, (d) => !!beastOn(d) || runeDay(d) >= 0);
 /** 今天的特別拍品，寫在會場的招牌上 */
-export const headline = (day: number, roster: readonly { who: number }[] = []): string | null => { const b = beastOn(day, roster); return b ? `異界獸人・${BEASTS[b.who].name.split('・')[0]}` : runeDay(day) >= 0 ? '異界強化卷軸' : null; };
+export const headline = (day: number, roster: readonly { who: number }[] = []): string | null => { const b = beastOn(day, roster); return b ? `異界獸人・${BEASTS[b.who].name.split('・')[0]}` : runeDay(day) >= 0 ? '異界強化卷軸' : (() => { const c = charmLot(day); return c ? `限定護身符・${CHARMS[c.id].name}` : null; })(); };
 /** 最後一件是壓軸；重新載入結果相同 */
 export function lotsOf(day: number): Stack[] {
   const R = rng(day * 7919 + 331), pool = [...PLAIN], take = <T>(a: T[]) => a.splice(Math.floor(R() * a.length), 1)[0];
   const arm = (id: ItemId, n: number): Stack => { const a = item(id).cat === '武器' ? rollAffix(id, R, n) : []; return { ...newStack(id), ...(a.length ? { a } : {}) }; };
   const out: Stack[] = [0, 1, 2].map(() => { const [id, n] = take(pool); return { ...newStack(id), n }; });
   const at = runeDay(day); if (at >= 0) out[at] = newStack(RUNE);
+  const charm = charmLot(day); if (charm) out[charm.at] = newStack(charm.id);
   out.push({ ...arm(ARMS[Math.floor(R() * ARMS.length)], 2), u: 1 }, arm(GRAND[Math.floor(R() * GRAND.length)], 2)); return out;
 }
 // ---------- 喊價 ----------
@@ -96,10 +110,10 @@ export function openLot(s: SaveData, i: number): { err: string } | Bid {
   useToday(s, `auc:${i}`); const R = rng(day * 131 + i * 17 + 5); if (beast) return { beast, show: newShow(beast.price, 0.5, R, true), R }; return { st, show: newShow(valueOf(st), 0.5, R, i === AUCTION.lots - 1), R };
 }
 /** 落槌：付款並收下；失敗時不扣款 */
-export function winLot(s: SaveData, st: Stack, price: number): string | null { const i = s.inv.indexOf(null); if (i < 0) return '背包已滿'; if (!pay(s, { token: price })) return '代幣不足'; const at = s.inv.indexOf(null); s.inv[at] = { ...st }; return null; }
+export function winLot(s: SaveData, st: Stack, price: number): string | null { const i = s.inv.indexOf(null); if (i < 0) return '背包已滿'; if (!pay(s, { token: price })) return '金幣不足'; const at = s.inv.indexOf(null); s.inv[at] = { ...st }; return null; }
 /** 標下獸人：付款後直接住進避難所。契約先留著，再由玩家決定要不要撕毀 */
 export function winBeast(s: SaveData, b: Captive, price: number): string | null {
-  const why = beastLock(s, b.who); if (why) return why; if (!pay(s, { token: price })) return '代幣不足';
+  const why = beastLock(s, b.who); if (why) return why; if (!pay(s, { token: price })) return '金幣不足';
   s.crew.push({ id: s.nextId++, who: sworn(b.who), job: 'guard', food: 80, last: s.time, xp: crewNeed(b.lv), pact: true }); return null;
 }
 // ---------- 委託 ----------
@@ -112,6 +126,10 @@ export function offersFor(s: SaveData): Offer[] {
   const ids = [...new Set(sources(s).flatMap((l) => l.flatMap((x) => (x && !x.k && canSell(x.id) ? [x.id] : []))))], goods = ids.map((id) => ({ key: id, st: { id, n: Math.min(item(id).stack, stock(s, id), Math.max(1, Math.floor(AUCTION.batch / worth(id)))) } })).filter((x) => valueOf(x.st) >= 10);
   return [...gear, ...goods].sort((a, b) => valueOf(b.st) - valueOf(a.st));
 }
+/** 目前的手續費；賽蓮的信物會降低 */
+export const feeRate = (s: SaveData) => Math.round((AUCTION.fee - bondBonus(s, 'fee')) * 100) / 100;
+/** 和賽蓮三顆心後，提前一天知道特別拍品 */
+export const tomorrow = (s: SaveData): string | null => (closeTo(s, 'auctioneer') ? headline(villageDay(s) + 1, s.crew) ?? '沒有特別拍品' : null);
 export const consignLeft = (s: SaveData) => AUCTION.consign - usedToday(s, 'aucsell');
 export interface Sale { st: Stack; show: Show; bids: { i: number; price: number; quit: number[] }[]; /** 0 代表流標 */ price: number; fee: number }
 /** 委託拍賣：結果立即結算並存檔，畫面再重播喊價過程；流標時東西留在原處，但仍用掉一次 */
@@ -119,7 +137,7 @@ export function consign(s: SaveData, key: string, start: number, R: () => number
   const o = offersFor(s).find((x) => x.key === key); if (townTier(s) < 2) return { err: '還沒開張' }; if (!o || !STARTS.some(([k]) => k === start)) return { err: '這件東西不能委託' }; if (consignLeft(s) < 1) return { err: '今天的委託名額用完了' };
   const st = structuredClone(o.st), show = newShow(valueOf(st), start, R), play = structuredClone(show), bids: Sale['bids'] = []; let k: number | null;
   while ((k = rivalBid(play, R)) !== null) bids.push({ i: k, price: play.price, quit: quitters(play) });
-  const price = bids.length ? play.price : 0, fee = Math.round(price * AUCTION.fee), back = snapshot(s);
+  const price = bids.length ? play.price : 0, fee = Math.round(price * feeRate(s)), back = snapshot(s);
   if (price) {
     if (key.includes(':')) { const [a, i] = key.split(':').map(Number); sources(s)[a][i] = null; } else pay(s, { [st.id]: st.n });
     if (giveItem(s, 'token', price - fee)) { back(); return { err: '背包已滿，放不下貨款' }; }

@@ -17,9 +17,9 @@ export const TRIPS: TripDef[] = [
   { z: 'quarry', hours: 4, risk: 0.1, boxes: [], sure: [['stone', 14, 22], ['iron_ore', 8, 14], ['charcoal', 3, 6]], note: '石塊、鐵礦石與木炭' },
   { z: 'gas', hours: 6, risk: 0.15, boxes: ['crate', 'cabinet', 'car'], sure: [['scrap', 4, 8]], note: '廢鐵、零件與日用品' },
   { z: 'hospital', hours: 8, risk: 0.2, boxes: ['medcab', 'medcab', 'sickbed'], sure: [['bandage', 2, 4]], note: '繃帶、藥品與急救包' },
-  { z: 'harbor', hours: 10, risk: 0.22, boxes: ['icebox', 'icebox', 'crate'], sure: [['mackerel', 3, 6]], note: '海魚、魚餌與代幣' },
+  { z: 'harbor', hours: 10, risk: 0.22, boxes: ['icebox', 'icebox', 'crate'], sure: [['mackerel', 3, 6]], note: '海魚、魚餌與金幣' },
   { z: 'base', hours: 12, risk: 0.3, boxes: ['military', 'military', 'armory'], sure: [['parts', 2, 4]], note: '彈藥、零件與武器' },
-  { z: 'funpark', hours: 12, risk: 0.28, boxes: ['prizebox', 'crate'], sure: [['cloth', 4, 8]], note: '代幣與獎品' },
+  { z: 'funpark', hours: 12, risk: 0.28, boxes: ['prizebox', 'crate'], sure: [['cloth', 4, 8]], note: '金幣與獎品' },
   { z: 'mine', hours: 8, risk: 0.18, boxes: ['minecart'], sure: [['iron_ore', 8, 14], ['copper_ore', 8, 14]], note: '鐵礦石、銅礦石，偶爾有銀礦石' },
 ];
 /** 出發要消耗的飽足；每小時 */

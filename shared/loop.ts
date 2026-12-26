@@ -1,11 +1,14 @@
 import { keepAdv } from './adventure.ts';
 import { PLAN_IDS, planKnown } from './learn.ts';
-import { addItem } from './inventory.ts';
+import { addItem, newStack } from './inventory.ts';
+import type { Stack } from './inventory.ts';
 import { carryGene, geneBonus } from './gene.ts';
 import { newSave } from './save.ts';
 import type { SaveData } from './save.ts';
 import { keepHamlet } from './hamlet.ts';
 import { trailBonus } from './trail.ts';
+import { keepCharm } from './charms.ts';
+import { keepAcad } from './tomes.ts';
 
 /** 輪迴：達成結局後重新開始，世界變難、獎勵變好 */
 export const LOOP_MAX = 10;
@@ -19,8 +22,8 @@ export const loopBonus = (s: SaveData, stat: string) => (GIFT[stat] ?? 0) * loop
 export function loopLock(s: SaveData): string | null {
   return loopOf(s) >= LOOP_MAX ? `已達最高輪迴 ${LOOP_MAX}` : Object.keys(s.after ?? {}).length ? null : '達成任一主線結局後才能輪迴';
 }
-export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、已學會的武器與防具設計圖、已解鎖的神秘職業、前輩教的變招與傳承外觀、圖鑑與成就、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄、迷宮小村的設施與店主';
-export const LOST = '基因優化液的已用瓶數（可以重新喝）、等級、技能、目前的職業、背包、避難所、村莊聲望、NPC 好感、天賦庫與結局的影響';
+export const KEPT = '已領悟的獨特技能、目前與備用天賦、基因優化的加成、已學會的武器與防具設計圖、已解鎖的神秘職業、前輩教的變招與傳承外觀、圖鑑與成就、首領護身符的保底次數、寵物身上穿的裝備（放進新的背包）、達成過的結局、角色外觀、難度、防衛戰與迷宮的最佳紀錄、迷宮小村的設施與店主';
+export const LOST = '基因優化液的已用瓶數（可以重新喝）、等級、技能、目前的職業、背包、避難所、寵物、村莊聲望、NPC 好感、天賦庫與結局的影響';
 /** 產生下一輪的新存檔；不改動原本的 */
 export function nextLoop(s: SaveData): SaveData {
   const d = newSave(), n = loopOf(s) + 1, old = structuredClone(s);
@@ -34,6 +37,8 @@ export function nextLoop(s: SaveData): SaveData {
   carryGene(old, d);
   if (old.uniq?.got.length) d.uniq = { got: old.uniq.got };
   if (old.weak) d.weak = old.weak;
+  const charm = keepCharm(old.charm); if (charm) d.charm = charm;
+  const acad = keepAcad(old.acad); if (acad) d.acad = acad;
   if (old.trail) d.trail = old.trail;
   if (old.codes) d.codes = old.codes;
   if (old.diff) d.diff = old.diff;
@@ -52,6 +57,10 @@ export function nextLoop(s: SaveData): SaveData {
   d.td.best = old.td.best; d.maze.best = old.maze.best; if (old.maze.town) d.maze.town = keepHamlet(old.maze.town); d.quests.total = old.quests.total; if (old.adv) d.adv = keepAdv(old.adv); d.trade.total = old.trade.total;
   // 起步物資隨輪迴次數增加
   addItem(d.inv, 'token', 40 * n); addItem(d.inv, 'skill_book', Math.min(5, n)); addItem(d.inv, 'medkit', 2);
+  // 寵物留在上一輪，身上穿的裝備帶到新的背包；放不下的裝在家門口的包裹裡
+  const over: Stack[] = [];
+  for (const p of [old.pet, ...(old.kennel ?? [])]) for (const id of [p?.gear, p?.collar]) if (id && addItem(d.inv, id, 1)) over.push(newStack(id));
+  if (over.length) d.bags.push({ id: d.nextId++, zone: 'home', x: d.player.x + 1.5, z: d.player.z, items: over, corpse: false });
   d.player.hp += loopBonus(d, 'vitality') + geneBonus(d, 'vitality') + trailBonus(d, 'vitality');
   return d;
 }

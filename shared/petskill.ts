@@ -33,7 +33,7 @@ export function resetPet(s: SaveData, p: Pet): string | null {
   if (!p.sk?.length) return '還沒學任何技能';
   const cut = petKnows(p, 'saddle') ? PX.saddle : 0, items = p.pack.filter(Boolean);
   if (items.length > p.pack.length - cut) return '馱袋的東西太多，先拿出來';
-  if (!pay(s, { token: RESET_COST })) return '代幣不足';
+  if (!pay(s, { token: RESET_COST })) return '金幣不足';
   if (cut) { const n = p.pack.length - cut; p.pack.splice(0, p.pack.length, ...items, ...Array(n - items.length).fill(null)); }
   delete p.sk;
   return null;

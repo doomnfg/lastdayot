@@ -113,7 +113,7 @@ export function playHeir(o: HeirPick): boolean {
   const speak = (who: string, words: string, s: Shot) => { name.textContent = who; name.hidden = !who; el.classList.toggle('tell', !who); full = words; shown = calm ? words.length : 0; text.textContent = words.slice(0, shown); act.innerHTML = '<small>點一下繼續 ▼</small>'; go(s); };
   const buttons = (list: [string, string, () => void][]) => { act.innerHTML = ''; for (const [label, cls, run] of list) { const x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.className = cls; x.onclick = (e) => { e.stopPropagation(); run(); }; act.append(x); } };
   const finish = () => { if (over) return; over = true; cancelAnimationFrame(id); clearInterval(tick); removeEventListener('resize', size); removeEventListener('keydown', key, true); el.remove(); own.forEach((x) => x.dispose()); r.renderLists.dispose(); o.end(); };
-  const reward = o.again ? '獲得技能書 ×2、代幣 ×40。' : '';
+  const reward = o.again ? '獲得技能書 ×2、金幣 ×40。' : '';
   const ending = (yes: boolean) => {
     state = 'done'; skip.hidden = true; el.classList.remove('ask'); act.innerHTML = '';
     if (yes) { burst = 0; sfx.rare(); go('gift'); } speak(t.who, yes ? t.yes : t.no, yes ? 'gift' : 'elder'); act.innerHTML = '';

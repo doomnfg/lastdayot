@@ -6,7 +6,7 @@ const TEXT = {
   slayer: (v: number) => `對喪屍傷害 +${p(v)}`, elite: (v: number) => `對首領與大型敵人傷害 +${p(v)}`, maze: (v: number) => `地下迷宮內傷害 +${p(v)}`, stab: (v: number) => `背刺傷害 +${p(v)}`,
   melee: (v: number) => `近戰傷害 +${p(v)}`, ranged: (v: number) => `弓與槍械傷害 +${p(v)}`, guard: (v: number) => `受到的傷害 −${p(v)}`, cool: (v: number) => `職業技能冷卻 −${p(v)}`,
   vitality: (v: number) => `生命上限 +${v}`, regen: (v: number) => `自然回復 +${p(v)}`, stomach: (v: number) => `食物與水分消耗 −${p(v)}`, swift: (v: number) => `移動速度 +${p(v)}`, stealth: (v: number) => `潛行時被發現的距離 −${p(v)}`,
-  xp: (v: number) => `獲得的經驗 +${p(v)}`, scavenge: (v: number) => `開新箱子時 +${p(v)} 機率多一份物資`, token: (v: number) => `擊倒敵人時 ${p(v)} 機率多得 1 代幣`, fish: (v: number) => `釣到魚時 ${p(v)} 機率多 1 條`,
+  xp: (v: number) => `獲得的經驗 +${p(v)}`, scavenge: (v: number) => `開新箱子時 +${p(v)} 機率多一份物資`, token: (v: number) => `擊倒敵人時 ${p(v)} 機率多得 1 金幣`, fish: (v: number) => `釣到魚時 ${p(v)} 機率多 1 條`,
   build: (v: number) => `建材消耗 −${p(v)}`, thrift: (v: number) => `製作時 +${p(v)} 機率不耗材料`, care: (v: number) => `+${p(v)} 機率不損耗工具與武器`, price: (v: number) => `村莊商店價格 −${p(v)}`,
 };
 export type TitleStat = keyof typeof TEXT;
@@ -34,9 +34,10 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   realmjob: { cool: 0.12, xp: 0.05 }, gene: { vitality: 10, regen: 0.12 }, pet2: { regen: 0.2, stealth: 0.15 }, evo: { melee: 0.08, vitality: 12 }, ride: { swift: 0.06 }, loop: { xp: 0.12, vitality: 10 }, loop2: { xp: 0.15, melee: 0.08, ranged: 0.08 },
   // 收藏
   item2: { scavenge: 0.12 }, item3: { scavenge: 0.16, thrift: 0.05 }, item4: { scavenge: 0.22, token: 0.12 }, legend: { thrift: 0.12, care: 0.12 }, meteor: { guard: 0.07, care: 0.08 }, sea: { fish: 0.6, token: 0.05 }, realmfish: { fish: 0.8, scavenge: 0.08 },
+  charm2: { elite: 0.15, cool: 0.08, vitality: 20 }, tome2: { xp: 0.1, cool: 0.08, vitality: 10 },
   worlds: { melee: 0.08, ranged: 0.08, stomach: 0.1, regen: 0.25 }, fest2: { scavenge: 0.18, token: 0.15 },
   // 村莊
-  quest2: { xp: 0.06, price: 0.05 }, gt1: { price: 0.04, scavenge: 0.05 }, gt2: { swift: 0.05, scavenge: 0.1 }, gt3: { melee: 0.08, ranged: 0.08, xp: 0.08 }, saga: { elite: 0.1, price: 0.08 }, stall: { price: 0.08, token: 0.06 }, story: { price: 0.08 }, raid: { guard: 0.05, regen: 0.15 }, raid2: { guard: 0.07, regen: 0.25 }, siege: { guard: 0.06, vitality: 10 }, invest: { price: 0.12 }, heart: { price: 0.1, regen: 0.15 }, bounty2: { elite: 0.12, token: 0.12 }, cross: { price: 0.06, scavenge: 0.06 },
+  bounty3: { elite: 0.06, token: 0.05 }, bounty4: { elite: 0.1, melee: 0.05, ranged: 0.05 }, family: { price: 0.08, regen: 0.15, xp: 0.05 }, wan: { price: 0.05, token: 0.08 }, quest2: { xp: 0.06, price: 0.05 }, gt1: { price: 0.04, scavenge: 0.05 }, gt2: { swift: 0.05, scavenge: 0.1 }, gt3: { melee: 0.08, ranged: 0.08, xp: 0.08 }, saga: { elite: 0.1, price: 0.08 }, stall: { price: 0.08, token: 0.06 }, story: { price: 0.08 }, raid: { guard: 0.05, regen: 0.15 }, raid2: { guard: 0.07, regen: 0.25 }, siege: { guard: 0.06, vitality: 10 }, invest: { price: 0.12 }, heart: { price: 0.1, regen: 0.15 }, bounty2: { elite: 0.12, token: 0.12 }, cross: { price: 0.06, scavenge: 0.06 },
   // 挑戰
   pit2: { melee: 0.12, vitality: 15 }, weekly: { maze: 0.12, vitality: 12 }, td: { ranged: 0.07 }, rogue2: { ranged: 0.08, swift: 0.04 }, jackpot: { token: 0.1 }, fall: { regen: 0.15 }, alive: { guard: 0.07, swift: 0.03 },
 };

@@ -1,9 +1,12 @@
 /** 練習木樁：不會倒下，用來比較武器與技能的傷害 */
 const PRE = 'dummy:';
 export const dummyId = (build: number) => `${PRE}${build}`;
-export const isDummy = (id: string) => id.startsWith(PRE);
+/** 書院考場的靶子：和木樁一樣不會倒下，但召喚物與追蹤技能會瞄準它 */
+export const EXAM_ID = 'exam:0';
+export const isExam = (id: string) => id === EXAM_ID;
+export const isDummy = (id: string) => id.startsWith(PRE) || isExam(id);
 /** 不是真正威脅的目標：砲塔、寵物與自動反擊都不理會 */
-export const inert = (id: string) => id === 'mercy' || isDummy(id);
+export const inert = (id: string) => id === 'mercy' || id.startsWith(PRE);
 /** 停手幾秒後，下一擊重新開始計算 */
 export const DUMMY_GAP = 4;
 /** 傷害測量：從第一擊算到最後一擊 */

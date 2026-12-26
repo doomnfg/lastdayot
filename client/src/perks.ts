@@ -1,10 +1,11 @@
+import { bulky } from './bulk.ts';
 import { hasKey, hasTwist, KV, powersOf, TV, twistDmg, twistOf } from '../../shared/jobtree.ts';
 import { MAGE, POWERS } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
 import { atPeak, CV, hasCombo, hasUlt, PV, UV } from '../../shared/perks.ts';
 import { maxFood, maxHp, maxStamina } from '../../shared/rules.ts';
 import { noRegen } from '../../shared/wounds.ts';
-import { isAnimal, isBig, isBoss } from '../../shared/zones.ts';
+import { isAnimal, isBoss } from '../../shared/zones.ts';
 import { inert } from '../../shared/dummy.ts';
 import { ROLL_SEC } from '../../shared/fight.ts';
 import { sfx } from './audio.ts';
@@ -26,6 +27,8 @@ export class Perks {
   clear() { this.later = []; }
   private haste(k: number, sec: number) { if (k > this.fastBy || this.fast <= 0) { this.fastBy = k; this.fast = sec; } else if (k === this.fastBy) this.fast = Math.max(this.fast, sec); }
   private shield(k: number, sec: number) { if (k >= this.guardBy || this.guardT <= 0) { this.guardBy = k; this.guardT = sec; } }
+  /** 護身符給的加速與減傷 */
+  boost(k: number, sec: number, guard: number) { this.haste(k, sec); this.shield(guard, sec); }
   private heal(k: number, label = true) {
     const p = this.g.p, max = maxHp(this.g.s), n = Math.min(max - p.hp, max * k);
     if (p.hp <= 0 || n < 0.5) return;
@@ -46,7 +49,7 @@ export class Perks {
   get art() { const g = this.g; return hasKey(g.s, 'dragoon') && g.p.hp > maxHp(g.s) * KV.bloodAt ? 1 + KV.blood : 1; }
   roll() { this.rolled = ROLL_SEC + CV.shotSec; }
   /** 親手造成的傷害倍率：斬將的層數與破勢 */
-  deal(e: Enemy) { const s = this.g.s; return (1 + (this.streakT > 0 ? this.streak * UV.streak : 0)) * (isBig(e.t) && hasUlt(s, '戰鬥', 3) ? 1 + UV.big : 1); }
+  deal(e: Enemy) { const s = this.g.s; return (1 + (this.streakT > 0 ? this.streak * UV.streak : 0)) * (bulky(e) && hasUlt(s, '戰鬥', 3) ? 1 + UV.big : 1); }
   /** 部位傷勢累積的倍率 */
   get limb() { return hasUlt(this.g.s, '戰鬥', 3) ? UV.limb : 1; }
   /** 翻滾消耗體力的倍率 */
@@ -83,7 +86,7 @@ export class Perks {
     const g = this.g; g.powers.wave('#ffd27a', PV.shock, e.x, e.z);
     for (const o of g.enemies) {
       const d = Math.hypot(o.x - g.p.x, o.z - g.p.z) || 1;
-      if (o === e || inert(o.id) || isBig(o.t) || Math.hypot(o.x - e.x, o.z - e.z) > PV.shock || blocked(g.cs, e.x, e.z, o.x, o.z)) continue;
+      if (o === e || inert(o.id) || bulky(o) || Math.hypot(o.x - e.x, o.z - e.z) > PV.shock || blocked(g.cs, e.x, e.z, o.x, o.z)) continue;
       const q = resolve(g.cs, o.x + (o.x - g.p.x) / d * 1.4, o.z + (o.z - g.p.z) / d * 1.4, 0.4); o.x = q.x; o.z = q.z; o.stun = Math.max(o.stun, 0.4);
     }
   }
@@ -106,7 +109,7 @@ export class Perks {
   fear(e: Enemy) {
     const g = this.g; if (!atPeak(g.s, 'execute')) return;
     g.powers.wave('#b04a4a', PV.fearR, e.x, e.z);
-    for (const o of g.enemies) if (o !== e && !isBig(o.t) && !inert(o.id) && Math.hypot(o.x - e.x, o.z - e.z) < PV.fearR) o.stun = Math.max(o.stun, PV.fear);
+    for (const o of g.enemies) if (o !== e && !bulky(o) && !inert(o.id) && Math.hypot(o.x - e.x, o.z - e.z) < PV.fearR) o.stun = Math.max(o.stun, PV.fear);
   }
   kill(direct: boolean) {
     const g = this.g;

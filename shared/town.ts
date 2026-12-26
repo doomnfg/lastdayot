@@ -1,3 +1,4 @@
+import { closeTo } from './bond.ts';
 import { bankAdd } from './townbank.ts';
 import { giveItem } from './inventory.ts';
 import type { ItemId } from './items.ts';
@@ -9,11 +10,13 @@ import { gainXp, xpNeed } from './rules.ts';
 import type { SaveData } from './save.ts';
 import { pay, snapshot } from './stock.ts';
 import { TIERS, townTier, wealth } from './growth.ts';
+import { feeOf } from './academy.ts';
+import { tomeSum } from './tomes.ts';
 import { gainRep, priceOf, usedToday, useToday, villageDay } from './village.ts';
 import { rng } from './worldgen.ts';
 
-export { bankNow, BANK, bankOut } from './townbank.ts';
-export { bless, BLESS, blessNow } from './bless.ts';
+export { bankNow, BANK, bankOut, dayGain, rateOf } from './townbank.ts';
+export { bless, BLESS, blessMin, blessNow } from './bless.ts';
 
 // ---------- 城鎮建設 ----------
 /** 每份建設基金的材料，輪流要不同的東西；店鋪投資也會計入繁榮度 */
@@ -35,32 +38,38 @@ const MENU = Object.keys(MEALS).filter((id) => !id.startsWith('pill_') && !id.st
 export const BAKE = { pick: 4, stock: 3 };
 /** 今天出爐的四種料理 */
 export function bakeOf(day: number): ItemId[] { const R = rng(day * 4177 + 53), a = [...MENU], out: ItemId[] = []; while (out.length < BAKE.pick) out.push(a.splice(Math.floor(R() * a.length), 1)[0]); return out; }
-export const bakePrice = (s: SaveData, id: ItemId) => priceOf(s, Math.max(6, Math.ceil(worth(id) * 1.4)));
+export const bakePrice = (s: SaveData, id: ItemId) => priceOf(s, Math.max(6, Math.ceil(worth(id) * 1.4)), 'baker');
 export function bakeBuy(s: SaveData, i: number): string | null {
   const id = bakeOf(villageDay(s))[i]; if (!id || townTier(s) < 1) return '還沒開張';
   if (usedToday(s, `bake:${i}`) >= BAKE.stock) return '今天賣完了';
-  const undo = snapshot(s); if (!pay(s, { token: bakePrice(s, id) })) return '代幣不足';
+  const undo = snapshot(s); if (!pay(s, { token: bakePrice(s, id) })) return '金幣不足';
   if (giveItem(s, id, 1)) { undo(); return '背包已滿'; }
   useToday(s, `bake:${i}`); return null;
 }
-/** 每天免費試吃一份 */
+/** 今天還能免費試吃幾份；和阿麥三顆心後多 1 份 */
+export const freeLeft = (s: SaveData) => Math.max(0, (closeTo(s, 'baker') ? 2 : 1) - usedToday(s, 'bake:free'));
+/** 和荷官三顆心：每天送幾枚金幣；不影響賭局的輸贏 */
+export const TREAT = 6;
+export const treatLock = (s: SaveData): string | null => (!closeTo(s, 'dealer') ? '三顆心後開放' : usedToday(s, 'treat') ? '今天領過了' : null);
+export function treat(s: SaveData): string | null { const why = treatLock(s); if (why) return why; const undo = snapshot(s); if (giveItem(s, 'token', TREAT)) { undo(); return '背包已滿'; } useToday(s, 'treat'); return null; }
 export function bakeFree(s: SaveData): string | null {
-  if (townTier(s) < 1) return '還沒開張'; if (usedToday(s, 'bake:free')) return '今天已經試吃過了';
+  if (townTier(s) < 1) return '還沒開張'; if (!freeLeft(s)) return '今天已經試吃過了';
   const undo = snapshot(s); if (giveItem(s, 'grilled_corn', 1)) { undo(); return '背包已滿'; } useToday(s, 'bake:free'); return null;
 }
 
 // ---------- 書院（鎮） ----------
 export const STUDY = { price: 25, share: 0.06, shards: 2, shard: 14 };
-export const lessonXp = (s: SaveData) => Math.max(30, Math.round(xpNeed(s.player.level) * STUDY.share));
+export const lessonXp = (s: SaveData) => Math.max(30, Math.round(xpNeed(s.player.level) * STUDY.share * (1 + tomeSum(s, 'lesson') / 100)));
+export const copyMax = (s: SaveData) => STUDY.shards + tomeSum(s, 'copy');
 /** 每天一堂課，獲得升級所需 6% 的經驗；回傳升了幾級 */
 export function lesson(s: SaveData): { err?: string; xp?: number; up?: number } {
   if (townTier(s) < 1) return { err: '還沒開張' }; if (usedToday(s, 'lesson')) return { err: '今天的課上完了，明天再來' };
-  if (!pay(s, { token: priceOf(s, STUDY.price) })) return { err: '代幣不足' };
+  if (!pay(s, { token: feeOf(s, STUDY.price) })) return { err: '金幣不足' };
   useToday(s, 'lesson'); const xp = lessonXp(s); return { xp, up: gainXp(s, xp) };
 }
 export function copyShard(s: SaveData): string | null {
-  if (townTier(s) < 1) return '還沒開張'; if (usedToday(s, 'copy') >= STUDY.shards) return '今天抄完了';
-  const undo = snapshot(s); if (!pay(s, { token: priceOf(s, STUDY.shard) })) return '代幣不足';
+  if (townTier(s) < 1) return '還沒開張'; if (usedToday(s, 'copy') >= copyMax(s)) return '今天抄完了';
+  const undo = snapshot(s); if (!pay(s, { token: feeOf(s, STUDY.shard) })) return '金幣不足';
   if (giveItem(s, 'blueprint', 1)) { undo(); return '背包已滿'; } useToday(s, 'copy'); return null;
 }
 // ---------- 銀行（城） ----------

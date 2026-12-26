@@ -46,11 +46,11 @@ test('每把近戰武器都有招式；突刺只打同一直線', () => {
   for (const id of Object.keys(ITEMS)) if (isItem(id) && item(id).weapon) expect(stanceOf(id, item(id).weapon) !== 'fist', id).toBe(!item(id).weapon!.ammo);
   expect(lined([{ x: 0, z: 3 }, { x: 0.4, z: 1 }, { x: 2, z: 2 }, { x: 0, z: -2 }], 0, 0, 0, 1, 4, 0.75)).toEqual([{ x: 0.4, z: 1 }, { x: 0, z: 3 }]);
 });
-test('賞金：每天三隻，同一天固定，地點不重複也符合等級；位置在公告的方位', () => {
+test('賞金：每天五隻，同一天固定，地點不重複也符合等級；位置在公告的方位', () => {
   let hit = 0, all = 0;
   for (let d = 0; d < 40; d++) for (const lv of [1, 8, 30]) {
-    const l = BO.bountiesOf(d, lv); expect(l).toEqual(BO.bountiesOf(d, lv)); expect(new Set(l.map((b) => b.z)).size).toBe(3); expect(l.map((b) => b.stars)).toEqual([1, 2, 3]);
-    for (const b of l) { expect(ENEMIES[b.t]).toBeTruthy(); expect(ZONES[b.z].danger).toBeLessThanOrEqual(lv < 8 ? 3 : 5); }
+    const l = BO.bountiesOf(d, lv); expect(l).toEqual(BO.bountiesOf(d, lv)); expect(new Set(l.map((b) => b.z)).size).toBe(5); expect(l.map((b) => b.stars)).toEqual([1, 2, 3, 4, 5]);
+    for (const b of l.slice(0, 3)) { expect(ENEMIES[b.t]).toBeTruthy(); expect(ZONES[b.z].danger).toBeLessThanOrEqual(lv < 8 ? 3 : 5); }
     if (d < 6) { const s = newSave(); s.time = d * 1440 + 720; s.player.level = lv; BO.refreshBounty(s); s.bounty!.list.forEach((q, i) => { const b = BO.bountyOf(q), p = BO.bountySpot(s, i, generate(b.z, 5 + d)); all++; if (BO.dirOf(p.x, p.z) === b.dir) hit++; }); }
   }
   expect(hit / all).toBeGreaterThan(0.9); expect([BO.dirOf(0, -5), BO.dirOf(5, 0), BO.dirOf(0, 5), BO.dirOf(-5, 0)]).toEqual([0, 2, 4, 6]);

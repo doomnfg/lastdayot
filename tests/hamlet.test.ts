@@ -31,7 +31,7 @@ describe('微光小村', () => {
   });
   it('倉庫倒下不會掉，材料在村裡能直接用', () => {
     const s = at15(); raise(s, 'store'); s.maze.town!.box![0] = { ...newStack('token'), n: 90 }; raise(s, 'inn'); s.player.hp = 5; expect(H.restInn(s)).toBeNull(); expect(s.maze.town!.box![0]!.n).toBe(82); expect(s.player.hp).toBe(maxHp(s));
-    s.maze.d = 16; expect(H.restInn(s)).toBe('代幣不足'); die(s); expect(s.maze.town!.box![0]!.n).toBe(82); expect(validateSave(s)).toBeNull();
+    s.maze.d = 16; expect(H.restInn(s)).toBe('金幣不足'); die(s); expect(s.maze.town!.box![0]!.n).toBe(82); expect(validateSave(s)).toBeNull();
   });
   it('鐵匠鋪依等級修理與強化', () => {
     const s = at15(), g = newStack('iron_sword'); raise(s, 'smith'); g.d = 1; addItem(s.inv, 'token', 200); addItem(s.inv, 'iron_bar', 30); addItem(s.inv, 'parts', 10); expect(H.fixGear(s, g)).toBeNull(); expect(H.fixGear(s, g)).toBe('耐久已滿'); expect(H.hone(s, g)).toBeNull(); expect(H.hone(s, g)).toMatch('2 級'); expect(g.u).toBe(1);

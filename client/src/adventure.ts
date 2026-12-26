@@ -1,4 +1,6 @@
+import { bondBonus, closeTo } from '../../shared/bond.ts';
 import * as A from '../../shared/adventure.ts';
+import type { BondId } from '../../shared/bond.ts';
 import { item } from '../../shared/items.ts';
 import type { ItemId } from '../../shared/items.ts';
 import { questHint, questName, questOf, questProg, questReady } from '../../shared/quests.ts';
@@ -12,6 +14,8 @@ import { cardText } from '../../shared/title.ts';
 
 /** 冒險者公會的分頁；懸賞與交情沿用原本的面板 */
 export type GuildTab = 'saga' | 'team' | 'shop' | 'board' | 'mine' | 'card' | 'want' | 'judge' | 'bond';
+/** 在公會裡、可以直接聊天的人 */
+export const TAB_HOST: Partial<Record<GuildTab, BondId>> = { board: 'giver', card: 'master', judge: 'judge' };
 export const guildTabs = (s: SaveData, on: GuildTab, hearts: string): string => {
   const ready = s.adv.list.filter((x) => A.jobReady(s, x)).length + s.quests.list.filter((q) => questReady(s, q)).length, tab = (k: GuildTab, t: string) => `<button data-act="advtab" data-v="${k}" class="${on === k ? 'on' : ''}">${t}</button>`;
   return `<div class="tabs advtabs">${tab('board', '📋 告示板')}${tab('mine', `🗂️ 進行中 ${s.adv.list.length + s.quests.list.length}${ready ? ' ❗' : ''}`)}${tab('saga', `📖 劇情${A.SAGAS.some((_, i) => { const w = A.sagaLock(s, i); return !w || w === '先決定立場'; }) ? ' ❗' : ''}`)}${tab('team', '👥 隊伍')}${tab('shop', '🎖️ 商店')}${tab('card', `🪪 證件${A.examLock(s) === null ? ' ❗' : ''}`)}${tab('want', '☠️ 懸賞')}${tab('judge', '🔍 鑑定')}${tab('bond', `交情 ${hearts}`)}</div>`;
@@ -19,13 +23,14 @@ export const guildTabs = (s: SaveData, on: GuildTab, hearts: string): string => 
 export const badge = (r: number) => `<b class="rk" style="--r:${A.RANK_COLOR[r]}">${A.RANKS[r]}</b>`;
 const lots = (l: [ItemId, number][]) => l.map(([id, n]) => `${item(id).icon} ${item(id).name}×${n}`).join('・');
 const goals = (s: SaveData, st: A.JobState | null, id: string) => { const j = A.jobOf(id), p = st ? A.progOf(s, st) : null; return j.goals.map((g, i) => `<small class="${p && p[i] >= g.n ? 'okk' : ''}">${p && p[i] >= g.n ? '✓' : '▫'} ${A.goalName(g)} ${p ? `${p[i]}/${g.n}` : `×${g.n}`}${A.goalHint(g) ? `<i class="hint">（${A.goalHint(g)}）</i>` : ''}</small>`).join(''); };
-const paid = (s: SaveData, j: A.Job) => { const p = A.prizeOf(s.adv, j); return `<small>${j.exam ? '升級賀禮：' : `酬勞：🪙×${p.token}${p.fee ? `（原 ${p.gross}，公會抽成 ${p.fee}）` : ''}・`}經驗 ${p.xp}・🎖️${p.merit}${p.items.length ? `・${lots(p.items)}` : ''}</small>`; };
+const paid = (s: SaveData, j: A.Job) => { const p = A.prizeOf(s.adv, j, bondBonus(s, 'guild')); return `<small>${j.exam ? '升級賀禮：' : `酬勞：🪙×${p.token}${p.fee ? `（原 ${p.gross}，公會抽成 ${p.fee}）` : ''}・`}經驗 ${p.xp}・🎖️${p.merit}${p.items.length ? `・${lots(p.items)}` : ''}</small>`; };
 
 function board(s: SaveData): string {
   const a = s.adv, rows = a.board.map((id) => { const j = A.jobOf(id), why = A.jobLock(s, id); return `<div class="recipe jobrow ${why ? 'shut' : ''}">${badge(j.rank)}<div><b>${j.name}</b> <span class="kind">${A.KINDS[j.kind].icon} ${A.KINDS[j.kind].name}</span><small class="jsay">「${j.text}」</small>${goals(s, null, id)}${paid(s, j)}${why ? `<small class="no">🔒 ${why}</small>` : ''}</div><button data-act="jobtake" data-v="${id}" ${why ? 'disabled' : 'class="main"'}>接下</button></div>`; }).join('');
   const took = (a.taken ?? []).filter((x) => x.id).map((x) => `<div class="recipe jobrow shut">${badge(A.jobOf(x.id).rank)}<div><b><s>${A.jobOf(x.id).name}</s></b><small>${TEAMS[x.team].icon} 被「${TEAMS[x.team].name}」接走了</small></div></div>`).join('');
   const u = urgentNow(s), hot = u ? `<div class="job hot"><b>${URGENTS[u.k].icon} 緊急委託：${URGENTS[u.k].name}</b><small>${URGENTS[u.k].call}</small><small>地點 ${ZONES[u.z].name.replace(' 1F', '')}・剩 ${Math.max(0, Math.floor((u.until - s.time) / 60))} 小時・到現場守住 3 波就完成，酬勞加倍，失敗不扣信用</small></div>` : '';
-  return `${hot}<p class="note">小葉：「歡迎光臨！${s.adv.list.some((x) => A.jobReady(s, x)) ? '有委託可以交件了，辛苦你啦～' : '今天想接哪一件呢？我幫你蓋章！'}」</p><p class="note">每天 6:00 換新的委託，<b>已接下的不會消失，也沒有期限</b>。其他隊伍中午與傍晚會各接走一件。進行中 ${A.busy(a)}/${A.limitOf(a)} 件。放棄要付違約金並扣信用，量力而為。</p>${a.credit < A.CREDIT.low ? '<p class="note bad">⚠ 信用過低，列入觀察名單：一次只能接 1 件，抽成加倍。完成委託可恢復。</p>' : ''}<div class="scroll">${rows + took || '<p>今天的委託都被接走了，明天 6:00 再來。</p>'}</div>`;
+  const why = A.swapLock(s), swap = closeTo(s, 'master') ? `<p class="note swaprow"><button data-act="advswap" ${why ? 'disabled' : ''}>🔄 請公會長換一批委託${why ? `（${why}）` : '（今天 1 次）'}</button></p>` : '';
+  return `${hot}<p class="note">小葉：「歡迎光臨！${s.adv.list.some((x) => A.jobReady(s, x)) ? '有委託可以交件了，辛苦你啦～' : '今天想接哪一件呢？我幫你蓋章！'}」</p><p class="note">每天 6:00 換新的委託，<b>已接下的不會消失，也沒有期限</b>。其他隊伍中午與傍晚會各接走一件。進行中 ${A.busy(a)}/${A.limitOf(a)} 件。放棄要付違約金並扣信用，量力而為。</p>${swap}${a.credit < A.CREDIT.low ? '<p class="note bad">⚠ 信用過低，列入觀察名單：一次只能接 1 件，抽成加倍。完成委託可恢復。</p>' : ''}<div class="scroll">${rows + took || '<p>今天的委託都被接走了，明天 6:00 再來。</p>'}</div>`;
 }
 function mine(s: SaveData, here: boolean, ask: string): string {
   const rows = s.adv.list.map((st, i) => { const j = A.jobOf(st.id), ok = A.jobReady(s, st), cost = A.quitCost(j); return `<div class="recipe jobrow">${badge(j.rank)}<div><b>${j.name}</b> <span class="kind">${j.exam ? '🏅 升級考核' : j.saga ? `📖 ${A.SAGAS[j.saga[0]].name} ${j.saga[1] + 1}/3` : `${A.KINDS[j.kind].icon} ${A.KINDS[j.kind].name}`}</span>${goals(s, st, st.id)}${paid(s, j)}</div>${here ? `<span class="two"><button data-act="jobdone" data-v="${i}" class="${ok ? 'main' : ''}" ${ok ? '' : 'disabled'}>${ok ? '交件' : '進行中'}</button><button data-act="jobquit" data-v="${st.id}">${ask === st.id ? (j.exam || j.saga ? '確定放棄' : `付 🪙${cost} 放棄`) : '放棄'}</button></span>` : ok ? '<span class="okk">可交件</span>' : ''}</div>`; }).join('');
@@ -41,7 +46,7 @@ export function cardHtml(s: SaveData, name: string, here: boolean, top = ''): st
 }
 function judge(s: SaveData): string {
   const a = s.adv, n = stock(s, 'curio'), coin = stock(s, 'token'), [rare, epic] = A.oddsOf(s), fee = A.judgeFee(s), shut = a.rank < A.JUDGE.rank, pc = (v: number) => `${Math.round(v * 100)}%`;
-  return `<p class="note">「東西不會說謊，說謊的是賣東西的人。」鑑定師溫硯推了推眼鏡。</p><div class="job upbox"><div>${item('curio').icon} 未鑑定遺物 <b>${n}</b><small>${fee ? `鑑定費 🪙${fee}（持有 ${coin}）` : '溫硯不收你的錢'}・背包與避難所箱子合計</small>${shut ? `<small class="no">🔒 ${A.RANKS[A.JUDGE.rank]} 級冒險者才有鑑定權</small>` : `<small>尋常 ${pc(1 - rare - epic)}・珍稀 ${pc(rare)}・傳世 ${pc(epic)}（證件等級越高越好）</small>`}</div><button data-act="appraise" ${shut || !n || coin < fee ? 'disabled' : 'class="main"'}>鑑定</button></div><p class="note">來源：D 級以上的委託與升級賀禮。可能開出寶石、圖紙碎片、技能書、異界結晶、稀有金屬與基因優化液。</p>`;
+  return `<p class="note">鑑定師溫硯推了推眼鏡：「東西不會說謊，說謊的是賣東西的人。」</p><div class="job upbox"><div>${item('curio').icon} 未鑑定遺物 <b>${n}</b><small>${fee ? `鑑定費 🪙${fee}（持有 ${coin}）` : '溫硯不收你的錢'}・背包與避難所箱子合計</small>${shut ? `<small class="no">🔒 ${A.RANKS[A.JUDGE.rank]} 級冒險者才有鑑定權</small>` : `<small>尋常 ${pc(1 - rare - epic)}・珍稀 ${pc(rare)}・傳世 ${pc(epic)}（證件等級越高越好）</small>`}</div><button data-act="appraise" ${shut || !n || coin < fee ? 'disabled' : 'class="main"'}>鑑定</button></div><p class="note">來源：D 級以上的委託與升級賀禮。可能開出寶石、圖紙碎片、技能書、異界結晶、稀有金屬與基因優化液。</p>`;
 }
 function sagas(s: SaveData): string {
   const rows = A.SAGAS.map((g, i) => {

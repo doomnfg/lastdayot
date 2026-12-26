@@ -29,7 +29,7 @@ export const PILL: Record<RealmId, ItemId> = { xian: 'pill_spirit', war: 'pill_p
 const WORLDS4 = Object.keys(REALMS) as RealmId[];
 /** 每天的交易筆數：四位客人各一筆，再加 2 把武器與 2 件防具 */
 export const DEALS = WORLDS4.length * 2;
-/** 裝備的代幣價；防具依身體與其他部位分開 */
+/** 裝備的金幣價；防具依身體與其他部位分開 */
 const GEAR_TOKEN = { arm: 360, body: 360, wear: 220, rare: 300 }, ARM_SHARD = 6, WEAR_SHARD = 2;
 /** 某天的裝備：兩個世界帶武器、另外兩個帶防具。防具的結晶是自己製作的 WEAR_SHARD 倍，分解賺不回來 */
 function gearOn(day: number, skip?: RealmId): CrossDeal[] {
@@ -59,7 +59,7 @@ export function dealsOf(day: number): CrossDeal[] {
 }
 export const crossLog = (s: SaveData): CrossLog => { const day = villageDay(s); return s.cross?.day === day ? { ...s.cross, used: Array.from({ length: DEALS }, (_, i) => s.cross!.used[i] ?? 0) } : { day, used: Array(DEALS).fill(0), total: s.cross?.total ?? 0 }; };
 export const crossLeft = (s: SaveData, i: number) => dealsOf(villageDay(s))[i].stock - crossLog(s).used[i];
-/** 代幣的部分享有聲望折扣 */
+/** 金幣的部分享有聲望折扣 */
 export const crossCost = (s: SaveData, d: CrossDeal): Cost => (d.want.token ? { ...d.want, token: priceOf(s, d.want.token) } : d.want);
 export function crossTrade(s: SaveData, i: number): string | null {
   const d = dealsOf(villageDay(s))[i];

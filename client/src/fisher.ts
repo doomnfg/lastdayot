@@ -23,8 +23,8 @@ export function fisherPanel(s: SaveData): string {
 }
 /** 處理漁販的按鈕；不是漁販的動作回傳 null */
 export function fisherAct(s: SaveData, act: string, v: string): { err?: string; msg: string } | null {
-  if (act === 'fishsell') { const b = F.FISH_BUYS[Number(v)], got = b && F.fishPrice(s, b), err = F.sellFish(s, Number(v)); return { err: err ?? undefined, msg: `賣出，得到 ${got} 枚代幣` }; }
-  if (act === 'fishall') { const r = F.sellAllFish(s); return { err: r.token ? undefined : r.err, msg: `漁獲賣了 ${r.token} 枚代幣${r.err ? `（${r.err}，還有沒賣完的）` : ''}` }; }
+  if (act === 'fishsell') { const b = F.FISH_BUYS[Number(v)], got = b && F.fishPrice(s, b), err = F.sellFish(s, Number(v)); return { err: err ?? undefined, msg: `賣出，得到 ${got} 枚金幣` }; }
+  if (act === 'fishall') { const r = F.sellAllFish(s); return { err: r.token ? undefined : r.err, msg: `漁獲賣了 ${r.token} 枚金幣${r.err ? `（${r.err}，還有沒賣完的）` : ''}` }; }
   if (act === 'fishbuy') { const err = F.buyTackle(s, Number(v)); return { err: err ?? undefined, msg: '成交！' }; }
   return null;
 }

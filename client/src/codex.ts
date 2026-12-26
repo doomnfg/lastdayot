@@ -6,7 +6,12 @@ import { rankSum, rankText, titleText } from '../../shared/title.ts';
 import { ITEMS, item } from '../../shared/items.ts';
 import type { ItemDef } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
+import { WARM } from '../../shared/weather.ts';
+import { recipeById } from '../../shared/recipes.ts';
+import type { ItemId } from '../../shared/items.ts';
 import { SETS } from '../../shared/sets.ts';
+import { QUALITY } from '../../shared/bosschest.ts';
+import { CHARM_IDS, CHARM_ODDS, CHARMS, charmsGot, isCharm, PITY } from '../../shared/charms.ts';
 import { BOSS_PLANS, bossHint, needPlan, PLAN_BOSSES, PLAN_IDS, planKnown, plansOf, realmHint } from '../../shared/learn.ts';
 import { weakKnown, weakHits, weakIcons, weakText, WEAK } from '../../shared/weak.ts';
 import { trailPage } from './trail.ts';
@@ -15,8 +20,8 @@ import { REALM_IDS, realmFor, REALMS } from '../../shared/realm.ts';
 import { ENEMIES, isAnimal, ZONE_IDS, ZONES, isHuman } from '../../shared/zones.ts';
 import type { EnemyType } from '../../shared/zones.ts';
 
-export type CodexTab = 'ach' | 'title' | 'boss' | 'foe' | 'item' | 'set' | 'plan' | 'trail';
-const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', boss: '首領', foe: '敵人', item: '物品', set: '套裝', plan: '設計圖', trail: '探索筆記' };
+export type CodexTab = 'ach' | 'title' | 'boss' | 'foe' | 'item' | 'set' | 'charm' | 'plan' | 'trail';
+const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', boss: '首領', foe: '敵人', item: '物品', set: '套裝', charm: '護身符收藏', plan: '設計圖', trail: '探索筆記' };
 export const FACE: Record<EnemyType, string> = { bloodlord: '🩸', frostbit: '🥶', icefang: '🐺', snowbeast: '🏔️', overlord: '🌋', miner: '👷', foreman: '🌀', jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
   listener: '👂', conductor: '🚇', roc: '🦅', wyrm: '🦎', wendigo: '🦌', walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', finner: '🧜', crab: '🦀', jelly: '🪼', kraken: '🐙', pirate: '🏴‍☠️', captain: '⚓', jester: '🃏', mirror: '🪞', ringmaster: '🎪', mutant: '🧫', chimera: '🧪', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', eden: '🤖', mora: '🔮', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗', rabbit: '🐰', sika: '🫎', wolf: '🐺', leopard: '🐆', hippo: '🦛' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
@@ -76,13 +81,24 @@ function items(s: SaveData) {
 function sets(s: SaveData) {
   return `<p>頭盔、護甲、手套、腰帶、褲子、靴子穿上同一套 2、4、6 件，各有一段加成。披風與護身符不算在內。</p><div class="achs">${Object.values(SETS).map((d) => { const on = d.parts.filter((id) => s.equip.some((e) => e?.id === id)); return `<div class="ach ${on.length >= 4 ? 'got' : ''}"><span class="ic">${item(d.parts[1]).icon}</span><div><b>${d.name}</b><small>${d.parts.map((id) => `<span class="${on.includes(id) ? 'ok' : ''}">${item(id).name}</span>`).join('、')}</small>${needPlan(d.parts[0]) ? `<small>設計圖 ${d.parts.filter((id) => planKnown(s, id)).length}/${d.parts.length}</small>` : ''}<small class="${on.length >= 2 ? 'ok' : ''}">2 件：${d.text[0]}</small><small class="${on.length >= 4 ? 'ok' : ''}">4 件：${d.text[1]}</small><small class="${on.length >= 6 ? 'ok' : ''}">6 件：${d.text[2]}</small></div><span>${on.length}/4</span></div>`; }).join('')}</div>`;
 }
+/** 護身符收藏：首領與拍賣會限定；沒拿過的只看得到剪影與來源 */
+function charms(s: SaveData) {
+  const got = new Set(charmsGot(s)), card = (id: (typeof CHARM_IDS)[number]) => {
+    const d = CHARMS[id], have = got.has(id), miss = d.boss ? s.charm?.miss?.[d.boss] ?? 0 : 0;
+    return `<div class="ach charmcard ${have ? 'got' : 'unseen'}" style="--c:${d.color}"><span class="ic">${item(id).icon}</span><div><b>${have ? d.name : '？？？'}</b>${have ? `<small>${d.text}${d.cd ? `。冷卻 ${d.cd} 秒` : ''}${d.note ? `。${d.note}` : ''}</small>` : ''}<small>來源：${d.from}</small>${d.boss ? `<small>${miss >= PITY - 1 ? '下一次必定掉落' : `再打倒 ${PITY - miss} 次以內必得`}</small>` : ''}</div><span>${have ? '<span class="ok">已收藏</span>' : ''}</span></div>`;
+  };
+  const list = (boss: boolean) => CHARM_IDS.filter((id) => !!CHARMS[id].boss === boss).map(card).join('');
+  return `<p>帶有特殊效果的護身符，一次只能戴一個，不能製作。已收藏 <b>${got.size}</b> / ${CHARM_IDS.length}，全部收齊可以得到稱號「萬靈護佑」。</p><h3>首領限定</h3><p>裝在首領寶箱裡，寶箱品質愈高愈容易出現（${QUALITY.map((q, i) => `${q.name} ${Math.round(CHARM_ODDS[i] * 100)}%`).join('、')}）。挑戰模式、首領連戰與世界首領不會掉。</p><div class="achs">${list(true)}</div><h3>拍賣會限定</h3><div class="achs">${list(false)}</div><h3>一般護身符</h3><p>在工作台製作，不計入收藏數量。</p><div class="achs">${PLAIN.map((id) => { const have = s.codex.items.includes(id), warm = WARM[id]; return `<div class="ach charmcard ${have ? 'got' : ''}" style="--c:#c9b27a"><span class="ic">${item(id).icon}</span><div><b>${item(id).name}</b><small>${warm ? `保暖 +${warm}。` : ''}${item(id).desc}</small><small>工作台・等級 ${recipeById.get(`workbench:${id}`)?.lv ?? 1}</small></div><span>${have ? '<span class="ok">已登錄</span>' : ''}</span></div>`; }).join('')}</div>`;
+}
+/** 工作台做得出來的護身符 */
+const PLAIN = (Object.keys(ITEMS) as ItemId[]).filter((id) => item(id).equip === 'amulet' && !isCharm(id));
 /** 設計圖：依掉落的首領分組 */
 function plans(s: SaveData) {
   const rows = [...PLAN_BOSSES.map((t) => [FACE[t], bossHint(t), BOSS_PLANS[t]!] as const), ...REALM_IDS.map((w) => [REALMS[w].icon, realmHint(w), plansOf(w)] as const)];
   return `<p>特定的武器與防具要先學會設計圖才能製作。打倒對應的首領就會學會一張還沒有的，永久有效。已學會 ${PLAN_IDS.filter((id) => planKnown(s, id)).length}/${PLAN_IDS.length}。</p><div class="schems">${rows.map(([ic, from, ids]) => `<section class="${ids.length > 2 ? 'full' : ''}"><h3>${ic} ${from}</h3><div class="schem">${ids.map((id) => `<div class="${planKnown(s, id) ? '' : 'lack'}">${item(id).icon}<b>${item(id).name}</b><small class="${planKnown(s, id) ? 'ok' : ''}">${planKnown(s, id) ? '已學會' : '尚未取得'}</small></div>`).join('')}</div></section>`).join('')}</div>`;
 }
 export function codexHtml(s: SaveData, tab: CodexTab) {
-  const n = prizeCount(s), body = { ach, title: titles, boss: bossPage, foe: foes, item: items, set: sets, plan: plans, trail: trailPage }[tab](s), title = titleOf(s);
+  const n = prizeCount(s), body = { ach, title: titles, boss: bossPage, foe: foes, item: items, set: sets, charm: charms, plan: plans, trail: trailPage }[tab](s), title = titleOf(s);
   return `<div class="card wide codex"><h2>成就與圖鑑${title ? `<small>稱號「${title}」：${titleText(s.codex.title!)}</small>` : ''}</h2><div class="tabs">${(Object.keys(TABS) as CodexTab[]).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${TABS[k]}${k === 'ach' && n ? `（${n} 個可領獎）` : ''}</button>`).join('')}</div><div class="body">${body}</div><p class="err" role="alert"></p><button class="main" id="cxdone">關閉（J）</button></div>`;
 }
 export { claimAch, claimAll, claimRank, wearTitle };

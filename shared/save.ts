@@ -45,6 +45,10 @@ import type { FightNote } from './fights.ts';
 import type { Brew, Tree } from './yard.ts';
 import { validAlts, validArms } from './armsman.ts';
 import { validWeak } from './weak.ts';
+import { validCharm } from './charms.ts';
+import { validAcad } from './tomes.ts';
+import type { Academy } from './tomes.ts';
+import type { CharmState } from './charms.ts';
 import { validTrail } from './trail.ts';
 import type { TrailId } from './trail.ts';
 import { validMood } from './mood.ts';
@@ -79,7 +83,7 @@ import { validGene } from './gene.ts';
 import type { GeneState } from './gene.ts';
 import { newTalent, validTalent } from './talent.ts';
 import type { TalentState } from './talent.ts';
-import { isJob } from './job.ts';
+import { isJob, POWERS } from './job.ts';
 import type { JobId } from './job.ts';
 import { validEvent } from './happen.ts';
 import { validStall } from './stall.ts';
@@ -132,7 +136,7 @@ import { validRealm } from './realmmap.ts';
 import { isMystery } from './job.ts';
 import { REALMS } from './realm.ts';
 import type { RealmId, RealmLog } from './realm.ts';
-import { INVEST, isShop, newVillage, STORY } from './village.ts';
+import { isShop, maxLv, newVillage, STORY, validWan } from './village.ts';
 import type { Village } from './village.ts';
 import { validDream } from './dream.ts';
 import { validMuts } from './mutate.ts';
@@ -198,7 +202,7 @@ export interface Building {
   egg?: Hatch;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
-export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 獎勵寶箱：1 還沒打開，2 已打開 */ prize?: 1 | 2; /** 首領寶箱：由哪隻首領掉落 */ from?: EnemyType; /** 寶箱品質：銅、銀、金、彩 */ q?: 0 | 1 | 2 | 3; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
+export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 獎勵寶箱：1 還沒打開，2 已打開 */ prize?: 1 | 2; /** 首領寶箱：由哪隻首領掉落 */ from?: EnemyType; /** 寶箱品質：銅、銀、金、彩 */ q?: 0 | 1 | 2 | 3; /** 四、五星懸賞的寶箱 */ star?: 4 | 5; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
 export interface SaveData {
   /** 賞金獵人名單 */ bounty?: Bounties;
   /** 萬界交易的今日紀錄 */ cross?: CrossLog;
@@ -217,7 +221,7 @@ export interface SaveData {
   inv: Slot[]; equip: Slot[];
   builds: Building[];
   zones: Partial<Record<ZoneId, ZoneState>>;
-  /** 酒館牌桌上的籌碼；離桌時換回代幣 */ poker?: number;
+  /** 酒館牌桌上的籌碼；離桌時換回金幣 */ poker?: number;
   bags: Bag[];
   goal: number;
   skills: Record<string, number>;
@@ -289,7 +293,7 @@ export interface SaveData {
   uniq?: UniqueState;
   /** 噩夢試煉的最佳分數與領獎日 */
   rogue?: RogueRecord;
-  /** 市集進行中的交易；物品或代幣已經扣下 */
+  /** 市集進行中的交易；物品或金幣已經扣下 */
   deals?: Deal[];
   /** 首領連戰本週已領取的獎勵階段 */
   rushed?: { week: number; tier: number };
@@ -354,6 +358,10 @@ export interface SaveData {
   arms?: Partial<Record<ArmKind, number>>;
   /** 改用第二招的武器類別 */
   alts?: ArmKind[];
+  /** 特殊護身符的保底次數與發動紀錄，見 charms.ts */
+  charm?: CharmState;
+  /** 書院：古籍、進修與考試紀錄 */
+  acad?: Academy;
   /** 各種敵人的弱點命中次數，見 weak.ts */
   weak?: Partial<Record<EnemyType, number>>;
   /** 各地圖找到的探索筆記，見 trail.ts */
@@ -486,7 +494,7 @@ export function validateSave(d: unknown): string | null {
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
-  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)) || (b.prize !== undefined && b.prize !== 1 && b.prize !== 2) || (b.q !== undefined && !(Number.isInteger(b.q) && num(b.q, 0, 3))) || (b.from !== undefined && !Object.hasOwn(ENEMIES, b.from as string)));
+  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)) || (b.prize !== undefined && b.prize !== 1 && b.prize !== 2) || (b.star !== undefined && b.star !== 4 && b.star !== 5) || (b.q !== undefined && !(Number.isInteger(b.q) && num(b.q, 0, 3))) || (b.from !== undefined && !Object.hasOwn(ENEMIES, b.from as string)));
   if (!d.bags.every(okBag)) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
   const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40)) && validTier(z.tier);
@@ -532,7 +540,8 @@ export function validateSave(d: unknown): string | null {
     if (!obj(v) || !int(v.rep, 0, 1e7) || !int(v.day, 0, 1e7) || !obj(v.used) || Object.keys(v.used).length > 120 || !Object.values(v.used).every((n) => int(n, 0, 99))
       || !int(v.story, 0, STORY.length) || typeof v.on !== 'boolean' || !int(v.prog, 0, 1000)
       || (v.best !== undefined && !(Array.isArray(v.best) && v.best.length === 3 && v.best.every((n) => int(n, 0, 4))))
-      || (v.lv !== undefined && !(obj(v.lv) && Object.entries(v.lv).every(([k, n]) => isShop(k) && int(n, 0, INVEST.length))))
+      || (v.lv !== undefined && !(obj(v.lv) && Object.entries(v.lv).every(([k, n]) => isShop(k) && int(n, 0, maxLv(k)))))
+      || (v.wan !== undefined && !validWan(v.wan))
       || (v.depot !== undefined && !int(v.depot, 0, 1e9)) || (v.fund !== undefined && !int(v.fund, 0, 99)) || (v.tier !== undefined && !int(v.tier, 0, 2))
       || (v.bank !== undefined && !(obj(v.bank) && int(v.bank.n, 1, 6000) && int(v.bank.at, 0, 1e9))) || (v.bless !== undefined && !(obj(v.bless) && int(v.bless.k, 0, 2) && int(v.bless.until, 0, 1e9)))
       || (v.tip !== undefined && !(obj(v.tip) && zone(v.tip.z) && int(v.tip.id, 0, 1e9) && typeof v.tip.open === 'boolean'))
@@ -598,6 +607,8 @@ export function validateSave(d: unknown): string | null {
   if (!validShades(d.shades) || !validSquad(d.squad)) return '影子軍團錯誤';
   if (!validArms(d.arms) || !validAlts(d.alts)) return '武器熟練度錯誤';
   if (!validWeak(d.weak)) return '弱點紀錄錯誤';
+  if (!validCharm(d.charm)) return '護身符紀錄錯誤';
+  if (!validAcad(d.acad, (id) => Object.hasOwn(POWERS, id))) return '書院紀錄錯誤';
   if (!validTrail(d.trail)) return '探索筆記錯誤';
   if (d.lordDay !== undefined && !(Number.isInteger(d.lordDay) && num(d.lordDay, 0))) return '血月紀錄錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';

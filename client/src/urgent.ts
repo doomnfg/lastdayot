@@ -22,7 +22,7 @@ export class UrgentRun implements Extra {
     u.wave++; if (u.wave < URGENT.waves) { this.wait = 4; sfx.quest(); g.ui.toast(`守住第 ${u.wave} 波！下一波 4 秒後到`, 'good'); g.ui.save(); return; }
     const d = URGENTS[u.k], p = winUrgent(g.s)!; this.on = false;
     g.give('token', p.token); for (const [id, n] of p.items) g.give(id, n); g.gain(p.xp); sfx.fanfare(); g.powers.wave('#ffd27a', 6);
-    g.ui.toast(`${d.win}！代幣 ×${p.token}、功勳 +${p.merit}、${p.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}、經驗 +${p.xp}`, 'good'); g.goals(); g.ui.save();
+    g.ui.toast(`${d.win}！金幣 ×${p.token}、功勳 +${p.merit}、${p.items.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}、經驗 +${p.xp}`, 'good'); g.goals(); g.ui.save();
   }
   private send() {
     const g = this.g, u = urgentNow(g.s)!, list = urgentFoes(u), base = Math.random() * 6.28; sfx.roar();

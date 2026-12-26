@@ -3,7 +3,7 @@ import { BLOCK, weatherAt } from './weather.ts';
 
 /** 作物突變：生長期間遇到雨、雷雨或下雪，收成時多得一顆變種果實。只看天氣與完成時間，離線補算的結果也相同 */
 export type MutId = 'dew' | 'frost' | 'bolt';
-export interface Mut { name: string; icon: string; out: ItemId; color: string; /** 當配菜時，目前料理效果增加的比例 */ plus: number; /** 雜貨店收購價（代幣） */ price: number; text: string }
+export interface Mut { name: string; icon: string; out: ItemId; color: string; /** 當配菜時，目前料理效果增加的比例 */ plus: number; /** 雜貨店收購價（金幣） */ price: number; text: string }
 export const MUTS: Record<MutId, Mut> = {
   dew: { name: '水靈', icon: '💧', out: 'dew_fruit', color: '#5fc8ff', plus: 0.2, price: 3, text: '生長時下雨' },
   frost: { name: '霜凍', icon: '❄️', out: 'frost_fruit', color: '#d8f4ff', plus: 0.35, price: 5, text: '生長時下雪或遇到寒流' },

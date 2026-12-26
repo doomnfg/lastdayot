@@ -3,9 +3,9 @@ import { addItem, count } from '../shared/inventory.ts';
 import * as J from '../shared/job.ts';
 import { newSave, validateSave } from '../shared/save.ts';
 
-test('等級 3 起可選，第一次免費，轉職扣代幣', () => {
+test('等級 3 起可選，第一次免費，轉職扣金幣', () => {
   const s = newSave(); expect(J.chooseJob(s, 'medic')).toMatch('等級 3'); s.player.level = 3;
-  expect(J.chooseJob(s, 'medic')).toBeNull(); expect(J.chooseJob(s, 'medic')).toMatch('已經'); expect(J.chooseJob(s, 'hunter')).toMatch('代幣'); expect(s.job).toBe('medic');
+  expect(J.chooseJob(s, 'medic')).toBeNull(); expect(J.chooseJob(s, 'medic')).toMatch('已經'); expect(J.chooseJob(s, 'hunter')).toMatch('金幣'); expect(s.job).toBe('medic');
   addItem(s.inv, 'token', 60); expect(J.chooseJob(s, 'hunter')).toBeNull(); expect(count(s.inv, 'token')).toBe(10); expect(validateSave(s)).toBeNull();
   (s as { job: string }).job = 'x'; expect(validateSave(s)).toBe('job 錯誤');
 });

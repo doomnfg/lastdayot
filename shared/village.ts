@@ -8,6 +8,7 @@ import { CREW_MAX, CREW_NAMES, humans } from './crew.ts';
 import type { Job } from './crew.ts';
 import { hasEnd } from './after.ts';
 import { HEART_OFF, heartsOf } from './bond.ts';
+import type { BondId } from './bond.ts';
 import { hordeOf, HORDE_WAVES } from './events.ts';
 import { giveItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
@@ -22,6 +23,7 @@ import type { SaveData, ZoneState } from './save.ts';
 import { canPay, pay, snapshot, stock } from './stock.ts';
 import { irand, rng, seaGap } from './worldgen.ts';
 import type { GBox, World } from './worldgen.ts';
+import { TIERS, townTier } from './growth.ts';
 import { ZONES } from './zones.ts';
 import type { EnemyType, ZoneId } from './zones.ts';
 
@@ -53,6 +55,8 @@ export interface Village {
   fund?: number; tier?: number; bank?: { n: number; at: number }; bless?: { k: number; until: number };
   /** 倉庫租到什麼時候 */
   depot?: number;
+  /** 萬寶閣：累積消費、最後買下與領禮的期數、訂單、是否看過開張場景 */
+  wan?: { spent: number; got?: number; gift?: number; hold?: { k: number; price: number; paid: number }; seen?: true };
   tip?: { z: ZoneId; id: number; open: boolean }; intel?: { next: number; side: number };
 }
 export const newVillage = (): Village => ({ rep: 0, day: 0, used: {}, story: 0, on: false, prog: 0 });
@@ -68,8 +72,10 @@ export const RANKS: { name: string; need: number; perk: string }[] = [
 ];
 export const repRank = (s: SaveData) => RANKS.findLastIndex((r) => s.village.rep >= r.need);
 const DISCOUNT = 0.05;
-export const priceOf = (s: SaveData, base: number, shop?: ShopId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * (1 - titleBonus(s, 'price')) * (sagaPerk(s, 'shops') ? 0.94 : 1) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
-const heartOff = (s: SaveData, shop?: ShopId) => 1 - (shop ? heartsOf(s, shop) * HEART_OFF : 0);
+export const priceOf = (s: SaveData, base: number, shop?: BondId) => Math.max(1, Math.ceil(base * (1 - repRank(s) * DISCOUNT) * (1 - titleBonus(s, 'price')) * (sagaPerk(s, 'shops') ? 0.94 : 1) * heartOff(s, shop) * (hasEnd(s, 'raven:crown') ? 1.1 : 1) - 1e-9));
+/** 好感與貴客折扣相加的上限 */
+export const OFF_MAX = 0.2;
+const heartOff = (s: SaveData, shop?: BondId) => 1 - Math.min(OFF_MAX, (shop ? heartsOf(s, shop) * HEART_OFF : 0) + (shop === 'store' ? vipOff(s) : 0));
 /** 增加聲望；升級時回傳新的稱號 */
 export function gainRep(s: SaveData, n: number): string | undefined {
   const was = repRank(s);
@@ -83,29 +89,48 @@ export const INVEST: { cost: Cost; rank: number; rep: number }[] = [
   { cost: { token: 40, plank: 20, brick: 10 }, rank: 1, rep: 20 },
   { cost: { token: 90, iron_bar: 15, brick: 25, parts: 5 }, rank: 3, rep: 35 },
 ];
-export const INVEST_PERK: Record<ShopId, [string, string]> = {
+/** 只有雜貨店能再投資第三次，改建成萬寶閣 */
+export const WAN_LV = 3, WAN_NAME = '萬寶閣';
+export const WAN_COST: { cost: Cost; rank: number; rep: number } = { cost: { token: 300, titan_bar: 10, plank: 40, brick: 40, cloth: 30 }, rank: 3, rep: 60 };
+export const maxLv = (id: ShopId) => (id === 'store' ? WAN_LV : INVEST.length);
+export const investOf = (id: ShopId, lv: number) => INVEST[lv] ?? (id === 'store' && lv === INVEST.length ? WAN_COST : undefined);
+export const INVEST_PERK: Record<ShopId, [string, string, string?]> = {
   chief: ['每天可捐贈的物資增為 4 項', '每天可捐贈 5 項，防衛戰多 1 名弓手'],
-  store: ['每天多 2 種防具或武器，每項收購 3 次', '每天多 4 種防具或武器，每項收購 4 次'],
-  smith: ['修理半價，強化的代幣費用 −20%', '開放重鑄武器詞綴'],
+  store: ['每天多 2 種防具或武器，每項收購 3 次', '每天多 4 種防具或武器，每項收購 4 次', '改建成萬寶閣：珍寶櫃、鎮店之寶、高價收購與貴客卡，日常貨品每樣多 1 份'],
+  smith: ['修理半價，強化的金幣費用 −20%', '開放重鑄武器詞綴'],
   clinic: ['治療費 −30%，販售醫護帽與醫護手套', '治療費 −60%，販售醫護袍與醫護鞋'],
   tavern: ['每天可打聽兩次藏匿箱', '打聽與雇用的價格 −30%'],
 };
 export const shopLv = (s: SaveData, id: ShopId) => s.village.lv?.[id] ?? 0;
 /** 目前不能投資的原因；材料不足不算在內 */
 export function investLock(s: SaveData, id: ShopId): string | null {
-  const next = INVEST[shopLv(s, id)];
-  return !next ? '已達最高等級' : repRank(s) < next.rank ? `需要聲望「${RANKS[next.rank].name}」` : null;
+  const lv = shopLv(s, id), next = investOf(id, lv);
+  return !next ? '已達最高等級' : lv === INVEST.length && townTier(s) < 2 ? `升格為${TIERS[2].name}後才能改建成${WAN_NAME}` : repRank(s) < next.rank ? `需要聲望「${RANKS[next.rank].name}」` : null;
 }
 export function invest(s: SaveData, id: ShopId): { err?: string; up?: string; rep?: number } {
   const lv = shopLv(s, id), err = investLock(s, id);
   if (err) return { err };
-  if (!payRest(s, `shop:${id}`, INVEST[lv].cost)) return { err: '材料不足' };
-  s.village.lv = { ...s.village.lv, [id]: lv + 1 };
-  return { rep: INVEST[lv].rep, up: gainRep(s, INVEST[lv].rep) };
+  const d = investOf(id, lv)!; if (!payRest(s, `shop:${id}`, d.cost)) return { err: '材料不足' };
+  s.village.lv = { ...s.village.lv, [id]: lv + 1 }; if (lv + 1 === WAN_LV) s.village.wan ??= { spent: 0 };
+  return { rep: d.rep, up: gainRep(s, d.rep) };
 }
+export const isWan = (s: SaveData) => shopLv(s, 'store') >= WAN_LV;
+/** 店名與稱呼；雜貨店改建後跟著換 */
+export const shopName = (s: SaveData, id: ShopId) => (id === 'store' && isWan(s) ? WAN_NAME : SHOPS[id].name);
+export const shopWho = (s: SaveData, id: ShopId) => (id === 'store' && isWan(s) ? '掌櫃阿滿' : SHOPS[id].who);
+/** 說明文字裡的店名 */
+export const shopText = (s: SaveData, t: string) => (isWan(s) ? t.replaceAll('雜貨店', WAN_NAME).replaceAll('雜貨商・阿滿', '掌櫃・阿滿') : t);
+/** 貴客卡：累積消費與折扣 */
+export const VIPS = [{ name: '銅卡', need: 300, off: 0.02 }, { name: '銀卡', need: 1000, off: 0.04 }, { name: '金卡', need: 2500, off: 0.06 }];
+/** 0 沒有卡，1 到 3 為銅、銀、金 */
+export const vipOf = (s: SaveData) => (isWan(s) ? VIPS.findLastIndex((v) => (s.village.wan?.spent ?? 0) >= v.need) + 1 : 0);
+const vipOff = (s: SaveData) => VIPS[vipOf(s) - 1]?.off ?? 0;
+/** 記下在萬寶閣花掉的金幣 */
+export function wanSpend(s: SaveData, n: number) { if (isWan(s)) (s.village.wan ??= { spent: 0 }).spent += n; }
+export const validWan = (x: unknown) => { const w = x as NonNullable<Village['wan']>, int = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1e9; return typeof x === 'object' && x !== null && int(w.spent) && (w.got === undefined || int(w.got)) && (w.gift === undefined || int(w.gift)) && (w.seen === undefined || w.seen === true) && (w.hold === undefined || (typeof w.hold === 'object' && w.hold !== null && int(w.hold.k) && int(w.hold.price) && int(w.hold.paid) && w.hold.paid <= w.hold.price)); };
 
 // ---------- 每日貨單（6:00 更新） ----------
-/** [物品, 數量, 代幣] */
+/** [物品, 數量, 金幣] */
 type Good = [ItemId, number, number];
 export interface Offer { id: ItemId; n: number; price: number; stock: number; /** 需要的聲望等級 */ rank: number }
 /** 依聲望等級分層：每天由各層抽出固定種類數 */
@@ -141,8 +166,8 @@ function picks<T>(R: () => number, list: T[], n: number): T[] {
 export function offersOf(shop: 'store' | 'clinic', day: number, lv = 0, dawn = false): Offer[] {
   if (shop === 'clinic') return [...CLINIC, ...MEDIC.slice(0, lv * 3), ...(dawn ? [{ id: 'serum' as const, n: 1, price: 20, stock: 2, rank: 0 }] : [])];
   const R = rng(day * 4177 + 53);
-  const more = picks(rng(day * 7759 + 29), EXTRA, lv * 2).map(([id, n, price]) => ({ id, n, price, stock: 1, rank: 1 }));
-  return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock, rank }))), ALWAYS, SEED_BAG, ...more];
+  const plus = lv >= WAN_LV ? 1 : 0, more = picks(rng(day * 7759 + 29), EXTRA, lv * 2).map(([id, n, price]) => ({ id, n, price, stock: 1 + plus, rank: 1 }));
+  return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock + plus, rank }))), ...[ALWAYS, SEED_BAG].map((o) => ({ ...o, stock: o.stock + plus })), ...more];
 }
 /** 每天固定五種，另外永遠收購變種果實 */
 const fruits = (): Good[] => MUT_IDS.map((k) => [MUTS[k].out, 1, MUTS[k].price]);
@@ -161,7 +186,7 @@ export function useToday(s: SaveData, key: string) {
 }
 /** 這份存檔今天的貨單 */
 export const shopGoods = (s: SaveData, shop: 'store' | 'clinic') => offersOf(shop, villageDay(s), shopLv(s, shop), hasEnd(s, 'cure:dawn'));
-const CLOSED = '已經打烊了', POOR = '代幣不足';
+const CLOSED = '已經打烊了', POOR = '金幣不足';
 
 export function buy(s: SaveData, shop: 'store' | 'clinic', i: number): string | null {
   const o = shopGoods(s, shop)[i], key = `buy:${shop}:${i}`;
@@ -169,10 +194,10 @@ export function buy(s: SaveData, shop: 'store' | 'clinic', i: number): string | 
   if (!o) return '沒有這項商品';
   if (repRank(s) < o.rank) return `聲望達到「${RANKS[o.rank].name}」才賣`;
   if (usedToday(s, key) >= o.stock) return '今天賣完了';
-  const undo = snapshot(s);
-  if (!pay(s, { token: priceOf(s, o.price, shop) })) return POOR;
+  const undo = snapshot(s), price = priceOf(s, o.price, shop);
+  if (!pay(s, { token: price })) return POOR;
   if (giveItem(s, o.id, o.n)) { undo(); return '背包已滿'; }
-  useToday(s, key);
+  useToday(s, key); if (shop === 'store') wanSpend(s, price);
   return null;
 }
 export function sell(s: SaveData, i: number): string | null {

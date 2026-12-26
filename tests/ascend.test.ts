@@ -67,9 +67,9 @@ describe('異界獸人', () => {
     const w = s.crew[0]; expect(isBeast(w)).toBe(true); expect(humans(s)).toBe(0); expect(CREW_MAX).toBe(4); expect(BEAST_MAX).toBe(5); expect(w.pact).toBe(true);
     expect(openLot(s, AUCTION.lots - 1)).toHaveProperty('err'); expect(winBeast(s, o.beast!, 500)).toContain('夥伴'); expect(s.crew).toHaveLength(1);
   });
-  it('代幣不足不會加入；同一位不能重複', () => {
+  it('金幣不足不會加入；同一位不能重複', () => {
     const s = city(beastDay), b = beastOn(beastDay)!;
-    s.inv[1] = null; s.inv[0]!.n = 10; expect(winBeast(s, b, 500)).toBe('代幣不足'); expect(s.crew).toHaveLength(0); s.inv[0]!.n = 999;
+    s.inv[1] = null; s.inv[0]!.n = 10; expect(winBeast(s, b, 500)).toBe('金幣不足'); expect(s.crew).toHaveLength(0); s.inv[0]!.n = 999;
     for (let i = 0; i < 5; i++) expect(winBeast(s, { who: i, lv: 1, price: 1 }, 1)).toBeNull(); expect(s.crew).toHaveLength(5); expect(beastLock(s, 0)).toContain('已經');
   });
   it('契約：傷害 +10%、心情有上限、沒有故事；撕毀後變成夥伴，不能改回', () => {

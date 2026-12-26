@@ -1,7 +1,8 @@
+import { SQUAD_NAME } from '../../shared/limb.ts';
+import { bulky } from './bulk.ts';
 import { inert } from '../../shared/dummy.ts';
 import { COMBO, comboDmg, comboGain, ORDER_IDS, ORDERS } from '../../shared/squad.ts';
 import type { Order, Side } from '../../shared/squad.ts';
-import { isBig } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import { keyName } from './binds.ts';
 import type { Extra } from './extra.ts';
@@ -45,13 +46,13 @@ export class Combo implements Extra {
     const foe = g.lock && near.includes(g.lock) ? g.lock : near.filter((e) => e.mode !== 'idle').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (!foe) return no('附近沒有正在交戰的敵人');
     this.energy = 0; const sides = mates.length + 1, dmg = comboDmg(p.level, sides), at = { x: foe.x, z: foe.z };
-    foe.stun = Math.max(foe.stun, isBig(foe.t) ? COMBO.stun / 2 : COMBO.stun); sfx.dash();
+    foe.stun = Math.max(foe.stun, bulky(foe) ? COMBO.stun / 2 : COMBO.stun); sfx.dash();
     g.ui.float(sides > 2 ? '三位一體！' : '合擊！', p.x, p.z, 'crit');
     const color = { me: '#ffd27a', pet: '#8affc8', mate: '#7fc8ff' } as const, team = [{ side: 'me' as Side, x: p.x, z: p.z }, ...mates];
     team.forEach((m, i) => this.play.push({ t: 0.12 + i * 0.16, run: () => { g.powers.bolt(m.x, m.z, at.x, at.z, color[m.side]); g.moves.fx.line(m.x, m.z, at.x, at.z, 'sword'); g.powers.wave(color[m.side], 1.4 + i, at.x, at.z); sfx.slash(); } }));
     this.play.push({ t: 0.24 + team.length * 0.16, run: () => {
       sfx.boom(); g.view.shake = Math.max(g.view.shake, 1); g.powers.wave('#ffe9b0', COMBO.r, at.x, at.z); g.moves.fx.burst(at.x, at.z, COMBO.r * 0.7, 'star');
-      for (const e of g.enemies.filter((o) => o.hp > 0 && !inert(o.id) && Math.hypot(o.x - at.x, o.z - at.z) < COMBO.r)) g.damage(e, dmg * (e === foe ? COMBO.main : 1), false, false, []);
+      for (const e of g.enemies.filter((o) => o.hp > 0 && !inert(o.id) && Math.hypot(o.x - at.x, o.z - at.z) < COMBO.r)) { const was = g.src; g.src = SQUAD_NAME; g.damage(e, dmg * (e === foe ? COMBO.main : 1), false, false, []); g.src = was; }
     } });
   }
   update(dt: number) {

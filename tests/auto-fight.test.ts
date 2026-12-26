@@ -10,7 +10,7 @@ function scene(foe: { x: number; z: number }, cs: Collider[], nav = true) {
   const s = newSave(); s.player.x = 0.5; s.player.z = 0.5; s.player.hp = 100;
   const log = { hits: 0, gathers: 0 }, e = { id: 'e', t: 'walker', mode: 'chase', hp: 45, ...foe };
   const g = { s, p: s.player, def: { half: 20 }, cs, nav: nav ? {} : null, enemies: [] as unknown[], handItem: null, shaft: { clouds: [] }, world: { nodes: [{ id: 'n', t: 'bush', x: 6, z: 0.5, rot: 0, s: 1 }] },
-    ui: { toast() {}, float() {}, dirty() {} }, toolFor: () => true, attack: () => { log.hits++; }, gather: () => { log.gathers++; } };
+    ui: { toast() {}, float() {}, dirty() {} }, toolFor: () => true, attack: () => { log.hits++; }, act: (run: () => void) => run(), gather: () => { log.gathers++; } };
   const a = new Auto(g as unknown as Game); a.toggle();
   const run = (sec: number) => { let turns = 0, lx = 0, lz = 0; for (let i = 0; i < sec * 30; i++) { const [x, z] = a.step(1 / 30), l = Math.hypot(x, z); if (!l) continue; if (x / l * lx + z / l * lz < -0.5) turns++; lx = x / l; lz = z / l; const q = resolve(cs, g.p.x + lx * 4.6 / 30, g.p.z + lz * 4.6 / 30, 0.36); g.p.x = q.x; g.p.z = q.z; } return turns; };
   return { g, e, a, run, log };

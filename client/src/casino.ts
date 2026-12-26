@@ -7,7 +7,7 @@ import { MACHINES } from '../../shared/slots.ts';
 import { shopOpen, usedToday, useToday } from '../../shared/village.ts';
 import { sfx } from './audio.ts';
 
-/** 賭場與酒館牌桌的畫面和流程；代幣進出都透過 Host */
+/** 賭場與酒館牌桌的畫面和流程；金幣進出都透過 Host */
 export interface Host { s: SaveData; give(id: string, n: number): void; toast(msg: string, kind?: 'info' | 'bad' | 'good'): void; save(): void; dirty(): void }
 export type Game = 'bj' | 'wheel' | 'dice' | 'slot';
 const GAMES: Record<Game, string> = { bj: '🃏 二十一點', wheel: '🎡 輪盤', dice: '🎲 骰寶', slot: '🎰 拉霸機' };
@@ -44,7 +44,7 @@ export class Casino {
     const s = this.host.s, n = s.poker;
     if (n === undefined) return;
     delete s.poker;
-    if (n) { this.host.give('token', n); this.host.toast(`退回上次留在牌桌上的 ${n} 代幣`, 'good'); }
+    if (n) { this.host.give('token', n); this.host.toast(`退回上次留在牌桌上的 ${n} 金幣`, 'good'); }
   }
   /** 關閉面板：把進行中的賭局結清 */
   leave() {
@@ -165,7 +165,7 @@ export class Casino {
     const t = this.table!, n = t.seats[0].chips;
     this.table = null; delete this.host.s.poker;
     if (n) this.host.give('token', n);
-    this.host.toast(n ? `離開牌桌，帶走 ${n} 代幣` : '籌碼輸光了，離開牌桌', n ? 'good' : 'info');
+    this.host.toast(n ? `離開牌桌，帶走 ${n} 金幣` : '籌碼輸光了，離開牌桌', n ? 'good' : 'info');
     this.host.save(); this.host.dirty();
   }
   private pokerAct(act: string, v: string): boolean {
@@ -191,8 +191,8 @@ export class Casino {
       const open = shopOpen('tavern', s.time), left = K.SEATS - usedToday(s, 'poker');
       return `<p class="note">🪙 ${have}・今天還能入座 ${Math.max(0, left)} 次</p><div class="scroll"><p>無限注德州撲克，和三位常客同桌。每人兩張手牌，加上五張公共牌，取最好的五張比大小。${open ? '' : '<br><b class="no">酒館 10:00–2:00 營業，現在還沒開門。</b>'}</p>
         ${K.FOES.map((f) => `<div class="recipe"><div class="ic">${f.icon}</div><div>${f.name}<small>${f.talk}</small></div></div>`).join('')}
-        <h3>選擇帶上桌的代幣</h3><div class="acts">${K.BUYINS.map((n, i) => `<button class="main" data-act="pksit" data-v="${i}" ${open && left > 0 && have >= n ? '' : 'disabled'}>${n}</button>`).join('')}</div>
-        <p class="note">每位對手帶的籌碼和你一樣多。隨時可以離桌，把剩下的籌碼換回代幣；牌局中途離開視同蓋牌。</p>
+        <h3>選擇帶上桌的金幣</h3><div class="acts">${K.BUYINS.map((n, i) => `<button class="main" data-act="pksit" data-v="${i}" ${open && left > 0 && have >= n ? '' : 'disabled'}>${n}</button>`).join('')}</div>
+        <p class="note">每位對手帶的籌碼和你一樣多。隨時可以離桌，把剩下的籌碼換回金幣；牌局中途離開視同蓋牌。</p>
         <h3>牌型大小（由大到小）</h3><p class="note">同花順 › 四條 › 葫蘆 › 同花 › 順子 › 三條 › 兩對 › 一對 › 高牌</p></div>`;
     }
     const me = t.seats[0], mine = t.turn === 0 && !t.over, pot = K.pot(t), o = mine ? K.options(t, 0) : null, foes = t.seats.slice(1);

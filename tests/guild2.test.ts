@@ -52,8 +52,8 @@ describe('冒險者隊伍', () => {
   it('每週結算排名；沒完成委託沒有功勳', () => {
     const s = hero(3); rollWeek(s.adv, 14); s.adv.week!.pts = 99999; expect(standings(s)[0].me).toBe(true); rollWeek(s.adv, 14 + WEEK); expect(s.adv.last).toEqual({ place: 1, merit: 40 }); expect(s.adv.merit).toBe(40); rollWeek(s.adv, 14 + WEEK * 2); expect(s.adv.last).toBeUndefined(); expect(s.adv.merit).toBe(40); ok(s);
   });
-  it('雇用收代幣、一天到期，各等級的裝備都有效', () => {
-    for (let r = 0; r < 7; r++) TEAMS.forEach((_, i) => { const s = hero(r); expect(hire(s, i)).toBe('代幣不足'); addItem(s.inv, 'token', 200); const c = hireCost(s); expect(hire(s, i)).toBeNull(); expect(count(s.inv, 'token')).toBe(200 - c); expect(hire(s, i)).toBeTruthy(); const w = mercOf(s)!; expect(w.id).toBeLessThan(0); for (const g of w.gear!) if (g) expect(isItem(g.id)).toBe(true); ok(s); s.time += 1441; expect(hired(s)).toBeNull(); expect(mercOf(s)).toBeNull(); });
+  it('雇用收金幣、一天到期，各等級的裝備都有效', () => {
+    for (let r = 0; r < 7; r++) TEAMS.forEach((_, i) => { const s = hero(r); expect(hire(s, i)).toBe('金幣不足'); addItem(s.inv, 'token', 200); const c = hireCost(s); expect(hire(s, i)).toBeNull(); expect(count(s.inv, 'token')).toBe(200 - c); expect(hire(s, i)).toBeTruthy(); const w = mercOf(s)!; expect(w.id).toBeLessThan(0); for (const g of w.gear!) if (g) expect(isItem(g.id)).toBe(true); ok(s); s.time += 1441; expect(hired(s)).toBeNull(); expect(mercOf(s)).toBeNull(); });
   });
 });
 describe('公會商店', () => {

@@ -1,3 +1,4 @@
+import { bondBonus } from './bond.ts';
 import type { PlotId } from './plot.ts';
 import type { SaveData } from './save.ts';
 
@@ -22,12 +23,14 @@ export const DREAMS: Dream[] = [
 /** 目前的夢；過了一天就忘了 */
 export const dreamOf = (s: SaveData): Dream | null => (s.dream && s.time < s.dream.until ? DREAMS[s.dream.id] ?? null : null);
 export const dreamBonus = (s: SaveData, stat: string) => { const d = dreamOf(s); return d?.stat === stat ? d.v : 0; };
+/** 夢的加成持續幾分鐘 */
+export const dreamMin = (s: SaveData) => Math.round(DREAM_TIME * (1 + bondBonus(s, 'dream')));
 /** 入睡後決定有沒有做夢，不會連續夢到同一個；回傳夢境 */
 export function sleepDream(s: SaveData, roll = Math.random): Dream | null {
   if (roll() >= DREAM_CHANCE) return null;
   const last = s.dream?.id, ids = DREAMS.map((_, i) => i).filter((i) => i !== last && (!DREAMS[i].plot || DREAMS[i].plot === s.plot?.id));
   const id = ids[Math.floor(roll() * ids.length)];
-  s.dream = { id, until: Math.round(s.time) + DREAM_TIME };
+  s.dream = { id, until: Math.round(s.time) + dreamMin(s) };
   return DREAMS[id];
 }
 export const validDream = (d: unknown) => { const x = d as { id?: unknown; until?: unknown } | null; return typeof x === 'object' && !!x && Number.isInteger(x.id) && !!DREAMS[x.id as number] && Number.isFinite(x.until) && (x.until as number) >= 0 && (x.until as number) < 1e9; };

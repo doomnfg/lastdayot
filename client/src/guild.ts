@@ -70,9 +70,9 @@ export async function guildModal(g: Game, player: number, save: () => void, clos
   const none = () => {
     const f = el('div', 'sellform'), name = document.createElement('input'), have = stock(g.s, 'token'), list = el('div', 'lots');
     name.placeholder = '公會名稱（最多 16 字）'; name.maxLength = 16; name.setAttribute('aria-label', '公會名稱');
-    f.append(el('b', '', '創立公會'), name, btn(`創立（代幣 ${GUILD.cost}）`, () => {
+    f.append(el('b', '', '創立公會'), name, btn(`創立（金幣 ${GUILD.cost}）`, () => {
       const n = cleanName(name.value); if (!n) { say('公會名稱需為 1 到 16 個字'); return; }
-      if (!pay(g.s, { token: GUILD.cost })) { say('代幣不足'); return; }
+      if (!pay(g.s, { token: GUILD.cost })) { say('金幣不足'); return; }
       void send({ op: 'create', run: newRun(), name: n }, `「${n}」成立了！`);
     }, have < GUILD.cost));
     list.append(...page!.list.map((x) => { const row = el('div', 'lot'), info = el('div', 'info'); info.append(el('b', '', x.name), el('small', '', `等級 ${x.lv}・成員 ${x.members}/${GUILD.members}${x.notice ? `・${x.notice}` : ''}`)); row.append(info, btn(x.members >= GUILD.members ? '已滿' : '加入', () => void send({ op: 'join', id: x.id }, `加入「${x.name}」了！`), x.members >= GUILD.members)); return row; }));
