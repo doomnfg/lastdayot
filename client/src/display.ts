@@ -56,3 +56,10 @@ export function displayMenu(view: View, back: () => void, cls = '') {
   timer = window.setInterval(() => { if (document.getElementById('dpnow')) draw(); else clearInterval(timer); }, 500);
   draw();
 }
+
+/** 背包右側的製作欄是否收合 */
+const CRAFT = 'lastdawn:craftshut';
+let shut = false;
+try { shut = localStorage.getItem(CRAFT) === '1'; } catch { /* 讀不到時維持展開 */ }
+export const craftShut = () => shut;
+export const setCraftShut = (on: boolean) => { shut = on; try { localStorage.setItem(CRAFT, on ? '1' : '0'); } catch { /* 無法儲存時只在這次有效 */ } };

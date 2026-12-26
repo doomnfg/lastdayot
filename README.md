@@ -63,6 +63,7 @@ npm run typecheck
 ## 事件
 
 - **冒險者公會**：河谷村廣場西側的公會館。連鎖劇情 `shared/saga.ts`、冒險者隊伍 `shared/rivals.ts`、功勳商店 `shared/merit.ts`、緊急委託 `shared/urgent.ts`。委託表、門檻、信用、抽成、升級考核與鑑定都在 `shared/adventure.ts`，面板在 `client/src/adventure.ts`。委託內容是固定表格，存檔只記代號與進度；`adv.board` 每天 6:00 更換，`adv.list` 是已接下的委託，不會被更換。`shared/quests.ts` 只負責讓 0.85.0 之前接下的每日任務做完。
+- **河谷城的拍賣會與居民**：拍賣規則 `shared/auction.ts`、畫面 `client/src/auction.ts`；街上的居民 `client/src/folk.ts`；世界地圖的任務地點 `shared/errands.ts`。
 - **自動採集**：按 Q 切換，邏輯在 `client/src/auto.ts`；有敵人靠近時先反擊，手動操作、背包滿、缺工具時停止。生命低於 50% 會自動使用補血物品（`healSlot`），用完且低於 30% 時停止。
 - **防衛戰（特殊地圖）**：塔防玩法，從世界地圖出發，三種難度，評分 S 到 C 對應不同獎勵，每種難度每天可領一次。規則、數值與獎勵在 `shared/td.ts`。中途重新整理頁面，該場不計分。
 - **倖存者**：松樹林、採石場、醫院與加油站有機會出現求救者（地圖紫點），用繃帶 ×2 與乾淨的水 ×1 救回。每人需要一張床，可安排守衛、採集、烹飪或休息；規則在 `shared/crew.ts`。守衛可配發武器與防具，規則在 `shared/crewgear.ts`，繞路在 `client/src/path.ts`。
@@ -86,7 +87,8 @@ npm run typecheck
 - **異世界套裝**：四個世界各一套（頭、身體、手、腳）；套裝加成在 `shared/sets.ts`，鍵名與世界相同。
 - **神秘職業**：劍仙、武神、死靈法師、龍騎士（`MYSTERY_IDS`，在 `shared/job.ts`），只能在 B 級以上的異世界達成隱藏任務解鎖。
 - **傳說武器**：效果數值在 `shared/legend.ts`，武器本體在 `shared/items.ts`。
-- **職業進階**：分支、被動與費用在 `shared/branch.ts`，技能數值在 `shared/job.ts`。
+- **職業進階**：分支、被動與費用在 `shared/branch.ts`，技能數值在 `shared/job.ts`；各技能的特化項目是 `XTRA`。
+- **影子軍團**：影子兵的抽取機率、將軍的星級門檻、傷害與出戰人數在 `shared/shadow.ts`。
 - **難度**：倍率與等級成長在 `shared/difficulty.ts`，存在 `diff` 欄位。
 - **迷宮祝福**：種類與數值在 `shared/boon.ts`，存在 `maze.run`，離開迷宮時清除。
 - **角色天賦**：種類、機率（`ODDS`）、倍率（`POWER`）與保底在 `shared/talent.ts`。

@@ -11,6 +11,7 @@ const STYLE: Record<HallId, { name: string; icon: string; color: string; roof: s
   smith: { name: '鐵匠鋪', icon: '⚒️', color: '#ffab6b', roof: '#4d5258', wall: '#a89a86', trim: '#4a3a2c' }, tavern: { name: '酒館', icon: '🍺', color: '#d5a8ff', roof: '#6a4a78', wall: '#c9a878', trim: '#5a3c24' },
   bakery: { name: '烘焙坊', icon: '🥐', color: '#ffc88a', roof: '#c07a3a', wall: '#ecdcb8', trim: '#8a5a30' }, library: { name: '書院', icon: '📚', color: '#a8d8c0', roof: '#3f6a5a', wall: '#d8d0ba', trim: '#5a4630' },
   bank: { name: '銀行', icon: '🏦', color: '#ffe9a0', roof: '#5a6068', wall: '#d0cdc4', trim: '#c9a24a', big: true }, temple: { name: '神殿', icon: '⛪', color: '#e8e0ff', roof: '#5f7a9a', wall: '#ece8de', trim: '#c9b26a', big: true },
+  auction: { name: '友克鑫拍賣會', icon: '🔨', color: '#ff9f7a', roof: '#6a1f2c', wall: '#d8c8a8', trim: '#c9a24a', big: true },
 };
 export const HALL_STYLE = STYLE;
 const shade = (c: string, k: number) => { const n = parseInt(c.slice(1), 16), f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))); return `#${((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0')}`; };
@@ -26,6 +27,7 @@ const SIGN: Record<HallId, Part[]> = {
   store: [box(0.34, 0.34, 0.1, [-0.2, 0, 0], '#9a6d3c'), box(0.26, 0.26, 0.1, [0.2, -0.04, 0], '#c9803c')], clinic: [box(0.5, 0.16, 0.08, [0, 0, 0], '#d23c36'), box(0.16, 0.5, 0.08, [0, 0, 0.01], '#d23c36')],
   smith: [box(0.62, 0.15, 0.1, [0, 0.1, 0], '#2f353a'), box(0.26, 0.24, 0.1, [0, -0.08, 0], '#2f353a'), box(0.44, 0.08, 0.1, [0, -0.22, 0], '#2f353a')], tavern: [box(0.32, 0.38, 0.1, [-0.05, 0, 0], '#e0a83a'), box(0.36, 0.12, 0.12, [-0.05, 0.22, 0], '#f4f0e0'), box(0.08, 0.26, 0.08, [0.18, 0, 0], '#b8842a')],
   bakery: [cyl(0.17, 0.17, 0.08, [-0.15, 0, 0], '#d8964a', 10, [Math.PI / 2, 0, 0]), cyl(0.17, 0.17, 0.08, [0.15, 0, 0], '#d8964a', 10, [Math.PI / 2, 0, 0]), box(0.5, 0.07, 0.1, [0, 0.02, 0.02], '#f0c080')], library: [-1, 1].map((k) => box(0.32, 0.4, 0.05, [k * 0.16, 0, 0.02], '#f4f0e0', [0, k * 0.35, 0])),
+  auction: [cyl(0.13, 0.13, 0.4, [-0.06, 0.08, 0.02], '#9a5a30', 10, [0, 0, 1.1]), box(0.08, 0.5, 0.07, [0.14, -0.08, 0.02], '#c98a4a', [0, 0, -0.5]), box(0.5, 0.08, 0.1, [0, -0.28, 0.02], '#e0b84a')],
   bank: [cyl(0.25, 0.25, 0.06, [0, 0, 0], '#e8bc3a', 16, [Math.PI / 2, 0, 0]), box(0.08, 0.28, 0.08, [0, 0, 0.02], '#9a6d1c')], temple: [cyl(0.15, 0.15, 0.06, [0, 0, 0], '#ffe9a0', 12, [Math.PI / 2, 0, 0]), ...[0, 1, 2, 3].map((i) => box(0.05, 0.6, 0.04, [0, 0, -0.01], '#e8c860', [0, 0, i * Math.PI / 4]))],
 };
 /** 窗戶：正面朝 +z；side 為 ±1 時裝在東西側牆 */
@@ -87,7 +89,7 @@ function shelf(w: number, tall: number, fill: (x: number, y: number, i: number) 
   return out;
 }
 /** 室內木作的顏色；鑲金邊的建築改用深色木料，避免整張櫃台發亮 */
-const woodOf = (id: HallId) => ({ casino: '#5a2f3a', bank: '#5a4632', temple: '#7a6a58', clinic: '#8a8f94' } as Partial<Record<HallId, string>>)[id] ?? STYLE[id].trim;
+const woodOf = (id: HallId) => ({ casino: '#5a2f3a', auction: '#5a2a24', bank: '#5a4632', temple: '#7a6a58', clinic: '#8a8f94' } as Partial<Record<HallId, string>>)[id] ?? STYLE[id].trim;
 function furn(k: FurnKind, w: number, d: number, id: HallId): Part[] {
   const wood = woodOf(id), tall = 1.75;
   if (k === 'counter' || k === 'desk') {

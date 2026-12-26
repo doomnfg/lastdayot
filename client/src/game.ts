@@ -150,7 +150,7 @@ import { CLEAVE, CRUSH_STUN, HEAVY, LUNGE, lined, lungeAim, stanceOf, THRUST } f
 import type { Stance } from '../../shared/stance.ts';
 import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
-import { powerMul } from '../../shared/mastery.ts';
+import { extraOf, powerMul } from '../../shared/mastery.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
 import * as INN from '../../shared/inn.ts';
 import { canPaint, paint, reachOf } from '../../shared/paint.ts';
@@ -230,11 +230,11 @@ export type Target =
 /** 頭上與小地圖的名稱、顏色 */
 export const NPC_TAG: Record<Npc['k'], [string, string]> = {
   ...(Object.fromEntries(SHOP_IDS.map((k) => [k, [SHOPS[k].who, SHOPS[k].color]])) as Record<ShopId, [string, string]>),
-  giver: ['接待員・小葉', '#ffe07a'], master: ['公會長', '#ffb46a'], judge: ['鑑定師', '#c9b8ff'], ranger: ['隊長林嵐', '#9fe0ff'], peddler: ['迷宮商人', '#ffd76a'], enchanter: ['附魔師薇拉', '#c9a0ff'], cross: ['萬界行商・墨白', '#8ff0e0'], chen: ['阿辰', '#9fd8b8'], dealer: ['賭場荷官', '#ff9ec4'], inn: ['旅店老闆', '#8fc4ff'], fisher: ['漁販', '#7fd8f0'], depot: ['倉庫管理員', '#d8c48a'], baker: ['烘焙師阿麥', '#ffc88a'], scholar: ['學者伊蓮', '#a8d8c0'], banker: ['銀行家白朗', '#ffe9a0'], priest: ['祭司露西亞', '#e8e0ff'], pit: ['競技場主持人', '#ff9a8a'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
+  giver: ['接待員・小葉', '#ffe07a'], master: ['公會長', '#ffb46a'], judge: ['鑑定師', '#c9b8ff'], ranger: ['隊長林嵐', '#9fe0ff'], peddler: ['迷宮商人', '#ffd76a'], enchanter: ['附魔師薇拉', '#c9a0ff'], cross: ['萬界行商・墨白', '#8ff0e0'], chen: ['阿辰', '#9fd8b8'], dealer: ['賭場荷官', '#ff9ec4'], inn: ['旅店老闆', '#8fc4ff'], fisher: ['漁販', '#7fd8f0'], depot: ['倉庫管理員', '#d8c48a'], baker: ['烘焙師阿麥', '#ffc88a'], scholar: ['學者伊蓮', '#a8d8c0'], banker: ['銀行家白朗', '#ffe9a0'], priest: ['祭司露西亞', '#e8e0ff'], auctioneer: ['拍賣官賽蓮', '#ff9f7a'], pit: ['競技場主持人', '#ff9a8a'], host: ['節慶使者', '#ffb0c0'], tenant: ['收信人', '#7cc8ff'], captive: ['求救者', '#d58bff'], survivor: ['受困的倖存者', '#ff9a48'] };
 const MARK_Y = 2.8;
 /** 公所隨城鎮等級改名 */
 const HEAD_HALL = ['村公所', '鎮公所', '城主府'];
-export interface Npc { k: 'cross' | 'peddler' | 'ranger' | 'enchanter' | 'dealer' | 'inn' | 'fisher' | 'depot' | 'pit' | 'baker' | 'scholar' | 'banker' | 'priest' | 'chen' | 'host' | 'giver' | 'master' | 'judge' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
+export interface Npc { k: 'cross' | 'peddler' | 'ranger' | 'enchanter' | 'dealer' | 'inn' | 'fisher' | 'depot' | 'pit' | 'baker' | 'scholar' | 'banker' | 'priest' | 'auctioneer' | 'chen' | 'host' | 'giver' | 'master' | 'judge' | 'tenant' | 'captive' | 'survivor' | ShopId; who: number; x: number; z: number; actor: Actor; mark: THREE.Mesh }
 export type BuildTool = BuildType | 'upgrade' | 'demolish' | 'paint' | 'move';
 /** 點選既有建築的工具，不是放置新的 */
 const onBuilt = (t: BuildTool): t is 'upgrade' | 'demolish' | 'paint' | 'move' => t === 'upgrade' || t === 'demolish' || t === 'paint' || t === 'move';
@@ -926,7 +926,7 @@ export class Game {
     }
     if (z !== 'home') this.syncFest();
     if (this.scene?.who !== undefined && eventNow(s) && !has('survivor')) add('survivor', this.scene.x, this.scene.z, 0.6, this.scene.who);
-    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'dealer' || n.k === 'inn' || n.k === 'fisher' || n.k === 'depot' || n.k === 'pit' || n.k === 'peddler' ? false : n.k === 'baker' ? !usedToday(s, 'bake:free') : n.k === 'scholar' ? !usedToday(s, 'lesson') : n.k === 'banker' ? false : n.k === 'priest' ? !blessNow(s) : n.k === 'enchanter' ? true : n.k === 'cross' ? Array.from({ length: DEALS }, (_, i) => crossLeft(s, i)).every((k) => k > 0) : n.k === 'ranger' ? !SN.heated(s) || SN.campPay(s) || !SN.dutyPaid(s) : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' ? true : n.k === 'giver' ? s.adv.list.some((x) => ADV.jobReady(s, x)) || s.quests.list.some((q) => questReady(s, q)) || s.adv.board.some((id) => !ADV.jobLock(s, id)) : n.k === 'master' ? ADV.examLock(s) === null : n.k === 'judge' ? s.adv.rank >= ADV.JUDGE.rank && stock(s, 'curio') > 0 : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || this.letter();
+    for (const n of this.npcs) n.mark.visible = isBond(n.k) && errandReady(s, n.k) ? true : n.k === 'dealer' || n.k === 'inn' || n.k === 'fisher' || n.k === 'depot' || n.k === 'pit' || n.k === 'peddler' ? false : n.k === 'baker' ? !usedToday(s, 'bake:free') : n.k === 'scholar' ? !usedToday(s, 'lesson') : n.k === 'banker' || n.k === 'auctioneer' ? false : n.k === 'priest' ? !blessNow(s) : n.k === 'enchanter' ? true : n.k === 'cross' ? Array.from({ length: DEALS }, (_, i) => crossLeft(s, i)).every((k) => k > 0) : n.k === 'ranger' ? !SN.heated(s) || SN.campPay(s) || !SN.dutyPaid(s) : n.k === 'host' ? giftReady(s, Date.now()) : n.k === 'chen' ? bondOf(s, 'chen').talk < questDay(s.time) : n.k === 'survivor' ? true : n.k === 'giver' ? s.adv.list.some((x) => ADV.jobReady(s, x)) || s.quests.list.some((q) => questReady(s, q)) || s.adv.board.some((id) => !ADV.jobLock(s, id)) : n.k === 'master' ? ADV.examLock(s) === null : n.k === 'judge' ? s.adv.rank >= ADV.JUDGE.rank && stock(s, 'curio') > 0 : isShop(n.k) ? n.k === 'chief' && !!storyOf(s) && (!s.village.on || storyReady(s)) : n.k === 'captive' || this.letter();
   }
   // ---------- 節慶會場 ----------
   private belts: Belts | null = null;
@@ -2208,10 +2208,12 @@ export class Game {
     for (const id of bondKill(this.s, e.t)) { const full = errandReady(this.s, id); this.ui.toast(full ? '委託達成，回去找對方吧' : errandText(this.s, id), full ? 'good' : 'info'); }
     if (plotKill(this.s, e.t) && plotReady(this.s)) { sfx.quest(); this.ui.toast('主線目標完成，按 L 推進劇情', 'good'); }
     if (isBoss(e.t)) { sfx.victory(); this.ui.toast(`${foeName(e.t)}倒下了！`, 'good'); }
+    if (isBoss(e.t)) this.powers.claim(e);
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${foeName(e.t)}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
     if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
     if (!byPet && !isAnimal(e.t)) {
       if (me) this.powers.prowl();
+      if (e.id !== 'mercy') this.powers.reap(e);
       if (knows(this.s, 'frenzy')) this.rage = U.frenzySec;
       if (knows(this.s, 'gale')) this.gale = U.galeSec;
       if (me && !isHuman(e.t) && Math.random() < bonus(this.s, 'fortune')) this.give('token', 1, e.x, e.z);
@@ -2340,7 +2342,7 @@ export class Game {
     const got = wound && !this.duel && !this.s.arena && this.p.hp > 0 ? inflict(this.s, wound, R.guardAll(this.s)) : null;
     if (got) { const d = WOUNDS[got]; this.ui.float(`${d.icon} ${d.name}`, this.p.x, this.p.z, 'hurt'); this.ui.toast(`${d.icon} ${d.name}了：${d.text}。用${item(d.cure).name}治療`, 'bad'); }
     this.ui.dirty();
-    if (from && this.powers.bastion > 0) this.damage(from, dmg * BASTION.reflect, false, false, []);
+    if (from && this.powers.bastion > 0) this.damage(from, dmg * (BASTION.reflect + extraOf(this.s, 'bastion')), false, false, []);
     const spike = from ? enchantSum(this.s.equip, 'thorns') : 0;
     if (from && spike) { this.powers.wave('#8fd86a', 1, from.x, from.z); this.damage(from, Math.max(1, real * spike), false); }
     if (from && boon(this.s, 'thorns')) this.damage(from, real * boon(this.s, 'thorns'), false);

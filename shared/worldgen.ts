@@ -206,7 +206,7 @@ function village(w: World): World {
   d('bench', SPOTS.bench.x, SPOTS.bench.z); // 公共工作台
   d('stall', SPOTS.fisher.x, SPOTS.fisher.z); d('depot', SPOTS.depot.x, SPOTS.depot.z); // 漁販的攤位、村莊倉庫
   w.stairs = [{ k: 'down', ...PIT_DOOR }]; // 地下競技場入口
-  d('cart', -28, 27, 0.4); d('cart', 30, 25, -0.3);
+  d('cart', -34, 31.2, 1.5); d('cart', 30, 25, -0.3);
   return w;
 }
 

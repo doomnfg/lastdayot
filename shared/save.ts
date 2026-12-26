@@ -105,6 +105,7 @@ import type { Happening } from './happen.ts';
 import { BRANCHES, isBranch } from './branch.ts';
 import type { BranchId } from './branch.ts';
 import { validMastery } from './mastery.ts';
+import { validShades, validSquad } from './shadow.ts';
 import type { Mastery } from './mastery.ts';
 import type { PowerId } from './job.ts';
 import { isDifficulty } from './difficulty.ts';
@@ -311,6 +312,10 @@ export interface SaveData {
   bond?: Partial<Record<BondId, Bond>>;
   /** 職業進階的分支 */
   branch?: BranchId;
+  /** 暗影君王的影子軍團 */
+  shades?: EnemyType[];
+  /** 出戰的影子將軍（首領）；沒挑選過時省略 */
+  squad?: EnemyType[];
   /** 各職業技能的熟練度 */
   mastery?: Partial<Record<PowerId, Mastery>>;
   /** 各類武器的命中次數，見 armsman.ts */
@@ -550,6 +555,7 @@ export function validateSave(d: unknown): string | null {
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
+  if (!validShades(d.shades) || !validSquad(d.squad)) return '影子軍團錯誤';
   if (!validArms(d.arms) || !validAlts(d.alts)) return '武器熟練度錯誤';
   if (!validWeak(d.weak)) return '弱點紀錄錯誤';
   if (!validTrail(d.trail)) return '探索筆記錯誤';

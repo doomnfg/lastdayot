@@ -41,6 +41,8 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.weekly) d.weekly = old.weekly;
   if (old.raid) d.raid = old.raid;
   if (old.fest) d.fest = old.fest;
+  if (old.shades) d.shades = old.shades;
+  if (old.squad) d.squad = old.squad;
   if (old.realm) d.realm = { next: d.time + 180, jobs: old.realm.jobs, clear: old.realm.clear };
   const plans = PLAN_IDS.filter((id) => planKnown(old, id));
   if (plans.length) d.learned = plans;

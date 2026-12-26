@@ -3,13 +3,13 @@ import { maxHp } from './rules.ts';
 import type { SaveData } from './save.ts';
 
 /** 職業：四選一，各有兩個主動技能（Z、X）。數值隨等級提高 */
-/** 神秘職業：只能在異世界完成隱藏任務解鎖，沒有進階分支 */
+/** 神秘職業：只能在異世界完成隱藏任務解鎖；死靈法師可進階為暗影君王 */
 export type MysteryId = 'immortal' | 'warlord' | 'necro' | 'dragoon';
 export type JobId = 'warrior' | 'hunter' | 'medic' | 'engineer' | MysteryId;
 export type PowerId = 'dash' | 'roar' | 'trap' | 'volley' | 'aid' | 'field' | 'turret' | 'pulse'
   | 'whirl' | 'bastion' | 'snipe' | 'vanish' | 'rescue' | 'gas' | 'barrage' | 'drone'
-  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze' | 'flurry' | 'shadow';
-export interface PowerDef { name: string; icon: string; /** 冷卻秒數 */ cd: number; /** 說明；k 為熟練度的威力倍率 */ text: (lv: number, k?: number) => string; /** 熟練度提高的項目 */ gain: string }
+  | 'swords' | 'array' | 'crush' | 'souls' | 'bones' | 'siphon' | 'breath' | 'freeze' | 'flurry' | 'shadow' | 'arise';
+export interface PowerDef { name: string; icon: string; /** 冷卻秒數 */ cd: number; /** 說明；k 為熟練度的威力倍率，e 為特化增加的量 */ text: (lv: number, k?: number, e?: number) => string; /** 熟練度提高的項目 */ gain: string }
 export interface JobDef { name: string; icon: string; desc: string; powers: [PowerId, PowerId] }
 export const JOB_IDS: JobId[] = ['warrior', 'hunter', 'medic', 'engineer'];
 export const MYSTERY_IDS: MysteryId[] = ['immortal', 'warlord', 'necro', 'dragoon'];
@@ -24,7 +24,7 @@ export const DMG = {
   whirl: (lv: number) => 14 + lv * 2, snipe: (lv: number) => 110 + lv * 9, gas: (lv: number) => 10 + lv * 2, barrage: (lv: number) => 50 + lv * 6, drone: (lv: number) => 10 + lv * 2,
   swords: (lv: number) => 26 + lv * 4, array: (lv: number) => 13 + lv * 2, crush: (lv: number) => 70 + lv * 8, souls: (lv: number) => 18 + lv * 3,
   bones: (lv: number) => 12 + lv * 2, siphon: (lv: number) => 12 + lv * 2, breath: (lv: number) => 16 + lv * 2.5, freeze: (lv: number) => 45 + lv * 6,
-  flurry: (lv: number) => 12 + lv * 2, shadow: (lv: number) => 90 + lv * 9,
+  flurry: (lv: number) => 12 + lv * 2, shadow: (lv: number) => 90 + lv * 9, arise: (lv: number) => Math.round(10 + lv * 1.8),
 };
 export const DASH = { range: 6, stun: 1.5 }, ROAR = { sec: 8, melee: 0.4, guard: 0.25, slow: 6 }, TRAP = { max: 3, sec: 60, stun: 4 }, VOLLEY = { n: 7, range: 12 };
 export const AID = { heal: 0.35 }, FIELD = { sec: 10, r: 4, heal: 0.04 }, TURRET = { sec: 25, range: 10, cd: 0.5 }, PULSE = { r: 6, stun: 3 };
@@ -34,34 +34,49 @@ export const SWORDS = { n: 6, range: 14 }, ARRAY = { sec: 6, r: 4.2, range: 11, 
 export const BONES = { n: 4, sec: 28, cd: 0.8, r: 2.6, boom: 3 }, SIPHON = { sec: 4, r: 7, tick: 0.4, heal: 0.3, max: 3 }, BREATH = { sec: 2, r: 8, tick: 0.2, half: 0.55 }, FREEZE = { r: 6.5, sec: 3.5 };
 /** 百裂拳：秒數、間隔、範圍、最多打幾個、最後一拳的倍率；影襲：距離與擊倒時退回的冷卻 */
 export const FLURRY = { sec: 2, tick: 0.15, r: 2.8, max: 3, end: 5 }, SHADOW = { range: 11, refund: 3 };
+/** 起來吧：召喚的影子數、秒數與出手間隔 */
+export const ARISE = { n: 4, sec: 30, cd: 0.9 };
+/** 急救特化：之後幾秒內慢慢恢復 */
+export const MEND = 5;
 const pct = (n: number) => `${Math.round(n * 100)}%`, pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`, sec = (n: number) => Math.round(n * 10) / 10;
 export const POWERS: Record<PowerId, PowerDef> = {
-  dash: { name: '衝鋒', icon: '💨', gain: '傷害', cd: 8, text: (lv, k = 1) => `向前衝 ${DASH.range} 公尺，對撞到的敵人造成 ${Math.round(DMG.dash(lv) * k)} 傷害並暈眩 ${DASH.stun} 秒` },
-  roar: { name: '戰吼', icon: '📣', gain: '近戰加成', cd: 30, text: (_, k = 1) => `${ROAR.sec} 秒內近戰傷害 +${pct(ROAR.melee * k)}、受到的傷害 −${pct(ROAR.guard)}，並讓 ${ROAR.slow} 公尺內的敵人變慢` },
-  trap: { name: '捕獸夾', icon: '🪤', gain: '傷害', cd: 10, text: (lv, k = 1) => `在腳下放置陷阱，第一隻踩到的敵人受到 ${Math.round(DMG.trap(lv) * k)} 傷害並暈眩 ${TRAP.stun} 秒，最多 ${TRAP.max} 個` },
-  volley: { name: '箭雨', icon: '🏹', gain: '傷害', cd: 16, text: (lv, k = 1) => `朝前方射出 ${VOLLEY.n} 支箭，每支 ${Math.round(DMG.volley(lv) * k)} 傷害並減速，不消耗箭矢` },
-  aid: { name: '急救', icon: '💉', gain: '恢復量', cd: 25, text: (_, k = 1) => `立即恢復 ${pct(AID.heal * k)} 生命上限` },
-  field: { name: '治療領域', icon: '💚', gain: '恢復量', cd: 45, text: (_, k = 1) => `${FIELD.sec} 秒的治療圈，站在裡面每秒恢復 ${pct1(FIELD.heal * k)} 生命，敵人進入會變慢` },
-  turret: { name: '臨時砲塔', icon: '🔫', gain: '傷害', cd: 35, text: (lv, k = 1) => `架設砲塔 ${TURRET.sec} 秒，自動射擊附近敵人，每發 ${Math.round(DMG.turret(lv) * k)} 傷害，不需子彈` },
-  pulse: { name: '電磁脈衝', icon: '⚡', gain: '傷害', cd: 22, text: (lv, k = 1) => `對 ${PULSE.r} 公尺內的敵人造成 ${Math.round(DMG.pulse(lv) * k)} 傷害並暈眩 ${PULSE.stun} 秒` },
-  whirl: { name: '旋風斬', icon: '🌀', gain: '傷害', cd: 20, text: (lv, k = 1) => `旋轉揮砍 ${WHIRL.sec} 秒，可以移動，每 ${WHIRL.tick} 秒對周圍敵人造成 ${Math.round(DMG.whirl(lv) * k)} 傷害` },
-  bastion: { name: '不動堡壘', icon: '🛡️', gain: '持續時間', cd: 40, text: (_, k = 1) => `${sec(BASTION.sec * k)} 秒內受到的傷害 −${pct(BASTION.guard)}，並把近身攻擊原本的傷害全數反彈` },
-  snipe: { name: '貫穿狙擊', icon: '🎯', gain: '傷害', cd: 18, text: (lv, k = 1) => `射出貫穿彈，對 ${SNIPE.range} 公尺直線上的所有敵人造成 ${Math.round(DMG.snipe(lv) * k)} 傷害，不消耗彈藥` },
-  vanish: { name: '隱身', icon: '🌑', gain: '持續時間', cd: 35, text: (_, k = 1) => `隱身 ${sec(VANISH.sec * k)} 秒，敵人會跟丟你；期間第一次攻擊視為背刺，造成三倍傷害並現身` },
-  rescue: { name: '起死回生', icon: '🚑', gain: '恢復量', cd: 75, text: (_, k = 1) => `${RESCUE.sec} 秒內倒下時立即以 ${pct(RESCUE.hp * k)} 生命站起來；沒有用到時恢復 ${pct(RESCUE.end * k)} 生命` },
-  gas: { name: '毒霧彈', icon: '☣️', gain: '傷害', cd: 24, text: (lv, k = 1) => `投擲毒霧 ${GAS.sec} 秒，範圍內的敵人每秒受到 ${Math.round(DMG.gas(lv) * k)} 傷害並減速` },
-  barrage: { name: '砲擊支援', icon: '💣', gain: '傷害', cd: 38, text: (lv, k = 1) => `對目標區域落下 ${BARRAGE.n} 發砲彈，每發對 ${BARRAGE.r} 公尺內造成 ${Math.round(DMG.barrage(lv) * k)} 傷害` },
-  drone: { name: '戰鬥無人機', icon: '🛰️', gain: '傷害', cd: 50, text: (lv, k = 1) => `無人機跟隨 ${DRONE.sec} 秒，自動射擊附近敵人，每發 ${Math.round(DMG.drone(lv) * k)} 傷害` },
-  swords: { name: '御劍追擊', icon: '🗡️', gain: '傷害', cd: 12, text: (lv, k = 1) => `放出 ${SWORDS.n} 把飛劍，自動追擊 ${SWORDS.range} 公尺內的敵人，每把 ${Math.round(DMG.swords(lv) * k)} 傷害` },
-  array: { name: '劍陣', icon: '🔯', gain: '傷害', cd: 28, text: (lv, k = 1) => `在目標處布下 ${ARRAY.sec} 秒的劍陣，每 ${ARRAY.tick} 秒對 ${ARRAY.r} 公尺內造成 ${Math.round(DMG.array(lv) * k)} 傷害並減速` },
-  crush: { name: '破陣橫掃', icon: '🌊', gain: '傷害', cd: 10, text: (lv, k = 1) => `橫掃前方 ${CRUSH.r} 公尺的大扇形，造成 ${Math.round(DMG.crush(lv) * k)} 傷害、擊退並暈眩 ${CRUSH.stun} 秒` },
-  souls: { name: '召喚兵魂', icon: '🏴', gain: '傷害', cd: 45, text: (lv, k = 1) => `召喚 ${SOULS.n} 名兵魂作戰 ${SOULS.sec} 秒，每刀 ${Math.round(DMG.souls(lv) * k)} 傷害，不會受傷` },
-  bones: { name: '召喚骷髏', icon: '🦴', gain: '傷害', cd: 40, text: (lv, k = 1) => `召喚 ${BONES.n} 具骷髏作戰 ${BONES.sec} 秒，每擊 ${Math.round(DMG.bones(lv) * k)} 傷害；時間到時爆裂，對 ${BONES.r} 公尺內造成 ${BONES.boom} 倍傷害` },
-  siphon: { name: '吸取生命', icon: '🩸', gain: '傷害', cd: 20, text: (lv, k = 1) => `${SIPHON.sec} 秒內每 ${SIPHON.tick} 秒吸取 ${SIPHON.r} 公尺內最近 ${SIPHON.max} 個敵人，各 ${Math.round(DMG.siphon(lv) * k)} 傷害，其中 ${pct(SIPHON.heal)} 轉為生命` },
-  breath: { name: '龍息', icon: '🐉', gain: '傷害', cd: 15, text: (lv, k = 1) => `向前方噴火 ${BREATH.sec} 秒，可以移動與轉向，每 ${BREATH.tick} 秒對 ${BREATH.r} 公尺扇形內造成 ${Math.round(DMG.breath(lv) * k)} 傷害並點燃` },
-  flurry: { name: '百裂拳', icon: '👊', gain: '傷害', cd: 14, text: (lv, k = 1) => `${FLURRY.sec} 秒內連打前方最多 ${FLURRY.max} 個敵人，每拳 ${Math.round(DMG.flurry(lv) * k)} 傷害，可以移動；最後一拳 ${FLURRY.end} 倍傷害並擊退暈眩` },
-  shadow: { name: '影襲', icon: '🥷', gain: '傷害', cd: 14, text: (lv, k = 1) => `閃到 ${SHADOW.range} 公尺內敵人的背後，造成 ${Math.round(DMG.shadow(lv) * k)} 傷害，背刺加成也有效；擊倒目標時冷卻只剩 ${SHADOW.refund} 秒` },
-  freeze: { name: '冰封', icon: '🧊', gain: '傷害', cd: 24, text: (lv, k = 1) => `凍結 ${FREEZE.r} 公尺內的敵人 ${FREEZE.sec} 秒（首領減半），並造成 ${Math.round(DMG.freeze(lv) * k)} 傷害` },
+  dash: { name: '衝鋒', icon: '💨', gain: '傷害', cd: 8, text: (lv, k = 1, e = 0) => `向前衝 ${DASH.range + e} 公尺，對撞到的敵人造成 ${Math.round(DMG.dash(lv) * k)} 傷害並暈眩 ${DASH.stun} 秒` },
+  roar: { name: '戰吼', icon: '📣', gain: '近戰加成', cd: 30, text: (_, k = 1, e = 0) => `${ROAR.sec + e} 秒內近戰傷害 +${pct(ROAR.melee * k)}、受到的傷害 −${pct(ROAR.guard)}，並讓 ${ROAR.slow} 公尺內的敵人變慢` },
+  trap: { name: '捕獸夾', icon: '🪤', gain: '傷害', cd: 10, text: (lv, k = 1, e = 0) => `在腳下放置陷阱，第一隻踩到的敵人受到 ${Math.round(DMG.trap(lv) * k)} 傷害並暈眩 ${TRAP.stun} 秒，最多 ${TRAP.max + e} 個` },
+  volley: { name: '箭雨', icon: '🏹', gain: '傷害', cd: 16, text: (lv, k = 1, e = 0) => `朝前方射出 ${VOLLEY.n + e} 支箭，每支 ${Math.round(DMG.volley(lv) * k)} 傷害並減速，不消耗箭矢` },
+  aid: { name: '急救', icon: '💉', gain: '恢復量', cd: 25, text: (_, k = 1, e = 0) => `立即恢復 ${pct(AID.heal * k)} 生命上限${e ? `，之後 ${MEND} 秒內再恢復 ${pct(e)}` : ''}` },
+  field: { name: '治療領域', icon: '💚', gain: '恢復量', cd: 45, text: (_, k = 1, e = 0) => `${FIELD.sec} 秒、半徑 ${sec(FIELD.r + e)} 公尺的治療圈，站在裡面每秒恢復 ${pct1(FIELD.heal * k)} 生命，敵人進入會變慢` },
+  turret: { name: '臨時砲塔', icon: '🔫', gain: '傷害', cd: 35, text: (lv, k = 1, e = 0) => `架設${e ? ` ${1 + e} 座` : ''}砲塔 ${TURRET.sec} 秒，自動射擊附近敵人，每發 ${Math.round(DMG.turret(lv) * k)} 傷害，不需子彈` },
+  pulse: { name: '電磁脈衝', icon: '⚡', gain: '傷害', cd: 22, text: (lv, k = 1, e = 0) => `對 ${sec(PULSE.r + e)} 公尺內的敵人造成 ${Math.round(DMG.pulse(lv) * k)} 傷害並暈眩 ${PULSE.stun} 秒` },
+  whirl: { name: '旋風斬', icon: '🌀', gain: '傷害', cd: 20, text: (lv, k = 1, e = 0) => `旋轉揮砍 ${WHIRL.sec} 秒，可以移動，每 ${WHIRL.tick} 秒對 ${sec(WHIRL.r + e)} 公尺內的敵人造成 ${Math.round(DMG.whirl(lv) * k)} 傷害` },
+  bastion: { name: '不動堡壘', icon: '🛡️', gain: '持續時間', cd: 40, text: (_, k = 1, e = 0) => `${sec(BASTION.sec * k)} 秒內受到的傷害 −${pct(BASTION.guard)}，並把近身攻擊原本傷害的 ${pct(BASTION.reflect + e)} 反彈` },
+  snipe: { name: '貫穿狙擊', icon: '🎯', gain: '傷害', cd: 18, text: (lv, k = 1, e = 0) => `射出貫穿彈，對 ${SNIPE.range} 公尺直線上的所有敵人造成 ${Math.round(DMG.snipe(lv) * k)} 傷害${e ? `，再追加 ${e} 發 25% 傷害的子彈` : ''}，不消耗彈藥` },
+  vanish: { name: '隱身', icon: '🌑', gain: '持續時間', cd: 35, text: (_, k = 1, e = 0) => `隱身 ${sec(VANISH.sec * k)} 秒，敵人會跟丟你；期間第一次攻擊視為背刺，造成三倍傷害並現身${e ? `；施放時恢復 ${pct(e)} 生命` : ''}` },
+  rescue: { name: '起死回生', icon: '🚑', gain: '恢復量', cd: 75, text: (_, k = 1, e = 0) => `${RESCUE.sec + e} 秒內倒下時立即以 ${pct(RESCUE.hp * k)} 生命站起來；沒有用到時恢復 ${pct(RESCUE.end * k)} 生命` },
+  gas: { name: '毒霧彈', icon: '☣️', gain: '傷害', cd: 24, text: (lv, k = 1, e = 0) => `投擲毒霧 ${GAS.sec} 秒，${sec(GAS.r + e)} 公尺內的敵人每秒受到 ${Math.round(DMG.gas(lv) * k)} 傷害並減速` },
+  barrage: { name: '砲擊支援', icon: '💣', gain: '傷害', cd: 38, text: (lv, k = 1, e = 0) => `對目標區域落下 ${BARRAGE.n + e} 發砲彈，每發對 ${BARRAGE.r} 公尺內造成 ${Math.round(DMG.barrage(lv) * k)} 傷害` },
+  drone: { name: '戰鬥無人機', icon: '🛰️', gain: '傷害', cd: 50, text: (lv, k = 1, e = 0) => `${e ? `${1 + e} 架` : ''}無人機跟隨 ${DRONE.sec} 秒，自動射擊附近敵人，每發 ${Math.round(DMG.drone(lv) * k)} 傷害` },
+  swords: { name: '御劍追擊', icon: '🗡️', gain: '傷害', cd: 12, text: (lv, k = 1, e = 0) => `放出 ${SWORDS.n + e} 把飛劍，自動追擊 ${SWORDS.range} 公尺內的敵人，每把 ${Math.round(DMG.swords(lv) * k)} 傷害` },
+  array: { name: '劍陣', icon: '🔯', gain: '傷害', cd: 28, text: (lv, k = 1, e = 0) => `在目標處布下 ${ARRAY.sec} 秒的劍陣，每 ${ARRAY.tick} 秒對 ${sec(ARRAY.r + e)} 公尺內造成 ${Math.round(DMG.array(lv) * k)} 傷害並減速` },
+  crush: { name: '破陣橫掃', icon: '🌊', gain: '傷害', cd: 10, text: (lv, k = 1, e = 0) => `橫掃前方 ${sec(CRUSH.r + e)} 公尺的大扇形，造成 ${Math.round(DMG.crush(lv) * k)} 傷害、擊退並暈眩 ${CRUSH.stun} 秒` },
+  souls: { name: '召喚兵魂', icon: '🏴', gain: '傷害', cd: 45, text: (lv, k = 1, e = 0) => `召喚 ${SOULS.n + e} 名兵魂作戰 ${SOULS.sec} 秒，每刀 ${Math.round(DMG.souls(lv) * k)} 傷害，不會受傷` },
+  bones: { name: '召喚骷髏', icon: '🦴', gain: '傷害', cd: 40, text: (lv, k = 1, e = 0) => `召喚 ${BONES.n + e} 具骷髏作戰 ${BONES.sec} 秒，每擊 ${Math.round(DMG.bones(lv) * k)} 傷害；時間到時爆裂，對 ${BONES.r} 公尺內造成 ${BONES.boom} 倍傷害` },
+  siphon: { name: '吸取生命', icon: '🩸', gain: '傷害', cd: 20, text: (lv, k = 1, e = 0) => `${SIPHON.sec} 秒內每 ${SIPHON.tick} 秒吸取 ${SIPHON.r} 公尺內最近 ${SIPHON.max + e} 個敵人，各 ${Math.round(DMG.siphon(lv) * k)} 傷害，其中 ${pct(SIPHON.heal)} 轉為生命` },
+  breath: { name: '龍息', icon: '🐉', gain: '傷害', cd: 15, text: (lv, k = 1, e = 0) => `向前方噴火 ${BREATH.sec} 秒，可以移動與轉向，每 ${BREATH.tick} 秒對 ${sec(BREATH.r + e)} 公尺扇形內造成 ${Math.round(DMG.breath(lv) * k)} 傷害並點燃` },
+  flurry: { name: '百裂拳', icon: '👊', gain: '傷害', cd: 14, text: (lv, k = 1, e = 0) => `${FLURRY.sec} 秒內連打前方最多 ${FLURRY.max + e} 個敵人，每拳 ${Math.round(DMG.flurry(lv) * k)} 傷害，可以移動；最後一拳 ${FLURRY.end} 倍傷害並擊退暈眩` },
+  shadow: { name: '影襲', icon: '🥷', gain: '傷害', cd: 14, text: (lv, k = 1, e = 0) => `閃到 ${sec(SHADOW.range + e)} 公尺內敵人的背後，造成 ${Math.round(DMG.shadow(lv) * k)} 傷害，背刺加成也有效；擊倒目標時冷卻只剩 ${SHADOW.refund} 秒` },
+  arise: { name: '起來吧', icon: '👤', gain: '傷害', cd: 50, text: (lv, k = 1, e = 0) => `召喚出戰的將軍與最強的影子兵，共 ${ARISE.n + e} 名，作戰 ${ARISE.sec} 秒，每擊 ${Math.round(DMG.arise(lv) * k)} 傷害，精銳 1.25 倍、將軍 1.5 倍起並會震擊周圍；期間再按一次可和最遠的影子交換位置（一次）` },
+  freeze: { name: '冰封', icon: '🧊', gain: '傷害', cd: 24, text: (lv, k = 1, e = 0) => `凍結 ${sec(FREEZE.r + e)} 公尺內的敵人 ${FREEZE.sec} 秒（首領減半），並造成 ${Math.round(DMG.freeze(lv) * k)} 傷害` },
+};
+/** 特化：熟練度強化的第三個選項，每個技能不同；unit 為每次增加的量，max 為最多選幾次 */
+export const XTRA: Record<PowerId, { name: string; unit: number; max: number; pct?: true }> = {
+  dash: { name: '衝刺距離（公尺）', unit: 1, max: 3 }, roar: { name: '持續秒數', unit: 1, max: 3 }, trap: { name: '陷阱上限', unit: 1, max: 3 }, volley: { name: '箭矢數量', unit: 1, max: 3 },
+  aid: { name: '後續恢復', unit: 0.04, max: 3, pct: true }, field: { name: '範圍（公尺）', unit: 0.5, max: 3 }, turret: { name: '砲塔數量', unit: 1, max: 1 }, pulse: { name: '範圍（公尺）', unit: 0.6, max: 3 },
+  whirl: { name: '範圍（公尺）', unit: 0.3, max: 3 }, bastion: { name: '反彈傷害', unit: 0.25, max: 3, pct: true }, snipe: { name: '追加子彈', unit: 1, max: 2 }, vanish: { name: '施放時恢復生命', unit: 0.05, max: 3, pct: true },
+  rescue: { name: '守護秒數', unit: 2, max: 3 }, gas: { name: '範圍（公尺）', unit: 0.4, max: 3 }, barrage: { name: '砲彈數量', unit: 1, max: 2 }, drone: { name: '無人機數量', unit: 1, max: 1 },
+  swords: { name: '飛劍數量', unit: 1, max: 3 }, array: { name: '範圍（公尺）', unit: 0.4, max: 3 }, crush: { name: '範圍（公尺）', unit: 0.5, max: 3 }, souls: { name: '兵魂數量', unit: 1, max: 2 },
+  bones: { name: '骷髏數量', unit: 1, max: 3 }, siphon: { name: '目標數量', unit: 1, max: 3 }, breath: { name: '範圍（公尺）', unit: 0.8, max: 3 }, freeze: { name: '範圍（公尺）', unit: 0.6, max: 3 },
+  flurry: { name: '目標數量', unit: 1, max: 2 }, shadow: { name: '距離（公尺）', unit: 1.5, max: 3 }, arise: { name: '影子數量', unit: 1, max: 3 },
 };
 export const JOBS4: Record<JobId, JobDef> = {
   warrior: { name: '戰士', icon: '⚔️', desc: '貼身作戰，衝進屍群打亂陣形。', powers: ['dash', 'roar'] },

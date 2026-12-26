@@ -15,7 +15,7 @@ import { newSave, validateSave } from '../shared/save.ts';
 import type { SaveData } from '../shared/save.ts';
 import { archers } from '../shared/siege.ts';
 import { bonus } from '../shared/skills.ts';
-import { collect, dropLot, pace, putLot, settle, stallSlots } from '../shared/stall.ts';
+import { alike, canGear, collect, dropLot, gearsFor, gearWorth, pace, putGear, putLot, settle, stallSlots } from '../shared/stall.ts';
 import { tickUrgent, URGENT, urgentFoes, urgentNow, URGENTS, winUrgent } from '../shared/urgent.ts';
 import { priceOf } from '../shared/village.ts';
 import { ENEMIES } from '../shared/zones.ts';
@@ -102,5 +102,15 @@ describe('村莊擺攤', () => {
     settle(s, T + 36e5); const sold = s.stall!.sold; expect(sold).toBeGreaterThan(0); expect(settle(s, T)).toBe(0); settle(s, T + 1e13); expect(s.stall!.lots.every((l) => l.n > 0)).toBe(true); ok(s);
     const c = s.stall!.cash = 5.4; expect(collect(s, s.stall!.at)).toBe(5); expect(s.stall!.cash).toBeCloseTo(c - 5); expect(collect(s, s.stall!.at)).toBeTruthy();
     s.stall!.lots = [{ id: 'cloth', n: 7, p: 1, acc: 0 }]; const had = count(s.inv, 'cloth'); expect(dropLot(s, 0, s.stall!.at)).toBeNull(); expect(count(s.inv, 'cloth')).toBe(had + 7); expect(worth('cloth')).toBeGreaterThan(0);
+  });
+  it('攤位可以賣裝備：價格看耐久與強化，收回時保留原樣，鎖定與限定裝備不能賣', () => {
+    const s = newSave(), T = 1.8e12; s.player.zone = 'village'; s.inv.fill(null);
+    s.inv[0] = { ...newStack('rifle'), u: 3 }; s.inv[1] = newStack('rifle'); s.inv[2] = { ...newStack('rifle'), d: 1 }; s.inv[3] = { ...newStack('rifle'), k: 1 }; s.inv[4] = newStack('azure_sword');
+    expect(gearWorth(s.inv[0]!)).toBeGreaterThan(gearWorth(s.inv[1]!)); expect(gearWorth(s.inv[2]!)).toBeLessThan(gearWorth(s.inv[1]!) * 0.4); expect(canGear('azure_sword')).toBe(false);
+    expect(gearsFor(s).map((x) => x.key)).toEqual(['0:0', '0:1', '0:2']); expect(alike(s, '0:0')).toHaveLength(1); expect(alike(s, '0:1')).toHaveLength(2);
+    expect(putGear(s, ['0:3'], 1, T)).toBeTruthy(); expect(putGear(s, ['0:1', '0:1'], 1, T)).toBeTruthy();
+    expect(putGear(s, ['0:0'], 1, T)).toBeNull(); expect(s.inv[0]).toBeNull(); expect(dropLot(s, 0, T)).toBeNull(); expect(s.inv[0]?.u).toBe(3); ok(s);
+    expect(putGear(s, ['0:1', '0:2'], 1, T)).toBeNull(); ok(s); const a = gearWorth(newStack('rifle')); settle(s, T + 20 * 36e5); expect(s.stall!.sold).toBe(1); expect(s.stall!.cash).toBeCloseTo(a); ok(s);
+    settle(s, T + 60 * 36e5); expect(s.stall!.sold).toBe(2); expect(s.stall!.lots).toHaveLength(0); ok(s);
   });
 });

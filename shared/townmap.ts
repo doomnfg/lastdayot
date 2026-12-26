@@ -1,7 +1,7 @@
 import type { ShopId } from './village.ts';
 
 /** 河谷村的地圖配置。所有建築的門都朝南（+z），門口有 2.4 寬的缺口可以走進去 */
-export type LotId = 'bakery' | 'library' | 'bank' | 'temple';
+export type LotId = 'bakery' | 'library' | 'bank' | 'temple' | 'auction';
 export type HallId = ShopId | 'guild' | 'inn' | 'casino' | LotId;
 export interface Hall { id: HallId; x: number; z: number; w: number; d: number }
 /** 0 村、1 鎮、2 城 */
@@ -10,9 +10,9 @@ export const HALLS: Hall[] = [
   { id: 'chief', x: 0, z: -26, w: 13, d: 9 }, { id: 'inn', x: -20, z: -26, w: 12, d: 9 }, { id: 'casino', x: 20, z: -26, w: 12, d: 9 },
   { id: 'guild', x: -17, z: -9.5, w: 16, d: 11 }, { id: 'clinic', x: 15.5, z: -9, w: 10, d: 8 }, { id: 'library', x: 29.5, z: -9, w: 9, d: 8 }, { id: 'bakery', x: -31, z: -9, w: 7.6, d: 8 },
   { id: 'smith', x: -16, z: 10, w: 10, d: 8 }, { id: 'tavern', x: 16, z: 10, w: 11, d: 8 }, { id: 'bank', x: -29.5, z: 10, w: 9, d: 8 }, { id: 'temple', x: 29.5, z: 10, w: 9, d: 8 },
-  { id: 'store', x: -16, z: 25, w: 10, d: 8 },
+  { id: 'store', x: -16, z: 25, w: 10, d: 8 }, { id: 'auction', x: -28.5, z: 25, w: 11, d: 9 },
 ];
-export const LOT_TIER: Record<LotId, Tier> = { bakery: 1, library: 1, bank: 2, temple: 2 };
+export const LOT_TIER: Record<LotId, Tier> = { bakery: 1, library: 1, bank: 2, temple: 2, auction: 2 };
 export const isLot = (id: string): id is LotId => Object.hasOwn(LOT_TIER, id);
 export const hallOpen = (id: HallId, tier: Tier) => !isLot(id) || tier >= LOT_TIER[id];
 export const hallAt = (id: HallId) => HALLS.find((h) => h.id === id)!;
@@ -20,7 +20,7 @@ export const hallAt = (id: HallId) => HALLS.find((h) => h.id === id)!;
 export const BOUND = { x: 36, n: -33, s: 36, gate: 6.5 };
 export const PLAZA = { x: 0, z: 0.5, r: 7.5 };
 /** 街道：中心與寬深 */
-export const STREETS: [number, number, number, number][] = [[0, 21, 5.4, 32], [0, -11.5, 4.4, 20], [0, -18.6, 68, 3.4], [0, -1.6, 68, 3.6], [0, 17.2, 68, 3.6], [-9.5, 32, 14, 3], [16.5, 25.5, 17, 9.5]];
+export const STREETS: [number, number, number, number][] = [[0, 21, 5.4, 32], [0, -11.5, 4.4, 20], [0, -18.6, 68, 3.4], [0, -1.6, 68, 3.6], [0, 17.2, 68, 3.6], [-9.5, 32, 14, 3], [-23.5, 32, 14, 3], [16.5, 25.5, 17, 9.5]];
 export const DOOR = 2.4, THICK = 0.36;
 /** 牆：後、左、右、門的兩側 */
 export function hallWalls(h: Hall) {
@@ -46,6 +46,7 @@ export const FURN: Record<HallId, Furn[]> = {
   tavern: [f('counter', 0, top('tavern') + BACK, 5, 0.8), f('shelf', 0, top('tavern') + 0.6, 5, 0.45), f('table', -3.4, 1.2, 1.8, 1.2), f('table', 3.4, 1.2, 1.8, 1.2), f('barrels', 4.6, -2.8, 0.9, 0.9)],
   bakery: [f('counter', 0.6, top('bakery') + BACK, 3, 0.8), f('oven', -2.5, top('bakery') + 1.1, 1.5, 1.4), f('shelf', 1, top('bakery') + 0.6, 3, 0.45), f('table', 2, 1.4, 1.6, 1.1)],
   library: [f('desk', 0, top('library') + BACK, 2.8, 0.8), f('books', -2.6, top('library') + 0.6, 2.4, 0.45), f('books', 2.6, top('library') + 0.6, 2.4, 0.45), f('books', -4, 0.8, 0.45, 2.8), f('table', 1.8, 1.2, 1.8, 1.2)],
+  auction: [f('desk', 0, top('auction') + BACK, 2.4, 0.8), f('safe', -4, top('auction') + 0.8, 1.4, 1), f('safe', 4, top('auction') + 0.8, 1.4, 1), f('pew', -3, 0.6, 2.8, 0.6), f('pew', 3, 0.6, 2.8, 0.6), f('pew', -3, 2.2, 2.8, 0.6), f('pew', 3, 2.2, 2.8, 0.6)],
   bank: [f('counter', 0, top('bank') + BACK, 4.4, 0.8), f('safe', -2.6, top('bank') + 0.8, 1.4, 1), f('safe', 2.6, top('bank') + 0.8, 1.4, 1)],
   temple: [f('altar', 0, top('temple') + BACK, 2.4, 0.9), f('pew', -2.2, 0.8, 2, 0.6), f('pew', 2.2, 0.8, 2, 0.6), f('pew', -2.2, 2.2, 2, 0.6), f('pew', 2.2, 2.2, 2, 0.6)],
 };
