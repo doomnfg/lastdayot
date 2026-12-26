@@ -1,4 +1,5 @@
 import type { Worker } from './crew.ts';
+import { moodFight } from './mood.ts';
 
 /** 守衛與同行夥伴的成長：打倒敵人得經驗，升級變強，並選擇兩項專長 */
 export const CLV = { max: 10, dmg: 0.05, hp: 12, need: 25, perks: [4, 8] };
@@ -17,7 +18,7 @@ export const crewLv = (w: Pick<Worker, 'xp'>) => { let lv = 1; while (lv < CLV.m
 export const hasPerk = (w: Pick<Worker, 'perk'>, k: PerkId) => !!w.perk?.includes(k);
 /** 還能選幾項專長 */
 export const perkLeft = (w: Worker) => CLV.perks.filter((n) => crewLv(w) >= n).length - (w.perk?.length ?? 0);
-export const crewMul = (w: Worker) => 1 + (crewLv(w) - 1) * CLV.dmg;
+export const crewMul = (w: Worker) => (1 + (crewLv(w) - 1) * CLV.dmg) * moodFight(w);
 /** 得到經驗；升級時回傳新等級，否則為 0 */
 export function trainCrew(w: Worker, xp: number): number {
   const was = crewLv(w); w.xp = Math.min(crewNeed(CLV.max), Math.round((w.xp ?? 0) + xp));

@@ -13,15 +13,25 @@ const ALL = Object.keys(CROPS).map((id) => recipeById.get(id)!);
 /** 機器人目前要種的作物 */
 export const cropOf = (b: Building) => recipeById.get(isCrop(b.crop) ? b.crop : 'garden:carrot')!;
 
-export const gardensOf = (s: SaveData, b: Building) =>
-  s.builds.filter((g) => g.t === 'garden' && Math.max(Math.abs(g.x - b.x), Math.abs(g.z - b.z)) <= ROBOT_RANGE);
+const near = (g: Building, b: Building) => Math.max(Math.abs(g.x - b.x), Math.abs(g.z - b.z)) <= ROBOT_RANGE;
+/** 每塊菜圃只歸一台機器人；範圍重疊時平均分配，各台才能種自己指定的作物 */
+export function assignGardens(s: SaveData): Map<number, Building[]> {
+  const bots = s.builds.filter((b) => b.t === 'robot'), out = new Map(bots.map((b) => [b.id, [] as Building[]]));
+  const rows = s.builds.filter((g) => g.t === 'garden').map((g) => ({ g, by: bots.filter((b) => near(g, b)) })).filter((r) => r.by.length).sort((a, b) => a.by.length - b.by.length);
+  const far = (g: Building, b: Building) => Math.hypot(g.x - b.x, g.z - b.z);
+  for (const { g, by } of rows) out.get(by.reduce((a, b) => (out.get(b.id)!.length - out.get(a.id)!.length || far(g, b) - far(g, a)) < 0 ? b : a).id)!.push(g);
+  return out;
+}
+export const gardensOf = (s: SaveData, b: Building) => assignGardens(s).get(b.id) ?? [];
+/** 範圍內還有其他機器人在分擔菜圃 */
+export const sharesFields = (s: SaveData, b: Building) => s.builds.some((o) => o.t === 'robot' && o.id !== b.id && s.builds.some((g) => g.t === 'garden' && near(g, b) && near(g, o)));
 
 /** 執行到目前時間，離家與睡覺期間的收成一併補算；回傳有變動的菜圃 */
 export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
-  const changed = new Set<Building>();
+  const changed = new Set<Building>(), plots = assignGardens(s);
   for (const b of s.builds) {
     if (b.t !== 'robot' || !b.box) continue;
-    const from = b.last ?? s.time, fields = gardensOf(s, b);
+    const from = b.last ?? s.time, fields = plots.get(b.id) ?? [];
     // 先前放不下的作物，箱子有空位時補放
     for (const out of [...ALL.map((r) => r.out), ...MUT_IDS.map((k) => MUTS[k].out)]) {
       const held = count(b.box, out), rest = held && putStores(s, out, held);
@@ -57,8 +67,8 @@ export function runRobots(s: SaveData, roll = Math.random): Set<Building> {
           delete g.job;
           changed.add(g); moved = true;
         }
-        // 先用身上的種子，沒有才從儲物箱拿
-        if (!removeItem(b.box, 'seeds', 1) && !payStores(s, { seeds: 1 })) continue;
+        // 先用身上的種子，沒有才從儲物箱或其他機器人拿
+        if (!removeItem(b.box, 'seeds', 1) && !payStores(s, { seeds: 1 }) && !s.builds.some((o) => o.t === 'robot' && o.box && removeItem(o.box, 'seeds', 1))) continue;
         g.job = { r: cropOf(b).id, left: 1, start, out: 0 };
         changed.add(g); moved = true;
       }

@@ -1,3 +1,4 @@
+import { trailSum } from './trail.ts';
 import { campLv } from './snow.ts';
 import { FIGHTERS } from './fighters.ts';
 import { POND_FISH, pondKinds, REALM_FISH, realmKinds, seaKinds } from './fishing.ts';
@@ -43,9 +44,10 @@ export function discover(s: SaveData) {
 // ---------- 敵人研究 ----------
 export const STUDY_BONUS = 0.1;
 /** 擊倒幾隻完成研究 */
-export const STUDY: Record<EnemyType, number> = { frostbit: 40, icefang: 25, snowbeast: 2, overlord: 2, miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10, rabbit: 20, sika: 15, wolf: 25, leopard: 8, hippo: 5,
+export const STUDY: Record<EnemyType, number> = { bloodlord: 2, frostbit: 40, icefang: 25, snowbeast: 2, overlord: 2, miner: 35, foreman: 2, wendigo: 1, walker: 60, runner: 40, bloater: 20, brute: 3, nurse: 25, crawler: 40, boss: 2, screamer: 10, stalker: 10, breaker: 8, soldier: 30, titan: 2, rat: 50, butcher: 2, mannequin: 20, clown: 2, inmate: 35, warden: 2, raider: 15, gunner: 12, raidlord: 3, zero: 1, siren: 1, raven: 1, eden: 1, mora: 1, krampus: 3, chrono: 3, nian: 3, drowned: 3, moonhare: 3, jack: 3, deer: 15, boar: 10, rabbit: 20, sika: 15, wolf: 25, leopard: 8, hippo: 5,
   jiangshi: 20, swordling: 20, talisman: 20, fallen: 2, terracotta: 20, archer: 20, cavalry: 10, wargod: 2, skeleton: 25, ghoul: 20, wraith: 20, lich: 2, frostling: 20, cinder: 20, golem: 10, pyro: 2, cryo: 2, finner: 30, crab: 10, jelly: 15, kraken: 2, pirate: 25, captain: 2, jester: 30, mirror: 15, ringmaster: 2, mutant: 30, chimera: 2, listener: 30, conductor: 2, roc: 1, wyrm: 1 };
 export const TIPS: Record<EnemyType, string> = {
+  bloodlord: '血月之夜在野外才會出現。血月斬走直線，血雨落在腳下；生命過半後會化為血霧繞到你身後，聽到聲音就翻滾。',
   frostbit: '被抓到會失溫。穿暖一點，或把牠引到燒著的暖爐附近再打。', icefang: '先繞圈再撲上來。背靠牆，等牠撲空立刻反擊。', snowbeast: '冰錐會落在腳下，看到圓圈就離開；撞過來時往旁邊翻滾。生命過半後會吐寒氣，別站在正面。',
   overlord: '裂空斬與審判之刃都朝正面，保持側移；生命低於一半後會瞬移到你身後，並連放三圈脈衝，用翻滾穿過去。',
   miner: '十字鎬揮得比一般喪屍遠，等他揮空再上前。', foreman: '鑽地突進會直線衝過來，往旁邊翻滾；腳下出現紅圈是落石。打斷手臂後就不能再用鑽頭橫掃。',
@@ -133,6 +135,7 @@ export const ACHS: Ach[] = [
   B('warden', 's', '🔒', '越獄', '擊倒監獄的典獄長', 'warden', '越獄者', ['ammo_rifle', 40]), B('foreman', 'g', '⛏️', '停工通知', '擊倒廢棄礦坑 B3 的鑽頭督工', 'foreman', '新任礦主', ['titan_bar', 4]),
   B('snowbeast', 's', '🏔️', '雪崩之後', '擊倒雪嶺營地冰洞裡的雪嶺巨獸', 'snowbeast', '踏雪者', ['frost_core', 2]), B('kraken', 's', '🐙', '風平浪靜', '擊倒漁港貨輪上的深海巨妖', 'kraken', '獵海人', ['bait', 10]),
   B('captain', 'g', '🏴‍☠️', '新任船長', '擊倒外海孤島的幽靈船長', 'captain', '新任船長', ['treasure_map', 1]), B('ringmaster', 'g', '🎪', '謝幕', '擊倒遊樂園的面具團長', 'ringmaster', '新任團長', ['amethyst2', 1]),
+  B('bloodlord', 'g', '🩸', '月落', '在血月之夜擊倒緋紅領主', 'bloodlord', '獵月人', ['blood_crystal', 3]),
   B('chimera', 'g', '🧪', '感染的源頭', '擊倒研究所核心的奇美拉', 'chimera', '終結源頭的人', ['gene1', 1]),
   A('hunter1', '首領', 's', '🎯', '首領獵人', '擊倒 5 種不同的首領', 5, slain(...BOSSES), { line: 'hunter', item: ['pill_power', 1] }),
   A('hunter2', '首領', 'g', '🏹', '巨獸剋星', '擊倒 12 種不同的首領', 12, slain(...BOSSES), { line: 'hunter', item: ['gene2', 1], title: '巨獸剋星' }),
@@ -168,6 +171,8 @@ export const ACHS: Ach[] = [
   A('ranch', '基地', 's', '🐮', '牧場主人', '把雞、山羊、綿羊與豬都帶回畜欄', 4, (s) => ['hen', 'goat', 'sheep', 'pig'].filter((k) => s.stats.built[`herd_${k}`]).length, { item: ['wool', 10], title: '牧場主人' }),
   A('cook', '基地', 's', '🍲', '末日大廚', '做過 15 種廚房料理', 15, (s) => DISHES.filter((id) => made(s, id)).length, { item: ['adrenaline', 2], title: '末日大廚' }),
   A('fish', '基地', 'b', '🎣', '釣魚達人', '釣到 30 條魚', 30, (s) => made(s, 'raw_fish'), { item: ['bait', 5], title: '釣魚達人' }),
+  A('trail', '探索', 's', '📒', '讀懂這片土地', '找到 20 處探索筆記與隱藏地點', 20, (s) => trailSum(s), { line: 'trail', item: ['treasure_map', 1] }),
+  A('trail2', '探索', 'g', '🧭', '踏遍廢土', '找到 50 處探索筆記與隱藏地點', 50, (s) => trailSum(s), { line: 'trail', item: ['gene2', 1], title: '廢土旅人' }),
   A('snowcamp', '基地', 'g', '🔥', '雪中送炭', '把雪嶺營地升到 5 級', 5, (s) => campLv(s), { item: ['frost_core', 3], title: '雪嶺守望者' }),
 
   A('lv10', '成長', 'b', '⭐', '老練', '達到等級 10', 10, (s) => s.player.level, { line: 'lv', item: ['skill_book', 1] }),

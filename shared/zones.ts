@@ -5,7 +5,7 @@ import type { SiteId } from './sites.ts';
 export type ZoneId = 'home' | 'forest' | 'quarry' | 'gas' | 'hospital' | 'hospital_2f' | 'cave' | 'village' | 'base' | 'base_b1' | 'base_b2' | 'maze' | 'realm' | 'pit' | 'island' | 'mine' | 'mine_b2' | 'mine_b3' | 'abyss' | 'savanna' | SiteId;
 export type EnemyType = 'frostbit' | 'icefang' | 'snowbeast' | 'overlord' | 'miner' | 'foreman' | 'walker' | 'runner' | 'bloater' | 'brute' | 'nurse' | 'crawler' | 'boss' | 'screamer' | 'stalker' | 'breaker' | 'soldier' | 'titan' | 'rat' | 'butcher' | 'mannequin' | 'clown' | 'inmate' | 'warden' | 'raider' | 'gunner' | 'raidlord' | 'zero' | 'siren' | 'raven' | 'eden' | 'mora' | 'krampus' | 'chrono' | 'nian' | 'drowned' | 'moonhare' | 'jack' | 'deer' | 'boar' | 'rabbit' | 'sika' | 'wolf' | 'leopard' | 'hippo'
   | 'jiangshi' | 'swordling' | 'talisman' | 'terracotta' | 'archer' | 'cavalry' | 'skeleton' | 'ghoul' | 'wraith' | 'frostling' | 'cinder' | 'golem' | 'fallen' | 'wargod' | 'lich' | 'pyro' | 'cryo'
-  | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera' | 'listener' | 'conductor' | 'roc' | 'wyrm';
+  | 'wendigo' | 'finner' | 'crab' | 'jelly' | 'kraken' | 'pirate' | 'captain' | 'jester' | 'mirror' | 'ringmaster' | 'mutant' | 'chimera' | 'listener' | 'conductor' | 'roc' | 'wyrm' | 'bloodlord';
 /** 人類：拿武器的掠奪者 */
 export const isHuman = (t: EnemyType) => t === 'raider' || t === 'gunner' || t === 'raidlord' || t === 'raven';
 /** 看到人就跑的獵物 */
@@ -309,6 +309,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   chimera: { name: '原型體・奇美拉', hp: 1750, dmg: 36, speed: 2.9, sight: 14, range: 2.6, cd: 1.5, scale: 1.9, xp: 420, drops: [['mark_gene', 1, 1, 1], ['blueprint', 3, 5, 1], ['token', 36, 52, 1], ['parts', 7, 10, 1], ['medkit', 2, 3, 1], ['adrenaline', 1, 2, 1], ['skill_book', 1, 1, 0.6], ['hazmat', 1, 1, 0.5]], smash: 2.5, rare: 1, tier: 'boss' },
   listener: { name: '盲聽者', hp: 118, dmg: 19, speed: 3.9, sight: 3.5, range: 1.6, cd: 1, scale: 1.05, xp: 38, drops: [['token', 2, 5, 0.6], ['cloth', 1, 2, 0.4], ['parts', 1, 1, 0.25], ['painkiller', 1, 1, 0.15]], rare: 0.05 },
   conductor: { name: '末班車長', hp: 1700, dmg: 35, speed: 3, sight: 11, range: 2.4, cd: 1.5, scale: 1.75, xp: 400, drops: [['mark_iron', 1, 1, 1], ['blueprint', 3, 5, 1], ['token', 34, 50, 1], ['parts', 6, 10, 1], ['medkit', 2, 3, 1], ['skill_book', 1, 1, 0.6], ['flashlight', 1, 1, 1]], smash: 2, rare: 1, tier: 'boss' },
+  bloodlord: { name: '緋紅領主', hp: 1350, dmg: 28, speed: 3.2, sight: 40, range: 2.3, cd: 1.3, scale: 1.7, xp: 480, drops: [['blood_crystal', 6, 9, 1], ['token', 40, 60, 1], ['blueprint', 2, 4, 1], ['medkit', 1, 2, 1], ['skill_book', 1, 1, 0.6]], smash: 2.8, rare: 0.9, tier: 'boss' },
   roc: { name: '巨鷹王', hp: 2600, dmg: 30, speed: 4.7, sight: 14, range: 2.8, cd: 1.5, scale: 2.7, xp: 420, drops: [['raw_meat', 6, 10, 1], ['hide', 8, 14, 1], ['token', 30, 44, 1], ['topaz2', 1, 1, 0.5], ['skill_book', 1, 1, 0.5]], smash: 2, rare: 0.6, tier: 'boss' },
   wyrm: { name: '岩龍', hp: 3200, dmg: 36, speed: 4.5, sight: 14, range: 3, cd: 1.6, scale: 1.7, xp: 520, drops: [['raw_meat', 6, 10, 1], ['titan_ore', 3, 6, 1], ['token', 36, 52, 1], ['ruby2', 1, 1, 0.5], ['skill_book', 1, 1, 0.5]], smash: 3, rare: 0.6, tier: 'boss' },
   boar: { name: '山豬', hp: 70, dmg: 14, speed: 4.5, sight: 5, range: 1.4, cd: 1.3, scale: 1, xp: 14, drops: [['raw_meat', 3, 5, 1], ['hide', 1, 3, 1]] },
@@ -323,7 +324,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
 export const isBoss = (t: EnemyType) => ENEMIES[t].tier === 'boss';
 /** 體型大或首領級：不易擊退、暈眩減半，不會被直接處決 */
 export const isBig = (t: EnemyType) => !!ENEMIES[t].tier;
-export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId }
+export interface LootTable { name: string; rolls: [number, number]; table: [ItemId, number, number, number][]; /** 必定出現 */ always?: ItemId; /** 必定出現的數量，預設 1 */ sure?: number }
 /** table: [物品, 權重, 最少, 最多] */
 export const LOOT: Record<BoxType, LootTable> = {
   cellar: { name: '地窖', rolls: [5, 6], always: 'token', table: [['token', 9, 8, 18], ['canned', 8, 3, 6], ['medkit', 6, 1, 2], ['parts', 7, 2, 5], ['ammo_9mm', 6, 10, 20], ['iron_bar', 7, 4, 9], ['blueprint', 4, 1, 2], ['skill_book', 3, 1, 1], ['home_scroll', 3, 1, 1], ['whetstone', 3, 1, 1], ['gene1', 1, 1, 1]] },
@@ -342,7 +343,7 @@ export const LOOT: Record<BoxType, LootTable> = {
   skillchest: { name: '技能書寶箱', rolls: [2, 3], always: 'skill_book', table: [['token', 9, 8, 15], ['parts', 8, 2, 4], ['medkit', 5, 1, 1], ['adrenaline', 4, 1, 1], ['ammo_9mm', 7, 10, 20], ['ammo_rifle', 5, 5, 10], ['shell', 5, 4, 8]] },
   stash: { name: '藏匿箱', rolls: [4, 5], table: [['token', 9, 6, 12], ['parts', 9, 2, 4], ['iron_bar', 8, 4, 8], ['medkit', 7, 1, 2], ['ammo_9mm', 8, 12, 24], ['ammo_rifle', 5, 5, 10], ['whetstone', 3, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['skill_book', 2, 1, 1], ['machete', 4, 1, 1], ['pistol', 3, 1, 1], ['bow', 2, 1, 1], ['rifle', 1, 1, 1]] },
   armory: { name: '武器櫃', rolls: [2, 3], table: [['grenade', 5, 2, 4], ['ammo_9mm', 9, 12, 24], ['ammo_rifle', 8, 6, 12], ['shell', 7, 6, 12], ['pistol', 4, 1, 1], ['shotgun', 3, 1, 1], ['smg', 3, 1, 1], ['rifle', 2, 1, 1], ['machete', 2, 1, 1], ['scope', 2, 1, 1], ['silencer', 2, 1, 1], ['ext_mag', 2, 1, 1], ['tactical_bag', 1, 1, 1]] },
-  safe: { name: '指揮官保險箱', rolls: [2, 3], always: 'keycard', table: [['token', 9, 10, 20], ['parts', 7, 3, 5], ['medkit', 5, 1, 2], ['adrenaline', 4, 1, 1], ['whetstone', 4, 1, 1], ['ammo_rifle', 5, 6, 12]] },
+  safe: { name: '指揮官保險箱', rolls: [2, 3], always: 'keycard', sure: 2, table: [['token', 9, 10, 20], ['parts', 7, 3, 5], ['medkit', 5, 1, 2], ['adrenaline', 4, 1, 1], ['whetstone', 4, 1, 1], ['ammo_rifle', 5, 6, 12]] },
   vending: { name: '販賣機', rolls: [2, 3], table: [['soda', 12, 1, 3], ['water', 10, 1, 3], ['canned', 6, 1, 2], ['token', 9, 3, 8], ['empty_bottle', 3, 1, 3]] },
   luggage: { name: '遺失行李', rolls: [2, 4], table: [['decoy', 4, 1, 1], ['cloth', 9, 2, 5], ['token', 7, 3, 9], ['bandage', 6, 1, 2], ['tape', 6, 1, 3], ['soda', 5, 1, 2], ['parts', 4, 1, 2], ['painkiller', 4, 1, 2], ['headlamp', 3, 1, 1], ['large_bag', 1, 1, 1]] },
   jewel: { name: '珠寶櫃', rolls: [1, 2], always: 'token', table: [['token', 12, 12, 26], ['parts', 5, 2, 3], ['iron_bar', 4, 2, 4], ['whetstone', 1, 1, 1]] },

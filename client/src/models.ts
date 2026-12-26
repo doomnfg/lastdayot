@@ -681,6 +681,7 @@ const WARP_BODY: Record<'tech' | 'magic', (f: number) => Part[]> = {
 };
 export interface Look { skin: string; shirt: string; pants: string; hair: string; fat?: number }
 export const LOOKS: Record<Exclude<EnemyType, 'roc' | 'wyrm' | 'deer' | 'boar' | 'rabbit' | 'sika' | 'wolf' | 'leopard' | 'hippo' | 'rat' | 'cavalry' | 'pyro' | 'cryo'>, Look> = {
+  bloodlord: { skin: '#e6d2d6', shirt: '#5a0f1e', pants: '#2a0a12', hair: '#d8283e', fat: 1.2 },
   overlord: { skin: '#3a2630', shirt: '#241a26', pants: '#1a141c', hair: '#ff7a3a', fat: 1.5 },
   jiangshi: { skin: '#9fb8a8', shirt: '#23305a', pants: '#1c2648', hair: '#16181e' },
   swordling: { skin: '#d8c0a8', shirt: '#e4ece8', pants: '#8fa8b0', hair: '#1c1c22' },
@@ -787,6 +788,7 @@ const santaHat = [box(0.46, 0.11, 0.46, [0, 0.42, 0], '#f2f0ea'), cyl(0.05, 0.22
 const pumpkin = (c: string): Part[] => [ico(0.34, [0, 0.24, 0], c), box(0.62, 0.34, 0.5, [0, 0.24, 0], c), cyl(0.04, 0.06, 0.16, [0, 0.62, 0], '#4f7a34', 5), ...[-0.13, 0.13].map((x) => box(0.12, 0.1, 0.03, [x, 0.32, 0.31], '#ffe07a')), box(0.32, 0.07, 0.03, [0, 0.13, 0.31], '#ffe07a')];
 const eyes = (c: string): Part[] => [-0.08, 0.08].map((x) => ico(0.03, [x, 0.207, 0.186], c));
 const FOE_HEAD: Record<string, Part[]> = {
+  bloodlord: [...eyes('#ff2a4a'), ...[-1, 0, 1].map((k) => cyl(0, 0.05, 0.34 - Math.abs(k) * 0.08, [k * 0.13, 0.56, 0.02], '#e0b84a', 5, [0, 0, -k * 0.25])), cyl(0.235, 0.225, 0.08, [0, 0.4, 0], '#e0b84a', 10), ...[-1, 1].map((k) => cyl(0.02, 0, 0.1, [k * 0.05, 0.05, 0.2], '#ffffff', 4))],
   jiangshi: [cyl(0.34, 0.34, 0.06, [0, 0.44, 0], '#1c2648', 10), cyl(0.12, 0.26, 0.2, [0, 0.55, 0], '#1c2648', 8), ico(0.05, [0, 0.68, 0], '#d8332a'), box(0.13, 0.36, 0.02, [0, 0.22, 0.21], '#f0d860'), box(0.05, 0.2, 0.01, [0, 0.24, 0.225], '#c4282c')],
   swordling: [cyl(0.05, 0.09, 0.14, [0, 0.52, -0.04], '#1c1c22', 6), cyl(0.212, 0.212, 0.05, [0, 0.32, 0], '#8fe0c8', 12), ...eyes('#ff5a6a')],
   talisman: [cyl(0.17, 0.22, 0.26, [0, 0.54, 0], '#2a1f38', 4), box(0.2, 0.22, 0.05, [0, 0, 0.19], '#e8e0d0'), ...eyes('#c98aff')],
@@ -844,6 +846,7 @@ const FOE_HEAD: Record<string, Part[]> = {
 };
 const robe = (c: string, r = 0.46): Part => cyl(0.28, r, 0.75, [0, -0.6, 0], c, 9);
 const FOE_TORSO: Record<string, Part[]> = {
+  bloodlord: [box(0.86, 1.15, 0.05, [0, -0.32, -0.26], '#8a1428', [0.12, 0, 0]), ...[-1, 1].flatMap((k) => [box(0.1, 0.4, 0.3, [k * 0.26, 0.42, -0.14], '#b01c34', [0, 0, -k * 0.3]), ico(0.17, [k * 0.42, 0.26, 0], '#3a0a14'), cyl(0, 0.07, 0.3, [k * 0.5, 0.46, 0], '#d8283e', 5, [0, 0, -k * 0.5])]), box(0.16, 0.16, 0.05, [0, 0.12, 0.2], '#ff3a5a', [0, 0, Math.PI / 4])],
   jiangshi: [robe('#23305a', 0.42), box(0.3, 0.3, 0.03, [0, 0.04, 0.17], '#e0b84a'), box(0.16, 0.16, 0.035, [0, 0.04, 0.175], '#23305a')],
   swordling: [robe('#d4e0dc'), box(0.1, 0.6, 0.03, [0, 0, 0.17], '#5fb8a4'), box(0.6, 0.08, 0.36, [0, -0.22, 0], '#5fb8a4')],
   talisman: [robe('#5a2f6a', 0.5), ...[0, 1, 2, 3].map((i) => box(0.14, 0.26, 0.02, [Math.cos(i * 1.57) * 0.62, 0.1, Math.sin(i * 1.57) * 0.62], '#f0d860', [0, i * 1.57 + 1.57, 0]))],
@@ -924,6 +927,10 @@ export const sealGeo = () => geo('seal', () => [box(4.02, 1.7, 4.02, [0, 0.85, 0
 export const stationGeo = (up: boolean) => geo(`station:${up}`, () => up
   ? [...[-0.9, -0.3, 0.3, 0.9].map((z) => box(1, 0.05, 0.2, [0, 0.03, z], '#5a4028')), ...[-0.34, 0.34].map((x) => box(0.07, 0.1, 2.4, [x, 0.09, 0], '#b8c2c8')), box(0.86, 0.5, 1.2, [0, 0.6, 0], '#3f6a8a'), box(0.94, 0.08, 1.28, [0, 0.88, 0], '#ffcf4a'), ...[-0.34, 0.34].flatMap((x) => [-0.38, 0.38].map((z) => cyl(0.16, 0.16, 0.08, [x, 0.22, z], '#2c2f33', 10, [0, 0, Math.PI / 2]))), cyl(0.05, 0.05, 1.9, [-0.62, 0.95, -0.9], '#6d757e', 6), ico(0.14, [-0.62, 1.95, -0.9], '#6fe08a')]
   : [...[-0.8, 0.1, 0.8].map((z, i) => box(1, 0.05, 0.2, [0, 0.03, z], '#4a3826', [0, i * 0.3 - 0.2, 0])), box(0.07, 0.1, 1.1, [-0.34, 0.09, -0.5], '#7a5a48'), box(0.07, 0.1, 0.9, [0.4, 0.12, 0.4], '#7a5a48', [0.1, 0.5, 0]), box(0.86, 0.5, 1.1, [0.05, 0.42, 0], '#6a4a38', [0, 0.3, 0.7]), cyl(0.16, 0.16, 0.08, [-0.4, 0.1, 0.6], '#3a3230', 10), cyl(0.05, 0.05, 1.5, [-0.62, 0.75, -0.9], '#6a5a4c', 6, [0, 0, 0.2]), ico(0.14, [-0.78, 1.5, -0.9], '#7a2a20')]);
+/** 探索筆記與隱藏地點 */
+export const leafGeo = (place: boolean) => geo(`leaf:${place}`, () => place
+  ? [cyl(0.55, 0.7, 0.16, [0, 0.08, 0], '#6f6a60', 9), ico(0.36, [0, 0.36, 0], '#8c867a', 0.7), ico(0.27, [0.04, 0.68, 0.02], '#a29b8c', 0.7), ico(0.19, [-0.02, 0.94, 0], '#b8b09f', 0.7), box(0.03, 0.7, 0.03, [0.4, 0.45, 0.1], '#7a5230'), box(0.3, 0.2, 0.02, [0.53, 0.7, 0.1], '#ffd76a')]
+  : [cyl(0.4, 0.4, 0.03, [0, 0.03, 0], '#ffe08a', 16), box(0.42, 0.05, 0.54, [0, 0.12, 0], '#6a3a24', [0, 0.3, 0]), box(0.37, 0.05, 0.49, [0, 0.16, 0], '#f4ead0', [0, 0.3, 0]), ...[-0.12, 0, 0.12].map((z) => box(0.24, 0.01, 0.03, [0, 0.19, z], '#8a7a60', [0, 0.3, 0]))]);
 export const markGeo = () => geo('mark', () => [box(0.14, 0.42, 0.14, [0, 0.36, 0], '#ffd23a'), box(0.14, 0.13, 0.14, [0, 0, 0], '#ffd23a')]);
 /** 節慶使者身旁的佈置 */
 const GIFT = (x: number, z: number, s: number, c: string, b: string): Part[] => [box(s, s, s, [x, s / 2, z], c), box(s + 0.02, s + 0.02, 0.1, [x, s / 2, z], b), box(0.1, s + 0.02, s + 0.02, [x, s / 2, z], b)];
@@ -1007,7 +1014,7 @@ const NEAT = new Set(['swordling', 'talisman', 'archer', 'terracotta', 'fallen',
 const PLATED = new Set(['titan_gloves', 'meteor_gloves', 'war_gauntlets', 'dragon_claws', 'steel_boots', 'titan_boots', 'meteor_boots', 'war_boots', 'dragon_boots', 'bone_boots']);
 const SQUARE = new Set(['golem', 'eden', 'kraken', 'nian']);
 const VARIED = new Set(['frostbit', 'icefang', 'walker', 'runner', 'nurse', 'soldier', 'inmate', 'miner', 'raider', 'gunner', 'pirate', 'stalker', 'screamer', 'bloater', 'crawler', 'brute', 'breaker', 'ghoul', 'mutant', 'drowned', 'jester', 'swordling']);
-const HOODED = new Set(['snowbeast', 'jiangshi', 'terracotta', 'archer', 'gunner', 'miner', 'foreman', 'warden', 'soldier', 'pirate', 'captain', 'ringmaster', 'krampus', 'wargod', 'breaker', 'stalker', 'clown', 'jester', 'talisman', 'butcher']);
+const HOODED = new Set(['snowbeast', 'bloodlord', 'jiangshi', 'terracotta', 'archer', 'gunner', 'miner', 'foreman', 'warden', 'soldier', 'pirate', 'captain', 'ringmaster', 'krampus', 'wargod', 'breaker', 'stalker', 'clown', 'jester', 'talisman', 'butcher']);
 const ROUGH: Face[] = [{ shape: 0, hair: 0 }, { shape: 4, hair: 1, chin: 3 }, { shape: 3, hair: 2 }, { shape: 5, hair: 5, wide: 3 }], NURSE = [7, 6, 5, 3];
 const FACES: Face[] = [{ shape: 3, hair: 1, beard: 0, brow: 1, eyes: 3, scar: 1 }, { shape: 0, hair: 4, beard: 1, eyes: 3, scar: 2 }, { shape: 4, hair: 9, eyes: 2, tattoo: 2 }, { shape: 5, hair: 6, eyes: 3, brow: 3, tattoo: 7 }];
 const TINGE = ['#8a9d72', '#c8c49a', '#5a6f80', '#a05a50'];
@@ -1193,7 +1200,7 @@ export class Actor {
   attack() { this.swing = 0.3; }
   /** 潛伏者的隱身程度，1 為完全可見 */
   fade(v: number) { if (!this.mat.transparent) { this.mat.transparent = true; this.mat.needsUpdate = true; } this.mat.opacity = v; }
-  update(dt: number, speed: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean } = {}) {
+  update(dt: number, speed: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean; guard?: boolean } = {}) {
     this.phase += dt * (speed > 0.1 ? 3.2 + speed * 1.7 : 1.4);
     this.flash = Math.max(0, this.flash - dt);
     this.swing = Math.max(0, this.swing - dt);
@@ -1212,7 +1219,7 @@ export class Actor {
     this.pose(s, amp, dt, opt);
   }
   /** 人形的姿勢：以髖部為基準，軀幹前傾時肩膀與頭跟著移動，手肘與膝蓋隨步伐彎曲 */
-  private pose(s: number, amp: number, dt: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean } = {}) {
+  private pose(s: number, amp: number, dt: number, opt: { sneak?: boolean; aim?: boolean; chase?: boolean; guard?: boolean } = {}) {
     const { torso, head, armL, armR, legL, legR, foreL, foreR, shinL, shinR } = this.parts, sneak = !!opt.sneak || this.low, w = this.wide, go = Math.cos(this.phase), breathe = Math.sin(this.phase * 0.7);
     const want = sneak ? 0.8 : this.zombie ? 0.2 + amp * 0.16 : amp * 0.24; this.lean += (want - this.lean) * (dt ? Math.min(1, dt * 12) : 1);
     const lean = this.lean, k = this.swing > 0 ? 1 - this.swing / 0.3 : -1, hit = k < 0 ? 0 : Math.sin(k * Math.PI), sway = this.zombie ? Math.sin(this.phase * 0.5) * 0.06 : 0;
@@ -1232,7 +1239,7 @@ export class Actor {
     armL.rotation.set(-s * 0.85 + (amp ? 0.12 : 0), 0, 0.1 + hang * w); armR.rotation.set(s * 0.85 + (amp ? 0.12 : 0), 0, -0.1 - hang * w);
     if (sneak) { armL.rotation.x -= 0.35; armR.rotation.x -= 0.35; eL -= 0.55; eR -= 0.55; }
     if (opt.chase) { armL.rotation.x = -1.2 + s * 0.2; armR.rotation.x = -1.35 - s * 0.2; eL = -0.42; eR = -0.2; }
-    if (this.off) { const fire = this.offId === 'torch'; armL.rotation.set((fire ? -0.75 : -0.35) - s * 0.1, 0, fire ? 0.12 : -0.05); eL = fire ? -1.15 : -1.2; }
+    if (this.off) { const fire = this.offId === 'torch'; armL.rotation.set((fire ? -0.75 : -0.35) - s * 0.1, 0, fire ? 0.12 : -0.05); eL = fire ? -1.15 : -1.2; if (opt.guard) { armL.rotation.set(-1.35, 0, -0.45); eL = -0.45; } }
     if (opt.aim) { armR.rotation.set(-1.5, 0, 0.12); eR = -0.04; if (!this.off) { armL.rotation.set(-1.38, 0, -0.42); eL = -0.12; } }
     if (k >= 0) { armR.rotation.set(-2.5 + k * 2.3, 0, 0.1 + hit * 0.25); eR = -1.25 * (1 - k) - 0.1; }
     if (foreL) { foreL.rotation.x = eL; foreR.rotation.x = eR; } else { eL = eR = -0.25; }

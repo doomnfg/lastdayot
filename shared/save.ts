@@ -38,12 +38,16 @@ import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
 import { validYard } from './yard.ts';
 import type { Brew, Tree } from './yard.ts';
-import { validArms } from './armsman.ts';
+import { validAlts, validArms } from './armsman.ts';
+import { validWeak } from './weak.ts';
+import { validTrail } from './trail.ts';
+import type { TrailId } from './trail.ts';
+import { validMood } from './mood.ts';
 import type { ArmKind } from './armsman.ts';
 import { validCrewLv } from './crewlv.ts';
 import { validCamp } from './camp.ts';
 import { ZONES } from './zones.ts';
-import type { ZoneId } from './zones.ts';
+import type { EnemyType, ZoneId } from './zones.ts';
 import { validKennel, validPet } from './events.ts';
 import { validHatch } from './nest.ts';
 import type { Hatch } from './nest.ts';
@@ -297,6 +301,14 @@ export interface SaveData {
   mastery?: Partial<Record<PowerId, Mastery>>;
   /** 各類武器的命中次數，見 armsman.ts */
   arms?: Partial<Record<ArmKind, number>>;
+  /** 改用第二招的武器類別 */
+  alts?: ArmKind[];
+  /** 各種敵人的弱點命中次數，見 weak.ts */
+  weak?: Partial<Record<EnemyType, number>>;
+  /** 各地圖找到的探索筆記，見 trail.ts */
+  trail?: Partial<Record<TrailId, number[]>>;
+  /** 上次打倒血月首領是哪一晚 */
+  lordDay?: number;
   /** 角色天賦 */
   talent: TalentState;
   /** 異世界傳送門與神秘職業 */
@@ -448,7 +460,7 @@ export function validateSave(d: unknown): string | null {
   }
   if (d.td !== undefined && !(obj(d.td) && [d.td.best, d.td.day].every((x, i) => obj(x) && Object.entries(x).every(([k, n]) => ['easy', 'normal', 'hard'].includes(k) && Number.isInteger(n) && num(n, 0, i ? 1e7 : 100))))) return 'td 錯誤';
   if (d.crew !== undefined && !(Array.isArray(d.crew) && d.crew.length <= 4 && d.crew.every((w) => obj(w) && Number.isInteger(w.id) && Number.isInteger(w.who) && num(w.who, 0, 11)
-    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validCrewLv(w) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
+    && ['guard', 'gather', 'cook', 'mend', 'rest'].includes(w.job as string) && (w.sp === undefined || ['guard', 'gather', 'cook'].includes(w.sp as string)) && num(w.food, 0, 100) && num(w.last, 0) && validGear(w.gear, (x) => validSlot(x, 1)) && validCrewLv(w) && validMood(w) && validTrip(w, (x) => validSlot(x, 1))))) return 'crew 錯誤';
   if (d.quests !== undefined) {
     const q = d.quests, whole = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && num(x, lo, hi);
     if (!obj(q) || !whole(q.day, 0, 1e7) || !whole(q.total, 0, 1e7) || !Array.isArray(q.list) || q.list.length > 6
@@ -518,7 +530,10 @@ export function validateSave(d: unknown): string | null {
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
-  if (!validArms(d.arms)) return '武器熟練度錯誤';
+  if (!validArms(d.arms) || !validAlts(d.alts)) return '武器熟練度錯誤';
+  if (!validWeak(d.weak)) return '弱點紀錄錯誤';
+  if (!validTrail(d.trail)) return '探索筆記錯誤';
+  if (d.lordDay !== undefined && !(Number.isInteger(d.lordDay) && num(d.lordDay, 0))) return '血月紀錄錯誤';
   if (d.branch !== undefined && (!isBranch(d.branch) || BRANCHES[d.branch].job !== d.job)) return '職業進階錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';

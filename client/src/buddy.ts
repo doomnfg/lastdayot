@@ -1,4 +1,6 @@
 import { CREW_NAMES } from '../../shared/crew.ts';
+import { ORDER_IDS, ORDERS } from '../../shared/squad.ts';
+import type { Order } from '../../shared/squad.ts';
 import type { Worker } from '../../shared/crew.ts';
 import { crewArm, crewGuard, crewHp, gearOf, spendAmmo } from '../../shared/crewgear.ts';
 import { inert } from '../../shared/dummy.ts';
@@ -32,6 +34,23 @@ export class Buddy implements Extra {
   /** 這張地圖能不能同行：避難所、村莊、異世界與挑戰不行 */
   private get open() { const { s, p } = this.g; return !['home', 'village', 'realm', 'abyss'].includes(p.zone) && !s.mode && !s.rush && !s.arena && !s.visit && s.week === undefined; }
   get active() { return !!this.actor; }
+  /** 目前的指令；沒有就自己判斷 */
+  order: Order | null = null;
+  private post = { x: 0, z: 0 }; private mark: Enemy | null = null;
+  /** 下指令；再下一次同樣的指令就取消 */
+  command(k: Order) {
+    const g = this.g, w = this.w; if (!w || !this.actor) { g.ui.toast('沒有夥伴同行。在避難所的倖存者面板可以帶對方出門', 'bad'); return; }
+    const who = CREW_NAMES[w.who];
+    if (this.order === k && k !== 'focus') { this.order = null; sfx.pick(); g.ui.toast(`${who}：自由行動`); return; }
+    if (k === 'focus') { const e = g.lock ?? g.pointed(); if (!e) { sfx.error(); g.ui.toast('先鎖定敵人，或把游標移到敵人身上再下令集火', 'bad'); return; } if (this.order === k && this.mark === e) { this.order = null; this.mark = null; sfx.pick(); g.ui.toast(`${who}：自由行動`); return; } this.mark = e; g.powers.wave('#7fc8ff', 1.4, e.x, e.z); }
+    if (k === 'hold') { this.post = { x: this.x, z: this.z }; g.powers.wave('#9ff0b8', 1.2, this.x, this.z); }
+    this.order = k; this.want = null; this.skip.clear(); sfx.pick(); g.ui.toast(`${who}：${ORDERS[k].name}（${ORDERS[k].text}）`);
+  }
+  /** 按鍵：依序切換指令，最後回到自由行動；集火沒有目標時跳過 */
+  cycle() {
+    const l = ORDER_IDS.filter((k) => k !== 'focus' || this.g.lock || this.g.pointed()), i = this.order ? l.indexOf(this.order) + 1 : 0;
+    if (i >= l.length && this.order) this.command(this.order); else this.command(l[i]);
+  }
   load() {
     this.clear();
     const g = this.g, w = g.s.crew.find((x) => x.out && !x.trip);
@@ -43,19 +62,21 @@ export class Buddy implements Extra {
     this.actor.root.add(tag); g.view.world.add(this.actor.root);
     this.x = g.p.x + 1; this.z = g.p.z + 0.6; this.far = 99;
   }
-  private clear() { this.actor?.dispose(); this.actor?.root.removeFromParent(); this.actor = null; this.w = null; }
-  private foe(): Enemy | null {
-    let best: Enemy | null = null, bd = MATE.see; const g = this.g;
+  private clear() { this.order = null; this.mark = null; this.actor?.dispose(); this.actor?.root.removeFromParent(); this.actor = null; this.w = null; }
+  private foe(reach: number): Enemy | null {
+    const g = this.g, o = this.order; if (o === 'fetch') return null;
+    if (o === 'focus') { if (this.mark && this.mark.hp > 0 && g.enemies.includes(this.mark)) return this.mark; this.mark = null; this.order = null; }
+    const lim = o === 'hold' ? reach : o === 'follow' ? 6 : MATE.see; let best: Enemy | null = null, bd = lim;
     for (const e of g.enemies) { // 還沒發現你的敵人不主動驚動
       if (e.hp <= 0 || inert(e.id) || e.mode === 'idle' || e.mode === 'flee' || (isAnimal(e.t) && e.mode !== 'chase' && e.mode !== 'windup' && e.mode !== 'charge')) continue;
-      const d = Math.hypot(e.x - this.x, e.z - this.z); if (d < bd && Math.hypot(e.x - g.p.x, e.z - g.p.z) < MATE.see) { bd = d; best = e; }
+      const d = Math.hypot(e.x - this.x, e.z - this.z); if (d < bd && (o === 'hold' ? !blocked(g.cs, this.x, this.z, e.x, e.z, false) : Math.hypot(e.x - g.p.x, e.z - g.p.z) < lim)) { bd = d; best = e; }
     }
     return best;
   }
   /** 附近徒手就能採的素材 */
   private seek(dt: number): GNode | null {
-    const g = this.g; if (this.full || g.running) return (this.want = null);
-    const ok = (n: GNode) => !NODES[n.t].tool && !this.skip.has(n.id) && Math.hypot(n.x - g.p.x, n.z - g.p.z) < MATE.fetch;
+    const g = this.g, o = this.order, r = o === 'fetch' ? 12 : MATE.fetch; if (this.full || g.running || o === 'follow' || o === 'hold') return (this.want = null);
+    const ok = (n: GNode) => !NODES[n.t].tool && !this.skip.has(n.id) && Math.hypot(n.x - g.p.x, n.z - g.p.z) < r;
     if (this.want && g.world.nodes.includes(this.want) && ok(this.want)) { if ((this.tries += dt) > 6) { this.skip.add(this.want.id); this.want = null; } return this.want; }
     this.tries = 0; this.want = null; let bd = 99;
     for (const n of g.world.nodes) { const d = Math.hypot(n.x - this.x, n.z - this.z); if (d < bd && ok(n)) { bd = d; this.want = n; } }
@@ -83,17 +104,18 @@ export class Buddy implements Extra {
     }
     const own = crewArm(w), arm = own?.ammo && !count(g.s.inv, own.ammo) ? null : own, bow = ownBow(w), reach = arm ? arm.range + (arm.ammo ? 0 : 0.5) : bow.range;
     a.hold(arm?.id ?? 'bow');
-    const foe = this.foe(), pick = foe ? null : this.seek(dt), dp = Math.hypot(g.p.x - this.x, g.p.z - this.z);
+    const hold = this.order === 'hold', foe = this.foe(reach), pick = foe ? null : this.seek(dt), dp = Math.hypot(g.p.x - this.x, g.p.z - this.z);
     let speed = 0, dir = r.rotation.y, to: { x: number; z: number } | null = null;
     if (foe) {
       const d = Math.hypot(foe.x - this.x, foe.z - this.z), clear = !blocked(g.cs, this.x, this.z, foe.x, foe.z, false); dir = aimAt(this.x, this.z, foe);
-      if (d > reach || !clear) to = foe;
+      if (d > reach || !clear) to = hold ? null : foe;
       else if (this.cd <= 0) this.strike(arm, foe, dir);
     } else if (pick) {
       const d = Math.hypot(pick.x - this.x, pick.z - this.z), stop = NODES[pick.t].solid ? NODES[pick.t].r * pick.s + 0.6 : 0.8;
       if (d > stop) to = pick; else { a.attack(); this.want = null; g.matePick(pick, (id, n) => this.keep(id, n)); }
-    } else if (dp > 2.6) to = g.p;
-    this.far = dp > 14 ? this.far + dt * 4 : dp > 9 ? this.far + dt : 0;
+    } else if (hold) { if (Math.hypot(this.post.x - this.x, this.post.z - this.z) > 0.6) to = this.post; }
+    else if (dp > (this.order === 'follow' ? 1.8 : 2.6)) to = g.p;
+    this.far = hold ? 0 : dp > 14 ? this.far + dt * 4 : dp > 9 ? this.far + dt : 0;
     if (this.far > 3) { const q = resolve(g.cs, g.p.x + 1, g.p.z + 0.8, 0.35); this.x = q.x; this.z = q.z; this.far = 0; to = null; }
     if (to) { speed = foe ? 4.2 : dp > 6 ? 5.4 : 3.6; const k = this.walk.step(g, this, to.x, to.z, speed, dt); if (k === null) { speed = 0; if (pick) this.skip.add(pick.id); } else dir = k; }
     const turn = Math.atan2(Math.sin(dir - r.rotation.y), Math.cos(dir - r.rotation.y)); r.rotation.y += turn * Math.min(1, dt * 10);

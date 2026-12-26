@@ -12,6 +12,10 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
     { k: 'line', name: '列車衝撞', min: 2, max: 13, wind: 0.85, cd: 5, dmg: 1.4, r: 13, lose: 'leg' }, { k: 'cone', name: '提燈橫掃', max: 6, wind: 0.85, cd: 5, dmg: 1.2, r: 6, lose: 'arm' },
     { k: 'rain', name: '隧道落石', min: 2, max: 14, wind: 1, cd: 6, dmg: 0.9, r: 2.1, n: 6 }, { k: 'ring', name: '末班汽笛', max: 12, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },
   ],
+  bloodlord: [
+    { k: 'line', name: '血月斬', min: 2, max: 12, wind: 0.8, cd: 4.5, dmg: 1.3, r: 12, lose: 'leg' }, { k: 'cone', name: '緋紅利爪', max: 6, wind: 0.8, cd: 4.5, dmg: 1.2, r: 6, lose: 'arm' },
+    { k: 'rain', name: '血雨', min: 2, max: 15, wind: 0.95, cd: 5.5, dmg: 0.9, r: 2.1, n: 6 }, { k: 'blink', name: '化為血霧', min: 3, max: 15, wind: 0.85, cd: 6, dmg: 1.2, r: 3, rage: true }, { k: 'ring', name: '緋紅領域', max: 13, wind: 0.95, cd: 7, dmg: 1, r: 13, n: 2, rage: true },
+  ],
   roc: [{ k: 'line', name: '俯衝', min: 3, max: 12, wind: 0.8, cd: 5, dmg: 1.2, r: 12 }, { k: 'cone', name: '振翅狂風', max: 7, wind: 0.8, cd: 6, dmg: 0.8, r: 7 }],
   wyrm: [{ k: 'cone', name: '岩漿吐息', max: 8, wind: 0.95, cd: 5.5, dmg: 1.1, r: 8 }, { k: 'slam', name: '踏地', max: 5, wind: 0.85, cd: 6, dmg: 1.2, r: 4.6 }, { k: 'rain', name: '落石', min: 4, max: 14, wind: 1, cd: 7, dmg: 0.8, r: 2, n: 5 }],
   boss: [{ k: 'slam', name: '地裂拳', max: 5, wind: 1, cd: 6, dmg: 1.3, r: 4, lose: 'arm' }],

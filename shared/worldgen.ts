@@ -421,7 +421,7 @@ export function rollPrize(R: () => number): [ItemId, number] {
 /** tier 為關卡難易度；普通時結果與過去相同 */
 export function rollLoot(t: BoxType, seed: number, always = true, tier = NORMAL): Slot[] {
   const R = rng(seed), def = LOOT[t], T = TIERS[tier], out: Slot[] = Array(tier > NORMAL ? 15 : 10).fill(null), wt = (w: number) => w ** T.flat;
-  if (always && def.always) addStack(out, newStack(def.always));
+  if (always && def.always) addStack(out, newStack(def.always, def.sure ?? 1));
   const total = def.table.reduce((a, x) => a + wt(x[1]), 0);
   for (let i = Math.max(1, irand(R, ...def.rolls) + T.rolls); i > 0; i--) {
     let k = R() * total;

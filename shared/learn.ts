@@ -20,6 +20,7 @@ export const BOSS_PLANS: Partial<Record<EnemyType, ItemId[]>> = {
   warden: ['titan_sword', 'titan_shield'],
   chimera: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots'],
   captain: ['meteor_sword', 'meteor_bow'],
+  bloodlord: ['crimson_blade', 'crimson_shield'],
 };
 export const PLAN_BOSSES = Object.keys(BOSS_PLANS) as EnemyType[];
 /** 異世界套裝：SETS 的鍵名與世界相同 */
@@ -30,7 +31,7 @@ export const needPlan = (id: string) => NEED.has(id);
 /** 改版前就做過的裝備視為已經學會 */
 export const planKnown = (s: SaveData, id: string) => !needPlan(id) || !!s.learned?.includes(id as ItemId) || !!s.stats.crafted[id];
 const spots = (t: EnemyType) => ZONE_IDS.filter((z) => ZONES[z].enemies[t]).map((z) => ZONES[z].name).join('／');
-export const bossHint = (t: EnemyType) => `${spots(t)}的${foeName(t)}`;
+export const bossHint = (t: EnemyType) => `${t === 'bloodlord' ? '血月之夜野外' : spots(t)}的${foeName(t)}`;
 export const realmHint = (w: RealmId) => `異世界「${REALMS[w].name}」的${REALMS[w].boss}`;
 /** 設計圖從哪裡取得；不需要設計圖時為空字串 */
 export function planHint(id: string): string {

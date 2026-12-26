@@ -163,6 +163,8 @@ export const RECIPES: Recipe[] = [
   // 傳說武器
   r('workbench', 12, 'storm_bow', 1, 8, { blueprint: 8, bow: 1, parts: 10, iron_bar: 10, rope: 6 }),
   r('workbench', 12, 'blood_blade', 1, 8, { blueprint: 8, machete: 1, iron_bar: 15, leather: 8, medkit: 3 }),
+  r('workbench', 10, 'crimson_blade', 1, 8, { blood_crystal: 8, iron_bar: 12, leather: 6 }),
+  r('workbench', 10, 'crimson_shield', 1, 8, { blood_crystal: 6, iron_bar: 12, leather: 5 }),
   r('workbench', 13, 'quake_hammer', 1, 8, { blueprint: 10, iron_bar: 20, stone: 40, leather: 6 }),
   r('workbench', 14, 'dragon_shotgun', 1, 8, { blueprint: 12, shotgun: 1, parts: 14, gunpowder: 20 }),
   r('workbench', 14, 'frost_smg', 1, 8, { blueprint: 12, smg: 1, parts: 16, alcohol: 8 }),

@@ -48,7 +48,7 @@ export const underLv = (level: number, z: ZoneId) => (hasTier(rootOf(z)) && z !=
 /** 敵人在這張地圖的生命、傷害、移動與攻擊間隔倍率；經驗依實際生命計算。迷宮與異世界依樓層和傳送門等級另外計算 */
 export function toughen(s: SaveData, z: ZoneId, t: EnemyType, id = ''): { hp: number; dmg: number; fast: number; cd: number } {
   const none = { hp: 1, dmg: 1, fast: 1, cd: 1 };
-  if (s.week !== undefined || !hasTier(rootOf(z)) || z === 'realm' || isMeek(t) || id === 'plotboss' || id === 'festboss') return none;
+  if (s.week !== undefined || !hasTier(rootOf(z)) || z === 'realm' || isMeek(t) || id === 'plotboss' || id === 'festboss' || id === 'bloodlord') return none;
   const h = HARSH[ZONES[z].danger], under = 1 + underLv(s.player.level, z), v = ENEMIES[t].speed;
   if (!h || tierOf(s, z) < NORMAL) return { ...none, hp: under, dmg: under };
   const q = isBoss(t) ? h.boss : h.foe;

@@ -8,13 +8,15 @@ import type { ItemDef } from '../../shared/items.ts';
 import type { SaveData } from '../../shared/save.ts';
 import { SETS } from '../../shared/sets.ts';
 import { BOSS_PLANS, bossHint, needPlan, PLAN_BOSSES, PLAN_IDS, planKnown, plansOf, realmHint } from '../../shared/learn.ts';
+import { weakKnown, weakHits, weakIcons, weakText, WEAK } from '../../shared/weak.ts';
+import { trailPage } from './trail.ts';
 import { REALM_IDS, realmFor, REALMS } from '../../shared/realm.ts';
 import { ENEMIES, isAnimal, ZONE_IDS, ZONES, isHuman } from '../../shared/zones.ts';
 import type { EnemyType } from '../../shared/zones.ts';
 
-export type CodexTab = 'ach' | 'title' | 'foe' | 'item' | 'set' | 'plan';
-const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', foe: '敵人', item: '物品', set: '套裝', plan: '設計圖' };
-const FACE: Record<EnemyType, string> = { frostbit: '🥶', icefang: '🐺', snowbeast: '🏔️', overlord: '🌋', miner: '👷', foreman: '🌀', jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
+export type CodexTab = 'ach' | 'title' | 'foe' | 'item' | 'set' | 'plan' | 'trail';
+const TABS: Record<CodexTab, string> = { ach: '成就', title: '稱號', foe: '敵人', item: '物品', set: '套裝', plan: '設計圖', trail: '探索筆記' };
+const FACE: Record<EnemyType, string> = { bloodlord: '🩸', frostbit: '🥶', icefang: '🐺', snowbeast: '🏔️', overlord: '🌋', miner: '👷', foreman: '🌀', jiangshi: '🧛', swordling: '🤺', talisman: '🧙', terracotta: '🗿', archer: '🏹', cavalry: '🐎', skeleton: '🦴', ghoul: '🧟‍♂️', wraith: '👻', frostling: '🥶', cinder: '🔥', golem: '🧊', fallen: '🗡️', wargod: '🏴', lich: '💀', pyro: '🐲', cryo: '🐉',
   listener: '👂', conductor: '🚇', roc: '🦅', wyrm: '🦎', wendigo: '🦌', walker: '🧟', runner: '🏃', bloater: '🤢', brute: '👊', nurse: '💉', crawler: '🕷️', boss: '👹', screamer: '😱', stalker: '👤', breaker: '🐏', soldier: '🪖', titan: '☣️', rat: '🐀', butcher: '🔪', mannequin: '🧍', clown: '🤡', inmate: '⛓️', warden: '🔒', finner: '🧜', crab: '🦀', jelly: '🪼', kraken: '🐙', pirate: '🏴‍☠️', captain: '⚓', jester: '🃏', mirror: '🪞', ringmaster: '🎪', mutant: '🧫', chimera: '🧪', raider: '🪓', gunner: '🔫', raidlord: '🏴', zero: '🧬', siren: '📢', raven: '🐦‍⬛', eden: '🤖', mora: '🔮', krampus: '🎅', chrono: '🕛', nian: '🦁', drowned: '🌊', moonhare: '🐇', jack: '🎃', deer: '🦌', boar: '🐗', rabbit: '🐰', sika: '🫎', wolf: '🐺', leopard: '🐆', hippo: '🦛' };
 const CATS: ItemDef['cat'][] = ['武器', '工具', '彈藥', '防具', '醫療', '食物', '材料', '書籍', '貨幣'];
 /** 只在屍潮或村莊防衛戰出現的補充說明不列，僅列野外地區 */
@@ -58,10 +60,10 @@ function titles(s: SaveData) {
   return `<p>一次配戴一個稱號，隨時可以更換。難度愈高的成就，稱號效果愈強。已取得 <b>${have.length}</b> / ${all.length}</p>${have.length ? `<h3>已取得</h3><div class="achs">${have.map(card).join('')}</div>` : ''}<h3>尚未取得</h3><div class="achs">${all.filter((a) => !have.includes(a)).map(card).join('')}</div>`;
 }
 function foes(s: SaveData) {
-  return `<p>擊倒足夠數量就完成研究，之後你對這種敵人的傷害 +${STUDY_BONUS * 100}%。</p><div class="achs">${(Object.keys(ENEMIES) as EnemyType[]).map((t) => {
+  return `<p>擊倒足夠數量就完成研究，之後你對這種敵人的傷害 +${STUDY_BONUS * 100}%。每種敵人都怕一類武器與一種屬性，用對了命中 ${WEAK.learn} 次就會記在這裡；打中怕的武器類別時，武器大師的熟練也加倍。</p><div class="achs">${(Object.keys(ENEMIES) as EnemyType[]).map((t) => {
     const n = killsOf(s, t), d = ENEMIES[t], max = STUDY[t];
     if (!n) return '<div class="ach unknown"><span class="ic">❔</span><div><b>尚未發現</b><small>擊倒一次後登錄</small></div></div>';
-    return `<div class="ach ${studied(s, t) ? 'got' : ''}"><span class="ic">${FACE[t]}</span><div><b>${foeName(t)}</b><small>生命 ${d.hp}・傷害 ${d.dmg}・出沒：${where(t)}</small><small>${TIPS[t]}</small></div><span class="${studied(s, t) ? 'ok' : ''}">${studied(s, t) ? '研究完成' : `研究 ${n}/${max}`}<small>${isAnimal(t) ? '獵得' : '擊倒'} ${n}</small></span></div>`;
+    return `<div class="ach ${studied(s, t) ? 'got' : ''}"><span class="ic">${FACE[t]}</span><div><b>${foeName(t)}</b><small>生命 ${d.hp}・傷害 ${d.dmg}・出沒：${where(t)}</small><small>${TIPS[t]}</small><small class="${weakKnown(s, t) ? 'ok' : ''}">${weakKnown(s, t) ? `${weakIcons(t)} 弱點：${weakText(t)}` : `❔ 弱點還不清楚 ${weakHits(s, t)}/${WEAK.learn}`}</small></div><span class="${studied(s, t) ? 'ok' : ''}">${studied(s, t) ? '研究完成' : `研究 ${n}/${max}`}<small>${isAnimal(t) ? '獵得' : '擊倒'} ${n}</small></span></div>`;
   }).join('')}</div>`;
 }
 function items(s: SaveData) {
@@ -77,7 +79,7 @@ function plans(s: SaveData) {
   return `<p>特定的武器與防具要先學會設計圖才能製作。打倒對應的首領就會學會一張還沒有的，永久有效。已學會 ${PLAN_IDS.filter((id) => planKnown(s, id)).length}/${PLAN_IDS.length}。</p><div class="schems">${rows.map(([ic, from, ids]) => `<section class="${ids.length > 2 ? 'full' : ''}"><h3>${ic} ${from}</h3><div class="schem">${ids.map((id) => `<div class="${planKnown(s, id) ? '' : 'lack'}">${item(id).icon}<b>${item(id).name}</b><small class="${planKnown(s, id) ? 'ok' : ''}">${planKnown(s, id) ? '已學會' : '尚未取得'}</small></div>`).join('')}</div></section>`).join('')}</div>`;
 }
 export function codexHtml(s: SaveData, tab: CodexTab) {
-  const n = prizeCount(s), body = { ach, title: titles, foe: foes, item: items, set: sets, plan: plans }[tab](s), title = titleOf(s);
+  const n = prizeCount(s), body = { ach, title: titles, foe: foes, item: items, set: sets, plan: plans, trail: trailPage }[tab](s), title = titleOf(s);
   return `<div class="card wide codex"><h2>成就與圖鑑${title ? `<small>稱號「${title}」：${titleText(s.codex.title!)}</small>` : ''}</h2><div class="tabs">${(Object.keys(TABS) as CodexTab[]).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${TABS[k]}${k === 'ach' && n ? `（${n} 個可領獎）` : ''}</button>`).join('')}</div><div class="body">${body}</div><p class="err" role="alert"></p><button class="main" id="cxdone">關閉（J）</button></div>`;
 }
 export { claimAch, claimAll, claimRank, wearTitle };

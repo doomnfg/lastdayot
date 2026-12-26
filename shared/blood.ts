@@ -10,6 +10,12 @@ export const BLOOD = { from: 5, every: 6, hp: 1.4, dmg: 1.3, fast: 1.12, drop: 2
 const evening = (t: number) => dayOf(Math.max(0, t - 360));
 export const bloodDay = (d: number) => d >= BLOOD.from && (d - BLOOD.from) % BLOOD.every === 0;
 export const isBlood = (t: number) => isNight(t) && bloodDay(evening(t));
+/** 血月首領：當晚進入野外地圖幾秒後出現，每次血月只會出現一隻 */
+export const LORD = { wait: 7, id: 'bloodlord', hp: 0.05, dmg: 0.015 };
+export const lordReady = (s: SaveData) => bloodNow(s) && s.player.zone !== 'home' && s.lordDay !== evening(s.time);
+export const lordDone = (s: SaveData) => { s.lordDay = evening(s.time); };
+/** 依玩家等級調整強度 */
+export const lordPower = (lv: number) => ({ hp: 0.8 + lv * LORD.hp, dmg: 0.8 + lv * LORD.dmg });
 /** 還有幾天；0 為今晚 */
 export function bloodIn(t: number): number { let d = evening(t); const from = d; while (!bloodDay(d)) d++; return d - from; }
 /** 今晚是屍潮之夜（包含已經守完的）；避難所不再加上血月 */

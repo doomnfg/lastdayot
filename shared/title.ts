@@ -19,6 +19,7 @@ export const TITLES: Record<string, Partial<Record<TitleStat, number>>> = {
   // 首領
   boss: { elite: 0.1 }, titan: { elite: 0.14, vitality: 10 }, butcher: { swift: 0.05, stealth: 0.05 }, clown: { care: 0.2 }, warden: { stealth: 0.2, swift: 0.02 }, foreman: { care: 0.15, vitality: 15 }, snowbeast: { guard: 0.05, swift: 0.02 },
   kraken: { vitality: 15, regen: 0.12 }, captain: { melee: 0.08, swift: 0.04 }, ringmaster: { swift: 0.06, stealth: 0.15 }, chimera: { elite: 0.12, vitality: 15 }, hunter2: { elite: 0.15, guard: 0.03 }, hunter3: { elite: 0.22, vitality: 20 },
+  bloodlord: { melee: 0.08, regen: 0.15 }, trail2: { scavenge: 0.1, swift: 0.03 },
   fate: { melee: 0.1, ranged: 0.1 }, summon: { melee: 0.08, ranged: 0.08, elite: 0.05 }, summon3: { melee: 0.12, ranged: 0.12, guard: 0.06 },
   // 探索
   travel: { swift: 0.05, stomach: 0.12 }, secret: { scavenge: 0.08, token: 0.05 }, event2: { scavenge: 0.12 }, event3: { scavenge: 0.16, xp: 0.06 }, maze1: { maze: 0.08 }, maze2: { maze: 0.15, vitality: 10 }, maze3: { maze: 0.22, guard: 0.05 },

@@ -86,7 +86,7 @@ describe('軍事基地', () => {
     }
   });
   it('保險箱必有門禁卡；刷卡後 B2 開放到 B1 重生為止', () => {
-    for (let i = 0; i < 50; i++) expect(count(rollLoot('safe', i), 'keycard')).toBe(1);
+    for (let i = 0; i < 50; i++) expect(count(rollLoot('safe', i), 'keycard')).toBe(2);
     const s = newSave(); expect(callLift(s, 'base_b1')).toBe('這裡沒有電梯');
     s.player.zone = 'base'; expect(callLift(s, 'base')).toBe('已經在這一層'); expect(callLift(s, 'base_b1')).toBeNull(); expect(callLift(s, 'base_b2')).toMatch('門禁卡');
     s.player.zone = 'base_b1'; enterZone(s, 'base_b1', 5); addItem(s.inv, 'keycard', 2);

@@ -166,6 +166,7 @@ export function padFrame(g: Game, news: boolean) {
   const icon = camp ? '🔥' : '🔨'; if ($('phome').textContent !== icon) { $('phome').textContent = icon; $('phome').setAttribute('aria-label', camp ? '架營火' : '建造'); }
   const fill = g.target?.k === 'pond' && !g.target.sea; $('pfill').hidden = !fill;
   const st = g.s.stable; $('pride').hidden = !st?.sel || (!st.on && !rideable(g.s)); on('pride', !!st?.on);
+  $('pguard').hidden = !g.canGuard; document.body.classList.toggle('shielded', g.canGuard); on('pguard', g.guardT >= 0);
   $('pheavy').hidden = fill || !g.canHeavy; on('plock', !!g.lock); $('plock').hidden = !g.lock && !g.lockable();
   $('pturn').hidden = !g.canTurn;
 }

@@ -3,6 +3,7 @@ import { addItem } from './inventory.ts';
 import { carryGene, geneBonus } from './gene.ts';
 import { newSave } from './save.ts';
 import type { SaveData } from './save.ts';
+import { trailBonus } from './trail.ts';
 
 /** 輪迴：達成結局後重新開始，世界變難、獎勵變好 */
 export const LOOP_MAX = 10;
@@ -29,6 +30,8 @@ export function nextLoop(s: SaveData): SaveData {
   if (old.look) d.look = old.look;
   carryGene(old, d);
   if (old.uniq?.got.length) d.uniq = { got: old.uniq.got };
+  if (old.weak) d.weak = old.weak;
+  if (old.trail) d.trail = old.trail;
   if (old.codes) d.codes = old.codes;
   if (old.diff) d.diff = old.diff;
   if (old.got) d.got = old.got; else delete d.got;
@@ -43,6 +46,6 @@ export function nextLoop(s: SaveData): SaveData {
   d.td.best = old.td.best; d.maze.best = old.maze.best; d.quests.total = old.quests.total; d.trade.total = old.trade.total;
   // 起步物資隨輪迴次數增加
   addItem(d.inv, 'token', 40 * n); addItem(d.inv, 'skill_book', Math.min(5, n)); addItem(d.inv, 'medkit', 2);
-  d.player.hp += loopBonus(d, 'vitality') + geneBonus(d, 'vitality');
+  d.player.hp += loopBonus(d, 'vitality') + geneBonus(d, 'vitality') + trailBonus(d, 'vitality');
   return d;
 }

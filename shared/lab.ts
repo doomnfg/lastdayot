@@ -39,7 +39,7 @@ export const trapped = (w: World, st: ZoneState, x: number, z: number) => (w.loc
 export function unlock(s: SaveData, st: ZoneState, id: LockId, answer?: number[] | boolean[]): string | null {
   if (opened(st, id)) return null;
   if (id === 'card') { if (!count(s.inv, 'lab_card')) return '需要研究所門禁卡，在東側辦公區的主管保險櫃裡'; removeItem(s.inv, 'lab_card', 1); }
-  else if (id === 'arms') { if (!count(s.inv, 'keycard')) return '需要門禁卡，B1 指揮官保險箱每次必有一張'; removeItem(s.inv, 'keycard', 1); }
+  else if (id === 'arms') { if (!count(s.inv, 'keycard')) return '需要門禁卡，在 B1 指揮官保險箱，每次必有兩張：一張搭電梯，一張開這裡'; removeItem(s.inv, 'keycard', 1); }
   else if (id === 'gears') { const n = [0, 1, 2].filter((i) => !noted(st, i)).length; if (n) return `還缺 ${n} 個零件，在大廳兩側的房間裡`; }
   else if (id === 'final') return '門從另一側鎖住了，先打倒守在這裡的首領';
   else if (id === 'code') { const c = labCode(st.seed); if (answer?.length !== 3 || !c.every((n, i) => n === answer[i])) return '密碼錯誤'; }
