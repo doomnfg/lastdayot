@@ -3,6 +3,13 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.93.1', date: '2026-12-27', title: '修正寶石清單無法捲動',
+    items: [
+      '修正電腦版的寶石加工台與村莊公共工作台：寶石種類多時，清單下方的寶石、打洞與合成按鈕按不到。現在整份清單都能往下捲。',
+      '槍械工作台的配件清單也改用同樣的捲動方式。',
+    ],
+  },
+  {
     version: '0.93.0', date: '2026-12-26', title: '背包重新設計、腰帶與褲子、披風與護身符、六件套裝',
     items: [
       '按 I 打開背包，中間多了角色面板：3D 人物會穿上目前的裝備，也拿著武器與盾牌，拖曳可以旋轉。',
