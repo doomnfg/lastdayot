@@ -158,6 +158,8 @@ import { CROPS, cropRate, isCrop, seasonText } from '../../shared/crops.ts';
 import { seedOdds, twinOdds } from '../../shared/farm.ts';
 import { MUT_IDS, MUTS } from '../../shared/mutate.ts';
 import { mealHours, mealNow, MEALS } from '../../shared/meal.ts';
+import { blessNow } from '../../shared/bless.ts';
+import { fuseBar, openFuse } from './fuse.ts';
 import { MACHINES, spin, TIERS as WINS } from '../../shared/slots.ts';
 import type { Machine, Spin, Tier } from '../../shared/slots.ts';
 import { playHeir } from './heir.ts';
@@ -193,6 +195,7 @@ import { bondAct, bondPage, bondPanel, bondStrip, hearts, rosterPanel, withBond 
 import { bedOf, bedOwner, bedText, leaveBed } from '../../shared/beds.ts';
 import { bedNear } from './beds.ts';
 import { ELEM } from './powers.ts';
+import { ORDERS, SWAP } from '../../shared/orders.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
 import { Casino } from './casino.ts';
@@ -1040,6 +1043,7 @@ export class UI implements Hooks {
     if (act === 'depotbox') { const b = depotBoxes(this.g.s).find((o) => o.id === Number(v)); if (b && this.g.panel?.depot) { this.g.panel.build = b; this.g.panel.slots = b.box; this.sel = null; } this.stale = true; return; }
     if (act === 'bagside') { bagSide = v as typeof bagSide; sfx.pick(); this.stale = true; return; }
     if (act === 'craftfold') { setCraftShut(!craftShut()); sfx.pick(); this.stale = true; return; }
+    if (act === 'fuse') { openFuse(this, Number(v) === 3 ? 3 : 2); return; }
     if (act === 'aucgo' || act === 'aucsell') { openAuction(this, act, v); return; }
     if (act === 'put') { this.putParts(v, part); return; }
     if (act === 'follow') { const r = recipeById.get(v)!, on = toggleFollow(this.g.s, item(r.out).name, r.cost); sfx.pick(); this.toast(on ? `開始追蹤「${item(r.out).name}」的材料` : `已取消追蹤「${item(r.out).name}」`); this.save(); this.stale = true; return; }
@@ -1077,6 +1081,7 @@ export class UI implements Hooks {
     if (bd?.said) this.said = bd.said;
     if (out) {
       if (act === 'vinvest' && !out.err) this.g.redrawHouse(v as ShopId);
+      if (!out.err && (act === 'bless' || act === 'alms') && out.msgs.length) { if (act === 'bless') this.closePanel(); this.g.blessed(act === 'bless'); } // 關上面板才看得到光柱
       if (out.err) { sfx.error(); this.toast(out.err, 'bad'); }
       else { if (out.big) sfx.fanfare(); else if (act === 'wantab' || !out.msgs.length) sfx.pick(); else if (act === 'vfix') sfx.build(); else sfx.craft(); out.msgs.forEach((m) => this.toast(m, 'good')); this.sel = null; this.g.syncVisitors(); this.g.goals(); this.save(); }
       this.stale = true; return;
@@ -1601,7 +1606,7 @@ export class UI implements Hooks {
     const head = at === 'gem_bench' ? this.gemHead() : at === 'gun_bench' ? this.modHead(true) || '<p class="note">點左側的槍械，可以加裝或拆下配件。</p>' : at ? this.modHead(false) + this.bagHead() || '<p class="note">點左側的武器或背包，可以在這裡改造或強化。</p>' : '';
     // 寶石與配件清單可能很長，和配方一起捲動；放在外面時，視窗底下的項目會按不到
     const shared = p?.bench ? `<div class="tabs desks">${DESKS.map((d) => `<button data-act="desk" data-v="${d}" class="${d === at ? 'on' : ''}">${BUILDS[d].icon} ${BUILDS[d].name}</button>`).join('')}</div><p class="note">村民共用，沒有儲存格。${pooled(g.s) ? '' : '只能使用身上的材料；向倉庫管理員租用倉庫後，也能用到避難所箱櫃裡的東西。'}</p>` : '';
-    return `<h2>${b ? BUILDS[b.t].name : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${shared}${b && at === 'workbench' ? this.benchBox(b) : ''}${tabs2 ? head : ''}${this.poolNote()}${tabs2 ? `<div class="tabs">${TABS.filter((t) => at || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}<div class="scroll">${tabs2 ? '' : `${head}<h3>${at === 'gem_bench' ? '合成' : '製作'}</h3>`}${list.map((r) => this.recipe(r, !at && r.at !== 'hand')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
+    return `<h2>${b ? BUILDS[b.t].name : p?.bench ? p.title : '製作'}</h2>${this.orderHead()}${shared}${b && at === 'workbench' ? this.benchBox(b) : ''}${tabs2 ? head : ''}${this.poolNote()}${at === 'gem_bench' ? fuseBar(g) : ''}${tabs2 ? `<div class="tabs">${TABS.filter((t) => at || t !== '手工').map((t) => `<button data-act="tab" data-v="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}<div class="scroll">${tabs2 ? '' : `${head}<h3>${at === 'gem_bench' ? '合成' : '製作'}</h3>`}${list.map((r) => this.recipe(r, !at && r.at !== 'hand')).join('') || '<p>這個分類沒有配方。</p>'}</div>`;
   }
   private bagTools() {
     return `<div class="bagtools"><input id="bagfind" type="search" placeholder="搜尋物品" aria-label="搜尋背包與箱子" autocomplete="off" maxlength="20"><button data-act="sortbag" title="快捷欄與鎖定的物品留在原位">整理</button>${this.g.p.zone === 'home' && this.g.s.builds.some(canTag) ? '<button data-act="dealout" title="把背包物品放進對應的箱子；快捷欄與鎖定的物品不動">分送</button>' : ''}${this.g.p.zone === 'home' ? '<button data-act="kitgo" title="照出門清單從箱子補齊，多的收回去">補貨</button><button data-act="kitset" class="mini" title="出門清單" aria-label="設定出門清單">⚙️</button>' : ''}<div>${Object.keys(BAG_TABS).map((t) => `<button data-act="bagtab" data-v="${t}" class="${t === this.bagTab ? 'on' : ''}" aria-pressed="${t === this.bagTab}">${t}</button>`).join('')}</div><small id="bagn"></small></div>`;
@@ -1781,11 +1786,14 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (el.dataset.job !== key) {
       el.dataset.job = key;
       el.innerHTML = list.map((id, i) => `<button data-p="${i}" title="${POWERS[id].name}"><kbd>${'ZXV'[i]}</kbd><b>${POWERS[id].icon}</b><small>${POWERS[id].name}</small><i></i><em></em></button>`).join('');
-      el.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { b.onclick = () => { if (!this.g.paused) this.g.powers.cast(Number(b.dataset.p)); }; });
+      el.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { const i = Number(b.dataset.p); b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); if (!this.g.paused) this.g.powers.press(i); }; b.onpointerup = b.onpointercancel = () => this.g.powers.release(); b.onclick = (e) => { if (!e.detail && !this.g.paused) this.g.powers.cast(i); }; });
     }
+    const lg = g.powers.legion, od = $('order'); od.hidden = !lg.units.length || !!g.buildTool || this.open;
+    if (!od.hidden) { const o = ORDERS[lg.order], t = `${o.icon} ${o.name}`; if (od.dataset.k !== t) { od.dataset.k = t; od.title = o.text; od.innerHTML = `<kbd>'</kbd>${t}`; } od.onclick ??= (e) => { if (e.detail && !document.body.classList.contains('touch') && !this.g.paused) this.g.powers.legion.cycle(); }; }
     list.forEach((id, i) => {
-      const b = el.children[i], cd = g.powers.cd[i];
-      b.querySelector('i')!.style.height = `${Math.min(100, cd / coolOf(g.s, id) * 100)}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
+      const swap = id === 'arise' && lg.shades.length > 0 && !g.exam.on, b = el.children[i], cd = swap ? lg.swapCd : g.powers.cd[i], top = swap ? SWAP.cd : coolOf(g.s, id);
+      if (id === 'arise') { const n = swap ? '影子換位' : POWERS.arise.name, f = b.querySelector('small')!; if (f.textContent !== n) { f.textContent = n; b.querySelector('b')!.textContent = swap ? '🔄' : POWERS.arise.icon; (b as HTMLElement).title = swap ? '影子換位；長按重新召喚' : n; } b.classList.toggle('again', swap && g.powers.cd[i] <= 0); (b as HTMLElement).dataset.left = swap && g.powers.cd[i] > 0 ? `${Math.ceil(g.powers.cd[i])}` : ''; }
+      b.querySelector('i')!.style.height = `${Math.min(100, cd / top * 100)}%`; b.querySelector('em')!.textContent = cd > 0 ? `${Math.ceil(cd)}` : '';
       if (id === 'orbs') { const q = ELEM[g.powers.elem], f = b.querySelector('b')!; if (f.textContent !== q.icon) { f.textContent = q.icon; (b as HTMLElement).title = `${POWERS.orbs.name}・下一發：${q.name}`; } }
       b.classList.toggle('surge', g.powers.over);
       b.classList.toggle('on', (id === 'nova' && g.powers.barrier > 0) || (id === 'roar' || id === 'whirl' || id === 'bastion' || id === 'rescue') && g.powers[id] > 0 || ((id === 'siphon' || id === 'breath' || id === 'flurry' || id === 'myriad' || id === 'ascend') && g.powers[id] > 0) || (id === 'vanish' && g.powers.hidden > 0));
@@ -1818,7 +1826,8 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     const rift = !gts.length ? '' : gts.length === 1 ? `<div class="alarm event" ${here(gts[0]) ? '' : `data-go="${gts[0].z}"`} style="background:#1d1a2be8;color:${REALM_GRADES[gts[0].g].color}">🌀 ${gts[0].g} 級傳送門・${here(gts[0]) ? `入口在${short(gts[0].z)}，暫停倒數` : `${short(gts[0].z)}・剩 ${leftText(gts[0].until - s.time)}`}</div>`
       : `<div class="alarm event rifts">${gts.slice().sort((a, b) => a.id - b.id).map((x) => `<span ${here(x) ? '' : `data-go="${x.z}"`} style="color:${REALM_GRADES[x.g].color}">🌀 ${x.g}・${short(x.z)}<small>${here(x) ? '暫停倒數' : leftText(x.until - s.time)}</small></span>`).join('')}</div>`;
     const ml = mealNow(s), meal = ml ? `<div class="festbar" style="color:#ffd08a">${item(ml.id).icon} ${ml.text}${ml.plus ? `（配菜 +${Math.round(ml.plus * 100)}%）` : ''}・剩 ${Math.ceil((ml.until - s.time) / 6) / 10} 小時</div>` : '';
-    const dm = dreamOf(s), dream = meal + (dm ? `<div class="festbar" style="color:#c9b8ff">${dm.icon} 夢境：${dm.effect}</div>` : '');
+    const bl = blessNow(s), holy = bl ? `<div class="festbar holy" title="${bl.text}" style="color:${bl.color}">${bl.icon} ${bl.name}・${bl.grade}・剩 ${Math.ceil((bl.until - s.time) / 6) / 10} 小時</div>` : '';
+    const dm = dreamOf(s), dream = meal + holy + (dm ? `<div class="festbar" style="color:#c9b8ff">${dm.icon} 夢境：${dm.effect}</div>` : '');
     const wn = s.week === undefined ? warning(s) : null, bare = wn?.on && exposed(s, this.g.indoors), wx = !wn ? '' : `<div class="alarm" ${wn.on && !bare ? 'style="background:#2f4a3add"' : wn.on ? '' : 'style="background:#5a4a22dd"'} title="${wn.text}">${W.EXTREMES[wn.k].icon} ${wn.on ? `${W.EXTREMES[wn.k].name}・${bare ? '你暴露在戶外！' : '目前安全'}・剩 ${span(W.nextExtreme(s.time)!.end - s.time)}` : `${span(wn.at - s.time)}後有${W.EXTREMES[wn.k].name}`}</div>`;
     const st = this.g.storm, storm = st ? `<div class="alarm" ${st.on ? '' : 'style="background:#22455cdd"'}>🌩️ ${st.on ? `暴風雨中・還有 ${span(st.left)}` : `暴風雨 ${span(st.left)}後來襲`}</div>` : '';
     if (s.mode) return wx; // 模式裡不會有屍潮與商人

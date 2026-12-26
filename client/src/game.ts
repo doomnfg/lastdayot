@@ -137,7 +137,10 @@ import { following, toggleFollow } from '../../shared/follow.ts';
 import { achReady, codexKill, count1, discover, studied, STUDY_BONUS } from '../../shared/codex.ts';
 import { setBonus } from '../../shared/sets.ts';
 import { enchantSum, gemChance, gemSum, rollGem } from '../../shared/gem.ts';
-import { blessNow } from '../../shared/bless.ts';
+import { blessFx } from './temple.ts';
+import { fuse } from '../../shared/fuse.ts';
+import type { FuseTo } from '../../shared/fuse.ts';
+import { blessNow, guardian, gustOf, ORACLE, oracle, RARE_ORE } from '../../shared/bless.ts';
 import { usedToday, useToday } from '../../shared/village.ts';
 import type { LotId } from '../../shared/townmap.ts';
 import * as F from '../../shared/fight.ts';
@@ -158,6 +161,7 @@ import { PHASES, TURN } from '../../shared/phase.ts';
 import { polish } from '../../shared/shelf.ts';
 import { showFigures } from './bossdex.ts';
 import { difficultyOf, foePower } from '../../shared/difficulty.ts';
+import { grown, refill, soak } from '../../shared/bossgrow.ts';
 import { CHAIN, chainHit, chainMul, CHAINS, isFin, newChain } from '../../shared/chain.ts';
 import { snatch, TEAMS } from '../../shared/rivals.ts';
 import { rollMeet } from '../../shared/roadside.ts';
@@ -231,7 +235,7 @@ import type { View } from './view.ts';
 
 type Mode = 'idle' | 'chase' | 'flee' | 'windup' | 'charge';
 export interface Enemy {
-  /** S 級異世界首領的狂暴階段 */ rage?: number; /** 懸賞目標的名號與打中你時回復的生命比例 */ title?: string; leech?: number; /** 四、五星懸賞：不易擊退 */ bulk?: true; /** 五星懸賞半血後的新特性 */ wake?: WakeId; /** 已播過登場字幕 */ shown?: true;
+  /** S 級異世界首領的狂暴階段 */ rage?: number; /** 懸賞目標的名號與打中你時回復的生命比例 */ title?: string; leech?: number; /** 四、五星懸賞：不易擊退 */ bulk?: true; /** 30 級以上首領：每秒最多扣掉的生命比例（0 為不限制）、目前還能扣多少、累積被抵擋的傷害與提示間隔 */ cap: number; room: number; stop: number; stopT: number; /** 五星懸賞半血後的新特性 */ wake?: WakeId; /** 已播過登場字幕 */ shown?: true;
   id: string; t: EnemyType; x: number; z: number; hp: number; dir: number; mode: Mode; timer: number; cd: number;
   tx: number; tz: number; stuck: number; side: number; sideT: number; lost: number; /** 生命上限與傷害倍率；迷宮深處會提高 */ max: number; pow: number; actor: Actor; bar: THREE.Group;
   /** 特殊動作：蓄力中的招式、招式冷卻與已尖叫次數；seen 為潛伏者的可見程度 */
@@ -312,7 +316,7 @@ const REACH = 1.5;
 /** 可以取暖的設施 */
 const FIRES: BuildType[] = ['campfire', 'furnace', 'kitchen'];
 const pleaFg = new THREE.MeshBasicMaterial({ color: '#5fc878', depthTest: false, transparent: true });
-const barGeo = new THREE.PlaneGeometry(1, 0.12), barBg = new THREE.MeshBasicMaterial({ color: '#1a1a1a', depthTest: false, transparent: true }), barFg = new THREE.MeshBasicMaterial({ color: '#d2463c', depthTest: false, transparent: true });
+const barGeo = new THREE.PlaneGeometry(1, 0.12), barBg = new THREE.MeshBasicMaterial({ color: '#1a1a1a', depthTest: false, transparent: true }), barStop = new THREE.MeshBasicMaterial({ color: '#4f8fe0', depthTest: false, transparent: true }), barFg = new THREE.MeshBasicMaterial({ color: '#d2463c', depthTest: false, transparent: true });
 const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: true, opacity: 0.55 }), ghostBad: THREE.Material = new THREE.MeshBasicMaterial({ color: '#e0584a', transparent: true, opacity: 0.5 });
 
 /** 信標的光柱；等級愈高愈亮 */
@@ -1455,6 +1459,19 @@ export class Game {
       return false;
     });
   }
+  /** 一鍵合成：經驗與目標和逐一製作相同 */
+  fuseGems(to: FuseTo) {
+    const r = fuse(this.s, to); if (r.err) { sfx.error(); this.ui.toast(r.err, 'bad'); return r; }
+    const art = bonus(this.s, 'artisan'); for (const x of r.made) { if (art) this.xp(art); this.xp(3 + x.lv * 2); }
+    for (const x of new Set(r.made)) if (following(this.s, item(x.out).name)) toggleFollow(this.s, item(x.out).name, x.cost);
+    this.goals(); this.ui.dirty(); this.ui.save(); return r;
+  }
+  /** 神殿：祈求祝福或捐香油錢後的光與鐘聲 */
+  blessed(pray: boolean) {
+    this.town.adorn(); const b = blessNow(this.s); if (pray && b) blessFx(this, b.color, b.lv); else sfx.chime(0);
+  }
+  /** 跑速加成合計；疾風祝福最多補到 +100% */
+  private pace(others: number) { return others + gustOf(this.s, others); }
   private xp(n: number) {
     const up = R.gainXp(this.s, n * (1 + guildXp(this.s)));
     if (up) { sfx.level(); this.ui.toast(`升級！目前等級 ${this.p.level}，獲得 1 技能點（按 K）`, 'good'); this.ui.save(); }
@@ -1749,7 +1766,7 @@ export class Game {
     return [(e.x - this.p.x) / d, (e.z - this.p.z) / d, d <= range + 0.5 ? e : null];
   }
   private spawn(t: EnemyType, x: number, z: number, id: string) {
-    const def = ENEMIES[t], pw = this.power(id), up = toughen(this.s, this.p.zone, t, id), max = Math.round((id === 'hallboss2' ? Math.max(LAST_HP, def.hp) : def.hp) * pw.hp * up.hp), actor = new Actor(t), bar = new THREE.Group();
+    const def = ENEMIES[t], pw = this.power(id), up = toughen(this.s, this.p.zone, t, id), big = grown(this.s, this.p.zone, id, t), max = Math.round((id === 'hallboss2' ? Math.max(LAST_HP, def.hp) : def.hp) * pw.hp * up.hp * big.hp), actor = new Actor(t), bar = new THREE.Group();
     actor.root.scale.setScalar(def.scale);
     const bg = new THREE.Mesh(barGeo, barBg), fg = new THREE.Mesh(barGeo, barFg);
     bg.renderOrder = 5; fg.renderOrder = 6; bar.add(bg, fg); bar.visible = false;
@@ -1760,7 +1777,7 @@ export class Game {
     if (id === 'mercy') { actor.root.scale.setScalar(def.scale * 0.8); actor.root.add(mercyRing()); if (inRealm(this.s)) { const name = REALMS[this.s.realm!.now!.w].mercyName, tag = nameTag(name, '#fff6d8'); tag.position.y = 2.7; actor.root.add(tag); this.ui.toast(`「${name}」腳下有白光圈，似乎沒有敵意。鎖定、鍵盤攻擊與夥伴會略過這個角色，不必打倒也能前進`); } }
     if (ARMS[t] && id !== 'mercy') actor.hold(ARMS[t]!);
     if (isHuman(t)) actor.hold(t === 'raider' || t === 'raven' ? 'machete' : t === 'gunner' ? 'smg' : 'club');
-    this.enemies.push({ form: 0, maskT: 0, fast: up.fast, quick: up.cd, skill: '', moveCd: 2, skillCd: 0, screams: 0, seen: t === 'stalker' || t === 'mannequin' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, hurt: F.newWounds(), id, t, x, z, hp: max, max, pow: pw.dmg * up.dmg, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
+    this.enemies.push({ form: 0, maskT: 0, fast: up.fast, quick: up.cd, skill: '', moveCd: 2, skillCd: 0, screams: 0, seen: t === 'stalker' || t === 'mannequin' ? 0 : 1, struck: false, burn: 0, burnD: 0, slow: 0, stun: 0, hurt: F.newWounds(), id, t, x, z, hp: max, max, pow: pw.dmg * up.dmg * big.dmg, cap: big.cap, room: max * big.cap, stop: 0, stopT: 0, dir: Math.random() * 6, mode: 'idle', timer: Math.random() * 4, cd: 0, tx: x, tz: z, stuck: 0, side: 1, sideT: 0, lost: 0, actor, bar });
     const p = this.press, lord = id.startsWith('lord');
     if (p && id !== 'mercy') { const e = this.enemies.at(-1)!, k = lord ? p.lord : p.foe; e.fast = lord ? k.fast : Math.max(1, Math.min(def.speed * k.fast, TOP_SPEED) / def.speed); e.quick = k.cd; if (lord) e.rage = 0; }
   }
@@ -2164,6 +2181,7 @@ export class Game {
     }
     const stab = sneaky && e.mode === 'idle' && !isDummy(e.id), crit = !!me && Math.random() < (me.includes('crit') ? FX.crit : 0) + boon(this.s, 'deadly') + gemSum(this.s.equip, 'crit');
     if (e.t === 'ringmaster') dmg *= LB.MASKS[e.form].take;
+    if (!byPet && isBoss(e.t) && oracle(this.s, 'melee')) dmg *= 1 + ORACLE.boss;
     if (me) {
       if (part && !ranged && !stab && Math.random() < bonus(this.s, 'heavy')) { dmg *= 2; this.ui.float('重擊！', this.p.x, this.p.z, 'gain'); if (atPeak(this.s, 'heavy')) this.perks.shock(e); }
       dmg *= this.perks.prey(e) * this.perks.deal(e);
@@ -2182,11 +2200,12 @@ export class Game {
     if (wk?.elem && this.s.branch === 'elementalist') dmg *= 1 + MAGE.weak;
     if (wk && wk.mul > 1) { dmg *= wk.mul; if (learnWeak(this.s, e.t)) { sfx.secret(); this.ui.toast(`摸清${foeName(e.t)}的弱點：${weakText(e.t)}`, 'good'); } }
     if (part && me && !isDummy(e.id)) { const lv = armHit(this.s, this.arm, (wk?.arm ? 2 : 1) + (Math.random() < (wk?.arm ? 2 : 1) * bondBonus(this.s, 'study') ? 1 : 0)); if (lv) { const a = ARM_KINDS[this.arm]; sfx.level(); this.ui.toast(`${a.icon} ${a.name}熟練 ${lv} 級：傷害 +${Math.round(armDmg(this.s, this.arm) * 100)}%${lv === ARM.move ? `，學會「${a.move}」` : lv === ARM.top ? `，「${a.move}」威力提升，也可以在技能頁改用「${a.alt}」` : ''}`, 'good'); } }
-    const real = Math.round(dmg * (stab ? 3 * (1 + (me ? titleBonus(this.s, 'stab') + bonus(this.s, 'assassin') : 0)) : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (1 + SN.huntBonus(this.s, e.t)) * (me?.includes('judge') && bulky(e) ? 1 + LX.judge.elite : 1) * (me ? this.titleHit(e) : 1) * (ruleOf(this.s)?.mine ?? 1));
+    let real = Math.round(dmg * (stab ? 3 * (1 + (me ? titleBonus(this.s, 'stab') + bonus(this.s, 'assassin') : 0)) : 0.9 + Math.random() * 0.2) * (crit ? 2 : 1) * (me && studied(this.s, e.t) ? 1 + STUDY_BONUS : 1) * (1 + SN.huntBonus(this.s, e.t)) * (me?.includes('judge') && bulky(e) ? 1 + LX.judge.elite : 1) * (me ? this.titleHit(e) : 1) * (ruleOf(this.s)?.mine ?? 1));
     if (part && me) this.perks.landed(e, real, ranged, stab, isDummy(e.id));
     if (charm) this.charms.landed(e, real, charm.elem);
     if (isExam(e.id)) return this.exam.hit(e, real, crit || head, !!me && !!part, byPet);
     if (isDummy(e.id)) return this.hitDummy(e, real, crit || head, me, magic);
+    real = this.soak(e, real);
     if (me && Math.random() < boon(this.s, 'flame')) { e.burn = FX.burnT; e.burnD = Math.max(e.burnD, real * FX.burn / FX.burnT); }
     if (me && Math.random() < boon(this.s, 'frost')) e.slow = FX.slowT;
     if (stab && me) count1(this.s, 'backstab');
@@ -2207,7 +2226,7 @@ export class Game {
     const share = part || byPet ? 1 : limbShare(this.src), aim = part ?? (share && !byPet && !isMeek(e.t) ? this.part : undefined);
     if (aim && (e.hp > 0 || isBoss(e.t)) && F.woundPart(aim, e.hurt, real * share * (me || !part ? this.perks.limb : 1), e.max, bulky(e), isBoss(e.t))) this.cripple(e, aim);
     if (!part && aim === 'body' && share && isBoss(e.t) && !this.aimTip) this.tipAim();
-    this.ui.float(stab ? `背刺 ${real}` : head ? `爆頭 ${real}` : crit ? `致命 ${real}` : shell ? `甲殼 ${real}` : e.open ? `破綻 ${real}` : wk && wk.mul > 1 ? `弱點 ${real}` : `${real}`, e.x, e.z, stab || crit || head || e.open || (wk && wk.mul > 1) ? 'crit' : 'dmg');
+    if (real) this.ui.float(stab ? `背刺 ${real}` : head ? `爆頭 ${real}` : crit ? `致命 ${real}` : shell ? `甲殼 ${real}` : e.open ? `破綻 ${real}` : wk && wk.mul > 1 ? `弱點 ${real}` : `${real}`, e.x, e.z, stab || crit || head || e.open || (wk && wk.mul > 1) ? 'crit' : 'dmg');
     if (e.hp > 0) {
       this.alert(e); this.change(e);
       if (KIN[e.t] && e.rage === undefined && e.id !== 'pit' && e.id !== 'arena') this.summon(e, was, ...KIN[e.t]!);
@@ -2240,6 +2259,19 @@ export class Game {
   /** 寵物進化時的光環 */
   showEvo() { const e = evoOf(this.s.pet), u = this.pet; if (e && u) { this.powers.wave(e.color, 5, u.x, u.z); this.view.shake = 0.5; } }
   blog = new BossLog(this);
+  /** 首領每秒能扣的生命有上限；超過的部分被抵擋 */
+  private soak(e: Enemy, dmg: number) { const r = soak(e, dmg); e.stop += r.blocked; return r.real; }
+  private soakTold = false;
+  /** 額度隨時間補回；被抵擋的傷害每秒提示一次，血條外框變成藍色 */
+  private soakTick(dt: number) {
+    for (const e of this.enemies) if (e.cap) {
+      refill(e, dt); e.stopT = Math.max(0, e.stopT - dt);
+      if (e.stop && !e.stopT) {
+        this.ui.float(`🛡️ 抵擋 ${Math.round(e.stop)}`, e.x, e.z, 'soak'); this.powers.wave('#7ab8ff', 1.2 * ENEMIES[e.t].scale, e.x, e.z); e.stop = 0; e.stopT = 1; (e.bar.children[0] as THREE.Mesh).material = barStop;
+        if (!this.soakTold) { this.soakTold = true; this.ui.toast(`${foeName(e.t)}擋下了部分傷害：30 級以上的首領，每秒最多損失 ${Math.round(e.cap * 100)}% 生命`); }
+      } else if (!e.stopT) (e.bar.children[0] as THREE.Mesh).material = barBg;
+    }
+  }
   /** 這次傷害的來源名稱，戰鬥統計用；null 表示依命中方式判斷 */
   src: string | null = null;
   dummies = new Dummies(this);
@@ -2368,7 +2400,7 @@ export class Game {
     this.runGap = moving ? 0 : this.runGap + dt;
     if (this.sneak || this.auto.on || this.runGap > F.RUN.gap || k.has('Mouse') || k.has('Space') || k.has('KeyU')) { stop(); return; }
     if (!moving || this.rollMove || this.powers.dashing) return;
-    this.stamina = Math.max(0, this.stamina - F.RUN.cost * (1 - bonus(this.s, 'runner')) * dt); this.rest = F.REST;
+    this.stamina = Math.max(0, this.stamina - F.RUN.cost * (1 - bonus(this.s, 'runner')) * (oracle(this.s, 'gust') ? 1 - ORACLE.run : 1) * dt); this.rest = F.REST;
     if (!this.stamina) { stop(); this.ui.toast('體力耗盡，改為步行'); }
   }
   private updateRoll(dt: number) {
@@ -2523,7 +2555,7 @@ export class Game {
   /** 躲在地下室，敵人碰不到 */
   private hidden = false;
   private hurt(dmg: number, from?: Enemy, wound = from && oddsOf(from.t), by?: Enemy) {
-    if (this.hidden) return;
+    if (this.hidden || this.powers.legion.safe > 0) return;
     if (this.p.hp <= 0) return;
     if (this.rollMove) {
       if (this.rollMove.lucky) return;
@@ -2573,6 +2605,11 @@ export class Game {
       this.ui.save(); return;
     }
     if (!this.s.arena && this.charms.rise()) return;
+    if (!this.s.arena && guardian(this.s)) {
+      sfx.revive(); this.view.shake = 1; this.powers.wave('#9fd0ff', 5); this.ui.toast('👼 神諭守護：致命的一擊只留下 1 點生命，快退開！', 'good');
+      for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = Math.max(e.stun, 2.5);
+      this.ui.save(); return;
+    }
     if (useRevive(this.s, R.maxHp(this.s))) {
       sfx.revive(); this.view.shake = 1; this.ui.toast('不屈的祝福讓你重新站了起來！', 'good');
       for (const e of this.enemies) if (Math.hypot(e.x - this.p.x, e.z - this.p.z) < 6) e.stun = 3;
@@ -2601,8 +2638,8 @@ export class Game {
       const was = Math.ceil(e.burn);
       e.burn -= dt;
       if (Math.ceil(e.burn) < was) { // 每秒燒一次
-        const n = Math.max(1, Math.round(e.burnD));
-        this.blog.hit(e, n, e.hp, 0, '燃燒'); e.hp -= n; this.ui.float(`🔥${n}`, e.x, e.z, 'dmg');
+        const n = this.soak(e, Math.max(1, Math.round(e.burnD)));
+        this.blog.hit(e, n, e.hp, 0, '燃燒'); e.hp -= n; if (n) this.ui.float(`🔥${n}`, e.x, e.z, 'dmg');
         if (e.burn <= 0) e.burnD = 0;
         if (e.hp <= 0) return this.defeat(e, false, []);
       }
@@ -2618,10 +2655,10 @@ export class Game {
     if (lostYou && (e.mode === 'chase' || e.mode === 'windup')) { e.mode = 'idle'; e.skill = ''; e.timer = 2; e.tx = e.x; e.tz = e.z; }
     e.cd -= dt; e.timer -= dt; e.sideT -= dt;
     let speed = 0, dir = e.dir;
-    const bell = e.stun > 0 || e.mode === 'charge' || (e.mode === 'windup' && e.skill) ? null : this.toss.lure(e);
+    const bell = e.stun > 0 || e.mode === 'charge' || (e.mode === 'windup' && e.skill) ? null : this.toss.lure(e) ?? this.powers.legion.lure(e);
     if (bell) { // 被鬧鐘引開：走過去圍著它打，鈴停後回到警戒
       const bx = bell.x - e.x, bz = bell.z - e.z, d = Math.hypot(bx, bz);
-      e.mode = 'idle'; e.skill = ''; e.timer = 1.5; e.lost = 0; [e.tx, e.tz] = [e.x, e.z];
+      e.mode = this.powers.legion.lure(e) ? 'chase' : 'idle'; e.skill = ''; e.timer = 1.5; e.lost = 0; [e.tx, e.tz] = [e.x, e.z];
       dir = Math.atan2(bx, bz);
       if (d > 1.3) speed = def.speed; else if (e.cd <= 0) { e.cd = def.cd; e.actor.attack(); }
     }
@@ -3116,7 +3153,7 @@ export class Game {
     if (left > 0 && hasUlt(this.s, '採集', 0) && Math.random() < UV.fell) { hits += Math.ceil(left / power); left = 0; this.ui.float('一擊到底！', n.x, n.z, 'crit'); this.powers.wave('#a9d18e', 1.8, n.x, n.z); }
     this.nodeHp.set(n.id, left);
     const twice = atPeak(this.s, 'harvest') && Math.random() < PV.triple ? 3 : Math.random() < bonus(this.s, 'harvest') + W.seasonOf(this.s.time).harvest ? 2 : 1;
-    for (; hits > 0; hits--) for (const [id, lo, hi, p] of def.drops) if (p === undefined || Math.random() < p) this.give(id, (irand(Math.random, lo, hi) + (def.tool && power > 1 ? 1 : 0)) * twice, n.x, n.z);
+    for (; hits > 0; hits--) for (const [id, lo, hi, p] of def.drops) if (p === undefined || Math.random() < p) this.give(id, (irand(Math.random, lo, hi) + (def.tool && power > 1 ? 1 : 0)) * twice + (RARE_ORE.has(id) && oracle(this.s, 'harvest') && Math.random() < ORACLE.rare ? 1 : 0), n.x, n.z);
     this.xp(def.xp);
     const o = this.objs.get(`n${n.id}`);
     if (o) o.rotation.z = (Math.random() - 0.5) * 0.12;
@@ -3382,7 +3419,7 @@ export class Game {
     this.moving2 = !!(mx || mz); this.stride = { x: mx, z: mz }; this.keys.yaw = this.view.yaw; // 遊戲中可切換視角
     if (mx || mz) {
       const ride = this.mount.def; if (ride) this.sneak = false;
-      speed = this.charms.pace(this.extras.reduce((a, x) => a * (x.pace ?? 1), 1)) * (this.charge > 0 ? HEAVY.walk : 1) * (this.guardT >= 0 ? PARRY.walk : 1) * (this.sneak ? 2.1 * this.perks.sneak : this.running ? 4.6 * F.RUN.speed : 4.6) * (ride ? this.auto.on ? 1.3 : ride.speed : 1) * (1 + (ride ? RIDE.bonus : 1) * (bonus(this.s, 'swift') + (EV.petWith(this.s, 'griffin') ? EV.RARE_PET.swift : 0) + (this.gale > 0 ? U.gale : 0) + this.perks.speed + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + enchantSum(this.s.equip, 'fleet') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0))) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
+      speed = this.charms.pace(this.extras.reduce((a, x) => a * (x.pace ?? 1), 1)) * (this.charge > 0 ? HEAVY.walk : 1) * (this.guardT >= 0 ? PARRY.walk : 1) * (this.sneak ? 2.1 * this.perks.sneak : this.running ? 4.6 * F.RUN.speed : 4.6) * (ride ? this.auto.on ? 1.3 : ride.speed : 1) * (1 + (ride ? RIDE.bonus : 1) * this.pace(bonus(this.s, 'swift') + (EV.petWith(this.s, 'griffin') ? EV.RARE_PET.swift : 0) + (this.gale > 0 ? U.gale : 0) + this.perks.speed + setBonus(this.s.equip).speed + gemSum(this.s.equip, 'speed') + enchantSum(this.s.equip, 'fleet') + (this.s.equip[2] ? item(this.s.equip[2].id).speed ?? 0 : 0))) * W.WEATHERS[this.weather].speed * (W.warmOf(this.s) < W.CHILLY ? 0.85 : 1) * (hurtBy(this.s, 'frac') ? FRAC_SPEED : 1);
       const l = Math.hypot(mx, mz);
       const q = resolve(this.cs, p.x + mx / l * speed * dt, p.z + mz / l * speed * dt, 0.36);
       const lim = this.cellar.below || this.exam.on ? 1e4 : this.auto.on ? Math.max(this.auto.limit, Math.abs(p.x), Math.abs(p.z)) : this.def.half - 0.6;
@@ -3392,7 +3429,7 @@ export class Game {
     if (this.belts?.update(dt, p, this.enemies, (o, dx) => { const q = resolve(this.cs, o.x + dx, o.z, 0.36); o.x = q.x; o.z = q.z; }) && p.hp > 0) { this.view.shake = 0.6; sfx.break(); this.ui.float('壓床！', p.x, p.z, 'crit'); this.hurt(R.maxHp(this.s) * PRESS.hurt); if (this.paused) return; }
     this.pleaTick(dt); this.shaft.update(dt); if (this.paused) return;
     if ((this.courseT -= dt) <= 0) { this.courseT = 2; const ok = courseReady(this.s); if (ok && !this.courseTold) { sfx.quest(); this.ui.toast('🎓 書院的進修課程完成了，可以回去領取成果', 'good'); this.goals(); } this.courseTold = ok; }
-    this.ranch.update(dt); this.den.update(dt); this.blog.update(dt); const at0 = p.zone; for (const x of this.extras) { x.update?.(dt, speed); if (this.paused || p.zone !== at0) return; }
+    this.ranch.update(dt); this.den.update(dt); this.blog.update(dt); this.soakTick(dt); const at0 = p.zone; for (const x of this.extras) { x.update?.(dt, speed); if (this.paused || p.zone !== at0) return; }
     const edge = !this.cellar.below && !this.exam.on && this.exit.atEdge;
     if (edge && !this.edgeLock && this.s.horde.wave) { this.edgeLock = true; this.ui.toast('屍潮包圍了避難所，無法離開', 'bad'); }
     else if (edge && !this.edgeLock && this.siege) { this.edgeLock = true; this.ui.toast('防衛戰進行中，不能離開村莊', 'bad'); }

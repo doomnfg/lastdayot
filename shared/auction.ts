@@ -10,7 +10,7 @@ import { canGear, canSell, gearWorth } from './stall.ts';
 import { giveItem } from './inventory.ts';
 import { pay, snapshot, sources, stock } from './stock.ts';
 import { townTier } from './growth.ts';
-import { usedToday, useToday, villageDay } from './village.ts';
+import { LEDGER_MAX, usedToday, useToday, villageDay } from './village.ts';
 import { rng } from './worldgen.ts';
 import { RUNE } from './ascend.ts';
 import { BEASTS, beastLock, KIN, sworn } from './beast.ts';
@@ -110,10 +110,10 @@ export function openLot(s: SaveData, i: number): { err: string } | Bid {
   useToday(s, `auc:${i}`); const R = rng(day * 131 + i * 17 + 5); if (beast) return { beast, show: newShow(beast.price, 0.5, R, true), R }; return { st, show: newShow(valueOf(st), 0.5, R, i === AUCTION.lots - 1), R };
 }
 /** 落槌：付款並收下；失敗時不扣款 */
-export function winLot(s: SaveData, st: Stack, price: number): string | null { const i = s.inv.indexOf(null); if (i < 0) return '背包已滿'; if (!pay(s, { token: price })) return '金幣不足'; const at = s.inv.indexOf(null); s.inv[at] = { ...st }; return null; }
+export function winLot(s: SaveData, st: Stack, price: number): string | null { const i = s.inv.indexOf(null); if (i < 0) return '背包已滿'; if (!pay(s, { token: price })) return '金幣不足'; const at = s.inv.indexOf(null); s.inv[at] = { ...st }; tallyUp(s, 'bought', price); return null; }
 /** 標下獸人：付款後直接住進避難所。契約先留著，再由玩家決定要不要撕毀 */
 export function winBeast(s: SaveData, b: Captive, price: number): string | null {
-  const why = beastLock(s, b.who); if (why) return why; if (!pay(s, { token: price })) return '金幣不足';
+  const why = beastLock(s, b.who); if (why) return why; if (!pay(s, { token: price })) return '金幣不足'; tallyUp(s, 'bought', price);
   s.crew.push({ id: s.nextId++, who: sworn(b.who), job: 'guard', food: 80, last: s.time, xp: crewNeed(b.lv), pact: true }); return null;
 }
 // ---------- 委託 ----------
@@ -130,7 +130,14 @@ export function offersFor(s: SaveData): Offer[] {
 export const feeRate = (s: SaveData) => Math.round((AUCTION.fee - bondBonus(s, 'fee')) * 100) / 100;
 /** 和賽蓮三顆心後，提前一天知道特別拍品 */
 export const tomorrow = (s: SaveData): string | null => (closeTo(s, 'auctioneer') ? headline(villageDay(s) + 1, s.crew) ?? '沒有特別拍品' : null);
-export const consignLeft = (s: SaveData) => AUCTION.consign - usedToday(s, 'aucsell');
+/** 會員等級：累計成交額（委託賣出的成交價＋得標付出的金額）達標就增加每日委託件數；和萬寶閣的貴客卡是兩套制度 */
+export const MEMBERS = [{ name: '一般', icon: '🎫', need: 0, consign: AUCTION.consign }, { name: '銅牌', icon: '🥉', need: 1000, consign: 3 }, { name: '銀牌', icon: '🥈', need: 3000, consign: 4 }, { name: '金牌', icon: '🥇', need: 8000, consign: 5 }, { name: '鑽石', icon: '💠', need: 20000, consign: 6 }];
+export const soldSum = (s: SaveData) => s.village.auc?.sold ?? 0;
+export const boughtSum = (s: SaveData) => s.village.auc?.bought ?? 0;
+export const memberOf = (s: SaveData) => MEMBERS.findLastIndex((m) => soldSum(s) + boughtSum(s) >= m.need);
+function tallyUp(s: SaveData, k: 'sold' | 'bought', n: number) { const a = (s.village.auc ??= { sold: 0, bought: 0 }); a[k] = Math.min(LEDGER_MAX, a[k] + Math.round(n)); }
+export const consignCap = (s: SaveData) => MEMBERS[memberOf(s)].consign;
+export const consignLeft = (s: SaveData) => Math.max(0, consignCap(s) - usedToday(s, 'aucsell'));
 export interface Sale { st: Stack; show: Show; bids: { i: number; price: number; quit: number[] }[]; /** 0 代表流標 */ price: number; fee: number }
 /** 委託拍賣：結果立即結算並存檔，畫面再重播喊價過程；流標時東西留在原處，但仍用掉一次 */
 export function consign(s: SaveData, key: string, start: number, R: () => number = Math.random): { err: string } | Sale {
@@ -141,6 +148,7 @@ export function consign(s: SaveData, key: string, start: number, R: () => number
   if (price) {
     if (key.includes(':')) { const [a, i] = key.split(':').map(Number); sources(s)[a][i] = null; } else pay(s, { [st.id]: st.n });
     if (giveItem(s, 'token', price - fee)) { back(); return { err: '背包已滿，放不下貨款' }; }
+    tallyUp(s, 'sold', price);
   }
   useToday(s, 'aucsell'); return { st, show, bids, price, fee };
 }

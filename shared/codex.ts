@@ -28,7 +28,7 @@ import type { EnemyType } from './zones.ts';
 export const TALLY = ['backstab', 'silence', 'raid', 'jackpot', 'rare', 'fullset', 'power', 'event', 'trip', 'dig', 'lure', 'evade', 'limb', 'den', 'rogue', 'egg', 'escort', 'flame', 'express', 'cart', 'guild', 'elite', 'road'] as const;
 export type Tally = (typeof TALLY)[number];
 /** kills：各種敵人擊倒數；items：見過的物品；got：已領獎的成就 */
-export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number; /** 各首領從滿血打到倒下的最快秒數 */ best?: Partial<Record<EnemyType, number>> }
+export interface Codex { kills: Partial<Record<EnemyType, number>>; items: string[]; tally: Partial<Record<Tally, number>>; got: string[]; title?: string; /** 已領到第幾級的成就等級獎勵 */ lv?: number; /** 各首領從滿血打到倒下的最快秒數 */ best?: Partial<Record<EnemyType, number>>; /** 套用 30 級以上首領規則之後的最快秒數 */ best2?: Partial<Record<EnemyType, number>> }
 
 const holdings = (s: SaveData): Slot[] => [...s.inv, ...s.equip, ...s.builds.flatMap((b) => b.box ?? []), ...s.bags.flatMap((b) => b.items), ...(s.pet?.pack ?? []), ...(s.kennel ?? []).flatMap((p) => p.pack)];
 /** 舊存檔依現有物品與製作紀錄補上圖鑑 */
@@ -240,6 +240,10 @@ export const ACHS: Ach[] = [
   A('bounty4', '村莊', 'p', '🏹', '傳說獵人', '打倒 1 隻五星懸賞「傳說獵物」', 1, (s) => s.bounty?.top ?? 0, { item: ['gene2', 1], title: '傳說獵人' }),
   A('family', '村莊', 'p', '🏡', '全村的家人', '與每一位村民都達到五顆心', 15, (s) => FAMILY.filter((id) => heartsOf(s, id) >= 5).length, { item: ['gene3', 1], title: '全村的家人' }),
   A('wan', '村莊', 'g', '🏯', '萬寶閣貴客', '在萬寶閣累積消費 2500 金幣，拿到金卡', 2500, (s) => s.village.wan?.spent ?? 0, { title: '萬寶閣貴客' }),
+  A('aucvip', '村莊', 'g', '💠', '鑽石會員', '友克鑫拍賣會的累計成交額達到 20000 金幣', 20000, (s) => (s.village.auc?.sold ?? 0) + (s.village.auc?.bought ?? 0), { title: '鑽石會員' }),
+  A('alms1', '村莊', 'b', '🕯️', '點燈的人', '神殿的香油錢累計 500 金幣', 500, (s) => s.village.alms ?? 0, { line: 'alms', title: '點燈的人' }),
+  A('alms2', '村莊', 's', '⛪', '虔誠信眾', '神殿的香油錢累計 2000 金幣', 2000, (s) => s.village.alms ?? 0, { line: 'alms', title: '虔誠信眾' }),
+  A('alms3', '村莊', 'g', '👼', '神殿守護者', '神殿的香油錢累計 6000 金幣', 6000, (s) => s.village.alms ?? 0, { line: 'alms', title: '神殿守護者' }),
   A('cross', '村莊', 's', '🧳', '以物換物', '和行商墨白交易 10 次', 10, (s) => s.cross?.total ?? 0, { item: ['pill_power', 1], title: '跨界商人' }),
 
   A('pit1', '挑戰', 'b', '🥊', '擂台新人', '在地下競技場擊敗 3 位選手', 3, (s) => s.pit?.best ?? 0, { line: 'pit', item: ['painkiller', 3] }),
@@ -323,5 +327,5 @@ export function validCodex(x: unknown): boolean {
   const c = x as Codex, map = (o: unknown, keys: readonly string[]) => typeof o === 'object' && o !== null && !Array.isArray(o) && Object.entries(o).every(([k, n]) => keys.includes(k) && Number.isInteger(n) && (n as number) >= 0);
   const list = (a: unknown, ok: (s: string) => boolean) => Array.isArray(a) && new Set(a).size === a.length && a.every((v) => typeof v === 'string' && ok(v));
   const ach = (v: string) => ACHS.some((a) => a.id === v);
-  return typeof c === 'object' && c !== null && map(c.kills, Object.keys(ENEMIES)) && map(c.tally, TALLY) && (c.best === undefined || map(c.best, Object.keys(ENEMIES))) && list(c.items, isItem) && list(c.got, ach) && (c.title === undefined || c.got.includes(c.title)) && (c.lv === undefined || (Number.isInteger(c.lv) && c.lv >= 1 && c.lv <= ACH_RANKS.length));
+  return typeof c === 'object' && c !== null && map(c.kills, Object.keys(ENEMIES)) && map(c.tally, TALLY) && (c.best === undefined || map(c.best, Object.keys(ENEMIES))) && (c.best2 === undefined || map(c.best2, Object.keys(ENEMIES))) && list(c.items, isItem) && list(c.got, ach) && (c.title === undefined || c.got.includes(c.title)) && (c.lv === undefined || (Number.isInteger(c.lv) && c.lv >= 1 && c.lv <= ACH_RANKS.length));
 }

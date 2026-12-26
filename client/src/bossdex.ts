@@ -21,7 +21,7 @@ const medal = (r: number) => (r ? `<i class="mk m${r}">${SHELF.name[r - 1]}</i>`
 export function bossPage(s: SaveData): string {
   const got = BOSSES.filter((t) => killsOf(s, t)), fights = s.fights ?? [];
   const card = (t: EnemyType) => {
-    const n = killsOf(s, t), r = figureRank(s, t), next = SHELF.at[r], ph = PHASES[t]!, best = bestOf(s, t), plans = BOSS_PLANS[t] ?? [];
+    const n = killsOf(s, t), r = figureRank(s, t), next = SHELF.at[r], ph = PHASES[t]!, best = bestOf(s, t, 1) ?? bestOf(s, t), plans = BOSS_PLANS[t] ?? [];
     if (!n) return `<section class="lack"><h3><span>❔</span>？？？</h3><small>出沒：${where(t)}</small></section>`;
     return `<section><h3><span>${FACE[t]}</span>${foeName(t)}${medal(r)}</h3>
       <div class="bnums"><span><small>擊倒</small><b>${n}</b></span><span><small>最快</small><b>${best === undefined ? '－' : clock(best)}</b></span><span><small>雕像</small><b>${next ? `${n}/${next}` : '滿'}</b></span></div>

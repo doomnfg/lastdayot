@@ -736,7 +736,8 @@ function command(code: string, held = false) {
   else if (code === 'KeyT') { game.keys.clear(); ui.openTalent(); }
   else if (code === 'KeyL') { game.keys.clear(); ui.openPlot(); }
   else if (code === 'KeyG') { game.keys.clear(); ui.openJob(); }
-  else if (['KeyZ', 'KeyX', 'KeyV'].includes(code)) { if (!game.buildTool) game.powers.cast(['KeyZ', 'KeyX', 'KeyV'].indexOf(code)); }
+  else if (['KeyZ', 'KeyX', 'KeyV'].includes(code)) { if (!game.buildTool) { const i = ['KeyZ', 'KeyX', 'KeyV'].indexOf(code); if (held) game.powers.press(i); else game.powers.cast(i); } }
+  else if (code === 'Quote') { if (game.powers.legion.units.length) game.powers.legion.cycle(); else ui.toast('沒有召喚物可以指揮'); }
   else if (code === 'KeyF') { if (ui.open) ui.closePanel(); else game.petPanel(); }
   else if (code === 'KeyR' && game.buildTool) game.buildRot = (game.buildRot + 1) % 4;
   else if (code === 'KeyR') { if (!ui.open) game.mount.toggle(); }
@@ -752,7 +753,7 @@ function command(code: string, held = false) {
   else if (code === 'KeyO') { view.resetTurn(); ui.toast('視角已轉正'); }
   else if (code === 'KeyN') { if (!ui.open) game.toss.begin(code); }
 }
-addEventListener('keyup', (e) => { const code = actionOf(e); if (code) game?.toss.release(code); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
+addEventListener('keyup', (e) => { const code = actionOf(e); if (code) game?.toss.release(code); if (['KeyZ', 'KeyX', 'KeyV'].includes(code ?? '')) game?.powers.release(); if (code) game?.keys.release(code); else game?.keys.clear(); }); // 不知道放開哪個鍵時全部放開，避免卡住
 addEventListener('compositionstart', () => game?.keys.clear());
 addEventListener('blur', () => { if (game) { game.keys.clear(); game.toss.cancel(); } });
 // 手指點擊後瀏覽器會補送滑鼠事件，觸控時一律忽略

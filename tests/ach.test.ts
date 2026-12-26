@@ -54,7 +54,7 @@ describe('首領戰紀錄', () => {
     expect(one([...many(2, {}), ...many(4, { win: false, lv: 6, rest: 50 })])).toMatchObject({ verdict: 'hard', loseLv: 6, loseRest: 50 }); expect(one(many(5, { win: false }))).toMatchObject({ wins: 0, verdict: 'hard' });
     // 接手殘血的首領不計入耗時
     expect(one([...many(5, { sec: 60 }), ...many(5, { sec: 2, from: 10 })]).sec).toBe(60);
-    expect(L.analyze([sample(), sample({ sub: '地獄' }), sample({ mode: 'maze' })])).toHaveLength(3); expect(L.byBand([sample({ lv: 5 }), sample({ lv: 40 })]).map((b) => b.name)).toEqual(['1–9 級', '30 級以上']);
+    expect(L.analyze([sample(), sample({ sub: '地獄' }), sample({ mode: 'maze' })])).toHaveLength(3); expect(L.byBand([sample({ lv: 5 }), sample({ lv: 40 })]).map((b) => b.name)).toEqual(['1–9 級', '40–59 級']);
     expect(L.pick([sample(), sample({ mode: 'rush', at: 5 })], { since: 10 })).toHaveLength(1); expect(L.toCsv([sample({ sub: '=1+1' })])).toContain("'=1+1");
   });
   it('本機伺服器：重送不重複、超量清舊、格式錯誤拒絕', async () => {

@@ -27,7 +27,7 @@ import { villageDay } from '../shared/village.ts';
 import { ENEMIES, ZONES } from '../shared/zones.ts';
 
 test('自訂按鍵：互換、還原、不合理的設定會忽略，說明文字跟著改', () => {
-  let m = B.rebind({}, 'KeyF', 'Quote'); expect(B.toAction('Quote', m)).toBe('KeyF'); expect(B.toAction('KeyF', m)).toBe(B.OFF);
+  let m = B.rebind({}, 'KeyF', 'Minus'); expect(B.toAction('Minus', m)).toBe('KeyF'); expect(B.toAction('KeyF', m)).toBe(B.OFF);
   m = B.rebind({}, 'KeyE', 'KeyQ'); expect([B.toAction('KeyQ', m), B.toAction('KeyE', m)]).toEqual(['KeyE', 'KeyQ']); expect(B.rebind(m, 'KeyE', 'KeyE')).toEqual({});
   expect(B.parseBinds('壞掉')).toEqual({}); expect(B.parseBinds('{"KeyE":"Escape"}')).toEqual({}); expect(B.parseBinds('{"KeyE":"KeyQ"}')).toEqual({}); expect(B.toAction('ArrowUp', m)).toBe('ArrowUp');
   expect(B.bindText('E 採集樹枝', m)).toBe('Q 採集樹枝'); expect(B.bindText('按住 E 挖掘（K）', m)).toBe('按住 Q 挖掘（K）');
@@ -35,9 +35,9 @@ test('自訂按鍵：互換、還原、不合理的設定會忽略，說明文�
 test('按鍵定義：I 不屬於任何功能（固定開背包）；P 舉盾、R 坐騎；舊的自訂按鍵依功能搬過去', () => {
   const name = Object.fromEntries(B.BINDS.flatMap(([, l]) => l));
   expect(name.KeyI).toBeUndefined(); expect(B.toAction('KeyI', {})).toBe('KeyI'); expect(name.KeyP).toContain('舉盾'); expect(name.KeyR).toContain('坐騎'); expect(name.Semicolon).toBe('裝水'); expect(B.keyBar()).toContain('Tab／I 背包');
-  expect(B.parseBinds('{"KeyP":"Quote","KeyR":"Slash"}')).toEqual({ KeyR: 'Quote', Semicolon: 'Slash' }); // 0.82.0 以前：坐騎、裝水
+  expect(B.parseBinds('{"KeyP":"Minus","KeyR":"Slash"}')).toEqual({ KeyR: 'Minus', Semicolon: 'Slash' }); // 0.82.0 以前：坐騎、裝水
   expect(B.parseBinds('{"KeyP":"KeyR","KeyR":"KeyP"}')).toEqual({ Semicolon: 'KeyP', KeyP: 'Semicolon' });
-  expect(B.parseBinds('{"KeyP":"Quote","v":"2"}')).toEqual({ KeyP: 'Quote' });
+  expect(B.parseBinds('{"KeyP":"Quote","v":"2"}')).toEqual({ KeyP: 'Quote', Quote: 'KeyP' }); // 召喚物指令改用空出來的鍵，保留玩家的設定
   expect(B.parseBinds('{"Space":"BracketLeft"}')).toEqual({ Space: 'BracketLeft', BracketLeft: 'Space' }); // 新功能的預設鍵被占用時換成空出來的鍵
   expect(B.parseBinds('{"KeyF":"Semicolon","KeyE":"KeyF"}')).toEqual({ KeyF: 'Semicolon', KeyE: 'KeyF', Semicolon: 'KeyE' });
   expect(B.bindText('E 拋竿釣魚・; 裝髒水', { Semicolon: 'Slash' })).toBe('E 拋竿釣魚・/ 裝髒水');

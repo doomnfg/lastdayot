@@ -20,7 +20,7 @@ export function fightCard(s: SaveData, n: FightNote, best: boolean) {
   document.getElementById('fight')?.remove(); clearTimeout(gone);
   const el = document.createElement('div'), was = lastFight(s, n), d = was ? dpsOf(n) - dpsOf(was) : 0, open = !document.body.classList.contains('touch');
   el.id = 'fight'; el.className = open ? 'open' : '';
-  el.innerHTML = `<button class="fhead" aria-expanded="${open}"><b>${n.win && n.q !== undefined ? QUALITY[n.q].icon : '⚔️'} ${foeName(n.t)}</b><span>${clock(n.sec)}・每秒 ${num(dpsOf(n))}</span><em>${best ? '新紀錄' : bestOf(s, n.t) !== undefined ? `最快 ${clock(bestOf(s, n.t)!)}` : ''}</em></button><button class="fx" aria-label="關閉戰鬥統計">✕</button><div class="fbody">${fightBody(n)}${was && d ? `<small class="${d > 0 ? 'ok' : 'no'}">和上一場比，每秒傷害 ${d > 0 ? '+' : '−'}${num(Math.abs(d))}</small>` : ''}<small>圖鑑的「首領」分頁可以再看一次</small></div>`;
+  el.innerHTML = `<button class="fhead" aria-expanded="${open}"><b>${n.win && n.q !== undefined ? QUALITY[n.q].icon : '⚔️'} ${foeName(n.t)}</b><span>${clock(n.sec)}・每秒 ${num(dpsOf(n))}</span><em>${best ? '新紀錄' : bestOf(s, n.t, n.g) !== undefined ? `最快 ${clock(bestOf(s, n.t, n.g)!)}` : ''}</em></button><button class="fx" aria-label="關閉戰鬥統計">✕</button><div class="fbody">${fightBody(n)}${was && d ? `<small class="${d > 0 ? 'ok' : 'no'}">和上一場比，每秒傷害 ${d > 0 ? '+' : '−'}${num(Math.abs(d))}</small>` : ''}<small>圖鑑的「首領」分頁可以再看一次</small></div>`;
   document.body.append(el);
   const leave = (ms: number) => { clearTimeout(gone); gone = window.setTimeout(() => el.remove(), ms); };
   const head = el.querySelector<HTMLElement>('.fhead')!;

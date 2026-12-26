@@ -2,7 +2,7 @@ import { codeOf } from './keys.ts';
 
 /** 可以自訂的按鍵：預設代號與說明。程式其他地方一律使用預設代號 */
 export const BINDS: [string, [string, string][]][] = [
-  ['移動與戰鬥', [['KeyW', '往上'], ['KeyS', '往下'], ['KeyA', '往左'], ['KeyD', '往右'], ['Space', '攻擊'], ['KeyU', '蓄力重擊'], ['Backquote', '鎖定目標'], ['KeyP', '舉盾格擋'], ['BracketLeft', '合擊'], ['BracketRight', '夥伴指令'], ['ShiftLeft', '翻滾'], ['KeyC', '潛行'], ['KeyN', '投擲'], ['KeyH', '瞄準部位'], ['KeyZ', '職業技能 1'], ['KeyX', '職業技能 2'], ['KeyV', '職業技能 3']]],
+  ['移動與戰鬥', [['KeyW', '往上'], ['KeyS', '往下'], ['KeyA', '往左'], ['KeyD', '往右'], ['Space', '攻擊'], ['KeyU', '蓄力重擊'], ['Backquote', '鎖定目標'], ['KeyP', '舉盾格擋'], ['BracketLeft', '合擊'], ['BracketRight', '夥伴指令'], ['Quote', '召喚物指令'], ['ShiftLeft', '翻滾'], ['KeyC', '潛行'], ['KeyN', '投擲'], ['KeyH', '瞄準部位'], ['KeyZ', '職業技能 1'], ['KeyX', '職業技能 2'], ['KeyV', '職業技能 3']]],
   ['互動', [['KeyE', '互動'], ['KeyQ', '自動採集'], ['KeyY', '採集素材'], ['KeyR', '上下坐騎、旋轉家具'], ['Semicolon', '裝水'], ['Digit1', '快捷欄 1'], ['Digit2', '快捷欄 2'], ['Digit3', '快捷欄 3'], ['Digit4', '快捷欄 4'], ['Digit5', '快捷欄 5'], ['Digit6', '快捷欄 6']]],
   ['畫面', [['Tab', '背包（I 也能開）'], ['KeyM', '地圖'], ['KeyB', '建造、營火'], ['KeyF', '寵物'], ['KeyK', '技能'], ['KeyT', '天賦'], ['KeyG', '職業'], ['KeyL', '主線'], ['KeyJ', '成就'], ['Comma', '視角左轉'], ['Period', '視角右轉'], ['KeyO', '視角轉正']]],
 ];
@@ -12,7 +12,7 @@ export const OFF = 'Off';
 /** 不能拿來自訂的按鍵：系統用途或本來就有固定功能 */
 export const usable = (c: string) => /^(Key[A-Z]|Digit\d|Numpad\w+|Space|Tab|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|ShiftLeft|CapsLock)$/.test(c);
 export type BindMap = Record<string, string>;
-const LATER = ['KeyP', 'Semicolon', 'BracketLeft', 'BracketRight'], VER = '2';
+const LATER = ['KeyP', 'Semicolon', 'BracketLeft', 'BracketRight', 'Quote'], VER = '2';
 /** 0.82.1 起 P 是舉盾、R 是坐騎、; 是裝水；舊設定依功能搬到新的代號 */
 function moved(x: BindMap): BindMap {
   if (x.v === VER) return x;

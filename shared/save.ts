@@ -123,6 +123,7 @@ import { type ElderLog, type Proof, validElder } from './elders.ts';
 import { type RoomId, validRooms } from './rooms.ts';
 import { validPresets } from './preset.ts';
 import type { Preset } from './preset.ts';
+import { validOrder } from './orders.ts';
 import { validShades, validSquad } from './shadow.ts';
 import type { Mastery } from './mastery.ts';
 import type { PowerId } from './job.ts';
@@ -136,7 +137,8 @@ import { validRealm } from './realmmap.ts';
 import { isMystery } from './job.ts';
 import { REALMS } from './realm.ts';
 import type { RealmId, RealmLog } from './realm.ts';
-import { isShop, maxLv, newVillage, STORY, validWan } from './village.ts';
+import { ALMS_MAX, validBless } from './bless.ts';
+import { isShop, maxLv, newVillage, STORY, validLedger, validWan } from './village.ts';
 import type { Village } from './village.ts';
 import { validDream } from './dream.ts';
 import { validMuts } from './mutate.ts';
@@ -338,6 +340,7 @@ export interface SaveData {
   branch?: BranchId;
   /** 暗影君王的影子軍團 */
   shades?: EnemyType[];
+  /** 召喚物的指令，見 shared/orders.ts；省略為護衛 */ order?: number;
   /** 出戰的影子將軍（首領）；沒挑選過時省略 */
   squad?: EnemyType[];
   /** 各職業技能的熟練度 */
@@ -543,7 +546,7 @@ export function validateSave(d: unknown): string | null {
       || (v.lv !== undefined && !(obj(v.lv) && Object.entries(v.lv).every(([k, n]) => isShop(k) && int(n, 0, maxLv(k)))))
       || (v.wan !== undefined && !validWan(v.wan))
       || (v.depot !== undefined && !int(v.depot, 0, 1e9)) || (v.fund !== undefined && !int(v.fund, 0, 99)) || (v.tier !== undefined && !int(v.tier, 0, 2))
-      || (v.bank !== undefined && !(obj(v.bank) && int(v.bank.n, 1, 6000) && int(v.bank.at, 0, 1e9))) || (v.bless !== undefined && !(obj(v.bless) && int(v.bless.k, 0, 2) && int(v.bless.until, 0, 1e9)))
+      || (v.bank !== undefined && !(obj(v.bank) && int(v.bank.n, 1, 6000) && int(v.bank.at, 0, 1e9))) || (v.bless !== undefined && !validBless(v.bless)) || (v.alms !== undefined && !int(v.alms, 0, ALMS_MAX)) || (v.auc !== undefined && !validLedger(v.auc))
       || (v.tip !== undefined && !(obj(v.tip) && zone(v.tip.z) && int(v.tip.id, 0, 1e9) && typeof v.tip.open === 'boolean'))
       || (v.intel !== undefined && !(obj(v.intel) && int(v.intel.next, 0, 1e7) && int(v.intel.side, 0, 3)))) return 'village 錯誤';
   }
@@ -604,6 +607,7 @@ export function validateSave(d: unknown): string | null {
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
   if (!validElder(d as unknown as SaveData)) return '傳承紀錄錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
+  if (!validOrder(d.order)) return '召喚物指令錯誤';
   if (!validShades(d.shades) || !validSquad(d.squad)) return '影子軍團錯誤';
   if (!validArms(d.arms) || !validAlts(d.alts)) return '武器熟練度錯誤';
   if (!validWeak(d.weak)) return '弱點紀錄錯誤';

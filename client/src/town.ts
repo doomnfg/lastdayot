@@ -12,6 +12,7 @@ import type { SaveData } from '../../shared/save.ts';
 import { stock } from '../../shared/stock.ts';
 import { RANKS, usedToday, villageDay } from '../../shared/village.ts';
 import { academyAct, academyPanel } from './academy.ts';
+import { templeAct, templeGeo, templePanel } from './temple.ts';
 import { auctionPanel } from './auction.ts';
 import { newsOf } from '../../shared/auction.ts';
 import { sfx } from './audio.ts';
@@ -60,7 +61,7 @@ export class TownRun implements Extra {
     if (k) for (const x of [-1, 1]) for (const z of [BOUND.n, BOUND.s]) this.put(mesh(towerGeo(k, false)), x * BOUND.x, z);
     if (k) { this.put(mesh(plazaGeo(k)), PLAZA.x, PLAZA.z); this.many(lampGeo(k), LAMPS); this.many(planterGeo(), PLANTERS); this.many(seatGeo(), SEATS); this.pave(k); }
     this.many(nodeGeo('tree'), TREES, 1);
-    this.folk = new Folk(g, k);
+    this.adorn(); this.folk = new Folk(g, k);
     const depot = nameTag('村莊倉庫', '#d8c48a'); depot.position.set(SPOTS.depot.x, 2.6, SPOTS.depot.z - 0.6);
   }
   /** 石板路 */
@@ -73,6 +74,8 @@ export class TownRun implements Extra {
     o.receiveShadow = true; o.frustumCulled = false; this.g.view.world.add(o); this.g.view.own(o); this.g.view.own(o.geometry); this.g.view.own(o.material as THREE.Material);
   }
   /** 投資後換上新外觀 */
+  /** 香油錢達標，神殿換上新陳設 */
+  adorn() { const x = this.list.find((o) => o.h.id === 'temple'); if (!x) return; const old = x.cut.getObjectByName('alms'); if (old) x.cut.remove(old); const lv = T.almsLv(this.g.s); if (!lv) return; const o = mesh(templeGeo(x.h, lv)); o.name = 'alms'; x.cut.add(o); }
   redraw(id: HallId) { const x = this.list.find((o) => o.h.id === id); if (id === 'store' && isWan(this.g.s)) return this.openWan(); if (x && isShop(id)) x.shell.geometry = shellGeo(x.h, shopLv(this.g.s, id), this.tier); }
   update(dt: number) {
     if (!this.on) return;
@@ -122,7 +125,7 @@ export function lotPanel(s: SaveData, id: LotId): string {
   if (id === 'bakery') return `${head('烘焙師阿麥：「剛出爐，小心燙！料理吃下去會有一段時間的加成，出門前吃最划算。」')}<div class="scroll">${row('🌽', '每日試吃・烤玉米', T.freeLeft(s) > 1 ? '每天免費兩份' : `今天還有 ${T.freeLeft(s)} 份免費`, btn('bakefree', '', T.freeLeft(s) ? '領取' : '吃過了', T.freeLeft(s) > 0, true))}<h3>今天出爐</h3>${T.bakeOf(villageDay(s)).map((m, i) => { const left = T.BAKE.stock - usedToday(s, `bake:${i}`), p = T.bakePrice(s, m); return row(item(m).icon, item(m).name, `${MEALS[m].text}<br>🪙 ${p}・剩 ${left} 份`, btn('bakebuy', i, left ? '購買' : '賣完', left > 0 && coin >= p)); }).join('')}</div>`;
   if (id === 'library') return academyPanel(s);
   if (id === 'bank') { const { n, gain } = T.bankNow(s), day = T.dayGain(s, n), rt = T.rateOf(s); return `${head('銀行家白朗：「放在身上會掉，放在我這裡只會變多。」')}<div class="job"><b>存款 🪙 ${n}</b><p>${gain ? `其中利息 ${gain}・` : ''}目前每天利息 ${day} 金幣（${Math.round(rt.rate * 1000) / 10}%，每天最多 ${rt.day}，最多累積 ${T.BANK.days} 天）。上限 ${T.BANK.max.toLocaleString()}，倒下時不會損失。</p></div><h3>存入（持有 ${coin}）</h3><div class="tabs">${[50, 200, 1000].map((k) => btn('bankin', k, String(k), coin >= k && n + k <= T.BANK.max)).join('')}${btn('bankin', Math.min(coin, T.BANK.max - n), '全部', coin > 0 && n < T.BANK.max, true)}</div><h3>提領</h3><div class="tabs">${[50, 200, 1000].map((k) => btn('bankout', k, String(k), n >= k)).join('')}${btn('bankout', n, '全部', n > 0)}</div>`; }
-  const now = T.blessNow(s); return `${head('祭司露西亞：「我不能替你走那條路，但可以為你點一盞燈。」')}${now ? `<div class="job"><b>${now.icon} ${now.name}的祝福</b><p>${now.text}・剩 ${Math.ceil((now.until - s.time) / 6) / 10} 小時（遊戲時間）</p></div>` : ''}<div class="scroll">${T.BLESS.map((b, i) => row(b.icon, `${b.name}的祝福`, `${b.text}・持續 ${T.blessMin(s) / 60} 小時`, btn('bless', i, now ? '生效中' : '祈求', !now, true))).join('')}</div>`;
+  return templePanel(s);
 }
 /** 公所裡的城鎮建設 */
 export function growthHtml(s: SaveData, parts: string): string {
@@ -131,7 +134,7 @@ export function growthHtml(s: SaveData, parts: string): string {
 }
 export function townAct(s: SaveData, act: string, v: string): { err?: string; msgs: string[]; big?: boolean } | null {
   const done = (err: string | null, msg: string, big = false) => (err ? { err, msgs: [] } : { msgs: [msg], big });
-  const study = academyAct(s, act, v); if (study) return study;
+  const study = academyAct(s, act, v) ?? templeAct(s, act, v); if (study) return study;
   if (act === 'townfund') { const r = T.fund(s); return r.err ? { err: r.err, msgs: [] } : { msgs: [`建設基金 +1，繁榮度 ${wealth(s)}`, ...(r.up ? [`聲望提升為「${r.up}」（${RANKS.find((x) => x.name === r.up)?.perk}）`] : [])] }; }
   if (act === 'treat') return done(T.treat(s), `荷官推來 ${T.TREAT} 枚金幣：「拿去喝點東西。」`);
   if (act === 'bakefree') return done(T.bakeFree(s), '收下烤玉米');
@@ -140,7 +143,6 @@ export function townAct(s: SaveData, act: string, v: string): { err?: string; ms
   if (act === 'copyshard') return done(T.copyShard(s), '抄好一份圖紙碎片');
   if (act === 'bankin') return done(T.deposit(s, Number(v)), `存入 ${v} 金幣`);
   if (act === 'bankout') return done(T.bankOut(s, Number(v)), `領出 ${v} 金幣`);
-  if (act === 'bless') return done(T.bless(s, Number(v)), `獲得${T.BLESS[Number(v)]?.name}的祝福`, true);
   return null;
 }
 /** 名牌上的稱呼：村長、鎮長、城主 */

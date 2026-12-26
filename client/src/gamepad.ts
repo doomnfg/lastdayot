@@ -12,14 +12,14 @@ export interface GamepadHost {
 /** 操作說明；按鈕名稱以 Xbox 手把為準 */
 export const GAMEPAD_HELP: [string, string][] = [
   ['左搖桿', '移動；按下奔跑'], ['右搖桿', '轉動視角；按下潛行'], ['A', '互動、採集'], ['B', '翻滾；選單中為返回'], ['X／RT', '攻擊'], ['LT', '按住蓄力重擊'], ['Y', '自動採集'], ['RB', '鎖定目標'],
-  ['LB＋X／Y／B', '主動技能 1／2／3'], ['LB＋A', '裝水'], ['LB＋LT', '舉盾格擋'], ['LB＋RB', '合擊'], ['LB＋RT', '切換夥伴指令'], ['十字鍵', '快捷欄 1～4（上、右、下、左）'], ['LB＋十字鍵', '快捷欄 5、6、寵物、坐騎'], ['View', '背包；加 LB 為地圖'], ['Menu', '選單；加 LB 為建造'],
+  ['LB＋X／Y／B', '主動技能 1／2／3'], ['LB＋A', '裝水'], ['LB＋LT', '舉盾格擋'], ['LB＋RB', '合擊'], ['LB＋RT', '切換夥伴指令'], ['LB＋按下右搖桿', '切換召喚物指令'], ['十字鍵', '快捷欄 1～4（上、右、下、左）'], ['LB＋十字鍵', '快捷欄 5、6、寵物、坐騎'], ['View', '背包；加 LB 為地圖'], ['Menu', '選單；加 LB 為建造'],
   ['選單中', '左搖桿移動游標、右搖桿捲動、A 點選、X 快速移動物品'], ['建造中', '右搖桿移動游標、A 放置、X 旋轉、B 離開'],
 ];
 const DEAD = 0.25, PUSH = 0.5;
 /** 按鈕編號（標準配置）對應的功能；第二欄為按住 LB 時 */
 const MAP: Record<number, [string, string?]> = {
   0: ['KeyE', 'Semicolon'], 1: ['ShiftLeft', 'KeyV'], 2: ['Space', 'KeyZ'], 3: ['KeyQ', 'KeyX'], 5: ['Backquote', 'BracketLeft'], 6: ['KeyU', 'KeyP'], 7: ['Space', 'BracketRight'], 8: ['Tab', 'KeyM'], 9: ['Escape', 'KeyB'],
-  11: ['KeyC', 'KeyC'], 12: ['Digit1', 'Digit5'], 13: ['Digit3', 'KeyF'], 14: ['Digit4', 'KeyR'], 15: ['Digit2', 'Digit6'],
+  11: ['KeyC', 'Quote'], 12: ['Digit1', 'Digit5'], 13: ['Digit3', 'KeyF'], 14: ['Digit4', 'KeyR'], 15: ['Digit2', 'Digit6'],
 };
 const WASD: [string, number, number][] = [['KeyW', 1, -1], ['KeyS', 1, 1], ['KeyA', 0, -1], ['KeyD', 0, 1]];
 

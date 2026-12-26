@@ -65,6 +65,8 @@ npm run typecheck
 - **冒險者公會**：河谷村廣場西側的公會館。連鎖劇情 `shared/saga.ts`、冒險者隊伍 `shared/rivals.ts`、功勳商店 `shared/merit.ts`、緊急委託 `shared/urgent.ts`。委託表、門檻、信用、抽成、升級考核與鑑定都在 `shared/adventure.ts`，面板在 `client/src/adventure.ts`。委託內容是固定表格，存檔只記代號與進度；`adv.board` 每天 6:00 更換，`adv.list` 是已接下的委託，不會被更換。`shared/quests.ts` 只負責讓 0.85.0 之前接下的每日任務做完。
 - **河谷城的拍賣會與居民**：拍賣規則 `shared/auction.ts`、畫面 `client/src/auction.ts`；街上的居民 `client/src/folk.ts`；世界地圖的任務地點 `shared/errands.ts`。
 - **特殊護身符（首領與拍賣會限定）**：定義、數值、掉落保底與存檔驗證 `shared/charms.ts`；拍賣日 `charmLot`（`shared/auction.ts`）；戰鬥觸發、特效與左上角標示 `client/src/charmrun.ts`；收藏頁在 `client/src/codex.ts`。只有 `Game.act()` 內造成的傷害算玩家親手。
+- **30 級以上首領與召喚物指令**：`shared/bossgrow.ts`；`shared/orders.ts`、`client/src/legion.ts`。
+- **寶石一鍵合成、拍賣會會員與神殿祝福**：`shared/fuse.ts`、`client/src/fuse.ts`；`MEMBERS`（`shared/auction.ts`）；`shared/bless.ts`、`client/src/temple.ts`。
 - **異界強化卷軸與異界獸人（拍賣會限定）**：卷軸規則 `shared/ascend.ts`、畫面 `client/src/ascend.ts`；獸人規則 `shared/beast.ts`、契約場景與展示模型 `client/src/pact.ts`、專屬技能、全隊效果與追蹤彈 `client/src/kin.ts`。
 - **同行夥伴**：最多 2 位，規則是 `shared/crew.ts` 的 `toggleOut`，現場由 `client/src/buddy.ts` 的 `Mates` 管理；雇來的冒險者（`Merc`）另計。
 - **床位**：規則在 `shared/beds.ts`，專屬主人記在床的 `by`（0 為玩家、其他為同伴 id），沒有就是公用床；指定畫面、名牌與夜裡分床在 `client/src/beds.ts`。

@@ -37,8 +37,11 @@ export interface BossStat {
 }
 /** 判讀標準：少於 5 場不下結論 */
 export const JUDGE = { min: 5, fast: 20, slow: 150, easyRate: 0.9, hardRate: 0.5, easyHurt: 0.3, aim: 45 };
-export interface Filter { mode?: BossMode; v?: string; since?: number }
-export const pick = <T extends BossRun>(rows: T[], f: Filter) => rows.filter((r) => (!f.mode || r.mode === f.mode) && (!f.v || r.v === f.v) && (!f.since || r.at >= f.since));
+/** 從這一版起，30 級以上的首領生命繼續成長並有每秒傷害上限；新舊紀錄不能混在一起判讀 */
+export const RULE_V = '0.99.0';
+export const newRule = (v: string) => { const n = (x: string) => x.split('.').map(Number), a = n(v), b = n(RULE_V); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; return true; };
+export interface Filter { mode?: BossMode; v?: string; /** 只看調整後（new）或調整前（old） */ rule?: 'new' | 'old'; since?: number }
+export const pick = <T extends BossRun>(rows: T[], f: Filter) => rows.filter((r) => (!f.mode || r.mode === f.mode) && (!f.v || r.v === f.v) && (!f.rule || newRule(r.v) === (f.rule === 'new')) && (!f.since || r.at >= f.since));
 export function analyze(rows: BossRow[]): BossStat[] {
   const by = new Map<string, BossRow[]>();
   for (const r of rows) { const k = `${r.t}|${r.mode}|${r.sub}`; (by.get(k) ?? by.set(k, []).get(k)!).push(r); }
@@ -54,7 +57,7 @@ export function analyze(rows: BossRow[]): BossStat[] {
     };
   }).sort((a, b) => b.n - a.n || a.t.localeCompare(b.t));
 }
-export const BANDS: [string, number, number][] = [['1–9 級', 1, 9], ['10–14 級', 10, 14], ['15–19 級', 15, 19], ['20–29 級', 20, 29], ['30 級以上', 30, 999]];
+export const BANDS: [string, number, number][] = [['1–9 級', 1, 9], ['10–14 級', 10, 14], ['15–19 級', 15, 19], ['20–29 級', 20, 29], ['30–39 級', 30, 39], ['40–59 級', 40, 59], ['60–79 級', 60, 79], ['80 級以上', 80, 999]];
 /** 同一隻首領，依玩家等級分組 */
 export const byBand = (rows: BossRow[]) => BANDS.map(([name, lo, hi]) => { const g = rows.filter((r) => r.lv >= lo && r.lv <= hi), w = g.filter((r) => r.win); return { name, n: g.length, wins: w.length, atk: mid(w.map((r) => r.atk)), dps: mid(w.map((r) => r.dps)), sec: mid(w.filter((r) => r.from >= 90).map((r) => r.sec)) }; }).filter((b) => b.n);
 const cell = (v: unknown) => { const s = String(v); return /^[=+\-@]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

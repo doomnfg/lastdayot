@@ -9,6 +9,7 @@ import { ENEMIES, isBoss } from '../../shared/zones.ts';
 import { CHANGELOG } from './changelog.ts';
 import { noteFight, shares } from '../../shared/fights.ts';
 import type { FightNote } from '../../shared/fights.ts';
+import { ORACLE, oracle } from '../../shared/bless.ts';
 import { gradeOf } from '../../shared/bosschest.ts';
 import type { Quality } from '../../shared/bosschest.ts';
 import { brokenN } from '../../shared/spoils.ts';
@@ -83,8 +84,8 @@ export class BossLog {
     const f = this.on.get(e); this.on.delete(e);
     if (!f) return;
     const s = this.g.s, sec = Math.max(1, Math.round(this.now - f.t0)), all = f.mine + f.aid, [mode, sub] = this.where(e), arm = [...f.arms].sort((a, b) => b[1].n - a[1].n)[0], max = R.maxHp(s), pct = (n: number) => Math.max(0, Math.min(100, Math.round(n * 100)));
-    const note: FightNote = { t: e.t, win, sec, dmg: Math.round(all), hurts: f.hurts, taken: Math.round(f.taken), lv: f.lv, wp: arm && arm[0] !== 'fist' ? arm[0] : '', src: shares(f.src), day: Math.floor(s.time / 1440) + 1, full: f.from >= 0.98, parts: brokenN(e.hurt) };
-    if (win) { note.q = gradeOf({ sec, hurts: f.hurts, parts: note.parts!, full: note.full }, this.g.charms.score); this.last = { e, q: note.q }; }
+    const note: FightNote = { t: e.t, win, sec, dmg: Math.round(all), hurts: f.hurts, taken: Math.round(f.taken), lv: f.lv, wp: arm && arm[0] !== 'fist' ? arm[0] : '', src: shares(f.src), day: Math.floor(s.time / 1440) + 1, full: f.from >= 0.98, parts: brokenN(e.hurt), ...(e.cap ? { g: 1 as const } : {}) };
+    if (win) { note.q = gradeOf({ sec, hurts: f.hurts, parts: note.parts!, full: note.full }, this.g.charms.score + (oracle(this.g.s, 'fortune') ? ORACLE.score : 0)); this.last = { e, q: note.q }; }
     const best = noteFight(s, note); if (win) fightCard(s, note, best);
     outbox.add({
       run: hex(), v: CHANGELOG[0].version, at: Date.now(), t: e.t, win, mode, sub, diff: DIFFICULTY[s.diff ?? 'normal'].name, lv: f.lv, loop: s.loop ?? 0, hp: Math.round(max), guard: pct(R.guardAll(s)), job: s.job ?? '',

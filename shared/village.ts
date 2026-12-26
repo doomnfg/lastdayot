@@ -52,13 +52,17 @@ export interface Village {
   /** 各店鋪已投資的次數 */
   lv?: Partial<Record<ShopId, number>>;
   /** 建設基金的份數、已慶祝過的城鎮等級、銀行存款與神殿祝福 */
-  fund?: number; tier?: number; bank?: { n: number; at: number }; bless?: { k: number; until: number };
+  fund?: number; tier?: number; bank?: { n: number; at: number }; bless?: { k: number; until: number; /** 0 微光（舊存檔沒有這一欄）到 3 神諭 */ lv?: number; /** 神諭守護已經擋過一次 */ used?: true };
+  /** 神殿累計捐獻、拍賣會累計成交額 */ alms?: number; auc?: { sold: number; bought: number };
   /** 倉庫租到什麼時候 */
   depot?: number;
   /** 萬寶閣：累積消費、最後買下與領禮的期數、訂單、是否看過開張場景 */
   wan?: { spent: number; got?: number; gift?: number; hold?: { k: number; price: number; paid: number }; seen?: true };
   tip?: { z: ZoneId; id: number; open: boolean }; intel?: { next: number; side: number };
 }
+/** 拍賣會累計成交額：賣出與買進分開記，各自的上限 */
+export const LEDGER_MAX = 1e7;
+export const validLedger = (x: unknown) => { const a = x as { sold: number; bought: number } | null; return typeof a === 'object' && a !== null && [a.sold, a.bought].every((n) => Number.isInteger(n) && n >= 0 && n <= LEDGER_MAX); };
 export const newVillage = (): Village => ({ rep: 0, day: 0, used: {}, story: 0, on: false, prog: 0 });
 
 // ---------- 聲望 ----------

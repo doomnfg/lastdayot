@@ -131,7 +131,7 @@ button.danger { color: #ffb3a6; }
 
 #floats span { position: absolute; font-weight: 700; text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; animation: up 1.1s forwards; }
 @keyframes up { from { transform: translate(-50%, 0); } 70% { opacity: 1; } to { transform: translate(-50%, -52px); opacity: 0; } }
-.gain { color: #cfe8a8; font-size: 14px; } .dmg { color: #ffe08a; font-size: 18px; } .crit { color: #ff9d3c; font-size: 23px; } .hurt { color: #ff7563; font-size: 19px; }
+.gain { color: #cfe8a8; font-size: 14px; } .dmg { color: #ffe08a; font-size: 18px; } .crit { color: #ff9d3c; font-size: 23px; } .hurt { color: #ff7563; font-size: 19px; } .soak { color: #9cc8ff; font-size: 14px; }
 #vignette { box-shadow: inset 0 0 150px #c0281a; opacity: 0; transition: opacity .3s; }
 #toasts > div { max-width: 238px; }
 #toasts { top: 370px; padding-right: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 20; }
@@ -1012,3 +1012,21 @@ body:has(#powers button:nth-child(3)) #acts .lock { bottom: calc(var(--b) + 212p
 .touch .pw button { min-height: 34px; } @media (max-width: 420px) { .pw { grid-template-columns: 48px 1fr; gap: 7px; padding: 6px; } .pw .slot { width: 48px; height: 48px; } }
 @media (orientation: portrait) { .touch #window:has(.petkit) .left { order: 2; } .touch #window:has(.petkit) .right > h2:first-child { padding-right: 56px; } }
 #window .right:has(.petkit) { scrollbar-width: thin; scrollbar-color: #5a5248 transparent; padding-right: 8px; }
+
+.member { display: grid; gap: 6px; border-color: #7a5ae066; background: linear-gradient(100deg, #2c2350, #17132a); } .member > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .member .bar { margin: 0; } .member.m4 { border-color: #9fe8ff; }
+.memup { display: grid; justify-items: center; gap: 2px; margin: 4px 0 10px; padding: 10px; border: 1px solid #b89aff; border-radius: 10px; background: radial-gradient(circle at 50% 0, #7a5ae088, #1a1430 75%); animation: memup 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; } .memup em { font-size: 34px; font-style: normal; line-height: 1.1; } .memup b { font-size: 18px; }
+@keyframes memup { from { opacity: 0; transform: scale(0.6); } } @media (prefers-reduced-motion: reduce) { .memup { animation: none; } }
+.fusebar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; } .fusebar button { display: grid; justify-items: center; gap: 2px; padding: 8px 6px; } .fusebar small { font-size: 12px; opacity: 0.85; }
+.fuse table { width: 100%; border-collapse: collapse; margin: 10px 0; font-variant-numeric: tabular-nums; } .fuse th, .fuse td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; } .fuse th { font-weight: 400; font-size: 13px; color: var(--dim); } .fuse th:first-child, .fuse td:first-child { text-align: left; } .fuse td:first-child { white-space: nowrap; } .fuse td:first-child svg, .fuse td:first-child img { width: 22px; height: 22px; vertical-align: middle; } .fuse .use { color: #ffab9d; } .fuse .get { color: #8fdc8a; }
+.holykinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0; } .holykinds button { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-color: transparent; } .holykinds button.on { border-color: var(--c); color: var(--c); } .holykinds em { font-style: normal; font-size: 22px; }
+.holylvs { display: grid; gap: 8px; } .holylv { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; } .holylv.on { border-color: var(--c); } .holylv.no { opacity: 0.55; } .holylv > em { font-style: normal; font-size: 26px; text-align: center; } .holylv small { display: block; } .holylv .top { color: var(--c); } .holylv.l3 { background: linear-gradient(100deg, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%); }
+.almsbox .bar { margin: 6px 0; } .almsmarks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--dim); } .almsmarks .got { color: #ffd890; }
+@media (max-width: 560px) { .holykinds { grid-template-columns: repeat(3, 1fr); } .holylv { grid-template-columns: 30px 1fr auto; gap: 8px; padding: 8px; } .fuse th, .fuse td { padding: 6px 2px; font-size: 14px; } }
+.touch .festbar.holy { display: block !important; }
+.fuse .row { position: sticky; bottom: -1px; z-index: 1; padding: 8px 0 2px; background: var(--panel); } .fuse .row { flex-wrap: wrap; align-items: center; } .fuse .row .sum { flex: 1 0 100%; margin: 0; }
+#order { position: absolute; left: calc(50% + 278px); bottom: 100px; padding: 5px 12px; font-size: 14px; background: #221a38e6; border-color: #7a5ad0; pointer-events: auto; white-space: nowrap; } #order kbd { margin-right: 6px; }
+#powers button[data-left]:not([data-left=""])::after { content: '召喚 ' attr(data-left); position: absolute; right: 2px; top: 2px; font-size: 10px; color: #cbb8ff; } #powers button.again { border-color: #b48aff; }
+@media (max-width: 860px) { #order { left: auto; right: 10px; bottom: 138px; } }
+.touch #order { left: auto; right: var(--r); bottom: calc(var(--b) + 210px + var(--up)); min-height: 38px; touch-action: none; } .touch #order kbd { display: none; } .lefty.touch #order { right: auto; left: var(--l); } .touch.winopen #order, .touch.building #order { display: none; }
+.touch #powers button[data-left]::after { display: none; }
+@media (max-height: 500px) { .touch #order { right: calc(var(--r) + 178px); bottom: calc(var(--b) + 164px + var(--up)); } .lefty.touch #order { left: calc(var(--l) + 178px); } }

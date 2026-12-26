@@ -16,7 +16,7 @@ import { gainRep, priceOf, usedToday, useToday, villageDay } from './village.ts'
 import { rng } from './worldgen.ts';
 
 export { bankNow, BANK, bankOut, dayGain, rateOf } from './townbank.ts';
-export { bless, BLESS, blessMin, blessNow } from './bless.ts';
+export { almsLv, almsOf, ALMS, bless, BLESS, blessLock, blessMin, blessNow, blessPrice, blessSwap, blessText, donate, GIVES, LEVELS, ORACLE } from './bless.ts';
 
 // ---------- 城鎮建設 ----------
 /** 每份建設基金的材料，輪流要不同的東西；店鋪投資也會計入繁榮度 */

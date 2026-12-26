@@ -21,11 +21,14 @@ import type { Enemy, Game } from './game.ts';
 import { Actor, bombGeo, droneGeo, heldGeo, mesh, trapGeo, turretGeo } from './models.ts';
 import { blocked, resolve } from './physics.ts';
 import { targets } from './kin.ts';
+import { Legion } from './legion.ts';
+import type { Unit } from './legion.ts';
+import { SWAP } from '../../shared/orders.ts';
 import { hasKey, KV } from '../../shared/jobtree.ts';
 import { learnWeak, WEAK, weakOf, weakText } from '../../shared/weak.ts';
 
 type Kind = 'trap' | 'field' | 'turret' | 'gas' | 'shell' | 'drone' | 'bomb' | 'blade' | 'array' | 'soul' | 'bone' | 'shade' | 'fx' | 'bolt' | 'rider';
-interface Placed { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number; /** 召喚物的角色與隊形位置 */ actor?: Actor; i?: number; /** 影子將軍出手次數；一般影子省略 */ hits?: number; /** 影子將軍的種類與招牌技冷卻 */ lord?: EnemyType; art?: number; /** 衝鋒的騎兵：速度與同一波打中過的敵人 */ v?: { x: number; z: number }; seen?: Set<Enemy> }
+interface Placed extends Unit { k: Kind; x: number; z: number; t: number; cd: number; o: THREE.Object3D; dmg?: number; /** 召喚物的角色與隊形位置 */ actor?: Actor; i?: number; /** 影子將軍出手次數；一般影子省略 */ hits?: number; /** 影子將軍的種類與招牌技冷卻 */ lord?: EnemyType; art?: number; /** 衝鋒的騎兵：速度與同一波打中過的敵人 */ v?: { x: number; z: number }; seen?: Set<Enemy> }
 const ringGeo = new THREE.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const puffGeo = new THREE.IcosahedronGeometry(0.8, 1);
 /** 音波用的寬圈，中間亮、兩側淡出 */
@@ -105,13 +108,12 @@ export class Powers {
   private bolts: { o: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>; t: number }[] = [];
   private aura = flat(ringGeo, '#ff9a48', 0.7);
   private shield = flat(ringGeo, '#8fd8ff', 0.8);
-  constructor(g: Game) { this.g = g; this.aura.scale.setScalar(0.9); }
+  constructor(g: Game) { this.g = g; this.legion = this.lead(g); this.aura.scale.setScalar(0.9); }
   get list(): PowerId[] { const { job, branch } = this.g.s; return job ? [...JOBS4[job].powers, ...(branch ? [BRANCHES[branch].power] : [])] : []; }
   /** 技能傷害，計入等級與熟練度 */
   private hit(id: keyof typeof DMG) { this.g.src = POWERS[id].name; return Math.round(DMG[id](this.g.p.level) * powerMul(this.g.s, id) * (1 + artOf(this.g.s, id)) * this.g.perks.art); }
   /** 特化增加的數量、範圍或秒數 */
   private ex(id: PowerId) { return extraOf(this.g.s, id); }
-  private swapped = false;
   private mend = 0;
   /** 暗影君王：打倒敵人時抽取影子 */
   reap(e: Enemy) { const g = this.g; if (g.s.branch === 'swordlord' && !isMeek(e.t) && this.put.filter((p) => p.k === 'blade').length < RISE.blades) { this.blade(e.x, e.z, 0, 0.35); this.wave('#8ff0e0', 1.2, e.x, e.z); } if (!extract(g.s, e.t)) return; this.wave('#8a5aff', 1.8, e.x, e.z); this.column(e.x, e.z); g.ui.float(`影子・${foeName(e.t)}`, e.x, e.z, 'crit'); if (shadeRank(e.t)) { sfx.rare(); g.ui.toast(`${foeName(e.t)}加入了影子軍團（${shadesOf(g.s).length}/${SHADE.max}）`, 'good'); } }
@@ -132,7 +134,7 @@ export class Powers {
     for (const w of this.waves) { w.o.removeFromParent(); w.o.material.dispose(); }
     this.smoke(null);
     for (const b of this.bolts) this.unbolt(b);
-    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.mend = this.siphon = this.breath = this.flurry = this.myriad = 0; this.barrier = 0; this.bubble?.removeFromParent(); this.later = []; this.land(); this.reveal(true); this.g.perks?.clear();
+    this.bolts = []; this.put = []; this.waves = []; this.rush = null; this.aura.removeFromParent(); this.shield.removeFromParent(); this.whirl = this.mend = this.siphon = this.breath = this.flurry = this.myriad = 0; this.barrier = 0; this.bubble?.removeFromParent(); this.later = []; this.land(); this.reveal(true); this.held = -1; this.legion?.clear(); this.g.perks?.clear();
   }
   reset() { this.clear(); this.elem = 0; this.over = false; this.cd = [0, 0, 0]; this.roar = this.bastion = this.rescue = 0; }
   /** 出手後現身 */
@@ -149,7 +151,7 @@ export class Powers {
   private use(i: number) {
     const g = this.g, id = this.list[i], no = (m: string) => { sfx.error(); g.ui.toast(m, 'bad'); };
     if (!id) { const next = g.s.job && branchesOf(g.s.job)[0]; return no(!g.s.job ? '還沒有職業，按 G 選擇' : next ? g.p.level < branchLv(next) ? `等級 ${branchLv(next)} 可以進階，得到第三個技能` : '按 G 選擇進階，得到第三個技能' : '這個職業只有兩個技能'); }
-    if (id === 'arise' && !g.exam.on && this.exchange()) return;
+    if (id === 'arise' && !g.exam.on && !this.again && this.legion.shades.length) { this.legion.swap(); return; }
     if (this.cd[i] > 0) return no(`${POWERS[id].name}還要 ${Math.ceil(this.cd[i])} 秒`);
     const test = g.exam.bar(id); if (test) return no(test);
     if (test === undefined && g.p.zone === 'village' && !g.siege && id !== 'aid' && id !== 'field' && id !== 'rescue') return no('村莊裡不能動武');
@@ -232,17 +234,17 @@ export class Powers {
       for (const p of this.put.filter((p) => p.k === kind)) this.remove(p);
       sfx.horn(); this.wave(bone ? '#8fffc8' : '#ffcf6a', 3);
       for (let k = 0; k < n; k++) {
-        const a = k * 6.28 / n + 0.5, q = resolve(g.cs, x + Math.sin(a) * 1.8, z + Math.cos(a) * 1.8, 0.4), actor = new Actor(bone ? 'skeleton' : 'terracotta');
+        const a = k * 6.28 / n + 0.5, q = this.beside(x, z, a, 1.8), actor = new Actor(bone ? 'skeleton' : 'terracotta');
         actor.hold(bone ? 'iron_sword' : 'iron_spear'); if (!bone) actor.fade(0.6); else if (king) actor.shade();
         this.place(kind, q.x, q.z, bone ? BONES.sec : SOULS.sec, actor.root); const p = this.put.at(-1)!; p.actor = actor; p.i = k;
       }
     } else if (id === 'arise') {
       const army = armyOf(g.s, ARISE.n + this.ex('arise')); if (!army.length) return no('影子軍團還沒有人，先打倒敵人');
       for (const p of this.put.filter((p) => p.k === 'shade')) this.remove(p);
-      this.swapped = false; sfx.horn(); sfx.magic(); g.view.shake = 0.5; this.wave('#8a5aff', 4); g.ui.float('起來吧！', x, z, 'crit');
+      sfx.horn(); sfx.magic(); g.view.shake = 0.5; this.wave('#8a5aff', 4); g.ui.float('起來吧！', x, z, 'crit');
       army.forEach((t, k) => {
-        const a = k * 6.28 / army.length + 0.5, q = resolve(g.cs, x + Math.sin(a) * 2.2, z + Math.cos(a) * 2.2, 0.4), actor = new Actor(t); actor.shade(); actor.root.scale.setScalar(t === 'roc' || t === 'wyrm' ? 0.9 : Math.min(shadeRank(t) === 2 ? 1.8 : 1.5, ENEMIES[t].scale)); this.column(q.x, q.z);
-        this.place('shade', q.x, q.z, ARISE.sec, actor.root); const p = this.put.at(-1)!; p.actor = actor; p.i = k; const lord = shadeRank(t) === 2; p.dmg = lord ? lordDmg(g.s, t) : SHADE.dmg[shadeRank(t)]; if (lord) { p.hits = 0; p.lord = t; p.art = 1.5 + k; }
+        const a = k * 6.28 / army.length + 0.5, q = this.beside(x, z, a, 2.2), actor = new Actor(t); actor.shade(); actor.root.scale.setScalar(t === 'roc' || t === 'wyrm' ? 0.9 : Math.min(shadeRank(t) === 2 ? 1.8 : 1.5, ENEMIES[t].scale)); this.column(q.x, q.z);
+        this.place('shade', q.x, q.z, ARISE.sec, actor.root); const p = this.put.at(-1)!; p.actor = actor; p.i = k; p.kind = t; const lord = shadeRank(t) === 2; p.dmg = lord ? lordDmg(g.s, t) : SHADE.dmg[shadeRank(t)]; if (lord) { p.hits = 0; p.lord = t; p.art = 1.5 + k; }
       });
     } else if (id === 'myriad') {
       this.myriad = MYRIAD.sec + this.ex('myriad'); this.tick = 0; sfx.magic(); sfx.horn(); g.view.shake = 0.5; this.wave('#8ff0e0', MYRIAD.range); this.wave('#ffffff', 3); g.ui.float('萬劍歸宗！', x, z, 'crit');
@@ -375,6 +377,8 @@ export class Powers {
     if (this.barrier > 0) { this.bubble ??= new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), new THREE.MeshBasicMaterial({ color: '#b48aff', transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); if (!this.bubble.parent) g.view.world.add(this.bubble); this.bubble.position.set(p.x, 1, p.z); this.bubble.rotation.y += dt; (this.bubble.material as THREE.MeshBasicMaterial).opacity = Math.min(0.2, this.barrier * 0.2); } else if (this.bubble?.parent) this.bubble.removeFromParent();
     g.act(() => this.states(dt)); g.perks.update(dt); g.charms.update(dt);
     for (const l of [...this.later]) if ((l.t -= dt) <= 0) { const i = this.later.indexOf(l); if (i < 0) break; this.later.splice(i, 1); l.run(); }
+    if (this.held >= 0 && (this.heldT += dt) >= SWAP.hold) { const i = this.held; this.held = -1; this.again = true; this.cast(i); this.again = false; }
+    g.owning = false; this.legion.units = this.put.filter((s) => s.k === 'soul' || s.k === 'bone' || s.k === 'shade'); this.legion.update(dt); g.src = null; if (g.paused) return;
     for (const s of [...this.put]) {
       g.owning = s.k === 'blade' || s.k === 'trap' || s.k === 'shell' || s.k === 'bolt'; // 飛劍、陷阱、砲擊與落雷算玩家親手；召喚物、砲塔與持續傷害不算
       if ((s.t -= dt) <= 0) { this.remove(s); if (s.k === 'bone') { sfx.crack(); this.wave('#8fffc8', BONES.r, s.x, s.z); g.blast(s.x, s.z, BONES.r, this.hit('bones') * BONES.boom); } else if (s.k === 'shell') this.boom(s.x, s.z); else if (s.k === 'bolt') { sfx.thunder(); g.view.shake = Math.max(g.view.shake, 0.7); this.wave('#dff0ff', 2.4, s.x, s.z); for (let i = 0; i < 3; i++) this.strike(s.x, s.z); g.blast(s.x, s.z, 1.8, (s.dmg ?? 0) * 2); g.blastMe(s.x, s.z, 1.8, s.dmg ?? 0); if (g.paused) return; } else if (s.k === 'bomb') { sfx.shot(); g.view.shake = Math.max(g.view.shake, 0.6); g.moves.fx.land(s.x, s.z, 1.9, 'firework'); g.blastMe(s.x, s.z, 1.9, s.dmg ?? 0); if (g.paused) return; } continue; }
@@ -386,7 +390,7 @@ export class Powers {
         for (const e of [...g.enemies]) if (!s.seen!.has(e) && !inert(e.id) && !isMeek(e.t) && Math.hypot(e.x - s.x, e.z - s.z) < 1.5 && !blocked(g.cs, p.x, p.z, e.x, e.z)) { s.seen!.add(e); e.stun = Math.max(e.stun, stunOf(e, LEGION.stun)); g.damage(e, s.dmg!, false, false, ['knock']); }
         continue;
       }
-      if (s.k === 'soul' || s.k === 'bone' || s.k === 'shade') { this.march(s, dt); continue; }
+      if (s.k === 'soul' || s.k === 'bone' || s.k === 'shade') continue; // 由 legion 指揮
       if (s.k === 'array') {
         s.o.rotation.y += dt * 1.2; s.cd -= dt; const tick = s.cd <= 0; if (tick) s.cd = ARRAY.tick;
         for (const e of [...g.enemies]) if (Math.hypot(e.x - s.x, e.z - s.z) < ARRAY.r + this.ex('array')) { e.slow = Math.max(e.slow, 0.6); if (tick) g.damage(e, this.hit('array'), false, false, []); }
@@ -441,25 +445,23 @@ export class Powers {
     }
     s.o.position.set(s.x, e ? 1.1 : 1.5, s.z);
   }
-  /** 兵魂與骷髏：追打附近的敵人，沒有敵人時跟在身後 */
-  private march(s: Placed, dt: number) {
-    const g = this.g, p = g.p, id = s.k === 'bone' ? 'bones' : s.k === 'shade' ? 'arise' : 'souls', def = { bones: BONES, souls: SOULS, arise: ARISE }[id], size = s.k === 'shade' ? s.o.scale.x : 1, foe = foeNear(g, s.x, s.z, 11), a0 = s.i! * 6.28 / (def.n + this.ex(id) + (id === 'souls' && g.s.branch === 'overking' ? RISE.souls : 0)) + (id === 'arise' ? 1.1 : 0.5), wide = id === 'arise' ? 2.6 : 1.9;
-    if (Math.hypot(p.x - s.x, p.z - s.z) > 14) { const q = resolve(g.cs, p.x + Math.sin(a0) * 1.6, p.z + Math.cos(a0) * 1.6, 0.4); s.x = q.x; s.z = q.z; }
-    const to = foe ?? { x: p.x + Math.sin(a0) * wide, z: p.z + Math.cos(a0) * wide }, dx = to.x - s.x, dz = to.z - s.z, d = Math.hypot(dx, dz), stop = foe ? 1.4 * size : 0.3; s.cd -= dt;
-    if (s.lord && foe && (s.art! -= dt) <= 0) { this.art(s, foe); s.cd = Math.max(s.cd, 0.6); }
-    let speed = 0;
-    if (d > stop) { speed = 5.2; const q = resolve(g.cs, s.x + dx / d * Math.min(d, speed * dt), s.z + dz / d * Math.min(d, speed * dt), 0.35); s.x = q.x; s.z = q.z; }
-    if (d > 0.1) s.o.rotation.y = Math.atan2(dx, dz);
-    s.o.position.set(s.x, 0, s.z); s.actor!.update(dt, speed);
-    if (foe && d < 1.8 * size && s.cd <= 0) { s.cd = def.cd; s.actor!.attack(); if (id === 'arise') this.wave('#8a5aff', 1.2, foe.x, foe.z); g.damage(foe, this.hit(id) * (s.dmg ?? 1), false, false, []);
-      if (s.hits !== undefined && ++s.hits % SQUAD.every === 0) { sfx.mine(); this.wave('#ffd76a', SQUAD.r, s.x, s.z); g.blast(s.x, s.z, SQUAD.r, this.hit(id) * (s.dmg ?? 1) * SQUAD.slam); } }
-  }
-  /** 影子交換：和最遠的影子互換位置，每次召喚只能用一次 */
-  private exchange(): boolean {
-    const g = this.g, p = g.p, all = this.put.filter((s) => s.k === 'shade'); if (!all.length || this.swapped) return false;
-    const s = all.sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z))[0], { x, z } = p, q = resolve(g.cs, s.x, s.z, 0.36);
-    this.swapped = true; this.column(x, z); this.column(q.x, q.z); this.wave('#8a5aff', 2.4, x, z); g.moves.fx.line(x, z, q.x, q.z, 'sword'); p.x = q.x; p.z = q.z; s.x = x; s.z = z; this.wave('#8a5aff', 2.4, q.x, q.z); sfx.swing(); return true;
-  }
+  /** 召喚物的指令、站位與換位，見 legion.ts */
+  readonly legion: Legion;
+  private lead(g: Game) { return new Legion(g, {
+    hit: (s, foe) => {
+      const id = s.k === 'bone' ? 'bones' : s.k === 'shade' ? 'arise' : 'souls', g = this.g; if (id === 'arise') this.wave('#8a5aff', 1.2, foe.x, foe.z); g.damage(foe, this.hit(id) * (s.dmg ?? 1), false, false, []);
+      if (s.hits !== undefined && ++s.hits % SQUAD.every === 0) { sfx.mine(); this.wave('#ffd76a', SQUAD.r, s.x, s.z); g.blast(s.x, s.z, SQUAD.r, this.hit(id) * (s.dmg ?? 1) * SQUAD.slam); }
+    },
+    art: (s, foe) => this.art(s as Placed, foe), column: (x, z) => this.column(x, z), wave: (c, r, x, z) => this.wave(c, r, x, z),
+    quake: (x, z) => { const g = this.g; this.rush = null; for (const e of [...g.enemies]) if (!inert(e.id) && !isMeek(e.t) && Math.hypot(e.x - x, e.z - z) < SWAP.r) { e.slow = Math.max(e.slow, SWAP.slow); g.damage(e, this.hit('arise') * SWAP.dmg, false, false, []); } g.src = null; },
+  }); }
+  /** 長按 V：影子還在時重新召喚；短按是換位。冷卻還沒好就沒有重新召喚可等，立刻換位 */
+  private held = -1; private heldT = 0;
+  press(i: number) { if (this.list[i] === 'arise' && !this.g.exam.on && this.legion.shades.length && this.cd[i] <= 0) { this.held = i; this.heldT = 0; } else this.cast(i); }
+  release() { if (this.held < 0) return; const i = this.held; this.held = -1; if (!this.g.paused) this.cast(i); }
+  private again = false;
+  /** 召喚的位置；被牆隔開時改在玩家腳下 */
+  private beside(x: number, z: number, a: number, r: number) { const cs = this.g.cs, q = resolve(cs, x + Math.sin(a) * r, z + Math.cos(a) * r, 0.4); return blocked(cs, x, z, q.x, q.z, false) ? resolve(cs, x, z, 0.36) : q; }
   /** 進階技能的持續狀態 */
   private states(dt: number) {
     const g = this.g, p = g.p;

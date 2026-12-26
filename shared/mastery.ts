@@ -1,3 +1,4 @@
+import { ORACLE, oracle } from './bless.ts';
 import { bondBonus } from './bond.ts';
 import { titleBonus } from './title.ts';
 import { MAGE, POWERS, XTRA } from './job.ts';
@@ -21,7 +22,7 @@ export const powerMul = (s: SaveData, id: PowerId) => 1 + masteryOf(s, id).p * P
 export const coolOf = (s: SaveData, id: PowerId) => Math.round(POWERS[id].cd * (1 - masteryOf(s, id).c * COOL_UP) * (1 - titleBonus(s, 'cool')) * (s.branch === 'chrono' ? 1 - MAGE.cool : 1) * 10) / 10;
 export interface Gain { /** 實際增加的熟練度 */ add: number; /** 目前等級 */ lv: number; /** 升了幾級，等於得到的職業點數 */ up: number }
 /** 古籍與學者信物的百分比加成 */
-const more = (s: SaveData) => tomeSum(s, 'mastery') + Math.round(bondBonus(s, 'study') * 100);
+const more = (s: SaveData) => tomeSum(s, 'mastery') + Math.round(bondBonus(s, 'study') * 100) + (oracle(s, 'xp') ? ORACLE.study : 0);
 /** 計入加成後會增加多少；零頭留到下一次 */
 export const gainOf = (s: SaveData, id: PowerId, n = 1) => Math.min(STEPS.at(-1)! - masteryOf(s, id).n, Math.floor((n * (100 + more(s)) + (s.acad?.frac ?? 0)) / 100));
 /** 熟練度的唯一來源：施放、課程、進修、技能書與考試都經過這裡，不會超過上限 */

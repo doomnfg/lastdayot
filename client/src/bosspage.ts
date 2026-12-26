@@ -1,4 +1,4 @@
-import { analyze, byBand, JUDGE, LOG, MODES, pick, toCsv } from '../../shared/bosslog.ts';
+import { analyze, byBand, JUDGE, LOG, MODES, newRule, pick, RULE_V, toCsv } from '../../shared/bosslog.ts';
 import type { BossMode, BossRow, BossStat, Filter, Verdict } from '../../shared/bosslog.ts';
 import { isItem, item } from '../../shared/items.ts';
 import { ENEMIES } from '../../shared/zones.ts';
@@ -21,7 +21,9 @@ export async function bossPage(back: () => void) {
   let rows: BossRow[] = [], open = '';
   try { rows = await bosslog.all(); } catch (e) { body.textContent = ''; m.querySelector('.err')!.textContent = e instanceof Error ? e.message : String(e); return; }
   for (const v of [...new Set(rows.map((r) => r.v))].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) sel('v').append(new Option(`v${v}`, v));
-  const now = () => { const f: Filter = {}, d = Number(sel('d').value); if (sel('mode').value) f.mode = sel('mode').value as BossMode; if (sel('v').value) f.v = sel('v').value; if (d) f.since = Date.now() - d * 86_400_000; return pick(rows, f); };
+  // 30 級以上首領的規則在 RULE_V 改過，新舊紀錄預設分開看
+  sel('v').options[0].text = '全部（新舊混合）'; sel('v').options[0].after(new Option(`強度調整後（v${RULE_V} 起）`, 'new'), new Option(`強度調整前（v${RULE_V} 以前）`, 'old')); if (rows.length) sel('v').value = rows.some((r) => newRule(r.v)) ? 'new' : 'old';
+  const now = () => { const f: Filter = {}, d = Number(sel('d').value); if (sel('mode').value) f.mode = sel('mode').value as BossMode; const v = sel('v').value; if (v === 'new' || v === 'old') f.rule = v; else if (v) f.v = v; if (d) f.since = Date.now() - d * 86_400_000; return pick(rows, f); };
   const key = (s: BossStat) => `${s.t}|${s.mode}|${s.sub}`;
   const detail = (s: BossStat, list: BossRow[]) => {
     const g = list.filter((r) => r.t === s.t && r.mode === s.mode && r.sub === s.sub);
