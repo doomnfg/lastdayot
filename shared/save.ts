@@ -34,7 +34,7 @@ import { addStack, BASE_SLOTS, bagMul, capacity, HOTBAR, newStack, validSlot } f
 import type { Slot } from './inventory.ts';
 import { isNook, stores } from './stock.ts';
 import { validTier } from './tier.ts';
-import { EQUIP_ORDER, item, RIGHT } from './items.ts';
+import { EQUIP_LENS, EQUIP_ORDER, item, RIGHT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType } from './recipes.ts';
 import { validYard } from './yard.ts';
@@ -398,9 +398,10 @@ const OLD_ROBOT = 12;
 export function upgradeSave(d: SaveData): SaveData {
   const base = newSave();
   if (d.equip.length < EQUIP_ORDER.length) {
+    const old = d.equip.length <= RIGHT; // 還沒有左右手欄位的版本
     while (d.equip.length < EQUIP_ORDER.length) d.equip.push(null);
     // 舊版武器直接從快捷欄使用，改為拿到右手
-    const bar = d.inv.slice(0, HOTBAR);
+    const bar = old ? d.inv.slice(0, HOTBAR) : [];
     let i = bar.findIndex((x) => x && item(x.id).cat === '武器');
     if (i < 0) i = bar.findIndex((x) => x && item(x.id).weapon);
     if (i >= 0) { d.equip[RIGHT] = d.inv[i]; d.inv[i] = null; }
@@ -455,8 +456,8 @@ export function validateSave(d: unknown): string | null {
   const p = d.player;
   if (!obj(p) || !zone(p.zone) || !num(p.x, -100, p.zone === 'home' ? CELLAR_END : 100) || !num(p.z, -100, 100) || !num(p.hp, 0, 1000)
     || !num(p.food, 0, 300) || !num(p.water, 0, 300) || !num(p.xp, 0) || !num(p.level, 1, 999) || (p.warm !== undefined && !num(p.warm, 0, 100))) return 'player 錯誤';
-  // 4 格為舊版存檔
-  if (!slots(d.equip, EQUIP_ORDER.length) || ![4, EQUIP_ORDER.length].includes((d.equip as Slot[]).length)) return 'equip 錯誤';
+  // 4 格與 7 格為舊版存檔
+  if (!slots(d.equip, EQUIP_ORDER.length) || !EQUIP_LENS.includes((d.equip as Slot[]).length)) return 'equip 錯誤';
   if (!slots(d.inv, 200, bagMul(d as unknown as SaveData)) || !bagFits(d as unknown as SaveData)) return 'inv 錯誤';
   if (!Array.isArray(d.builds) || d.builds.length > 3000) return 'builds 錯誤';
   for (const b of d.builds) {

@@ -105,7 +105,7 @@ import { GENE_STATS, GENE_TIERS, geneFull, geneLock, GENES, geneUsed, geneValue,
 import type { GeneStat, GeneTier } from '../../shared/gene.ts';
 import { BANK_MAX, bankOf, dropTalent, FUSE, fuseLock, fuseTalent, swapTalent, useTalent, GRADES, ODDS, PITY, rollCost, rollTalent, settleTalent, TALENTS, talentText } from '../../shared/talent.ts';
 import type { Talent } from '../../shared/talent.ts';
-import { activeSets, setCount, setOf } from '../../shared/sets.ts';
+import { setCount, setOf } from '../../shared/sets.ts';
 import { planHint, planKnown } from '../../shared/learn.ts';
 import { eventNow, EVENTS } from '../../shared/happen.ts';
 import { LEGENDS } from '../../shared/legend.ts';
@@ -131,6 +131,7 @@ import { auctionAct, openAuction } from './auction.ts';
 import { openRune } from './ascend.ts';
 import { artOf, BEAST_MAX, beastsIn, freeBeast, isBeast, KIN, kinOf, PACT } from '../../shared/beast.ts';
 import { craftShut, setCraftShut } from './display.ts';
+import { drawHero, heroHtml, narrow, setLines, WEAR_L, WEAR_R } from './heropanel.ts';
 import { stallAct, stallPanel } from './stall.ts';
 import { chooseJob, isMystery, jobLock, MAGE, JOB_IDS, JOB_LV, jobCost, JOBS4, MYSTERY_IDS, POWERS } from '../../shared/job.ts';
 import { gateCorpse, gatesOpen, inRealm, REALM_GRADES, realmOfJob, type RealmId, REALMS, unlocked } from '../../shared/realm.ts';
@@ -198,9 +199,11 @@ import type { SaveStatus } from './net.ts';
 import type { Building } from '../../shared/save.ts';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const EQUIP_NAME = { head: '頭部', body: '身體', feet: '腳部', bag: '背包', hands: '手部', right: '右手', left: '左手' };
+const EQUIP_NAME = { head: '頭盔', body: '護甲', feet: '靴子', bag: '背包', hands: '手套', right: '右手', left: '左手', belt: '腰帶', cloak: '披風', legs: '褲子', amulet: '護身符' };
 /** 畫面上的排列順序 */
-const EQUIP_VIEW = [0, 1, 4, 2, 3, 5, 6];
+const EQUIP_VIEW = [...WEAR_R, ...WEAR_L];
+/** 手機橫向時，背包旁邊顯示角色或製作 */
+let bagSide: 'hero' | 'craft' = 'hero';
 /** 兩次點擊相隔多久內算點兩下 */
 const DOUBLE_MS = 300;
 const TABS = ['全部', '手工', '工具', '武器', '防具', '材料', '其他'] as const;
@@ -1012,6 +1015,7 @@ export class UI implements Hooks {
       this.stale = true; return;
     }
     if (act === 'depotbox') { const b = depotBoxes(this.g.s).find((o) => o.id === Number(v)); if (b && this.g.panel?.depot) { this.g.panel.build = b; this.g.panel.slots = b.box; this.sel = null; } this.stale = true; return; }
+    if (act === 'bagside') { bagSide = v as typeof bagSide; sfx.pick(); this.stale = true; return; }
     if (act === 'craftfold') { setCraftShut(!craftShut()); sfx.pick(); this.stale = true; return; }
     if (act === 'aucgo' || act === 'aucsell') { openAuction(this, act, v); return; }
     if (act === 'put') { this.putParts(v, part); return; }
@@ -1315,6 +1319,8 @@ export class UI implements Hooks {
     if (W.HOT_FOOD[st.id]) t.push(`體溫 +${W.HOT_FOOD[st.id]}`);
     if (MEALS[st.id]) t.push(`<span class="good">${MEALS[st.id].text}，持續 ${mealHours(this.g.s, st.id)} 小時</span>`);
     if (d.block) t.push(`${Math.round(blockVal(st) * 100)}% 機率擋下攻擊`, `按 P 或點一下右鍵舉盾：受到的傷害 −${PARRY.cut * 100}%；在被打中前一瞬間舉起就是完美格擋，不受傷，還會讓敵人露出破綻`);
+    if (d.vigor) t.push(`體力上限 +${d.vigor}`);
+    if (d.veil) t.push(`潛行時被發現的距離 −${Math.round(d.veil * 100)}%`);
     if (d.grip) t.push(`攻擊與採集加快 ${Math.round(d.grip * 100)}%`);
     if (st.d !== undefined) t.push(`耐久 ${st.d}/${d.dur}`);
     if (u) for (const [k, n] of [['食物', u.food], ['水分', u.water], ['生命', R.healOf(this.g.s, st.id)], ['技能點', u.points]] as const) if (n) t.push(`${k} ${n > 0 ? '+' : ''}${n}`);
@@ -1323,7 +1329,7 @@ export class UI implements Hooks {
     const fit = modsFor(st.id), mods = fit.length ? `<small class="hint">在${isFirearm(st.id) ? '槍械工作台' : '工作台'}可加裝：${fit.map((m) => MODS[m].short).join('、')}</small>` : '';
     const kit = setOf(st.id), worn = kit ? setCount(this.g.s.equip, kit) : 0;
     const lg = d.weapon?.legend;
-    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.e ? [`<span class="fx" style="color:${enchantColor(st.e)}">✦ 附魔 ${enchantName(st.e)}：${enchantText(st.e)}</span>`] : []), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/4<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i></span>`] : [])].join('');
+    const extra = [...(lg ? [`<span class="fx leg">★ ${LEGENDS[lg].name}：${LEGENDS[lg].desc}</span>`] : []), ...(st.a ?? []).map((a) => `<span class="fx">◈ ${affix(a).name}：${affix(a).desc}</span>`), ...(st.e ? [`<span class="fx" style="color:${enchantColor(st.e)}">✦ 附魔 ${enchantName(st.e)}：${enchantText(st.e)}</span>`] : []), ...(st.g ?? []).map((x) => `<span class="fx">${item(x).icon} ${item(x).name}：${gemText(x, st.id)}</span>`), ...(kit ? [`<span class="fx set">${kit.name} ${worn}/6<br><i class="${worn >= 2 ? 'ok' : ''}">2 件：${kit.text[0]}</i><br><i class="${worn >= 4 ? 'ok' : ''}">4 件：${kit.text[1]}</i><br><i class="${worn >= 6 ? 'ok' : ''}">6 件：${kit.text[2]}</i></span>`] : [])].join('');
     return `<b class="${(isBag(st.id) ? '' : starCls(st.u)) || (lg ? 'rnl' : st.a ? `rn${st.a.length}` : '')}">${gearName(st)}</b>${extra}<p>${[t.join('・'), d.desc].filter(Boolean).join('<br>') || d.cat}</p>${verb ? b('use', verb) : ''}${st.n > 1 ? b('split', '拆分') : ''}${d.dur && st.d! < d.dur ? b('repair', '維修') : ''}${c !== 'box' ? b('lock', st.k ? '解除鎖定' : '鎖定') : ''}${c === 'inv' && !st.k ? b('drop', '丟棄') : ''}${mods}`;
   }
   /** 材料與排隊空位允許再放入幾份 */
@@ -1592,11 +1598,14 @@ export class UI implements Hooks {
     if (this.open) {
       const top = w.querySelector('.right .scroll')?.scrollTop ?? 0, side = w.querySelector('.right')?.scrollTop ?? 0, was = document.activeElement?.id === 'bagfind' ? document.activeElement as HTMLInputElement : null, caret = was?.selectionStart ?? 0;
       // 重畫會換掉所有元素，先記下各區的捲動位置
-      const kept = ['.left', '.left > .info'].map((q) => [q, w.querySelector(q)?.scrollTop ?? 0] as const), page = w.scrollTop;
-      const used = g.s.inv.filter(Boolean).length, craft = !g.panel, fold = craft && craftShut();
-      w.classList.toggle('folded', fold);
-      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2><div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<i>・</i><br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<i>・</i><br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}<br><button data-act="outfit" class="mini">外觀染色</button></span></div>${this.setsRow()}${activeSets(g.s.equip).map((x) => `<p class="setline">${x.d.name} ${x.n}/4：${x.d.text[x.n >= 4 ? 1 : 0]}</p>`).join('')}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info ${this.sel ? '' : 'idle'}">${hint(this.info())}</div></div><div class="right">${fold ? '<button data-act="craftfold" class="foldbtn" aria-expanded="false">◂ 製作</button>' : hint(craft ? this.right().replace('<h2>製作</h2>', '<h2 class="foldhead">製作<button data-act="craftfold" class="mini" aria-expanded="true">收合 ▸</button></h2>') : this.right())}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉${fold ? '' : '（Esc）'}</button></div></div>`;
+      const kept = ['.left', '.hero', '.left > .info'].map((q) => [q, w.querySelector(q)?.scrollTop ?? 0] as const), page = w.scrollTop;
+      const used = g.s.inv.filter(Boolean).length, craft = !g.panel, fold = craft && craftShut(), slim = craft && !fold && narrow(), page2 = slim ? (g.s.guide === undefined ? bagSide : 'craft') : null, hero = craft && !(narrow() && fold) && page2 !== 'craft';
+      const tabs = slim ? `<div class="tabs bagside">${([['hero', '角色'], ['craft', '製作']] as const).map(([k, n]) => `<button data-act="bagside" data-v="${k}" class="${page2 === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : '';
+      const body = hero ? `<section class="hero">${tabs}${heroHtml(g, (i) => this.equipSlot(i), this.setsRow())}</section>` : '';
+      w.classList.toggle('folded', fold); w.classList.toggle('withhero', hero);
+      w.innerHTML = `<div class="left"><h2>背包 ${used}/${capacity(g.s)}</h2>${hero ? '' : `<div class="equip">${EQUIP_VIEW.map((i) => this.equipSlot(i)).join('')}<span title="減少受到的傷害">防護 ${Math.round(R.armorOf(g.s.equip) * 10) / 10}<i>・</i><br>減傷 ${Math.round(R.guardAll(g.s) * 100)}%<i>・</i><br>保暖 ${W.warmth(g.s.equip)}/${W.WARM_FULL}<br><button data-act="outfit" class="mini">外觀染色</button></span></div>${this.setsRow()}${setLines(g)}`}${this.bagTools()}<div class="grid ${g.s.inv.length > 35 ? 'big huge' : g.s.inv.length > 25 ? 'big' : ''}">${g.s.inv.map((s, i) => this.slot(s, 'inv', i)).join('')}</div><div class="info ${this.sel ? '' : 'idle'}">${hint(this.info())}</div></div>${body}${page2 === 'hero' ? '' : `<div class="right">${tabs}${fold ? '<button data-act="craftfold" class="foldbtn" aria-expanded="false">◂ 製作</button>' : hint(craft ? this.right().replace('<h2>製作</h2>', '<h2 class="foldhead">製作<button data-act="craftfold" class="mini" aria-expanded="true">收合 ▸</button></h2>') : this.right())}<div class="row" style="margin-top:12px;justify-content:flex-end"><button data-act="close">關閉${fold ? '' : '（Esc）'}</button></div></div>`}`;
       const sc = w.querySelector('.right .scroll');
+      const box3 = w.querySelector<HTMLElement>('#hero3d'); if (box3) drawHero(g, box3);
       if (sc) sc.scrollTop = top;
       const rt = w.querySelector('.right'); if (rt) rt.scrollTop = side;
       const box = $<HTMLInputElement>('bagfind'); box.value = this.find;

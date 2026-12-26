@@ -280,3 +280,82 @@ export function reshape(g: THREE.BufferGeometry, b: Build, part: 'torso' | 'arm'
   }
   return g;
 }
+
+// ---------- 腰帶、披風、褲子、護身符 ----------
+/** 各外衣在腰間的厚度，腰帶要繫在外衣外面 */
+const WAIST: Record<string, number> = { fur_coat: 0.078, polar_coat: 0.078, wool_coat: 0.078, cloth_shirt: 0.038, leather_vest: 0.042, hazmat: 0.058 };
+export function beltParts(id: string, c: string, body?: string): Part[] {
+  const d = body ? WAIST[body] ?? 0.055 : 0.034, y = -0.2, z = (x: number) => chest(x, y, d + 0.004), both = (f: (k: number) => Part[]) => [-1, 1].flatMap(f);
+  const band = (h: number, e: number, col: string, m = HIDE): Part => shell(y - h, y + h, d + e, col, m, PLAIN, { tone: undefined });
+  const metal = id === 'titan_belt' || id === 'meteor_belt', gold = '#e0bb58';
+  const buckle = (w: number, h: number, col: string, gem?: string): Part[] => [slab(w, h, 0.022, [0, y, z(0) + 0.008], col, METAL), gem ? ball(w * 0.24, h * 0.3, 0.014, [0, y, z(0) + 0.022], gem, METAL) : slab(w * 0.5, h * 0.5, 0.026, [0, y, z(0) + 0.009], dark(c, 0.5))];
+  const bag = (x: number, w: number, h: number, col: string) => pouch(x, y - 0.03, w, h, d + 0.012, col);
+  switch (id) {
+    case 'rope_belt': return [...[-0.014, 0.014].map((e) => shell(y + e - 0.013, y + e + 0.013, d, c, CLOTH, PLAIN, { tone: (x, yy, zz) => 1 + 0.2 * Math.sin(Math.atan2(x, zz) * 26 + e * 90) })), ball(0.03, 0.03, 0.024, [0.03, y, z(0.03)], c), ...[0.018, 0.045].map((x, i) => loft([[-0.15 + i * 0.03, 0.013, 0.013], [0, 0.01, 0.01]], dark(c, 0.1), { pos: [x, y, z(x) + 0.008], rot: [-0.08, 0, (i - 0.5) * 0.3], seg: 6 }))];
+    case 'medic_belt': return [band(0.024, 0, c, CLOTH), ...buckle(0.06, 0.05, '#aab4ba'), slab(0.1, 0.1, 0.055, [0.125, y - 0.025, z(0.125) + 0.018], '#c4322e', CLOTH, [0, 0.34, 0]), slab(0.05, 0.016, 0.06, [0.127, y - 0.025, z(0.125) + 0.023], '#ffffff', CLOTH, [0, 0.34, 0]), slab(0.016, 0.05, 0.06, [0.127, y - 0.025, z(0.125) + 0.023], '#ffffff', CLOTH, [0, 0.34, 0])];
+    case 'tactical_belt': return [band(0.032, 0, c, CLOTH), ...buckle(0.075, 0.056, '#24281f'), ...both((k) => [...bag(k * 0.1, 0.07, 0.1, dark(c, 0.15)), slab(0.05, 0.13, 0.09, [k * (0.19 + d), y - 0.045, 0], dark(c, 0.22))])];
+    case 'war_belt': return [band(0.036, 0, c), band(0.012, 0.008, gold, METAL), ball(0.055, 0.05, 0.032, [0, y, z(0)], gold, METAL), ...both((k) => [ball(0.011, 0.011, 0.01, [k * 0.022, y + 0.012, z(0) + 0.028], '#a82c26'), spike(0.013, 0.05, [k * 0.045, y + 0.045, z(0) + 0.006], gold, METAL, [0, 0, -k * 0.6])]), loft([[-0.3, 0.05, 0.007], [0, 0.036, 0.007]], c, { pos: [0, y, z(0) + 0.002], rot: [-0.1, 0, 0], seg: 8 })];
+    case 'bone_belt': return [band(0.03, 0, c), ...[-0.14, -0.095, 0.095, 0.14].map((x) => ball(0.012, 0.04, 0.014, [x, y, z(x)], '#ece8dc', HIDE)), ball(0.04, 0.042, 0.03, [0, y + 0.004, z(0) + 0.004], '#ece8dc', HIDE), ...both((k) => [ball(0.011, 0.012, 0.01, [k * 0.015, y + 0.008, z(0) + 0.03], '#7a4af0')])];
+    case 'jade_belt': return [band(0.03, 0, c, CLOTH), ...[-0.026, 0.026].map((e) => shell(y + e - 0.005, y + e + 0.005, d + 0.006, gold, METAL, PLAIN, { tone: undefined })), ...buckle(0.07, 0.056, gold, '#dff6ee'), ...both((k) => [loft([[-0.34, 0.022, 0.005], [0, 0.015, 0.005]], k > 0 ? '#ffffff' : c, { pos: [k * 0.035, y, z(0.03)], rot: [-0.1, 0, k * 0.08], seg: 6 })])];
+    case 'dragon_belt': return [band(0.032, 0, c, METAL), band(0.01, 0.008, '#3f8fd0', METAL), ...buckle(0.076, 0.066, gold, '#ff5a2a'), ...both((k) => [0.09, 0.135].map((x) => ball(0.026, 0.034, 0.014, [k * x, y, z(x)], k < 0 ? c : '#3f8fd0', METAL)))];
+    case 'polar_belt': return [band(0.036, 0.004, '#e8eef2', FUR), band(0.02, 0.018, c), ...buckle(0.064, 0.05, '#aebcc6', '#6fd8ff')];
+    default: return [band(metal ? 0.032 : 0.026, 0, c, metal ? METAL : HIDE), ...buckle(metal ? 0.08 : 0.064, metal ? 0.062 : 0.054, metal ? lit(c, 0.35) : '#c9b888', id === 'titan_belt' ? '#5ff0ff' : id === 'meteor_belt' ? '#ff8a4a' : undefined), ...(metal ? both((k) => [slab(0.055, 0.05, 0.016, [k * 0.1, y, z(0.1) + 0.004], lit(c, 0.15), METAL, [0, k * 0.28, 0])]) : [...bag(-0.115, 0.075, 0.085, dark(c, 0.1))])];
+  }
+}
+/** 背後的披風與肩上的短披；內外兩層，正面敞開。bag 時背包壓在外面，布面貼身一點 */
+export function cloakParts(id: string, c: string, bag: boolean): Part[] {
+  const fur = id === 'hide_cloak' || id === 'polar_cloak', trim = ({ cloth_cloak: lit(c, 0.18), hide_cloak: '#e2d6c2', night_cloak: '#4a5290', polar_cloak: '#f2f6f8', meteor_cloak: '#ff8a4a' } as Record<string, string>)[id] ?? c;
+  const ring = (y: number): [number, number, number] => { const t = clamp((0.24 - y) / 1.02); return [0.225 + t * 0.12, 0.15 + t * 0.09, -0.01 - t * (bag ? 0.05 : 0.09)]; };
+  /** y0 到 y1 的一片布；wide 為包住身體的角度 */
+  const sheet = (y0: number, y1: number, wide: number, col: string, e: number, m: number, size: (y: number) => [number, number, number], rag = 0): Part => {
+    const nx = [8, 14, 24][fine], ny = Math.max(1, Math.round((y1 - y0) / (fine > 1 ? 0.07 : 0.14))), pos: number[] = [], idx: number[] = [];
+    for (const s of [1, -1]) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const u = i / nx, a = (u - 0.5) * 2 * wide, y = y0 + (y1 - y0) * (j / ny) + (j ? 0 : ((i * 5) % 4) * rag), [w, d, z] = size(y), low = clamp((0.15 - y) / 0.9), f = 1 + Math.cos(a * 7.5) * 0.07 * low;
+      pos.push(Math.sin(a) * (w + e + s * 0.005) * f, y, z - Math.cos(a) * (d + e + s * 0.005) * f);
+    }
+    const row = nx + 1, half = row * (ny + 1), quad = (p: number, q: number, r: number, t: number) => idx.push(p, q, r, q, t, r);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = j * row + i; quad(p + 1, p, p + row + 1, p + row); quad(half + p, half + p + 1, half + p + row, half + p + row + 1); }
+    for (let i = 0; i < nx; i++) { quad(i, i + 1, half + i, half + i + 1); }
+    for (let j = 0; j < ny; j++) { const p = j * row, q = p + nx; quad(p, half + p, p + row, half + p + row); quad(half + q, q, half + q + row, q + row); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return { g, at: [0, 0, 0], c: col, s: true, k: m, f: (x, y) => (1 + 0.1 * Math.cos(Math.asin(clamp(x / 0.36, -1, 1)) * 7.5) * clamp((0.15 - y) * 1.6)) };
+  };
+  const cape = (y: number): [number, number, number] => { const t = clamp((0.3 - y) / 0.2); return [0.12 + Math.sqrt(t) * 0.205, 0.1 + Math.sqrt(t) * 0.07, -0.006]; };
+  const low = id === 'night_cloak' ? -0.8 : id === 'cloth_cloak' ? -0.62 : -0.74, z = chest(0, 0.24, 0.05), out: Part[] = [sheet(low, 0.24, 1.42, c, 0, CLOTH, ring, id === 'cloth_cloak' ? 0.03 : 0), sheet(0.1, 0.3, 2.45, dark(c, 0.12), 0, fur ? FUR : CLOTH, cape)];
+  if (id !== 'cloth_cloak') out.push(sheet(low - 0.01, low + (fur ? 0.06 : 0.03), 1.44, trim, 0.008, fur ? FUR : CLOTH, ring));
+  out.push(hoop(0.115, 0.105, fur ? 0.045 : 0.026, [0, 0.295, -0.008], fur ? trim : dark(c, 0.2), fur ? FUR : CLOTH, [0.18, 0, 0]));
+  if (id === 'night_cloak') out.push(ball(0.12, 0.085, 0.075, [0, 0.29, -0.13], dark(c, 0.1), CLOTH, [0.5, 0, 0])); // 垂在背後的兜帽
+  if (id === 'meteor_cloak') out.push(...[-1, 1].flatMap((k) => [pad(k, 0.115, dark(c, 0.15), METAL, PLAIN, 0.27), spike(0.022, 0.1, [k * 0.31, 0.33, 0], trim, METAL, [0, 0, -k * 0.7])]));
+  out.push(disk(0.026, 0.02, [0, 0.215, z], id === 'cloth_cloak' ? '#6b5436' : '#e0bb58'));
+  return out;
+}
+/** 褲子上的護片：大腿與小腿各一組，原點分別在髖部與膝蓋；k 為 1 是左腿 */
+export function legParts(id: string, c: string, k: number): { thigh: Part[]; shin: Part[] } {
+  const plate = (col: string, m: number, y0: number, y1: number, w: number): Part => loft([[y0, w * 0.7, 0.02, 0, 0.074], [(y0 + y1) / 2, w, 0.026, 0, 0.08], [y1, w * 0.86, 0.02, 0, 0.084]], col, { m, seg: 10 });
+  const knee = (col: string, m = METAL, s = 1): Part => ball(0.06 * s, 0.062 * s, 0.036, [0, -THIGH + 0.005, 0.05], col, m), guard = (col: string, m = METAL): Part[] => [loft([[-0.27, 0.036, 0.018, 0, 0.044], [-0.15, 0.05, 0.026, 0, 0.044], [-0.07, 0.052, 0.024, 0, 0.048]], col, { m, seg: 10 })];
+  const side = (col: string, y: number, h: number, m = METAL): Part => slab(0.02, h, 0.1, [k * (0.112 + y * 0.09), y, 0], col, m, [0, 0, k * 0.09]);
+  const stripe = (col: string, w: number, m = CLOTH): Part => loft([[-0.38, 0.005, w, k * 0.069], [-0.33, 0.005, w, k * 0.076], [-0.2, 0.005, w, k * 0.09], [-0.08, 0.005, w, k * 0.103]], col, { m, seg: 6 });
+  switch (id) {
+    case 'cloth_pants': return { thigh: [slab(0.06, 0.055, 0.01, [k * 0.012, -0.24, 0.092], lit(c, 0.2), CLOTH, [0, 0, 0.12])], shin: [] };
+    case 'leather_pants': return { thigh: [stripe(lit(c, 0.25), 0.007, HIDE), knee(dark(c, 0.2), HIDE)], shin: [] };
+    case 'combat_pants': return { thigh: [knee('#23271f', HIDE, 1.08), side(dark(c, 0.15), -0.2, 0.13, CLOTH), slab(0.026, 0.035, 0.104, [k * 0.1, -0.15, 0], dark(c, 0.32), CLOTH, [0, 0, k * 0.09]), plate(dark(c, 0.25), HIDE, -0.3, -0.13, 0.055)], shin: [] };
+    case 'medic_pants': return { thigh: [stripe('#5ac0b0', 0.02)], shin: [] };
+    case 'polar_pants': return { thigh: [knee('#e8eef2', FUR), stripe('#6fb8d8', 0.022)], shin: [] };
+    case 'titan_pants': return { thigh: [plate('#5b70d0', METAL, -0.34, -0.08, 0.075), knee('#8ea2ee'), side('#5b70d0', -0.17, 0.2)], shin: guard('#5b70d0') };
+    case 'meteor_pants': return { thigh: [plate(c, METAL, -0.34, -0.08, 0.078), slab(0.012, 0.19, 0.014, [0, -0.21, 0.104], '#ff8a4a', METAL, [0, 0, k * 0.3]), knee(dark(c, 0.25), METAL, 1.1), side(dark(c, 0.2), -0.17, 0.2)], shin: [...guard(c), slab(0.01, 0.12, 0.012, [0, -0.16, 0.071], '#ff8a4a', METAL)] };
+    case 'war_pants': return { thigh: [...[-0.1, -0.18, -0.26].map((y) => slab(0.13, 0.085, 0.018, [k * 0.012, y, 0.1 + (y + 0.1) * 0.04], '#a8782e', METAL, [-0.12, 0, 0])), side('#a8782e', -0.17, 0.2), knee('#e0bb58')], shin: guard('#a8782e') };
+    case 'bone_pants': return { thigh: [loft([[-0.35, 0.026, 0.016, 0, 0.082], [-0.31, 0.014, 0.014, 0, 0.088], [-0.13, 0.014, 0.014, 0, 0.098], [-0.08, 0.028, 0.016, 0, 0.094]], '#ece8dc', { m: HIDE, seg: 8 }), knee('#ece8dc', HIDE)], shin: guard('#ece8dc', HIDE) };
+    case 'dragon_pants': { const q = k < 0 ? '#c8482a' : '#3f8fd0'; return { thigh: [...[-0.09, -0.155, -0.22, -0.285].flatMap((y, r) => [-0.034, 0.034].map((x) => ball(0.04, 0.046, 0.016, [x + (r % 2) * 0.012, y, 0.084], (r % 2 ? lit : dark)(q, 0.1), METAL, [-0.12, x * 6, 0], 7))), knee('#f0d8a0')], shin: guard(q) }; }
+    case 'jade_pants': return { thigh: [stripe('#e8c860', 0.009, METAL)], shin: [loft([[-0.25, 0.062, 0.068, 0, -0.01], [-0.225, 0.064, 0.07, 0, -0.01]], '#e8c860', { m: METAL, raw: true })] };
+    default: return { thigh: [], shin: [] };
+  }
+}
+/** 掛在胸前的護身符 */
+export function amuletParts(id: string, over: boolean): Part[] {
+  const d = over ? 0.056 : 0.024, y = 0.1, z = chest(0, y, d), cord = id === 'fang_charm' || id === 'herb_charm' ? '#6a4426' : '#cbb47a';
+  const [c, m] = ({ fang_charm: ['#f4ecd6', HIDE], hawk_charm: ['#e8b84a', METAL], herb_charm: ['#7ab05a', CLOTH], swift_charm: ['#5ac8e0', METAL], guard_charm: ['#e8eef4', METAL], rift_charm: ['#8a4af0', METAL] } as Record<string, [string, number]>)[id] ?? ['#cbb47a', METAL];
+  const string = [-1, 1].map((k) => { const p = [[0.095, 0.262], [0.07, 0.2], [0.035, 0.145], [0.004, y + 0.022]].map(([x, yy]) => new THREE.Vector3(k * x, yy, chest(x, Math.min(yy, 0.22), d) - (yy > 0.23 ? 0.03 : 0))); return { g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 10, 0.0052, 5), at: [0, 0, 0] as V3, c: cord, s: true as const, k: METAL }; });
+  if (id === 'fang_charm') return [...string, slab(0.026, 0.016, 0.02, [0, y + 0.016, z], '#8a5a34'), spike(0.014, 0.066, [0, y - 0.022, z + 0.004], c, HIDE, [Math.PI, 0, 0.12]), ...[-1, 1].map((k) => spike(0.009, 0.04, [k * 0.024, y - 0.006, z], c, HIDE, [Math.PI, 0, k * 0.2]))];
+  if (id === 'herb_charm') return [...string, ball(0.027, 0.033, 0.02, [0, y - 0.012, z + 0.004], c), slab(0.026, 0.01, 0.026, [0, y + 0.016, z + 0.003], '#d8b060', CLOTH)];
+  return [...string, disk(0.03, 0.014, [0, y - 0.008, z + 0.004], '#a8863a'), ball(0.02, 0.02, 0.012, [0, y - 0.008, z + 0.012], c, m)];
+}

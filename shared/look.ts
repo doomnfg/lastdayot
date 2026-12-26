@@ -7,10 +7,10 @@ import type { RealmId } from './realm.ts';
 import type { SaveData } from './save.ts';
 
 /** 外觀：裝備染色與便服配色；只影響樣子，不影響數值 */
-export type Gear = Extract<EquipSlot, 'head' | 'body' | 'hands' | 'feet' | 'bag'>;
+export type Gear = Extract<EquipSlot, 'head' | 'body' | 'hands' | 'feet' | 'bag' | 'belt' | 'cloak' | 'legs'>;
 export type DyePart = Gear | 'shirt' | 'pants' | 'hair';
-export const DYE_NAME: Record<DyePart, string> = { head: '頭部', body: '身體', hands: '手部', feet: '腳部', bag: '背包', shirt: '便服上衣', pants: '褲子', hair: '頭髮' };
-export const GEARS: Gear[] = ['head', 'body', 'hands', 'feet', 'bag'];
+export const DYE_NAME: Record<DyePart, string> = { head: '頭盔', body: '護甲', hands: '手套', belt: '腰帶', legs: '褲子', feet: '靴子', cloak: '披風', bag: '背包', shirt: '便服上衣', pants: '便服褲', hair: '頭髮' };
+export const GEARS: Gear[] = ['head', 'body', 'hands', 'belt', 'legs', 'feet', 'cloak', 'bag'];
 export const DYE_PARTS = Object.keys(DYE_NAME) as DyePart[];
 /** 存檔記錄索引，只能在尾端新增 */
 export const COLORS: [string, string][] = [
@@ -46,10 +46,10 @@ export function dye(s: SaveData, p: DyePart, c: number | null): string | null {
   (s.look ??= { dye: {} }).dye[p] = c;
   return null;
 }
-export interface Outfit { wear: Partial<Record<Gear, string>>; color: Partial<Record<DyePart, string>>; face: Face; cape?: number; robe?: RealmId | 'mage' }
+export interface Outfit { /** 護身符不能染色 */ wear: Partial<Record<Gear | 'amulet', string>>; color: Partial<Record<DyePart, string>>; face: Face; cape?: number; robe?: RealmId | 'mage' }
 export function outfitOf(s: Pick<SaveData, 'equip' | 'look'> & { job?: SaveData['job'] }): Outfit {
   const wear: Outfit['wear'] = {}, color: Outfit['color'] = {};
-  for (const g of GEARS) { const st = s.equip[EQUIP_ORDER.indexOf(g)]; if (st && !(g === 'head' && s.look?.bare)) wear[g] = st.id; }
+  for (const g of [...GEARS, 'amulet'] as const) { const st = s.equip[EQUIP_ORDER.indexOf(g)]; if (st && !(g === 'head' && s.look?.bare)) wear[g] = st.id; }
   for (const [p, c] of Object.entries(s.look?.dye ?? {})) color[p as DyePart] = COLORS[c][1];
   return { wear, color, face: s.look?.face ?? {}, ...(s.look?.robe ? { robe: s.look.robe } : s.look?.cape !== undefined ? { cape: s.look.cape } : s.job === 'mage' && !s.look?.plain ? { robe: 'mage' as const } : {}) };
 }

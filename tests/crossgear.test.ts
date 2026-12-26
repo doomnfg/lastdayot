@@ -17,7 +17,7 @@ test('每天都有 2 把武器與 2 件防具，四個世界各一件；分解�
       for (const [id, n] of yields(newStack(x.get)) ?? []) if (id === 'rift_shard') expect(n).toBeLessThan(x.want.rift_shard!);
     }
   }
-  expect(arms.size).toBe(4); expect(wear.size).toBe(16); expect(marks.size).toBeGreaterThan(5);
+  expect(arms.size).toBe(4); expect(wear.size).toBe(24); expect(marks.size).toBeGreaterThan(5);
 });
 test('換到的武器帶詞綴；每件一次；背包滿不扣材料；舊的交易紀錄照樣能用', () => {
   const s = newSave(), day = villageDay(s), deals = dealsOf(day); s.inv = Array(80).fill(null); s.cross = { day, used: [1, 0, 0, 0], total: 5 }; expect(crossLeft(s, 0)).toBe(deals[0].stock - 1);

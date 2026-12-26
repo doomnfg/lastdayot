@@ -124,9 +124,9 @@ const CLINIC: Offer[] = [
 export const ALWAYS: Offer = { id: 'home_scroll', n: 1, price: 12, stock: 3, rank: 0 };
 export const SEED_BAG: Offer = { id: 'seeds', n: 10, price: 10, stock: 5, rank: 0 };
 /** 雜貨店投資後追加的貨品 */
-const EXTRA: Good[] = [['leather_cap', 1, 14], ['leather_vest', 1, 26], ['leather_gloves', 1, 16], ['boots', 1, 18], ['helmet', 1, 34], ['combat_gloves', 1, 32], ['steel_boots', 1, 34], ['iron_shield', 1, 32], ['pistol', 1, 48]];
-/** 診所投資後追加的醫護服，每級兩件 */
-const MEDIC: Offer[] = ([['medic_cap', 22], ['medic_gloves', 22], ['medic_coat', 36], ['medic_shoes', 22]] as const).map(([id, price]) => ({ id, n: 1, price, stock: 1, rank: 1 }));
+const EXTRA: Good[] = [['leather_cap', 1, 14], ['leather_vest', 1, 26], ['leather_gloves', 1, 16], ['leather_belt', 1, 16], ['leather_pants', 1, 20], ['hide_cloak', 1, 28], ['combat_pants', 1, 32], ['boots', 1, 18], ['helmet', 1, 34], ['combat_gloves', 1, 32], ['steel_boots', 1, 34], ['iron_shield', 1, 32], ['pistol', 1, 48]];
+/** 診所投資後追加的醫護服，每級三件 */
+const MEDIC: Offer[] = ([['medic_cap', 22], ['medic_gloves', 22], ['medic_belt', 20], ['medic_coat', 36], ['medic_shoes', 22], ['medic_pants', 26]] as const).map(([id, price]) => ({ id, n: 1, price, stock: 1, rank: 1 }));
 /** 收購價約為售價三成，每天各收 2 次 */
 export const BUYS: Good[] = [['cloth', 10, 2], ['iron_bar', 5, 3], ['leather', 5, 3], ['hide', 6, 2], ['scrap', 10, 2], ['cooked_fish', 5, 2], ['cooked_meat', 6, 2], ['carrot', 15, 2], ['jerky', 6, 3], ['stew', 3, 3], ['parts', 2, 3], ['mushroom', 10, 3]];
 export const BUY_LIMIT = 2;
@@ -139,7 +139,7 @@ function picks<T>(R: () => number, list: T[], n: number): T[] {
 }
 /** 同一天的貨單固定，聲望改變也不會換位置 */
 export function offersOf(shop: 'store' | 'clinic', day: number, lv = 0, dawn = false): Offer[] {
-  if (shop === 'clinic') return [...CLINIC, ...MEDIC.slice(0, lv * 2), ...(dawn ? [{ id: 'serum' as const, n: 1, price: 20, stock: 2, rank: 0 }] : [])];
+  if (shop === 'clinic') return [...CLINIC, ...MEDIC.slice(0, lv * 3), ...(dawn ? [{ id: 'serum' as const, n: 1, price: 20, stock: 2, rank: 0 }] : [])];
   const R = rng(day * 4177 + 53);
   const more = picks(rng(day * 7759 + 29), EXTRA, lv * 2).map(([id, n, price]) => ({ id, n, price, stock: 1, rank: 1 }));
   return [...STORE.flatMap((t, rank) => picks(R, t.goods, t.pick).map(([id, n, price]) => ({ id, n, price, stock: t.stock, rank }))), ALWAYS, SEED_BAG, ...more];

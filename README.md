@@ -93,7 +93,8 @@ npm run typecheck
 - **地鐵站、購物中心、監獄**：佈局與配色在 `shared/sites.ts`。
 - **異世界傳送門**：等級 3 起隨機出現在六張野外地圖，分 D 到 S 五級。等級、世界、祭壇效果與狀態在 `shared/realm.ts`，出現時機、房間產生、獎勵與隱藏任務在 `shared/realmmap.ts`，視窗在 `client/src/realm.ts`；進度存在 `realm` 欄位，入口關閉時連同裡面的遺物一起清除。
 - **設計圖**：鈦合金、隕鐵、極地、傳說武器與異世界套裝要先學會設計圖才能製作，由指定首領掉落、永久有效；對照表與規則在 `shared/learn.ts`，存在 `save.learned`。
-- **異世界套裝**：四個世界各一套（頭、身體、手、腳）；套裝加成在 `shared/sets.ts`，鍵名與世界相同。
+- **裝備欄（0.93）**：`EQUIP_ORDER` 共 11 格，新部位一律接在最後面；讀檔接受 `EQUIP_LENS` 列出的舊長度再補空格。背包的角色面板在 `client/src/heropanel.ts`，3D 人物共用 `client/src/doll.ts`。
+- **異世界套裝**：四個世界各一套，各六件；套裝加成在 `shared/sets.ts`，鍵名與世界相同。
 - **神秘職業**：劍仙、武神、死靈法師、龍騎士（`MYSTERY_IDS`，在 `shared/job.ts`），只能在 B 級以上的異世界達成隱藏任務解鎖。
 - **傳說武器**：效果數值在 `shared/legend.ts`，武器本體在 `shared/items.ts`。
 - **職業進階**：分支、被動與費用在 `shared/branch.ts`，技能數值在 `shared/job.ts`；各技能的特化項目是 `XTRA`。

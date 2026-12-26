@@ -1,9 +1,12 @@
 // 物品定義：前後端共用，存檔驗證也以此為準
-export type EquipSlot = 'head' | 'body' | 'feet' | 'bag' | 'hands' | 'right' | 'left';
+export type EquipSlot = 'head' | 'body' | 'feet' | 'bag' | 'hands' | 'right' | 'left' | 'belt' | 'cloak' | 'legs' | 'amulet';
 /** 存檔以此順序儲存，只能在尾端新增 */
-export const EQUIP_ORDER: EquipSlot[] = ['head', 'body', 'feet', 'bag', 'hands', 'right', 'left'];
-export const HANDS = 4, RIGHT = 5, LEFT = 6;
+export const EQUIP_ORDER: EquipSlot[] = ['head', 'body', 'feet', 'bag', 'hands', 'right', 'left', 'belt', 'cloak', 'legs', 'amulet'];
+/** 可能出現在舊存檔的欄位數；目前的長度排最後 */
+export const EQUIP_LENS = [4, 7, EQUIP_ORDER.length];
+export const HANDS = 4, RIGHT = 5, LEFT = 6, BELT = 7, CLOAK = 8, LEGS = 9, AMULET = 10;
 
+import type { Bonus } from './sets.ts';
 import type { LegendId } from './legend.ts';
 import { I } from './icons.ts';
 
@@ -23,6 +26,12 @@ export interface ItemDef {
   grip?: number;
   /** 鞋子增加移動速度的比例 */
   speed?: number;
+  /** 腰帶增加的體力上限 */
+  vigor?: number;
+  /** 披風讓潛行時被發現的距離縮短的比例 */
+  veil?: number;
+  /** 護身符的加成，算法與套裝相同 */
+  charm?: Partial<Bonus>;
   /** 可照明 */
   light?: boolean;
   weapon?: { dmg: number; range: number; cd: number; ammo?: string; pellets?: number; noise?: number; /** 彈道隨機偏移（弧度） */ spread?: number; /** 傳說武器的專屬效果 */ legend?: LegendId };
@@ -336,6 +345,39 @@ export const ITEMS = {
   wood_shield: { name: '木盾', icon: I.wood_shield, stack: 1, cat: '防具', dur: 40, equip: 'left', block: 0.25 },
   iron_shield: { name: '鐵盾', icon: I.iron_shield, stack: 1, cat: '防具', dur: 110, equip: 'left', block: 0.4 },
   cloth_gloves: { name: '布手套', icon: I.cloth_gloves, stack: 1, cat: '防具', dur: 60, equip: 'hands', armor: 1, grip: 0.05 },
+  rope_belt: { name: '繩腰帶', icon: I.rope_belt, stack: 1, cat: '防具', dur: 80, equip: 'belt', armor: 1, vigor: 6 },
+  leather_belt: { name: '皮腰帶', icon: I.leather_belt, stack: 1, cat: '防具', dur: 140, equip: 'belt', armor: 2, vigor: 12 },
+  tactical_belt: { name: '戰術腰帶', icon: I.tactical_belt, stack: 1, cat: '防具', dur: 220, equip: 'belt', armor: 4, vigor: 18 },
+  titan_belt: { name: '鈦扣腰帶', icon: I.titan_belt, stack: 1, cat: '防具', dur: 360, equip: 'belt', armor: 6, vigor: 25 },
+  meteor_belt: { name: '隕鐵腰帶', icon: I.meteor_belt, stack: 1, cat: '防具', dur: 500, equip: 'belt', armor: 8, vigor: 32 },
+  cloth_cloak: { name: '粗布披風', icon: I.cloth_cloak, stack: 1, cat: '防具', dur: 80, equip: 'cloak', armor: 1, veil: 0.05 },
+  hide_cloak: { name: '獸皮披風', icon: I.hide_cloak, stack: 1, cat: '防具', dur: 150, equip: 'cloak', armor: 3, veil: 0.08, desc: '厚實的毛皮，冬天特別好用。' },
+  night_cloak: { name: '夜行披風', icon: I.night_cloak, stack: 1, cat: '防具', dur: 200, equip: 'cloak', armor: 3, veil: 0.2, desc: '染成夜色的輕布，適合潛行。' },
+  polar_cloak: { name: '極地披風', icon: I.polar_cloak, stack: 1, cat: '防具', dur: 300, equip: 'cloak', armor: 5, veil: 0.1 },
+  meteor_cloak: { name: '隕鐵披風', icon: I.meteor_cloak, stack: 1, cat: '防具', dur: 480, equip: 'cloak', armor: 8, veil: 0.12, desc: '布面縫上隕鐵片，邊緣仍有餘溫。' },
+  cloth_pants: { name: '粗布褲', icon: I.cloth_pants, stack: 1, cat: '防具', dur: 70, equip: 'legs', armor: 3 },
+  leather_pants: { name: '皮褲', icon: I.leather_pants, stack: 1, cat: '防具', dur: 130, equip: 'legs', armor: 7 },
+  combat_pants: { name: '戰鬥褲', icon: I.combat_pants, stack: 1, cat: '防具', dur: 210, equip: 'legs', armor: 10, desc: '膝蓋與大腿有護片。' },
+  polar_pants: { name: '極地長褲', icon: I.polar_pants, stack: 1, cat: '防具', dur: 310, equip: 'legs', armor: 11 },
+  titan_pants: { name: '鈦腿甲', icon: I.titan_pants, stack: 1, cat: '防具', dur: 390, equip: 'legs', armor: 14, tough: 0.01 },
+  meteor_pants: { name: '隕鐵腿甲', icon: I.meteor_pants, stack: 1, cat: '防具', dur: 540, equip: 'legs', armor: 18, tough: 0.02 },
+  polar_belt: { name: '極地腰帶', icon: I.polar_belt, stack: 1, cat: '防具', dur: 300, equip: 'belt', armor: 5, vigor: 20 },
+  medic_belt: { name: '醫護腰包', icon: I.medic_belt, stack: 1, cat: '防具', dur: 110, equip: 'belt', armor: 2, vigor: 10 },
+  medic_pants: { name: '醫護褲', icon: I.medic_pants, stack: 1, cat: '防具', dur: 110, equip: 'legs', armor: 4 },
+  jade_belt: { name: '飛仙玉帶', icon: I.jade_belt, stack: 1, cat: '防具', dur: 400, equip: 'belt', armor: 5, vigor: 28, tough: 0.01 },
+  jade_pants: { name: '飛仙長褲', icon: I.jade_pants, stack: 1, cat: '防具', dur: 400, equip: 'legs', armor: 12, tough: 0.01 },
+  war_belt: { name: '將軍獸首帶', icon: I.war_belt, stack: 1, cat: '防具', dur: 400, equip: 'belt', armor: 8, vigor: 24, tough: 0.01 },
+  war_pants: { name: '將軍腿甲', icon: I.war_pants, stack: 1, cat: '防具', dur: 400, equip: 'legs', armor: 16, tough: 0.01 },
+  bone_belt: { name: '亡者骨帶', icon: I.bone_belt, stack: 1, cat: '防具', dur: 400, equip: 'belt', armor: 6, vigor: 26, tough: 0.01 },
+  bone_pants: { name: '亡者腿骨甲', icon: I.bone_pants, stack: 1, cat: '防具', dur: 400, equip: 'legs', armor: 13, tough: 0.01 },
+  dragon_belt: { name: '雙龍腰帶', icon: I.dragon_belt, stack: 1, cat: '防具', dur: 400, equip: 'belt', armor: 7, vigor: 26, tough: 0.01 },
+  dragon_pants: { name: '雙龍鱗褲', icon: I.dragon_pants, stack: 1, cat: '防具', dur: 400, equip: 'legs', armor: 14, tough: 0.01 },
+  fang_charm: { name: '狼牙護符', icon: I.fang_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { melee: 0.08 }, desc: '近戰傷害 +8%。護符不會損壞。' },
+  hawk_charm: { name: '鷹眼護符', icon: I.hawk_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { ranged: 0.08 }, desc: '弓與槍械傷害 +8%。護符不會損壞。' },
+  herb_charm: { name: '藥草香囊', icon: I.herb_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { heal: 0.2, regen: 0.3 }, desc: '醫療品效果 +20%，自然恢復 +30%。護符不會損壞。' },
+  swift_charm: { name: '疾風墜飾', icon: I.swift_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { speed: 0.06, needs: 0.05 }, desc: '移動速度 +6%，食物與水分消耗 −5%。護符不會損壞。' },
+  guard_charm: { name: '守護聖符', icon: I.guard_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { guard: 0.06 }, desc: '受到的傷害再 −6%。護符不會損壞。' },
+  rift_charm: { name: '裂隙墜飾', icon: I.rift_charm, stack: 1, cat: '防具', equip: 'amulet', charm: { melee: 0.12, ranged: 0.12, guard: 0.05 }, desc: '近戰與遠程傷害 +12%，受到的傷害再 −5%。護符不會損壞。' },
   leather_gloves: { name: '皮手套', icon: I.leather_gloves, stack: 1, cat: '防具', dur: 120, equip: 'hands', armor: 3, grip: 0.1 },
   combat_gloves: { name: '戰鬥手套', icon: I.combat_gloves, stack: 1, cat: '防具', dur: 200, equip: 'hands', armor: 6, grip: 0.15 },
   // 防具

@@ -16,7 +16,7 @@ import { furnish } from './furnish.ts';
 import { beast as beastOf } from './beast.ts';
 import type { Piece } from './beast.ts';
 import { CAPES } from '../../shared/merit.ts';
-import { armParts, ball, BUILDS_OF, CHEST, CLOTH, coatParts, crown, detail, fit, foreParts, greave, HEAD, hatParts, HIDE, HIP, METAL, NECK, packParts, shinParts, reshape, SHOULDER, thighParts, THIGH, torsoParts, UPPER, wounds } from './body.ts';
+import { amuletParts, armParts, ball, beltParts, cloakParts, legParts, BUILDS_OF, CHEST, CLOTH, coatParts, crown, detail, fit, foreParts, greave, HEAD, hatParts, HIDE, HIP, METAL, NECK, packParts, shinParts, reshape, SHOULDER, thighParts, THIGH, torsoParts, UPPER, wounds } from './body.ts';
 import type { Limb } from './body.ts';
 import { blankHead, foeParts, headParts, skinOf } from './face.ts';
 import type { Face } from '../../shared/face.ts';
@@ -1062,6 +1062,9 @@ const GEAR_COLOR: Record<string, string> = {
   santa_hat: '#c4282c', party_hat: '#232a48', tiger_hat: '#e8942e', bamboo_hat: '#c9ac68', rabbit_ears: '#ece8f4', jade_crown: '#8fe0c8', war_plume: '#8a5a30', bone_crown: '#ece8dc', dragon_horns: '#ff7a3a', pumpkin_head: '#e07a1e',
   cloth_cap: '#9a8a6a', helmet: '#5d6a4e', leather_cap: '#7a4f2c', fur_cap: '#8a6f55', gas_mask: '#3f463c', medic_cap: '#f0f0ea', headlamp: '#3c4046',
   cloth_shirt: '#a4926c', leather_vest: '#744a2a', plate_vest: '#8b9298', fur_coat: '#8a6f55', medic_coat: '#f0f0ea', swat_vest: '#2b3038', hazmat: '#e0b82c',
+  rope_belt: '#bfa66e', leather_belt: '#6b3f20', tactical_belt: '#4b5338', titan_belt: '#4358b0', meteor_belt: '#3a3350', polar_belt: '#4f86c0', medic_belt: '#e8ecea', jade_belt: '#6cc4aa', war_belt: '#8a2a22', bone_belt: '#3a3446', dragon_belt: '#c8482a',
+  cloth_cloak: '#94804f', hide_cloak: '#7a5638', night_cloak: '#23273f', polar_cloak: '#5a8ab4', meteor_cloak: '#3a2c55',
+  cloth_pants: '#9c8a62', leather_pants: '#6e452a', combat_pants: '#4b5338', medic_pants: '#eceeea', polar_pants: '#c4d6e2', titan_pants: '#35468f', meteor_pants: '#2e2840', jade_pants: '#8fe0c8', war_pants: '#7a2a22', bone_pants: '#4a4458', dragon_pants: '#5a2a20',
   cloth_gloves: '#b0a07c', leather_gloves: '#7a4f2c', combat_gloves: '#34383c', medic_gloves: '#8fd0d8',
   sandals: '#c2a35e', boots: '#5c3a20', steel_boots: '#4a4f55', medic_shoes: '#f0f0ea', sneakers: '#d8443a',
   small_bag: '#7a5c38', large_bag: '#5f6b3f', huge_bag: '#8a4a30', tactical_bag: '#3f4636', dimension_bag: '#5a3fa0',
@@ -1225,12 +1228,12 @@ export class Actor {
     const { wear: w, color: c } = o, k = { ...PLAYER_LOOK, skin: c.skin ?? skinOf(o.face) }, tint = (g: Gear) => c[g] ?? GEAR_COLOR[w[g]!] ?? '#888';
     // 背心類露出便服袖子，其他上衣連袖子一起換色
     const vest = w.body === 'plate_vest' || w.body === 'swat_vest' || w.body === 'leather_vest';
-    const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = c.pants ?? k.pants, hair = c.hair ?? k.hair;
+    const shirt = w.body && !vest ? tint('body') : c.shirt ?? k.shirt, pants = w.legs ? tint('legs') : c.pants ?? k.pants, hair = c.hair ?? k.hair;
     const shape = o.face.body ?? 0, build = BUILDS_OF[shape]; this.wide = build.shoulder; this.hips = build.hip;
     const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = shape ? geo(`w${shape}:${n}:${id}`, () => [{ g: reshape(merge(parts(), 'body'), build, n === 'torso' ? n : n.slice(0, -1) as 'arm'), at: [0, 0, 0], c: '', whole: true }], 'body') : geo(`w:${n}:${id}`, parts, 'body'); };
     detail(2);
     const bc = w.body ? tint('body') : '', limb: Limb = { skin: k.skin }, bare = !w.body || vest;
-    put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}:${o.cape ?? ''}:${o.robe ?? ''}`, () => [...(o.robe ? robeParts(o.robe) : []), ...(o.cape === undefined ? [] : capeParts(CAPES[o.cape])), ...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
+    put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}:${o.cape ?? ''}:${o.robe ?? ''}:${w.belt}:${w.belt && tint('belt')}:${w.cloak}:${w.cloak && tint('cloak')}:${w.amulet}`, () => [...(w.belt ? beltParts(w.belt, tint('belt'), w.body) : []), ...(w.cloak && o.cape === undefined ? cloakParts(w.cloak, tint('cloak'), !!w.bag) : []), ...(w.amulet ? amuletParts(w.amulet, !!w.body) : []), ...(o.robe ? robeParts(o.robe) : []), ...(o.cape === undefined ? [] : capeParts(CAPES[o.cape])), ...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
     // 捏臉的組合太多，不放進共用快取；換新的就釋放舊的
     this.ownHead?.dispose();
     this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head), k.skin), ...(o.robe && !w.head ? robeHead(o.robe) : []), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
@@ -1240,8 +1243,9 @@ export class Actor {
     for (const [n, x] of [['L', 1], ['R', -1]] as const) {
       put(`arm${n}`, `${k.skin}:${shirt}`, () => armParts(limb, shirt));
       put(`fore${n}`, `${k.skin}:${bare ? '' : shirt}:${w.hands}:${glove?.c}`, () => foreParts(limb, x, bare ? null : shirt, glove, claw));
-      put(`leg${n}`, `${pants}`, () => thighParts(limb, pants, true, x));
-      put(`shin${n}`, `${pants}:${w.feet}:${fc}:${boot.open && k.skin}`, () => [...shinParts(limb, pants, boot, false, x), ...(steel ? greave(fc) : [])]);
+      const guard = () => (w.legs ? legParts(w.legs, pants, x) : { thigh: [], shin: [] });
+      put(`leg${n}`, `${pants}:${w.legs}`, () => [...thighParts(limb, pants, !w.legs, x), ...guard().thigh]);
+      put(`shin${n}`, `${pants}:${w.feet}:${fc}:${boot.open && k.skin}:${w.legs}`, () => [...shinParts(limb, pants, boot, false, x), ...(steel ? greave(fc) : guard().shin)]);
     }
   }
   /** glow：附魔武器外圍的光暈顏色 */

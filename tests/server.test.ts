@@ -105,7 +105,7 @@ describe('參觀避難所', () => {
     const s = newSave(); s.builds.push({ id: 900, t: 'chest', x: 0, z: 0, dir: 0, tier: 0, hp: 100, lv: 1, box: Array(30).fill(null).map((_, i) => (i ? null : { id: 'wood' as const, n: 7 })) }, { id: 901, t: 'pen', x: 2, z: 0, dir: 0, tier: 0, hp: 180, box: Array(8).fill(null), herd: [{ k: 'hen', age: 60, prog: 1 }] }); s.nextId = 950;
     expect((await req('POST', `/api/players/${a}/saves/1`, { writer: 'writer-aaaa', data: s })).code).toBe(201);
     const list = (await req('GET', url(b))).body; expect(list.homes).toMatchObject([{ id: a, name: '小明', liked: false }]); expect((await req('GET', url(a))).body.homes).toEqual([]);
-    const v = await req('GET', `${url(b)}?host=${a}`); expect(v.code).toBe(200); expect(JSON.stringify(v.body)).not.toContain('wood'); expect(v.body.herd).toHaveLength(1); expect(v.body.lv).toHaveLength(1); expect(v.body.hero).toMatchObject({ level: 1, hand: null }); expect(v.body.hero.wear).toHaveLength(5);
+    const v = await req('GET', `${url(b)}?host=${a}`); expect(v.code).toBe(200); expect(JSON.stringify(v.body)).not.toContain('wood'); expect(v.body.herd).toHaveLength(1); expect(v.body.lv).toHaveLength(1); expect(v.body.hero).toMatchObject({ level: 1, hand: null }); expect(v.body.hero.wear).toHaveLength(9);
     for (let i = 0; i < 2; i++) expect((await req('POST', url(b), { op: 'like', host: a })).body).toEqual({ likes: 1 });
     expect((await req('POST', url(a), { op: 'like', host: a })).code).toBe(400);
     const gift = { op: 'gift', run: run('a'), host: a, item: 'wood', n: 5, note: 1 };

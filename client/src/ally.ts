@@ -1,4 +1,4 @@
-import { heroPower } from '../../shared/ally.ts';
+import { heroPower, WEARS } from '../../shared/ally.ts';
 import type { Ally } from '../../shared/ally.ts';
 import { hordeTonight } from '../../shared/events.ts';
 import { newStack } from '../../shared/inventory.ts';
@@ -20,7 +20,7 @@ class AllyUnit {
   constructor(g: Game, a: Ally) {
     this.a = a; this.p = heroPower(a.hero); this.hp = this.p.hp;
     const q = resolve(g.cs, g.p.x + 2, g.p.z + 1, 0.4); this.x = q.x; this.z = q.z;
-    const equip = EQUIP_ORDER.map((_, i) => { const id = a.hero.wear[i]; return id ? newStack(id) : null; });
+    const equip = EQUIP_ORDER.map((_, i) => { const id = a.hero.wear[WEARS.indexOf(i)]; return id ? newStack(id) : null; });
     this.actor.dress(outfitOf({ equip, look: a.hero.look })); this.actor.hold(this.p.arm);
     const tag = nameTag(`${a.name}・Lv${a.hero.level}`, '#9ff0b8'); tag.position.y = 2.35; this.actor.root.add(tag); g.view.world.add(this.actor.root);
   }

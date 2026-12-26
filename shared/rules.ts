@@ -12,7 +12,7 @@ import type { Cost } from './recipes.ts';
 import type { Slot } from './inventory.ts';
 import { endHorde } from './events.ts';
 import type { ItemId } from './items.ts';
-import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
+import { BELT, CLOAK, EQUIP_ORDER, HANDS, item, LEFT, LEGS } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType, Recipe } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
@@ -51,7 +51,9 @@ export const clock = (t: number) => {
 };
 
 /** 體力上限 */
-export const maxStamina = (s: SaveData) => STAMINA + bonus(s, 'vigor');
+export const maxStamina = (s: SaveData) => STAMINA + bonus(s, 'vigor') + (s.equip[BELT] ? item(s.equip[BELT].id).vigor ?? 0 : 0);
+/** 披風縮短潛行時被發現的距離 */
+export const veilOf = (equip: Slot[]) => (equip[CLOAK] ? item(equip[CLOAK].id).veil ?? 0 : 0);
 /** 食物與水分上限 */
 export const maxFood = (s: SaveData) => 100 + bonus(s, 'appetite');
 export const maxHp = (s: SaveData) => 100 + (s.player.level - 1) * 3 + bonus(s, 'vitality') + gemSum(s.equip, 'hp') + enchantSum(s.equip, 'vigor');
@@ -125,7 +127,7 @@ export function hurtPlayer(s: SaveData, dmg: number, roll = Math.random(), cap =
   if (off && roll < blockVal(off)) { wear(s.equip, LEFT); return 0; }
   const real = Math.max(1, Math.round(dmg * (1 - Math.min(cap, guardAll(s)))));
   s.player.hp = Math.max(0, s.player.hp - real);
-  for (const i of [0, 1, 2, HANDS]) wear(s.equip, i);
+  for (const i of [0, 1, 2, HANDS, BELT, CLOAK, LEGS]) wear(s.equip, i);
   return real;
 }
 

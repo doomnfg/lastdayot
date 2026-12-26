@@ -14,7 +14,7 @@ it('分身只複製外觀、等級與裝備種類；內容壞掉也不會出錯'
   expect(v.hero!.hand).toBe('rifle'); expect(v.hero!.wear[0]).toBe('helmet'); expect(v.hero!.look).not.toHaveProperty('saved'); expect(heroPower(v.hero!).shoot).toBe(true);
   const me = newSave(); me.ally = { id: 3, name: v.name, hero: v.hero! }; expect(validateSave(clone(me))).toBeNull();
   me.ally.hero.wear[0] = 'nope'; expect(validateSave(clone(me))).toBe('合作防守錯誤');
-  const bad = heroOf(NaN, 'x', { dye: 5 }); expect(bad).toEqual({ level: 1, wear: [null, null, null, null, null], hand: null }); expect(validAlly({ id: 1, name: 'a', hero: bad })).toBe(true); expect(heroPower(heroOf(200, [], null)).dmg).toBeLessThanOrEqual(75);
+  const bad = heroOf(NaN, 'x', { dye: 5 }); expect(bad).toEqual({ level: 1, wear: Array(9).fill(null), hand: null }); expect(validAlly({ id: 1, name: 'a', hero: { ...bad, wear: Array(5).fill(null) } }), '舊資料只有五項').toBe(true); expect(validAlly({ id: 1, name: 'a', hero: bad })).toBe(true); expect(heroPower(heroOf(200, [], null)).dmg).toBeLessThanOrEqual(75);
   const p = { op: 'gift', run: 'abcdefabcdefabcdef12', host: 3, item: 'medkit', n: 2, note: THANK_NOTE, at: 5 }; expect(parsePost(p)).toMatchObject({ note: NOTES.length - 1 }); expect(validPosts([p])).toBe(true);
 });
 it('怪物廣場約 5%：沒有隔間、怪物很多、出發點附近安全；第 1 層與傳送門樓層不會出現', () => {

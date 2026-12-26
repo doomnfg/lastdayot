@@ -1,6 +1,6 @@
 import { validEnchant } from './enchant.ts';
 import { FORGE_MAX } from './forge.ts';
-import { EQUIP_ORDER, isItem } from './items.ts';
+import { EQUIP_LENS, EQUIP_ORDER, isItem } from './items.ts';
 import { slotOf } from './inventory.ts';
 import type { Slot, Stack } from './inventory.ts';
 import type { SaveData } from './save.ts';
@@ -60,5 +60,5 @@ export function validSets(x: unknown): boolean {
   if (!Array.isArray(x) || x.length > SETS) return false;
   return x.every((set) => set === null || validLoadout(set));
 }
-export const validLoadout = (set: unknown): boolean => (Array.isArray(set) && set.length === EQUIP_ORDER.length && set.every((w, i) => w === null || (typeof w === 'object' && isItem(w.id) && slotOf(w.id) === EQUIP_ORDER[i]
+export const validLoadout = (set: unknown): boolean => (Array.isArray(set) && set.length > 4 && EQUIP_LENS.includes(set.length) && set.every((w, i) => w === null || (typeof w === 'object' && isItem(w.id) && slotOf(w.id) === EQUIP_ORDER[i]
     && (w.u === undefined || (Number.isInteger(w.u) && w.u >= 0 && w.u <= FORGE_MAX)) && validEnchant(w.id, w.e) && (w.a === undefined || (Array.isArray(w.a) && w.a.length <= 6 && w.a.every((a: unknown) => typeof a === 'string' && a.length < 24))))));

@@ -1,3 +1,4 @@
+import { EQUIP_ORDER } from './items.ts';
 import { newStack } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import { newSave } from './save.ts';
@@ -42,7 +43,7 @@ export function trialSave(week: number, rule = weekRule(week)): SaveData {
   const s = newSave(), ban = rule.ban;
   s.week = week; s.goal = 999; s.talent.total = 1;
   s.player.level = KIT_LV; s.skills = { melee: 4, ranged: 4, vitality: 5, swift: 3, scavenge: 3 };
-  s.equip = [newStack('helmet'), newStack('plate_vest'), newStack('steel_boots'), newStack('tactical_bag'), newStack('combat_gloves'), null, null];
+  s.equip = [newStack('helmet'), newStack('plate_vest'), newStack('steel_boots'), newStack('tactical_bag'), newStack('combat_gloves')]; while (s.equip.length < EQUIP_ORDER.length) s.equip.push(null);
   s.inv = Array(45).fill(null);
   const items: [ItemId, number][] = [];
   for (const k of ['melee', 'ranged'] as const) if (ban !== k) { const [arms, ammo] = ARMS[k]; items.push(...arms.slice(0, ban ? 3 : 2).map((id) => [id, 1] as [ItemId, number]), ...(Object.entries(ammo) as [ItemId, number][])); }

@@ -116,6 +116,8 @@ export const WARM: Record<string, number> = {
   jade_robe: 34, jade_wraps: 10, jade_boots: 12, war_armor: 30, war_gauntlets: 12, war_boots: 14, bone_armor: 26, bone_claws: 10, bone_boots: 12, dragon_mail: 46, dragon_claws: 14, dragon_boots: 18,
   polar_hood: 24, polar_coat: 60, polar_gloves: 14, polar_boots: 20,
   cloth_cap: 8, leather_cap: 14, helmet: 8, medic_cap: 8, fur_cap: 20, santa_hat: 20, party_hat: 12, tiger_hat: 20, gas_mask: 14, bamboo_hat: 12, rabbit_ears: 14, jade_crown: 14, war_plume: 14, bone_crown: 14, dragon_horns: 16, pumpkin_head: 18, cloth_shirt: 15, leather_vest: 28, plate_vest: 14, medic_coat: 22, fur_coat: 45, wool_coat: 55,
+  polar_belt: 6, medic_belt: 2, jade_belt: 3, war_belt: 4, bone_belt: 3, dragon_belt: 5, medic_pants: 10, jade_pants: 14, war_pants: 16, bone_pants: 12, dragon_pants: 20,
+  rope_belt: 1, leather_belt: 2, tactical_belt: 3, titan_belt: 3, meteor_belt: 4, cloth_cloak: 10, hide_cloak: 24, night_cloak: 12, polar_cloak: 32, meteor_cloak: 18, cloth_pants: 8, leather_pants: 14, combat_pants: 12, polar_pants: 26, titan_pants: 12, meteor_pants: 16,
   cloth_gloves: 8, leather_gloves: 12, combat_gloves: 12, medic_gloves: 8, sandals: 2, boots: 14, steel_boots: 12, medic_shoes: 10,
   titan_helmet: 12, titan_vest: 20, titan_gloves: 12, titan_boots: 14, meteor_helmet: 16, meteor_vest: 32, meteor_gloves: 16, meteor_boots: 18,
 };

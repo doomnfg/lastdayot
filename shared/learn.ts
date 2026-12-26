@@ -15,11 +15,11 @@ export const BOSS_PLANS: Partial<Record<EnemyType, ItemId[]>> = {
   conductor: ['titan_shield'],
   kraken: ['meteor_bow'],
   titan: ['titan_sword'],
-  snowbeast: ['polar_hood', 'polar_coat', 'polar_gloves', 'polar_boots'],
-  foreman: ['titan_helmet', 'titan_vest', 'titan_gloves', 'titan_boots'],
+  snowbeast: ['polar_hood', 'polar_coat', 'polar_gloves', 'polar_boots', 'polar_belt', 'polar_cloak', 'polar_pants'],
+  foreman: ['titan_helmet', 'titan_vest', 'titan_gloves', 'titan_boots', 'titan_belt', 'titan_pants'],
   // 槍械的設計圖只放在監獄，其他首領給近戰、弓與防具
   warden: ['dragon_shotgun', 'frost_smg', 'judge_rifle'],
-  chimera: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots'],
+  chimera: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots', 'meteor_belt', 'meteor_pants', 'meteor_cloak'],
   captain: ['meteor_sword'],
   bloodlord: ['crimson_blade', 'crimson_shield'],
 };

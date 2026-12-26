@@ -39,7 +39,7 @@ function gearOn(day: number, skip?: RealmId): CrossDeal[] {
   return order.map((w, i): CrossDeal => {
     const list = WANTS[w], a = list[Math.floor(R() * list.length)], amount = irand(R, a[1], a[2]);
     if (i < 2) { const get = REALMS[w].gear as ItemId; return { kind: 'arm', w, why: a[3], want: { [a[0]]: amount * 4, rift_shard: ARM_SHARD, token: GEAR_TOKEN.arm }, get, n: 1, stock: 1, a: rollAffix(get, R, 1) }; }
-    const part = Math.floor(R() * 4), get = SETS[w].parts[part] as ItemId, shard = RECIPES.find((r) => r.out === get)!.cost.rift_shard ?? 2;
+    const part = Math.floor(R() * SETS[w].parts.length), get = SETS[w].parts[part] as ItemId, shard = RECIPES.find((r) => r.out === get)!.cost.rift_shard ?? 2;
     return { kind: 'wear', w, why: a[3], want: { [a[0]]: amount * 3, rift_shard: shard * WEAR_SHARD, token: part === 1 ? GEAR_TOKEN.body : GEAR_TOKEN.wear }, get, n: 1, stock: 1 };
   });
 }

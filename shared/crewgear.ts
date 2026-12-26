@@ -5,7 +5,7 @@ import { armorVal } from './forge.ts';
 import { bornArm, bornHp, bornGuard, KIN, kinOf } from './beast.ts';
 import type { Slot, Stack } from './inventory.ts';
 import { count, removeItem } from './inventory.ts';
-import { EQUIP_ORDER, HANDS, item, RIGHT } from './items.ts';
+import { EQUIP_LENS, EQUIP_ORDER, HANDS, item, RIGHT } from './items.ts';
 import { weaponOf } from './mods.ts';
 import { guardOf } from './rules.ts';
 import type { SaveData } from './save.ts';
@@ -74,4 +74,4 @@ export function stripGear(s: SaveData, w: Worker): string | null {
   return null;
 }
 export const validGear = (g: unknown, slot: (x: unknown) => boolean) => g === undefined
-  || Array.isArray(g) && g.length === EQUIP_ORDER.length && g.every((x, i) => x === null || slot(x) && x.n === 1 && canWear(x.id, i));
+  || Array.isArray(g) && g.length > 4 && EQUIP_LENS.includes(g.length) && g.every((x, i) => x === null || slot(x) && x.n === 1 && canWear(x.id, i));

@@ -848,10 +848,12 @@ export class Game {
       this.ui.toast(`${d.icon} 世界改變了：${d.name}`, 'good');
     }
     this.syncClue(); this.ui.dirty(); this.ui.save(); }
+  /** 附魔武器的光暈顏色 */
+  glowOf(st: Stack | null) { return enchantColor(st?.e); }
   private dressed = '';
   /** 裝備或染色改變時更新外觀 */
   dress() {
-    const s = this.s, key = `${s.equip.slice(0, 5).map((e) => e?.id)}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}|${JSON.stringify(s.look?.face)}|${s.look?.robe}|${s.job === 'mage' && !s.look?.plain}`;
+    const s = this.s, key = `${s.equip.map((e, i) => (i === RIGHT || i === LEFT ? 0 : e?.id))}|${s.look?.cape}|${s.look?.bare}|${JSON.stringify(s.look?.dye)}|${JSON.stringify(s.look?.face)}|${s.look?.robe}|${s.job === 'mage' && !s.look?.plain}`;
     if (key !== this.dressed) { this.dressed = key; this.actor.dress(outfitOf(s)); }
   }
   /** 目前的場景，供配樂與環境音使用 */
@@ -2556,7 +2558,7 @@ export class Game {
     else if (e.stun > 0) { if (e.skill === 'move') { e.skill = ''; e.mode = 'chase'; } /* 暈眩中不行動 */ }
     else if (e.mode === 'idle') {
       // 動物靠聲音警覺，潛行時幾乎要貼近才會發現
-      let see = def.sight * (this.sneak ? (isMeek(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
+      let see = def.sight * (this.sneak ? (isMeek(e.t) ? 0.22 : 0.42) * (1 - bonus(this.s, 'stealth')) * (1 - setBonus(this.s.equip).stealth) * (1 - R.veilOf(this.s.equip)) : 1) * (R.isNight(this.s.time) ? 1.15 : 1) * W.WEATHERS[this.weather].sight;
       if ((Math.sin(e.dir) * dx + Math.cos(e.dir) * dz) / dist < 0.1) see *= 0.5; // 背後不易察覺
       if (!lostYou && dist < see && !blocked(this.cs, e.x, e.z, p.x, p.z)) this.alert(e);
       else if (e.timer <= 0) {

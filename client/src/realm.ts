@@ -42,7 +42,7 @@ export function luckHtml(id: LuckId) {
 /** 套裝設計圖的進度；fresh 為這次剛學會的部位 */
 const planBox = (s: SaveData, fresh: string[] = []) => {
   const id = s.realm!.now!.w, d = SETS[id], all = plansOf(id), n = all.filter((x) => planKnown(s, x)).length;
-  return `<h3>${item('blueprint').icon} ${d.name}設計圖 ${n}/${all.length}</h3><div class="schem">${all.map((x) => `<div class="${fresh.includes(x) ? 'new' : planKnown(s, x) ? '' : 'lack'}">${item(x).icon}<b>${item(x).name}</b><small>${fresh.includes(x) ? '剛學會' : planKnown(s, x) ? '已學會' : '尚未取得'}</small></div>`).join('')}</div><p>2 件：${d.text[0]}<br>4 件：${d.text[1]}</p>`;
+  return `<h3>${item('blueprint').icon} ${d.name}設計圖 ${n}/${all.length}</h3><div class="schem">${all.map((x) => `<div class="${fresh.includes(x) ? 'new' : planKnown(s, x) ? '' : 'lack'}">${item(x).icon}<b>${item(x).name}</b><small>${fresh.includes(x) ? '剛學會' : planKnown(s, x) ? '已學會' : '尚未取得'}</small></div>`).join('')}</div><p>2 件：${d.text[0]}<br>4 件：${d.text[1]}<br>6 件：${d.text[2]}</p>`;
 };
 export function winHtml(s: SaveData, p: RealmPrize) {
   const w = REALMS[s.realm!.now!.w], d = JOBS4[w.job], plans = p.plans.length ? `${planBox(s, p.plans)}<p>已經永久學會，可以在工作台製作。</p>` : '';
