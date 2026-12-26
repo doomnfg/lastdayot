@@ -270,7 +270,11 @@ describe('屍潮', () => {
       s.horde.w = w; s.horde.wave = 1; const d = REALMS[w], kinds = new Set(Array.from({ length: 200 }, (_, i) => EV.hordeFoe(s, 0, i / 200))); expect([...kinds].sort()).toEqual(d.foes.map((f) => f[0]).sort());
       s.horde.wave = 3; s.horde.left = 9; const seen = Array.from({ length: 9 }, (_, i) => EV.hordeFoe(s, i, 0.5)); expect(seen.filter((t) => d.bosses.includes(t)).sort()).toEqual([...d.bosses].sort()); expect(validateSave(s)).toBeNull();
     }
-    const box = EV.endHorde(s, true, 1)!; expect(box.some((x) => x?.id === 'rift_shard')).toBe(true); expect(s.horde.w).toBeUndefined(); s.horde.w = 'toString' as never; expect(validateSave(s)).toBe('horde 錯誤');
+    for (const [lv, lo] of [[9, 2], [10, 3], [20, 4], [30, 5], [40, 6]] as const) {
+      const got = new Set(Array.from({ length: 40 }, (_, i) => { s.player.level = lv; s.horde.w = 'dead'; return EV.endHorde(s, true, i * 7919)!.find((x) => x?.id === 'rift_shard')!.n; })); expect([...got].sort()).toEqual([lo, lo + 1]);
+    }
+    expect(EV.endHorde(s, true, 1)!.some((x) => x?.id === 'rift_shard')).toBe(false);
+    for (const n of [3, 60]) for (let i = 0; i < 40; i++) { s.horde.n = n; s.horde.w = 'war'; const ids = EV.endHorde(s, true, i * 7919)!.map((x) => x?.id); for (const id of ['blueprint', 'repair_kit', 'rift_shard', 'token', 'shell']) expect(ids).toContain(id); } expect(s.horde.w).toBeUndefined(); s.horde.w = 'toString' as never; expect(validateSave(s)).toBe('horde 錯誤');
   });
   it('等級 10、20、30、40 各增強一次，每一項都不會變弱', () => {
     const s = newSave(), total = (lv: number) => { s.player.level = lv; return [1, 2, 3].reduce((a, w) => a + EV.hordeOf(s, w), 0); };

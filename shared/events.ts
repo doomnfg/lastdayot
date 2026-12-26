@@ -250,14 +250,15 @@ export function endHorde(s: SaveData, won: boolean, seed = Math.random() * 1e9):
   Object.assign(h, { wave: 0, left: 0, next: dayOf(Math.max(0, s.time - 360)) + HORDE_EVERY });
   if (!won) return null;
   h.n++;
+  // 放不下就加格子，獎品不會因為寶箱滿了而消失
   const box: Slot[] = Array(12).fill(null), R = rng(seed);
-  const add = (id: ItemId, lo: number, hi: number) => addItem(box, id, irand(R, lo, hi));
+  const add = (id: ItemId, lo: number, hi: number) => { let n = irand(R, lo, hi); while ((n = addItem(box, id, n)) > 0) box.push(null, null, null, null); };
   add('iron_bar', 3, 5 + n); add('parts', 1, 2 + n); add('bandage', 2, 4); add('gunpowder', 2, 4); add('tape', 1, 3); add('canned', 2, 4); add('token', 5, 10 + n);
   if (n >= 1) { add('medkit', 1, 2); add('ammo_9mm', 10, 20); }
   if (n >= 2) add('shell', 6, 12);
   if (n >= 3 && R() < 0.5) add('shotgun', 1, 1);
-  if (w) add('rift_shard', 2, 3);
   const k = hordeRank(s);
+  if (w) add('rift_shard', 2 + k, 3 + k); // 異世界軍團：強度每升一級多一顆
   if (k) { add('token', k * 10, k * 15); add('repair_kit', 1, k); add('blueprint', 1, k); }
   return box;
 }

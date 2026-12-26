@@ -3,6 +3,10 @@ export interface Release { version: string; date: string; title: string; items: 
 /** 各版變化，新版放最前面；第一筆的版本必須與 package.json 相同（有自動測試把關） */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.84.1', date: '2026-12-26', title: '異世界軍團的異界結晶',
+    items: ['守住異世界軍團時，寶箱裡的異界結晶會隨屍潮強度增加：未滿等級 10 為 2 到 3 顆，等級 10、20、30、40 各再多 1 顆，最多 6 到 7 顆。', '修正：屍潮寶箱的獎品種類太多時，最後幾樣（圖紙碎片、維修包）會裝不下而消失。'],
+  },
+  {
     version: '0.84.0', date: '2026-12-26', title: '更兇猛的屍潮與異界主的報復',
     items: [
       '屍潮數量提高：第一次從 4、6、8 隻變成 5、8、11 隻，每波基本上限從 16 隻提高到 24 隻。',
