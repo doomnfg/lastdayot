@@ -55,10 +55,8 @@ import { pick as pitPick, pitBar, pitPanel } from './pit.ts';
 import * as R from '../../shared/rules.ts';
 import { precious, preview, recycle, yields } from '../../shared/recycle.ts';
 import { canPay, isNook, stock, stores, pooled } from '../../shared/stock.ts';
-import { learn, missing, rank, skillPoints, SKILL_IDS, SKILLS } from '../../shared/skills.ts';
-import { abandon, accept, awaken, has as knows, progress, ready as uniqueReady, UNIQUE_IDS, UNIQUES } from '../../shared/unique.ts';
-import type { UniqueId } from '../../shared/unique.ts';
-import type { SkillId } from '../../shared/skills.ts';
+import { skillPoints } from '../../shared/skills.ts';
+import { ready as uniqueReady } from '../../shared/unique.ts';
 import { questOf } from '../../shared/quests.ts';
 import { letterTo, quitJob, takeExam, takeJob, appraise, GRADE, jobOf, RANKS } from '../../shared/adventure.ts';
 import { guildPanel, guildTabs } from './adventure.ts';
@@ -74,8 +72,7 @@ import type { ModId } from '../../shared/mods.ts';
 import { ownBow, turretAmmo } from './crew.ts';
 import { careRow, yardAct, yardPanel } from './yard.ts';
 import { BLOOD, bloodIn, hordeNight, isBlood } from '../../shared/blood.ts';
-import { ARM, ARM_IDS, ARM_KINDS, ARM_STEPS, armAlt, armDmg, armHits, armKind, armLv, armName, swapArm } from '../../shared/armsman.ts';
-import type { ArmKind } from '../../shared/armsman.ts';
+import { ARM, ARM_KINDS, armAlt, armDmg, armKind, armLv, armName } from '../../shared/armsman.ts';
 import { endTale, friend, hearTale, TALE_XP, moodFace, moodOf, MOOD, moodWhy, TALE, taleOf, taleProg, taleReady, TALES, treat, treats } from '../../shared/mood.ts';
 import { dayOf } from '../../shared/rules.ts';
 import { PARRY } from '../../shared/parry.ts';
@@ -147,6 +144,7 @@ import { MUT_IDS, MUTS } from '../../shared/mutate.ts';
 import { mealHours, mealNow, MEALS } from '../../shared/meal.ts';
 import { MACHINES, spin, TIERS as WINS } from '../../shared/slots.ts';
 import type { Machine, Spin, Tier } from '../../shared/slots.ts';
+import { skillPage } from './skillpage.ts';
 import { ENEMIES, isAnimal, isMeek, isBoss, MAP_IDS, SALVAGE, ZONES } from '../../shared/zones.ts';
 import type { NodeType, ZoneId } from '../../shared/zones.ts';
 import { adviseLv, HARSH, hasTier, NORMAL, tierLocked, tierLv, TIERS, underLv } from '../../shared/tier.ts';
@@ -549,64 +547,8 @@ export class UI implements Hooks {
     return `<p class="outlook"><b>${se.icon} ${se.name}季</b>${se.text}。<br><b>${w.icon} ${w.name}</b>${w.text}。<span>預報：${W.forecast(t).map((x) => `${R.clock(x.at)} ${W.WEATHERS[x.w].icon}${W.WEATHERS[x.w].name}`).join('、')}</span></p>`;
   }
   openSkills() {
-    const g = this.g, s = g.s;
-    this.skillsOpen = true; g.paused = true;
-    const BOOKS = [['戰鬥', '⚔️', 'red'], ['採集', '🌲', 'green'], ['生存', '❤️', 'blue'], ['製作', '🔧', 'purple'], ['獨特', '👑', 'gold']] as const;
-    type Pick = SkillId | UniqueId;
-    const isU = (i: Pick): i is UniqueId => Object.hasOwn(UNIQUES, i);
-    let tab = '', pick: Pick = s.uniq?.on?.id ?? SKILL_IDS.find((i) => rank(s, i)) ?? SKILL_IDS[0], top = 0, armed = '';
-    const bookOf = (i: Pick) => (isU(i) ? '獨特' : SKILLS[i].group), color = (i: Pick) => BOOKS.find(([k]) => k === bookOf(i))![2];
-    /** 由前置關係排成一欄一條的技能樹 */
-    const chain = (root: SkillId): SkillId[] => { const out = [root]; for (let i = 0; i < out.length; i++) for (const k of SKILL_IDS) if (!out.includes(k) && SKILLS[k].need && Object.hasOwn(SKILLS[k].need, out[i])) out.push(k); return out; };
-    const draw = () => {
-      const pts = skillPoints(s), mine = g.powers.list, t = s.talent.has, got: Pick[] = [...UNIQUE_IDS.filter((i) => knows(s, i)), ...SKILL_IDS.filter((i) => rank(s, i))];
-      const lv = (i: Pick) => (isU(i) ? (knows(s, i) ? '★' : '') : rank(s, i) || ''), def = (i: Pick) => (isU(i) ? UNIQUES[i] : SKILLS[i]);
-      const cell = (i: Pick) => `<button data-s="${i}" class="skcell ${color(i)} ${i === pick ? 'sel' : ''}" aria-label="${def(i).name}" title="${def(i).name}"><i>${lv(i)}</i><b>${def(i).icon}</b></button>`;
-      const row = (i: Pick) => {
-        const miss = isU(i) ? [] : missing(s, i), sub = isU(i) ? (knows(s, i) ? '已領悟' : s.uniq?.on?.id === i ? (uniqueReady(s) ? '可以領悟！' : '試煉進行中') : `試煉・等級 ${UNIQUES[i].lv}`)
-          : miss.length ? `🔒 ${miss.map(([k, n]) => `${SKILLS[k].name} ${n}`).join('、')}` : `${rank(s, i)} / ${SKILLS[i].max}`;
-        return `<button data-s="${i}" class="skrow ${color(i)} ${lv(i) ? '' : 'off'} ${miss.length ? 'lock' : ''} ${i === pick ? 'sel' : ''}" aria-pressed="${i === pick}"><b>${def(i).icon}</b><span>${def(i).name}<small>${sub}</small></span>${isU(i) ? '' : `<u style="width:${rank(s, i) / SKILLS[i].max * 100}%"></u>`}</button>`;
-      };
-      const body = (k: string) => k === '獨特' ? `<div>${UNIQUE_IDS.map(row).join('')}</div>` : `<div class="tree">${SKILL_IDS.filter((i) => SKILLS[i].group === k && !SKILLS[i].need).map((i) => `<div>${chain(i).map(row).join('<em>▼</em>')}</div>`).join('')}</div>`;
-      let info = '', act = '';
-      if (isU(pick)) {
-        const d = UNIQUES[pick], own = knows(s, pick), on = s.uniq?.on?.id === pick, now = progress(s, pick);
-        info = `<strong>${d.name}<small>獨特技能</small></strong><p>${d.text}</p><p class="next">${own ? '已領悟，永久生效' : `試煉：${d.goals.map((x, i) => `${x.text} ${on ? `${now[i]}/${x.n}` : x.n}`).join('、')}`}</p>`;
-        act = own ? '<button disabled>已領悟</button>' : on ? (uniqueReady(s) ? '<button class="main" id="skgain">領悟</button>' : `<button id="skdrop" class="${armed === 'drop' ? 'danger' : ''}">${armed === 'drop' ? '確定放棄？' : '放棄試煉'}</button>`)
-          : `<button class="main" id="sktrial" ${s.player.level < d.lv || s.uniq?.on || s.week !== undefined ? 'disabled' : ''}>${s.player.level < d.lv ? `等級 ${d.lv} 開放` : s.uniq?.on ? '已有試煉進行中' : '接下試煉'}</button>`;
-      } else {
-        const d = SKILLS[pick], r = rank(s, pick), full = r >= d.max, miss = missing(s, pick);
-        info = `<strong>${d.name}<small>${r}/${d.max} 級</small></strong><p>${r ? `目前：${d.desc(r)}` : '尚未學習'}</p><p class="next">${full ? '已達最高級' : `${r ? '下一級' : '學會後'}：${d.desc(r + 1)}`}</p>${miss.length ? `<p class="miss">需要先學會：${miss.map(([k, n]) => `${SKILLS[k].name} ${n} 級（目前 ${rank(s, k)}）`).join('、')}</p>` : ''}`;
-        act = `<button class="main" id="sklearn" ${full || pts < 1 || miss.length ? 'disabled' : ''}>${full ? '已滿級' : miss.length ? '尚未解鎖' : pts < 1 ? '技能點不足' : r ? '升級（1 點）' : '學習（1 點）'}</button>`;
-      }
-      const m = modal(`<div class="card skillbook"><header><h2>技能</h2><span>技能點 <b class="pts">${pts}</b></span><button id="skdone">關閉（K）</button></header>
-        <div class="skleft">
-          <section class="skact"><h3>主動技能<button id="skjob">${s.job ? '職業（G）' : '選擇職業（G）'}</button></h3>${mine.map((id, i) => `<p><b>${POWERS[id].icon}</b><span>${POWERS[id].name}<small>${'ZXV'[i]} 鍵・冷卻 ${coolOf(s, id)} 秒・熟練度 ${rankOf(masteryOf(s, id))} 級</small></span></p>`).join('') || '<p class="none">選擇職業後會有主動技能</p>'}</section>
-          <section class="skact"><h3>天賦<button id="sktalent">${t ? '查看（T）' : '免費抽取（T）'}</button></h3>${t ? `<p><b>${TALENTS[t.id].icon}</b><span><em class="g${t.g}">${t.g}</em> ${TALENTS[t.id].name}<small>${talentText(t)}</small></span></p>` : '<p class="none">尚未抽取</p>'}</section>
-          ${s.gene ? `<section class="skact"><h3>基因優化<small>${([1, 2, 3] as const).map((x) => `${GENE_TIERS[x].name} ${geneUsed(s, x)}/${GENE_TIERS[x].max}`).join('・')}</small></h3>${GENE_STATS.filter((k) => geneValue(s, k)).map((k) => `<p><b>${GENES[k].icon}</b><span>${GENES[k].name}<small>${GENES[k].text(geneValue(s, k))}</small></span></p>`).join('')}</section>` : ''}
-          <section class="skact arms"><h3>武器大師<small>用同類武器命中敵人就會熟練</small></h3>${ARM_IDS.map((k) => { const lv = armLv(s, k), a = ARM_KINDS[k], n = armHits(s, k), to = ARM_STEPS[lv]; return `<p><b>${a.icon}</b><span>${a.name} ${lv} 級<small>傷害 +${Math.round(armDmg(s, k) * 100)}%${to ? `・${n}/${to}` : '・已滿級'}</small><small>${lv >= ARM.move ? '✅' : `🔒 ${ARM.move} 級`}「${a.move}」${a.text}</small>${lv >= ARM.top ? `<small>✅「${a.alt}」${a.altText}</small><button data-arm="${k}">使用中：${armName(s, k)}（點一下更換）</button>` : `<small>🔒 ${ARM.top} 級「${a.alt}」${a.altText}</small>`}</span></p>`; }).join('')}</section>
-          <section class="skown"><h3>已學會<small>${got.length} 種</small></h3><div>${got.map(cell).join('') || '<p class="none">從右邊選一個技能開始</p>'}</div><button id="skreset" class="${armed === 'reset' ? 'danger' : ''}" ${Object.keys(s.skills).length ? '' : 'disabled'}>${armed === 'reset' ? '確定全部重置？' : '重新分配技能點'}</button></section>
-        </div>
-        <div class="sklist">${BOOKS.filter(([k]) => !tab || tab === k).map(([k, , c]) => `<h3 class="${c}">${k}${k === '獨特' ? '<small>完成試煉才能領悟，不用技能點</small>' : ''}</h3>${body(k)}`).join('')}</div>
-        <nav class="sktabs"><button data-tab="" class="${tab ? '' : 'on'}"><b>📖</b><small>全部</small></button>${BOOKS.map(([k, icon, c]) => `<button data-tab="${k}" class="${c} ${tab === k ? 'on' : ''}"><b>${icon}</b><small>${k}</small></button>`).join('')}</nav>
-        <div class="skinfo ${color(pick)}"><b class="ic">${def(pick).icon}</b><div>${info}</div>${act}</div>
-        <p class="sknote">每升一級獲得 1 點，閱讀技能書也能獲得（已讀 ${s.books} 本）。學會的技能全部同時生效。</p></div>`);
-      const list = m.querySelector<HTMLElement>('.sklist')!; list.scrollTop = top; list.onscroll = () => { top = list.scrollTop; };
-      const on = (id: string, f: () => void) => { const b = document.getElementById(id); if (b) b.onclick = f; };
-      const done = (err: string | null) => { armed = ''; if (err) this.toast(err, 'bad'); else sfx.magic(); draw(); };
-      m.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => { b.onclick = () => { pick = b.dataset.s as Pick; armed = ''; if (tab && bookOf(pick) !== tab) { tab = bookOf(pick); top = 0; } sfx.pick(); draw(); }; });
-      m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab!; top = 0; armed = ''; if (tab && bookOf(pick) !== tab) pick = tab === '獨特' ? s.uniq?.on?.id ?? UNIQUE_IDS[0] : SKILL_IDS.find((i) => SKILLS[i].group === tab)!; draw(); }; });
-      m.querySelectorAll<HTMLElement>('[data-arm]').forEach((b) => { b.onclick = () => { done(swapArm(s, b.dataset.arm as ArmKind)); this.save(); }; });
-      on('sklearn', () => done(learn(s, pick as SkillId)));
-      on('sktrial', () => { done(accept(s, pick as UniqueId)); this.save(); });
-      on('skgain', () => { const id = awaken(s); done(null); if (id) this.toast(`領悟了獨特技能「${UNIQUES[id].name}」！`, 'good'); this.save(); });
-      on('skdrop', () => { if (armed !== 'drop') { armed = 'drop'; return draw(); } armed = ''; abandon(s); draw(); });
-      on('sktalent', () => { this.closeSkills(); this.openTalent(); });
-      on('skjob', () => { this.closeSkills(); this.openJob(); });
-      on('skdone', () => this.closeSkills());
-      on('skreset', () => { if (armed !== 'reset') { armed = 'reset'; return draw(); } armed = ''; s.skills = {}; g.p.hp = Math.min(g.p.hp, R.maxHp(s)); draw(); });
-    };
-    draw();
+    this.skillsOpen = true; this.g.paused = true;
+    skillPage(this.g, { close: () => this.closeSkills(), job: () => { this.closeSkills(); this.openJob(); }, talent: () => { this.closeSkills(); this.openTalent(); }, save: () => this.save(), toast: (x, k) => this.toast(x, k) });
   }
   /** 天賦：第一次免費抽取，之後用代幣重抽並決定是否更換 */
   openTalent() {
