@@ -68,6 +68,7 @@ import { Exit } from './exit.ts';
 import { STAIRS, STAIR_SIZE, arrival, b2Open, BOX_SIZE, boxGone, callLift, DECOR_SIZE, enterZone, generate, hash, irand, LIFT, mineTo, openBox, openSpot, PIT_DOOR, PIT_GATE, PIT_STAIR, RING, SHAFT, rollLoot, rollPrize, salvage, seaAt, seaGap } from '../../shared/worldgen.ts';
 import type { Decor, Stair, GBox, GNode, World } from '../../shared/worldgen.ts';
 import { campOf, canCamp, pitchCamp, strikeCamp } from '../../shared/camp.ts';
+import { chestFrom, putChest, sendChests, stow } from '../../shared/bosschest.ts';
 import { ENEMIES, isAnimal, isMeek, isTimid, isBig, isBoss, isHuman, LOOT, NODES, SALVAGE, toolText, ZONES } from '../../shared/zones.ts';
 import type { EnemyType, ZoneId } from '../../shared/zones.ts';
 import { gainRep, intelNow, isShop, SHOP_IDS, shopOpen, SHOPS, storyKill, storyOf, storyReady, storyText, tipBox } from '../../shared/village.ts';
@@ -279,6 +280,7 @@ const ghostOk = new THREE.MeshBasicMaterial({ color: '#6fe08a', transparent: tru
 
 /** 信標的光柱；等級愈高愈亮 */
 const beamGeo = new THREE.CylinderGeometry(0.34, 0.34, 26, 10, 1, true).translate(0, 15, 0), beamMat = ['#8fd8ff', '#8ea2ff', '#ffb070'].map((color, i) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2 + i * 0.06, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+const chestBeam = new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
 const beamOf = (lv: number) => new THREE.Mesh(beamGeo, beamMat[lv] ?? beamMat[0]);
 
 export class Game {
@@ -391,6 +393,8 @@ export class Game {
     this.auto.stop(); this.toss.clear(); this.powers.clear(); this.moves.clear(); this.fireworks.clear(); this.rollMove = null; this.festBoss = null;
     const z = this.p.zone;
     if (z !== 'maze') endRun(this.s);
+    this.haul = null; this.falls = [];
+    const sent = this.s.visit ? 0 : sendChests(this.s); if (sent) this.ui.toast('沒打開的首領寶箱已送回避難所', 'good');
     this.zone = z === 'maze' ? mazeFloor(this.s) : z === 'realm' ? realmRoom(this.s) : enterZone(this.s, z);
     if (z === 'home' && !this.s.visit) { runYard(this.s); runRobots(this.s); runRanch(this.s); runLines(this.s); } // 補算離家期間的收成
     this.world = this.s.mode ? modeWorld(this.s.mode, this.s.week!) : this.s.rush ? rushWorld(this.s.week!) : this.s.arena ? arenaWorld(this.s.week!) : z === 'maze' ? mazeWorld(this.zone.seed, this.s.maze.d) : z === 'realm' ? realmWorld(this.s.realm!.now!) : z === 'abyss' ? abyssWorld(this.zone.seed) : generate(z, this.zone.seed, this.s.fest?.id);
@@ -606,6 +610,8 @@ export class Game {
   /** 打倒首領後離開 */
   exitRealm() {
     const name = REALMS[this.s.realm!.now!.w].name;
+    if (!this.s.realm!.now!.won) return;
+    if (sendChests(this.s, true)) this.ui.toast('沒打開的首領寶箱已送回避難所', 'good');
     if (leaveRealm(this.s)) return;
     this.load(); this.goals(); this.ui.save(); this.ui.toast(`離開${name}，傳送門在身後消失`, 'good');
   }
@@ -633,7 +639,7 @@ export class Game {
     for (let i = 0; i < p.rare; i++) this.giveRare(p.affix);
     if (p.gear) this.giveRare(2, p.gear);
     const at = this.world.exit!; this.world.stairs!.push({ k: 'portal', ...at }); this.put('exit', mesh(stairGeo('portal')), at.x, at.z);
-    sfx.portal(); this.powers.wave('#c4b5ff', 6, at.x, at.z); this.ui.toast(`出口出現了！通關獎勵：${prizeText(p)}`, 'good');
+    sfx.portal(); this.powers.wave('#c4b5ff', 6, at.x, at.z); this.ui.toast(`出口出現了！通關獎勵在寶箱裡：${prizeText(p)}`, 'good');
     if (p.plans.length) this.ui.toast(`學會設計圖：${p.plans.map((id) => item(id).name).join('、')}`, 'good');
     this.keys.clear(); this.checkCodex(); this.goals(); this.ui.save(); if (p.job || p.again || p.plans.length) this.ui.openWin(p);
   }
@@ -676,7 +682,7 @@ export class Game {
     return null;
   }
   /** 離開祭場回避難所；首領還在時印記不會退回 */
-  exitAbyss() { leaveSummon(this.s); Object.assign(this.p, { zone: 'home' }, arrival('home')); this.load(); this.goals(); this.ui.save(); this.ui.toast('回到避難所'); }
+  exitAbyss() { if (sendChests(this.s, true)) this.ui.toast('沒打開的首領寶箱已送回避難所', 'good'); leaveSummon(this.s); Object.assign(this.p, { zone: 'home' }, arrival('home')); this.load(); this.goals(); this.ui.save(); this.ui.toast('回到避難所'); }
   /** 醫院的樓梯：1F 與 2F 互通 */
   takeStairs() {
     const from = this.p.zone, z: ZoneId = from === 'hospital' ? 'hospital_2f' : from === 'village' ? 'pit' : from === 'pit' ? 'village' : 'hospital', at = z === 'pit' ? PIT_STAIR : z === 'village' ? PIT_DOOR : STAIRS;
@@ -1146,8 +1152,31 @@ export class Game {
     if (b.zone === 'maze') b.d ??= this.s.maze.d; if (b.zone === 'realm') b.d ??= this.s.realm!.now!.d;
     if (!b.prize) return this.put(`g${b.id}`, mesh(bagGeo(b.corpse)), b.x, b.z);
     const o = new THREE.Group(); o.add(mesh(boxGeo('seachest', b.prize === 2)));
-    if (b.prize === 1) { const t = nameTag('屍潮寶箱', '#ffd76a'); t.position.y = 2.2; o.add(t); }
+    if (b.prize === 1) { const t = nameTag(this.chestName(b), '#ffd76a'); t.position.y = 2.2; o.add(t); if (b.from) { const l = new THREE.Mesh(beamGeo, chestBeam); l.scale.set(0.5, 0.45, 0.5); o.add(l); } }
     this.put(`g${b.id}`, o, b.x, b.z); }
+  private chestName(b: Bag) { return b.from ? `${foeName(b.from)}的寶箱` : '屍潮寶箱'; }
+  /** 正在收集首領掉落時的暫存；平常為 null */
+  private haul: Slot[] | null = null;
+  /** 正從空中落下的首領寶箱 */
+  private falls: { o: THREE.Object3D; b: Bag; t: number }[] = [];
+  private dropChest(e: Enemy, items: Slot[]) {
+    const q = resolve(this.cs, e.x, e.z, 0.6), b = putChest(this.s, e.t, items, q.x, q.z);
+    if (!b) return;
+    this.drawBag(b);
+    const o = this.objs.get(`g${b.id}`)!; o.visible = false; this.falls.push({ o, b, t: -0.6 });
+  }
+  /** 加速落下，落地後才能打開 */
+  private fallTick(dt: number) {
+    for (const f of [...this.falls]) {
+      const was = f.t; f.t += dt;
+      if (was < 0 && f.t >= 0) this.powers.wave('#ffd76a', 1.6, f.b.x, f.b.z);
+      f.o.visible = f.t >= 0;
+      const k = Math.min(1, Math.max(0, f.t / 0.75)); f.o.position.y = 15 * (1 - k * k); f.o.rotation.y = (1 - k) * 5;
+      if (k < 1) continue;
+      this.falls.splice(this.falls.indexOf(f), 1); f.o.position.y = 0; f.o.rotation.y = 0;
+      sfx.thud(); this.view.shake = Math.max(this.view.shake, 0.6); this.powers.wave('#ffe9b0', 3.2, f.b.x, f.b.z);
+    }
+  }
   drawBuild(b: Building) {
     const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c), CRAFT), kind = BUILDS[b.t].kind;
     if (b.t === 'beacon') o.add(beamOf(b.lv ?? 0));
@@ -1302,6 +1331,7 @@ export class Game {
 
   // ---------- 物品 ----------
   give(id: string, n: number, x = this.p.x, z = this.p.z) {
+    if (this.haul) { if (n > 0) stow(this.haul, { ...newStack(id), n }); return; }
     const left = giveItem(this.s, id, n);
     if (n - left) { if (id === 'token') sfx.coin(); else sfx.loot(); }
     if (n - left) this.ui.float(`+${n - left} ${item(id).name}`, x, z, 'gain');
@@ -1311,6 +1341,7 @@ export class Game {
   /** 獲得一把有詞綴的武器 */
   giveRare(n?: number, id: string = rareArms()[irand(Math.random, 0, 5)]) {
     const st = { ...newStack(id), a: rollAffix(id, Math.random, n) };
+    if (this.haul) { stow(this.haul, st); return; }
     sfx.rare(); this.ui.toast(`獲得稀有武器：${gearName(st)}`, 'good');
     if (addStack(this.s.inv, st, bagMul(this.s))) { this.dropItem(st); this.ui.toast('背包已滿，物品掉在地上', 'bad'); }
     discover(this.s); this.ui.dirty();
@@ -1348,10 +1379,11 @@ export class Game {
     this.told = new Set(ready.map((a) => a.id));
   }
   goals() {
+    const haul = this.haul; this.haul = null; // 目標獎勵照常直接給
     const done = R.advanceGoal(this.s);
     if (done.length) sfx.goal();
     for (const i of done) { const { text, gift } = R.GOALS[i]; for (const [id, n] of gift) this.give(id, n); this.ui.toast(`🎯 目標完成：${text}。獲得${gift.map(([id, n]) => `${item(id).name} ×${n}`).join('、')}`, 'good'); }
-    this.ui.dirty();
+    this.haul = haul; this.ui.dirty();
   }
   craftTime(r: Recipe) { return r.time * (1 - bonus(this.s, 'hands')); }
   startCraft(r: Recipe, n = 1) {
@@ -2191,7 +2223,16 @@ export class Game {
     }
     if ((r.t -= dt) <= 0) this.rollMove = null;
   }
+  /** 首領的掉落先收進 haul，結束後變成寶箱；連帶倒下的小怪照常直接給 */
   private defeat(e: Enemy, byPet: boolean, me?: string[]) {
+    const was = this.haul, zone = this.p.zone, box: Slot[] | null = chestFrom(this.s, e.t) && e.id !== 'pit' ? [] : null;
+    this.haul = box;
+    try { this.felled(e, byPet, me); } finally { this.haul = was; }
+    if (!box?.length) return;
+    if (this.p.zone === zone) this.dropChest(e, box); else for (const st of box) if (st && addStack(this.s.inv, st, bagMul(this.s))) this.dropItem(st);
+    this.ui.save();
+  }
+  private felled(e: Enemy, byPet: boolean, me?: string[]) {
     this.blog.won(e); for (const x of this.extras) x.down?.(e);
     if (e.id === 'arena') { this.raidHit.dmg = this.raidHit.from; e.mode = 'idle'; this.paused = true; this.ui.closePanel(); this.trial.end(); return; }
     if (this.rush && e.id.startsWith('rush')) { this.rushDown(e); return; }
@@ -2223,7 +2264,7 @@ export class Game {
     if (this.s.loop && !isAnimal(e.t) && Math.random() < LOOP.token * this.s.loop) this.give('token', 1, e.x, e.z);
     if (me && Math.random() < boon(this.s, 'greed') + (isAnimal(e.t) ? 0 : titleBonus(this.s, 'token') + gemSum(this.s.equip, 'luck'))) this.give('token', 1, e.x, e.z);
     const deep = this.p.zone === 'maze' ? this.s.maze.d : 0;
-    if (Math.random() < gemChance(deep, e.id.startsWith('guard'), isBoss(e.t))) { const id = rollGem(deep || 8); this.give(id, 1, e.x, e.z); this.ui.toast(`掉落${item(id).name}！在工作台可以鑲到裝備上`, 'good'); }
+    if (Math.random() < gemChance(deep, e.id.startsWith('guard'), isBoss(e.t))) { const id = rollGem(deep || 8); this.give(id, 1, e.x, e.z); if (!this.haul) this.ui.toast(`掉落${item(id).name}！在工作台可以鑲到裝備上`, 'good'); }
     if (me?.includes('greed') && Math.random() < FX.greed) this.give('token', 1, e.x, e.z);
     if (e.blood && Math.random() < BLOOD.token) this.give('token', irand(Math.random, 1, 2), e.x, e.z);
     for (let i = e.blood ? BLOOD.drop : 1; i > 0; i--) for (const [id, lo, hi, p] of def.drops) if (Math.random() < p * T.drop) this.give(id, irand(Math.random, lo, hi), e.x, e.z);
@@ -2652,7 +2693,7 @@ export class Game {
       const [w, d] = BOX_SIZE[b.t], turn = Math.abs(Math.sin(b.rot)) > 0.5, hw = (turn ? d : w) / 2, hd = (turn ? w : d) / 2;
       test(Math.hypot(Math.max(0, Math.abs(b.x - x) - hw), Math.max(0, Math.abs(b.z - z) - hd)) - 0.1, { k: 'box', o: b });
     }
-    for (const b of this.s.bags) if (bagHere(this.s, b)) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
+    for (const b of this.s.bags) if (bagHere(this.s, b) && !this.falls.some((f) => f.b === b)) test(Math.hypot(b.x - x, b.z - z) - 0.5, { k: 'bag', o: b }, 2); // 掉落物優先於家具
     if (this.p.zone === 'home') for (const b of this.s.builds) {
       if (b.t === 'floor' || BUILDS[b.t].kind === 'edge' || b.t === 'spikes' || b.t === 'belt' || b.t === 'cellar' || BUILDS[b.t].decor) continue; // 門會自動開關
       test(Math.hypot(b.x * 2 + 1 - x, b.z * 2 + 1 - z) - 0.8, { k: 'build', o: b });
@@ -2703,7 +2744,7 @@ export class Game {
     }
     if (t.k === 'box' && this.boxState(t.o) === 'empty') return `按住 E 拆解空${LOOT[t.o.t].name}（${SALVAGE[t.o.t].map((x) => item(x[0]).name).join('、')}）`;
     if (t.k === 'box') return `E 搜刮${LOOT[t.o.t].name}${this.boxState(t.o) === 'opened' ? '（已開啟）' : ''}`;
-    if (t.k === 'bag') return t.o.prize ? `E ${t.o.prize === 1 ? '打開' : '查看'}屍潮寶箱` : t.o.corpse ? 'E 取回遺物' : 'E 查看地上的物品';
+    if (t.k === 'bag') return t.o.prize ? `E ${t.o.prize === 1 ? '打開' : '查看'}${this.chestName(t.o)}` : t.o.corpse ? 'E 取回遺物' : 'E 查看地上的物品';
     if (t.k === 'stray') { const k = this.visitor!.pet!, d = EV.PETS[k]; return `E 餵食${d.wild}（${d.eats}，${EV.tamed(this.s, k)}/${d.need}）`; }
     if (t.k === 'trader') return `E 與${this.visitor?.k === 'gambler' ? '旅行' : '行動'}商人交易`;
     if (t.k === 'slot') return `E 玩${MACHINES[t.i].name}（每次 ${MACHINES[t.i].bet} 代幣）`;
@@ -2787,7 +2828,7 @@ export class Game {
     }
     else if (t.k === 'bag') {
       if (t.o.prize === 1) { t.o.prize = 2; this.drawBag(t.o); sfx.rare(); this.powers.wave('#ffd76a', 3, t.o.x, t.o.z); this.ui.save(); }
-      this.ui.openPanel({ title: t.o.prize ? '屍潮寶箱' : t.o.corpse ? '遺物' : '地上的物品', slots: t.o.items, bag: t.o, x: t.o.x, z: t.o.z });
+      this.ui.openPanel({ title: t.o.prize ? this.chestName(t.o) : t.o.corpse ? '遺物' : '地上的物品', slots: t.o.items, bag: t.o, x: t.o.x, z: t.o.z });
     }
     else if (t.k === 'trader') this.ui.openPanel({ title: this.visitor!.k === 'gambler' ? '旅行商人' : '行動商人', trader: true, x: this.visitor!.x, z: this.visitor!.z });
     else if (t.k === 'slot') { const m = this.visitor!.machines[t.i]; this.ui.openPanel({ title: MACHINES[t.i].name, slot: t.i, x: m.x, z: m.z }); }
@@ -3194,7 +3235,7 @@ export class Game {
     this.guardTick(dt); this.lockTick(); this.heavyTick(dt); this.encoreTick(dt); this.bloodTick(dt); this.secretTick();
     if (!this.buildTool && !this.toss.aim && this.charge <= 0) { if (k.has('Mouse')) this.attack(); else if (k.has('Space')) this.attack(true); }
     k.settle();
-    this.autoDoors(); this.swingDoors(dt);
+    this.autoDoors(); this.swingDoors(dt); this.fallTick(dt);
 
     this.updateCraft(dt);
     if (this.panel && !this.panel.pet && Math.hypot(this.panel.x - p.x, this.panel.z - p.z) > 4) this.ui.closePanel();

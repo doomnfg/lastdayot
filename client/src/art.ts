@@ -19,6 +19,8 @@ export const loadOrbit = (): { spin: number; pitch: number } => {
 };
 export const saveOrbit = (o: { spin: number; pitch: number }) => localStorage.setItem(ORBIT, JSON.stringify(o));
 
+/** 行駛中的場景：地面紋理往後移動的距離；其他地圖一律為 0 */
+export const SLIDE = { value: 0 };
 const NOISE = `
 uniform float uArt; varying vec3 vP; varying vec3 vN0; varying vec3 vW;
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
@@ -51,7 +53,7 @@ if(uArt>.1){
 }`;
 const GROUND = `
 if(uArt>.1){
-  vec3 base=diffuseColor.rgb; vec2 p=vW.xz; float hi=max(base.r,max(base.g,base.b)), sat=(hi-min(base.r,min(base.g,base.b)))/max(hi,.001);
+  vec3 base=diffuseColor.rgb; vec2 p=vW.xz+vec2(uSlide,0.); float hi=max(base.r,max(base.g,base.b)), sat=(hi-min(base.r,min(base.g,base.b)))/max(hi,.001);
   float big=fbm(p*.16+3.), mid=fbm(p*.7), fine=fbm(p*4.5), grit=uArt<.9?.5:vn(p*17.), blade=vn(vec2(p.x*9.+vn(p*2.)*3.,p.y*2.6));
   float green=smoothstep(.0,.05,base.g-base.r)*step(base.b,base.g)*smoothstep(.25,.45,sat), mud=1.-smoothstep(.42,.62,big*.7+mid*.35);
   float lum=dot(base,vec3(.3,.59,.11));
@@ -126,15 +128,15 @@ if(uSee.w>.5&&vW.y>.45){
   vec3 d=uSee.xyz-cameraPosition; float far=length(d); d/=far; vec3 q=vW-cameraPosition; float t=dot(q,d), r=length(q-d*t);
   if(t<far-1.5&&r<2.1&&fract(52.9829*fract(.06711*floor(gl_FragCoord.x)+.00584*floor(gl_FragCoord.y)))>mix(.2,1.,smoothstep(1.,2.1,r))) discard;
 }`;
-const CODE = { craft: CRAFT, thing: PAINT, ground: GROUND, floor: FLOOR, body: BODY };
+const CODE = { craft: CRAFT, thing: PAINT, ground: GROUND, floor: FLOOR, body: BODY, drift: PAINT };
 /** 讓材質支援新畫面；關閉時完全維持原本的顏色 */
 export function paint<T extends THREE.Material>(m: T, kind: keyof typeof CODE = 'thing'): T {
   m.onBeforeCompile = (sh) => {
     const own = kind === 'craft', skin = kind === 'body', veil = own || kind === 'thing';
-    sh.uniforms.uArt = ART; if (veil) sh.uniforms.uSee = SEE;
+    sh.uniforms.uArt = ART; if (kind === 'ground') sh.uniforms.uSlide = SLIDE; if (veil) sh.uniforms.uSee = SEE;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN0; varying vec3 vW;' + (own ? '\nattribute vec4 aG; varying vec4 vG;' : skin ? '\nattribute float aK; varying float vK;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (own ? 'vG=aG; ' : skin ? 'vK=aK; ' : '') + 'vP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz; }');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : skin ? 'varying float vK;' : ''}${veil ? 'uniform vec4 uSee;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${veil ? VEIL : ''}${CODE[kind]}`);
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (own ? 'vG=aG; ' : skin ? 'vK=aK; ' : '') + 'vP=position; vN0=normal; { vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvW=(modelMatrix*w).xyz;' + (kind === 'drift' ? '\n#ifdef USE_INSTANCING\nvW=w.xyz; vW.x+=mod(instanceMatrix[3].x,64.)-instanceMatrix[3].x;\n#endif\n' : '') + ' }'); // 會移動的景物用自己的座標算紋理，花紋才不會在表面流動
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${own ? 'varying vec4 vG;' : skin ? 'varying float vK;' : ''}${veil ? 'uniform vec4 uSee;' : ''}${kind === 'ground' ? 'uniform float uSlide;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${veil ? VEIL : ''}${CODE[kind]}`);
     if (skin) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `${GLOSS}\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `art:${kind}`;

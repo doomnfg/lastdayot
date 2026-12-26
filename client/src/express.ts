@@ -3,25 +3,22 @@ import type { EnemyType } from '../../shared/zones.ts';
 import { heard, sfx } from './audio.ts';
 import type { Extra, Lure, Mark, Spot } from './extra.ts';
 import type { Enemy, Game } from './game.ts';
-import { coalGeo, depotGeo, locoGeo, mesh, nodeGeo, poleGeo, railGeo, sleeperGeo } from './models.ts';
+import { coalGeo, depotGeo, locoGeo, mesh, railGeo } from './models.ts';
 import { resolve } from './physics.ts';
+import { Roadside } from './roadside.ts';
 
 const D = EXPRESS.deck, N = EXPRESS.engine, FIRE = { x: 8.1, z: 0 };
 /** 末日列車：靠站搜煤 → 夜間行車防守，重複五次後在終點打首領 */
 export class ExpressRun implements Extra {
   /** 已抵達的站數；打倒終點首領再加一 */
   score = 0; coal = EXPRESS.start; hp = EXPRESS.hp; phase: 'stop' | 'ride' | 'final' = 'stop';
-  private t = 0; private prog = 0; private carry = 0; private piles: { x: number; z: number; id: number }[] = []; private queue: EnemyType[] = []; private wait = 0; private seq = 0; private roll: { id: string; x: number; z: number; r: number }[] = []; private chug = 0; private won = 0; private warned = false; private g: Game;
+  private t = 0; private prog = 0; private carry = 0; private piles: { x: number; z: number; id: number }[] = []; private queue: EnemyType[] = []; private wait = 0; private seq = 0; private road: Roadside | null = null; /** 畫面上的車速，起步與進站時漸漸改變 */ private speed = 0; private chug = 0; private won = 0; private warned = false; private g: Game;
   constructor(g: Game) { this.g = g; }
   get on() { return this.g.s.mode === 'express'; }
   load() {
     if (!this.on) return; const g = this.g;
     g.put('loco', mesh(locoGeo()), 0, 0); g.put('rails', mesh(railGeo()), 0, 0);
-    this.roll = [];
-    for (let i = 0; i < 30; i++) this.roll.push({ id: `sl${i}`, x: -44 + i * 3, z: 0, r: 0 });
-    for (let i = 0; i < 8; i++) this.roll.push({ id: `po${i}`, x: -44 + i * 11, z: -6.2, r: 0 });
-    for (let i = 0; i < 26; i++) this.roll.push({ id: `ro${i}`, x: Math.random() * 88 - 44, z: (i % 2 ? 1 : -1) * (24 + Math.random() * 9), r: Math.random() * 6 });
-    for (const o of this.roll) g.put(o.id, mesh(o.id.startsWith('sl') ? sleeperGeo() : o.id.startsWith('po') ? poleGeo() : nodeGeo(o.r > 3 ? 'rock' : 'bush')), o.x, o.z, o.r);
+    this.road = new Roadside(g); this.speed = 0;
     this.stop();
   }
   get colliders() { return !this.on ? [] : [{ ...N, tall: true }, ...(this.phase === 'stop' ? [{ x: -3, z: -10.5, w: 12, d: 3, tall: true }] : [])]; }
@@ -54,7 +51,7 @@ export class ExpressRun implements Extra {
   }
   /** 靠站：散落的煤堆、木箱與零星的怪物 */
   private stop() {
-    const g = this.g, w = g.world; this.phase = 'stop'; this.t = 0; this.prog = 0; this.warned = false;
+    const g = this.g, w = g.world; this.phase = 'stop'; this.speed = 0; this.t = 0; this.prog = 0; this.warned = false;
     g.put('depot', mesh(depotGeo()), -3, -10.5); this.piles = [];
     const at = () => { const side = Math.random() < 0.5 ? -1 : 1; return { x: Math.random() * 50 - 25, z: side * (side < 0 ? 14 : 7) + side * Math.random() * 11 }; };
     for (let i = 0; i < EXPRESS.piles; i++) { const p = { ...at(), id: this.seq++ }; this.piles.push(p); g.put(`coal${p.id}`, mesh(coalGeo()), p.x, p.z); }
@@ -100,7 +97,7 @@ export class ExpressRun implements Extra {
       g.s.time = day + 1200 + this.prog / EXPRESS.leg * 560;
       this.coal = Math.max(0, this.coal - EXPRESS.burn * dt); const v = this.coal > 0 ? EXPRESS.fast : EXPRESS.crawl; this.prog += v * dt;
       g.p.x = Math.max(D.x0, Math.min(D.x1, g.p.x)); g.p.z = Math.max(-D.z, Math.min(D.z, g.p.z));
-      for (const o of this.roll) { o.x -= v * 9 * dt; if (o.x < -44) o.x += o.id.startsWith('ro') || o.id.startsWith('po') ? 88 : 90; g.objs.get(o.id)?.position.setX(o.x); }
+      const near = Math.min(1, 0.2 + (EXPRESS.leg - this.prog) / 9); this.speed += (v * 9 * near - this.speed) * Math.min(1, dt * 1.6); this.road?.move(this.speed * dt);
       if ((this.chug -= dt) <= 0) { this.chug = 0.9 / v; heard(N.x - g.p.x, -g.p.z, sfx.thud); g.powers.smoke({ x: 15, z: 0 }, '#4a4a48'); g.view.shake = Math.max(g.view.shake, 0.06); }
       if ((this.wait -= dt) <= 0 && this.queue.length && g.enemies.length < EXPRESS.alive) { this.wait = EXPRESS.leg / EXPRESS.fast * 0.8 / (9 + (this.score + 1) * 4); this.raid(this.queue.shift()!); }
       if (this.prog >= EXPRESS.leg) this.arrive();

@@ -9,7 +9,7 @@ import { hallLook, SITE_LOOK } from '../../shared/sites.ts';
 import { HALLS } from '../../shared/hall.ts';
 import type { SiteId } from '../../shared/sites.ts';
 import * as THREE from 'three';
-import { ART, SEE, contacts, floorMat, loadOrbit, paint, PITCH, saveOrbit, setTilt, wantArt, wantTilt } from './art.ts';
+import { ART, SEE, SLIDE, contacts, floorMat, loadOrbit, paint, PITCH, saveOrbit, setTilt, wantArt, wantTilt } from './art.ts';
 import { hourOf } from '../../shared/rules.ts';
 import type { World } from '../../shared/worldgen.ts';
 import { ZONES } from '../../shared/zones.ts';
@@ -181,6 +181,13 @@ export class View {
   }
   private moteT = 0;
   private groundCol: { base: Float32Array; attr: THREE.BufferAttribute } | null = null;
+  /** 去掉地面固定不動的深淺色塊，給地面會往後退的場景使用 */
+  evenGround() {
+    const g = this.groundCol; if (!g) return;
+    const n = g.base.length / 3, sum = [0, 0, 0]; g.base.forEach((v, i) => { sum[i % 3] += v / n; });
+    for (let i = 0; i < g.base.length; i++) g.base[i] = sum[i % 3];
+    this.paintGround(this.season);
+  }
   paintGround(season: number) {
     this.season = season;
     const g = this.groundCol, tint = SEASON_TINT[season];
@@ -200,7 +207,7 @@ export class View {
     this.houses.clear();
     for (const o of this.owned) o.dispose();
     this.owned = [];
-    this.world.clear();
+    this.world.clear(); SLIDE.value = 0;
     this.art = wantArt(); this.artLook();
     this.pitch = zone === 'tunnel'; this.dark = ZONES[zone].layout === 'cave' || (!!ZONES[zone].up && !ZONES[zone].isle) || !!ZONES[zone].dark || zone === 'maze';
     const land = this.land = w.realm ? REALM_LOOKS[w.realm] : null, theme = land ?? (zone === 'maze' || zone === 'abyss' ? MAZE_LOOKS[w.theme ?? 0] : null);
