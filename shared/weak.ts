@@ -31,7 +31,7 @@ export const weakOf = (t: EnemyType) => MAP[t];
 export function elementOf(me: readonly string[]): Element | null {
   const tag = me.find((x) => x.startsWith('e:'))?.slice(2);
   for (const k of Object.keys(ELEMENTS) as Element[]) if (enchantOn(tag, k)) return k;
-  return me.includes('burn') || me.includes('inferno') ? 'flame' : me.includes('slow') || me.includes('frost') ? 'frost' : null;
+  return me.includes('shock') ? 'thunder' : me.includes('burn') || me.includes('inferno') ? 'flame' : me.includes('slow') || me.includes('frost') ? 'frost' : null;
 }
 export const weakHits = (s: SaveData, t: EnemyType) => s.weak?.[t] ?? 0;
 export const weakKnown = (s: SaveData, t: EnemyType) => weakHits(s, t) >= WEAK.learn;

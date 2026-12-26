@@ -11,7 +11,7 @@ export type PlanItem = [t: number, x: number, z: number, dir: number, tier: numb
 export interface Plan { name: string; list: PlanItem[] }
 export const PLAN_MAX = 5, PLAN_NAME = 12, PLAN_SIZE = 1500;
 /** 代碼使用的順序：只能往後加，不能更動 */
-const ORDER: BuildType[] = ['floor', 'wall', 'door', 'workbench', 'campfire', 'chest', 'furnace', 'rain', 'garden', 'grove', 'sprinkler', 'hive', 'cask', 'bed', 'spikes', 'turret', 'robot', 'recycler', 'kitchen', 'cabinet', 'table', 'chair', 'lamp', 'rug', 'pen', 'beacon', 'altar', 'rift', 'compass', 'sword_shrine', 'war_drum', 'soul_lamp', 'dragon_egg', 'guild_banner', 'guild_crest', 'stand', 'trophy', 'dummy', 'belt', 'assembler', 'incubator', 'generator', 'spotlight', 'fence', 'siren', 'cellar', 'boss_shelf', 'greenhouse', 'gun_bench', 'gem_bench'];
+const ORDER: BuildType[] = ['floor', 'wall', 'door', 'workbench', 'campfire', 'chest', 'furnace', 'rain', 'garden', 'grove', 'sprinkler', 'hive', 'cask', 'bed', 'spikes', 'turret', 'robot', 'recycler', 'kitchen', 'cabinet', 'table', 'chair', 'lamp', 'rug', 'pen', 'beacon', 'altar', 'rift', 'compass', 'sword_shrine', 'war_drum', 'soul_lamp', 'dragon_egg', 'guild_banner', 'guild_crest', 'stand', 'trophy', 'dummy', 'belt', 'assembler', 'incubator', 'generator', 'spotlight', 'fence', 'siren', 'cellar', 'boss_shelf', 'greenhouse', 'gun_bench', 'gem_bench', 'garage', 'bookcase', 'desk', 'ward_bed', 'medshelf', 'weaponrack', 'sandbag', 'winerack', 'toolwall'];
 export const planType = (p: PlanItem) => ORDER[p[0]];
 const EMPTY = 31;
 export const capture = (builds: Pick<Building, 't' | 'x' | 'z' | 'dir' | 'tier' | 'rot' | 'c'>[]): PlanItem[] => builds.filter((b) => !below(b.x)).map((b) => [ORDER.indexOf(b.t), b.x, b.z, b.dir, b.tier, b.rot ?? 0, b.c ?? EMPTY]);

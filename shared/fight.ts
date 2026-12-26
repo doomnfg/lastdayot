@@ -14,13 +14,13 @@ export const PARTS = ['body', 'head', 'arm', 'leg'] as const;
 export type Part = (typeof PARTS)[number];
 export const PART_NAME: Record<Part, string> = { body: '身體', head: '頭部', arm: '手臂', leg: '腿部' };
 export const PART_TIP: Record<Part, string> = {
-  body: '傷害穩定', head: '有機會爆頭造成 2.4 倍傷害，沒中要害則傷害較低', arm: '累積傷害後折斷，攻擊力下降，首領會少一招', leg: '累積傷害後打斷，移動變慢且無法衝撞',
+  body: '傷害穩定', head: '有機會爆頭造成 2.4 倍傷害，沒中要害則傷害較低；可以打壞首領的角或頭飾', arm: '累積傷害後折斷，攻擊力下降；首領會少一招並多掉材料', leg: '累積傷害後打斷，移動變慢且無法衝撞；首領會多掉材料',
 };
 export const HEAD = { p: { melee: 0.3, ranged: 0.42 }, hit: 2.4, miss: 0.75 };
 /** 打手腳的傷害倍率；累積到生命上限的 at 比例就折斷 */
-export const LIMB = { mul: 0.85, at: { small: 0.35, big: 0.18 } };
+export const LIMB = { mul: 0.85, at: { small: 0.35, big: 0.18 }, /** 首領頭部 */ head: 0.2 };
 export const BROKEN = { arm: 0.7, leg: 0.55 };
-export interface Wounds { arm: number; leg: number; noArm: boolean; noLeg: boolean }
+export interface Wounds { arm: number; leg: number; noArm: boolean; noLeg: boolean; /** 只有首領會累積頭部的傷勢 */ head?: number; noHead?: boolean }
 export const newWounds = (): Wounds => ({ arm: 0, leg: 0, noArm: false, noLeg: false });
 
 /** 計算打中部位的傷害倍率 */
@@ -30,7 +30,8 @@ export function aimPart(part: Part, w: Wounds, ranged: boolean, r: number): { mu
   return { mul: 1, crit: false };
 }
 /** 累積手腳的傷勢；剛好折斷時回傳 true */
-export function woundPart(part: Part, w: Wounds, dmg: number, max: number, big: boolean): boolean {
+export function woundPart(part: Part, w: Wounds, dmg: number, max: number, big: boolean, boss = false): boolean {
+  if (part === 'head' && boss && !w.noHead) { w.head = (w.head ?? 0) + dmg; return (w.noHead = w.head >= max * LIMB.head); }
   if (part !== 'arm' && part !== 'leg') return false;
   const no = part === 'arm' ? 'noArm' : 'noLeg';
   if (w[no]) return false;

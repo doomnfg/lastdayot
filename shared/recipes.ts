@@ -105,6 +105,14 @@ export const RECIPES: Recipe[] = [
   r('workbench', 5, 'scope', 1, 3, { iron_bar: 3, parts: 2, empty_bottle: 1 }),
   r('workbench', 6, 'silencer', 1, 3, { iron_bar: 4, parts: 1, cloth: 3 }),
   r('workbench', 6, 'ext_mag', 1, 3, { scrap: 6, parts: 2, tape: 1 }),
+  r('workbench', 10, 'long_barrel', 1, 4, { iron_bar: 8, parts: 3 }),
+  r('workbench', 11, 'short_barrel', 1, 4, { iron_bar: 6, parts: 3, boss_blade: 1 }),
+  r('workbench', 10, 'heavy_stock', 1, 4, { plank: 8, iron_bar: 4, leather: 2 }),
+  r('workbench', 12, 'light_stock', 1, 4, { copper_bar: 6, parts: 4, boss_wing: 1 }),
+  r('workbench', 13, 'ap_rounds', 1, 5, { titan_bar: 3, gunpowder: 6, boss_horn: 2 }),
+  r('workbench', 13, 'fire_rounds', 1, 5, { alcohol: 4, gunpowder: 8, boss_wing: 2 }),
+  r('workbench', 14, 'shock_rounds', 1, 5, { energy_cell: 4, copper_bar: 6, boss_blade: 2 }),
+  { id: 'furnace:gasoline', at: 'furnace', lv: 6, out: 'gasoline', n: 1, time: 30, cost: { corn: 3, charcoal: 1 } },
   r('workbench', 7, 'ruby2', 1, 2, { ruby1: 3, token: 10 }),
   r('workbench', 10, 'ruby3', 1, 2, { ruby2: 3, token: 40 }),
   r('workbench', 7, 'sapphire2', 1, 2, { sapphire1: 3, token: 10 }),
@@ -255,7 +263,7 @@ export const RECIPES: Recipe[] = [
   r('garden', 4, 'strawberry', 5, 270, { seeds: 1 }),
   r('garden', 4, 'pumpkin', 2, 360, { seeds: 1 }),
 ];
-const GUN_WORK = new Set(['scope', 'silencer', 'ext_mag', 'pipe_pistol', 'scrap_shot', 'ammo_9mm', 'pistol', 'shell', 'smg', 'ammo_rifle', 'rifle', 'plasma_pistol', 'plasma_rifle', 'energy_cell', 'dragon_shotgun', 'frost_smg', 'judge_rifle', 'shotgun', 'gunpowder', 'grenade', 'dynamite']);
+const GUN_WORK = new Set(['long_barrel', 'short_barrel', 'heavy_stock', 'light_stock', 'ap_rounds', 'fire_rounds', 'shock_rounds', 'scope', 'silencer', 'ext_mag', 'pipe_pistol', 'scrap_shot', 'ammo_9mm', 'pistol', 'shell', 'smg', 'ammo_rifle', 'rifle', 'plasma_pistol', 'plasma_rifle', 'energy_cell', 'dragon_shotgun', 'frost_smg', 'judge_rifle', 'shotgun', 'gunpowder', 'grenade', 'dynamite']);
 // 編號沿用 workbench: 開頭，舊存檔的製作排程與組裝機設定才對得上
 for (const x of RECIPES) if (x.at === 'workbench') { if (GUN_WORK.has(x.out)) x.at = 'gun_bench'; else if (/^(ruby|sapphire|emerald|topaz|amethyst)\d$/.test(x.out)) x.at = 'gem_bench'; }
 /** 需要站在旁邊製作的工作台 */
@@ -267,7 +275,7 @@ export const quick = (r: Recipe) => r.at === 'hand' || isDesk(r.at);
 export const recipeById = new Map(RECIPES.map((x) => [x.id, x]));
 
 export type BuildType = 'floor' | 'wall' | 'door' | 'workbench' | 'campfire' | 'chest' | 'furnace' | 'rain' | 'garden' | 'bed' | 'spikes'
-  | 'boss_shelf' | 'greenhouse' | 'gun_bench' | 'gem_bench' | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
+  | 'garage' | 'bookcase' | 'desk' | 'ward_bed' | 'medshelf' | 'weaponrack' | 'sandbag' | 'winerack' | 'toolwall' | 'boss_shelf' | 'greenhouse' | 'gun_bench' | 'gem_bench' | 'grove' | 'sprinkler' | 'hive' | 'cask' | 'turret' | 'robot' | 'recycler' | 'kitchen' | 'cabinet' | 'table' | 'chair' | 'lamp' | 'rug' | 'pen' | 'beacon' | 'altar' | 'rift' | 'compass' | 'sword_shrine' | 'war_drum' | 'soul_lamp' | 'dragon_egg' | 'guild_banner' | 'guild_crest' | 'stand' | 'trophy' | 'dummy' | 'belt' | 'assembler' | 'incubator' | 'generator' | 'spotlight' | 'fence' | 'siren' | 'cellar';
 export interface BuildDef {
   /** 升為第三級（鐵造）的材料；只有牆與門 */
   steel?: Cost;
@@ -326,6 +334,15 @@ export const BUILDS: Record<BuildType, BuildDef> = {
   table: { name: '餐桌', icon: '🍽️', kind: 'furniture', group: '家具', decor: true, cost: { wood: 8 }, lv: 1, hp: 80, solid: true, desc: '擺設。' },
   chair: { name: '椅子', icon: '🪑', kind: 'furniture', group: '家具', decor: true, cost: { wood: 4 }, lv: 1, hp: 50, solid: true, desc: '擺設。' },
   lamp: { name: '立燈', icon: '🏮', kind: 'furniture', group: '家具', decor: true, cost: { wood: 3, cloth: 1, charcoal: 1 }, lv: 1, hp: 40, solid: true, desc: '夜間照明。' },
+  bookcase: { name: '書櫃', icon: '📚', kind: 'furniture', group: '家具', decor: true, cost: { plank: 10, nails: 6, cloth: 2 }, lv: 3, hp: 120, solid: true, desc: '擺設。房間裡有 2 個書櫃、閱讀桌與立燈就是圖書室，經驗 +8%。' },
+  desk: { name: '閱讀桌', icon: '📖', kind: 'furniture', group: '家具', decor: true, cost: { plank: 6, nails: 4 }, lv: 3, hp: 90, solid: true, desc: '擺設。圖書室需要一張。' },
+  ward_bed: { name: '病床', icon: '🛌', kind: 'furniture', group: '家具', decor: true, cost: { iron_bar: 3, cloth: 6 }, lv: 5, hp: 100, solid: true, desc: '擺設，不能睡過夜晚。房間裡有 2 張病床與藥櫃就是醫務室，生命恢復 +60%。' },
+  medshelf: { name: '藥櫃', icon: '💊', kind: 'furniture', group: '家具', decor: true, cost: { plank: 6, iron_bar: 2, bandage: 3 }, lv: 5, hp: 110, solid: true, desc: '擺設。醫務室需要一座。' },
+  weaponrack: { name: '武器架', icon: '⚔️', kind: 'furniture', group: '家具', decor: true, cost: { plank: 6, iron_bar: 5, leather: 2 }, lv: 7, hp: 140, solid: true, desc: '擺設。房間裡有 2 座武器架與沙袋就是軍械室，近戰與遠程傷害 +5%。' },
+  sandbag: { name: '沙袋', icon: '🥊', kind: 'furniture', group: '家具', decor: true, cost: { leather: 4, rope: 2, wood: 6 }, lv: 7, hp: 120, solid: true, desc: '擺設。軍械室需要一個。' },
+  winerack: { name: '酒櫃', icon: '🍾', kind: 'furniture', group: '家具', decor: true, cost: { plank: 8, nails: 6, empty_bottle: 4 }, lv: 4, hp: 110, solid: true, desc: '擺設。房間裡有酒櫃、餐桌與 2 張椅子就是餐廳，食物與水分消耗 −10%。' },
+  toolwall: { name: '工具牆', icon: '🧰', kind: 'furniture', group: '家具', decor: true, cost: { plank: 6, iron_bar: 4, parts: 2 }, lv: 6, hp: 120, solid: true, desc: '擺設。房間裡有 2 面工具牆與任一種工作台就是工坊，製作速度 +10%。' },
+  garage: { name: '車庫', icon: '🚗', kind: 'furniture', group: '設施', one: true, cost: { plank: 16, iron_bar: 12, scrap: 16 }, lv: 10, hp: 300, solid: true, desc: '組裝機車與改裝車，也在這裡加油與裝套件。材料可以分次放。' },
   compass: { name: '界門羅盤', icon: '🧭', kind: 'furniture', group: '設施', one: true, cost: { rift_shard: 3, silver_bar: 6, iron_bar: 10, parts: 5 }, lv: 8, hp: 300, solid: true, desc: '花異界結晶打開下一座傳送門，自己決定等級與要去的世界。' },
   guild_banner: { name: '公會旗幟', icon: '🚩', kind: 'furniture', group: '家具', decor: true, cost: { guild_seal: 1, plank: 6, cloth: 6 }, lv: 1, hp: 120, solid: true, desc: '公會商店的限定家具，藍底金星的長旗。' },
   guild_crest: { name: '冒險者紋章', icon: '🛡️', kind: 'furniture', group: '家具', decor: true, cost: { guild_seal: 2, stone: 10, iron_bar: 4 }, lv: 1, hp: 200, solid: true, desc: '公會商店的限定家具，石座上交叉的雙劍與盾牌，夜裡會發光。' },

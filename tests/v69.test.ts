@@ -73,7 +73,7 @@ test('坐騎：餵夠次數才馴服，室內與挑戰不能騎，壞資料會�
   const s = base(); s.player.zone = 'savanna'; addItem(s.inv, 'carrot', 10);
   for (let i = 1; i < M.MOUNTS.horse.need; i++) { expect(M.feedMount(s, 'horse')).toBeNull(); expect(s.stable!.have).toEqual([]); }
   expect(M.feedMount(s, 'horse')).toBeNull(); expect(s.stable!.have).toEqual(['horse']); expect(M.toggleRide(s)).toBeNull(); expect(M.riding(s)?.name).toBe('追風'); expect(validateSave(s)).toBeNull();
-  M.toggleRide(s); s.player.zone = 'maze'; expect(M.toggleRide(s)).toBe('這裡不能騎乘'); expect(M.validStable({ have: ['dragon'] })).toBe(false); expect(M.validStable({ have: [], sel: 'horse' })).toBe(false);
+  M.toggleRide(s); s.player.zone = 'maze'; expect(M.toggleRide(s)).toBe('這裡不能騎乘'); expect(M.validStable({ have: ['dragon'] }, () => true)).toBe(false); expect(M.validStable({ have: [], sel: 'horse' }, () => true)).toBe(false);
 });
 test('木樁：每秒傷害從第一擊算到最後一擊，停手後重新計算', () => {
   const m = new Meter(); m.add(10, 100); expect(m.dps).toBe(100); m.add(12, 100); expect(m.dps).toBe(100); m.add(14, 200); expect([m.dps, m.top, m.hits]).toEqual([100, 200, 3]); m.add(30, 50); expect([m.total, m.hits]).toEqual([50, 1]); expect(inert('dummy:3')).toBe(true);

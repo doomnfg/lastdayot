@@ -9,6 +9,9 @@ import { ENEMIES, isBoss } from '../../shared/zones.ts';
 import { CHANGELOG } from './changelog.ts';
 import { noteFight, shares } from '../../shared/fights.ts';
 import type { FightNote } from '../../shared/fights.ts';
+import { gradeOf } from '../../shared/bosschest.ts';
+import type { Quality } from '../../shared/bosschest.ts';
+import { brokenN } from '../../shared/spoils.ts';
 import { fightCard } from './fightcard.ts';
 import type { Enemy, Game } from './game.ts';
 import { ApiError, bosslog } from './net.ts';
@@ -39,6 +42,8 @@ export const outbox = {
 interface Fight { t0: number; last: number; hits: number; base: number; mine: number; aid: number; taken: number; from: number; arms: Map<string, { n: number; up: number }>; lv: number; /** 各來源的傷害 */ src: Map<string, { n: number; hits: number }>; hurts: number }
 /** 追蹤進行中的首領戰；擊倒或倒下時寫成一筆紀錄 */
 export class BossLog {
+  /** 剛結束的那一場的評等，用來決定寶箱品質 */
+  last: { e: Enemy; q: Quality } | null = null;
   private on = new Map<Enemy, Fight>();
   private now = 0;
   private g: Game;
@@ -47,7 +52,7 @@ export class BossLog {
     this.now += dt;
     for (const [e, f] of this.on) if (!this.g.enemies.includes(e) || this.now - f.last > 60) this.on.delete(e);
   }
-  private skip(e: Enemy) { return !isBoss(e.t) || e.id === 'pit' || e.id === 'arena' || !!this.g.s.visit; }
+  private skip(e: Enemy) { return !isBoss(e.t) || e.id === 'pit' || e.id === 'arena' || e.id.startsWith('heir') || !!this.g.s.visit; }
   /** base：親手命中時的基礎傷害，其他來源為 0；real：實際扣掉的生命 */
   hit(e: Enemy, real: number, was: number, base: number, from: string) {
     if (this.skip(e)) return;
@@ -78,7 +83,8 @@ export class BossLog {
     const f = this.on.get(e); this.on.delete(e);
     if (!f) return;
     const s = this.g.s, sec = Math.max(1, Math.round(this.now - f.t0)), all = f.mine + f.aid, [mode, sub] = this.where(e), arm = [...f.arms].sort((a, b) => b[1].n - a[1].n)[0], max = R.maxHp(s), pct = (n: number) => Math.max(0, Math.min(100, Math.round(n * 100)));
-    const note: FightNote = { t: e.t, win, sec, dmg: Math.round(all), hurts: f.hurts, taken: Math.round(f.taken), lv: f.lv, wp: arm && arm[0] !== 'fist' ? arm[0] : '', src: shares(f.src), day: Math.floor(s.time / 1440) + 1, full: f.from >= 0.98 };
+    const note: FightNote = { t: e.t, win, sec, dmg: Math.round(all), hurts: f.hurts, taken: Math.round(f.taken), lv: f.lv, wp: arm && arm[0] !== 'fist' ? arm[0] : '', src: shares(f.src), day: Math.floor(s.time / 1440) + 1, full: f.from >= 0.98, parts: brokenN(e.hurt) };
+    if (win) { note.q = gradeOf({ sec, hurts: f.hurts, parts: note.parts!, full: note.full }); this.last = { e, q: note.q }; }
     const best = noteFight(s, note); if (win) fightCard(s, note, best);
     outbox.add({
       run: hex(), v: CHANGELOG[0].version, at: Date.now(), t: e.t, win, mode, sub, diff: DIFFICULTY[s.diff ?? 'normal'].name, lv: f.lv, loop: s.loop ?? 0, hp: Math.round(max), guard: pct(R.guardAll(s)), job: s.job ?? '',

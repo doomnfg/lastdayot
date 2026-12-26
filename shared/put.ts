@@ -5,7 +5,7 @@ import type { Cost } from './recipes.ts';
 import type { SaveData } from './save.ts';
 import { pay, stock, stores } from './stock.ts';
 
-/** 分次放入：大筆材料可以分批交，放進去的會留著。key 為 plot:主線+章、shop:店鋪、box:建築 id、boat:漁船部位 */
+/** 分次放入：大筆材料可以分批交，放進去的會留著。key 為 plot:主線+章、shop:店鋪、box:建築 id、boat:漁船部位、car:車種-部位 */
 export type Deposits = Record<string, Record<string, number>>;
 export const putOf = (s: SaveData, key: string): Record<string, number> => s.dep?.[key] ?? {};
 /** 還缺的材料；全部放滿時為空物件 */
@@ -42,5 +42,5 @@ export function payRest(s: SaveData, key: string, cost: Cost): boolean {
 export const atHome = (s: SaveData, id: string) => stores(s).reduce((a, x) => a + count(x.slots, id), 0);
 export const validDep = (x: unknown): boolean => {
   if (typeof x !== 'object' || x === null || Array.isArray(x) || Object.keys(x).length > 400) return false;
-  return Object.entries(x).every(([k, v]) => /^(plot|shop|box|boat):[\w-]{1,24}$/.test(k) && typeof v === 'object' && v !== null && Object.entries(v as Record<string, number>).every(([id, n]) => isItem(id as ItemId) && Number.isInteger(n) && n > 0 && n <= 9999));
+  return Object.entries(x).every(([k, v]) => /^(plot|shop|box|boat|car):[\w-]{1,24}$/.test(k) && typeof v === 'object' && v !== null && Object.entries(v as Record<string, number>).every(([id, n]) => isItem(id as ItemId) && Number.isInteger(n) && n > 0 && n <= 9999));
 };

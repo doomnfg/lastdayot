@@ -21,6 +21,7 @@ import type { Face } from '../../shared/face.ts';
 import { SKINS } from '../../shared/face.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildType } from '../../shared/recipes.ts';
+import type { RealmId } from '../../shared/realm.ts';
 import type { FruitTree, BoxType, EnemyType, NodeType } from '../../shared/zones.ts';
 import { treeOf } from '../../shared/orchard.ts';
 import { isShop } from '../../shared/village.ts';
@@ -167,6 +168,7 @@ const BOX_PARTS: Record<BoxType, () => Part[]> = {
   minecart: () => [...cartBase(), box(1.5, 0.6, 0.94, [0, 0.64, 0], '#7a5a42'), box(1.6, 0.09, 1.04, [0, 0.94, 0], '#9aa1a6'), ...[-0.6, 0.6].map((x) => box(0.09, 0.6, 1, [x, 0.64, 0], '#9aa1a6')), ico(0.32, [-0.35, 1, 0], '#6e645c', 0.7), ico(0.34, [0.25, 1.02, 0.1], '#6e645c', 0.7), ico(0.15, [0, 1.16, 0.22], '#e08a42'), ico(0.13, [-0.42, 1.2, 0.12], '#dfe8ef'), ico(0.13, [0.45, 1.22, -0.05], '#d0743a')],
   giftbox: () => [box(1, 0.8, 1, [0, 0.4, 0], '#b3262a'), box(1.02, 0.82, 0.16, [0, 0.4, 0], '#ffd76a'), box(0.16, 0.82, 1.02, [0, 0.4, 0], '#ffd76a'), box(1.1, 0.14, 1.1, [0, 0.84, 0], '#c8383c'), ...[-0.16, 0.16].map((x) => ico(0.16, [x, 1, 0], '#ffd76a'))],
   prizebox: () => [box(1.4, 0.6, 0.9, [0, 0.3, 0], '#e8dcc4'), ...[-0.5, 0, 0.5].map((x) => box(0.24, 0.61, 0.92, [x, 0.305, 0], '#c8342c')), box(1.48, 0.14, 0.98, [0, 0.66, 0], '#e0a83a'), box(0.16, 0.16, 1, [0, 0.72, 0], '#7a3aa8'), ...[-0.16, 0.16].map((x) => ico(0.15, [x, 0.86, 0], '#7a3aa8'))],
+  fueldrum: () => [cyl(0.42, 0.42, 1.05, [0, 0.53, 0], '#b8402c', 14), ...[0.2, 0.53, 0.86].map((y) => cyl(0.45, 0.45, 0.06, [0, y, 0], '#8a2c1e', 14)), cyl(0.4, 0.4, 0.04, [0, 1.07, 0], '#c9553f', 14), cyl(0.07, 0.07, 0.08, [0.18, 1.12, 0], '#3a3a3a', 8), box(0.34, 0.3, 0.03, [0, 0.53, 0.44], '#ffd23e'), box(0.08, 0.18, 0.04, [0, 0.53, 0.45], '#3a2412')],
   specimen: () => [box(1.4, 1.5, 0.7, [0, 0.75, 0], '#dfe8ea'), box(1.24, 1.2, 0.04, [0, 0.84, 0.35], '#2f4a4e'), ...[-0.4, 0, 0.4].flatMap((x, i) => [0.5, 1.05].map((y, k) => cyl(0.13, 0.13, 0.34, [x, y, 0.36], ['#7dffb0', '#ffb04a', '#c98aff'][(i + k) % 3], 8))), box(1.42, 0.08, 0.72, [0, 1.52, 0], '#3f8f96')],
   labsafe: () => [box(1, 1.1, 0.9, [0, 0.55, 0], '#3f5a62'), box(0.86, 0.94, 0.05, [0, 0.55, 0.45], '#5a7a84'), cyl(0.15, 0.15, 0.08, [-0.1, 0.6, 0.5], '#e0b84a', 10, [Math.PI / 2, 0, 0]), box(0.22, 0.28, 0.05, [0.26, 0.66, 0.49], '#1c2a2e'), box(0.16, 0.08, 0.06, [0.26, 0.72, 0.5], '#4ad0ff')],
   icebox: () => [box(1.5, 0.7, 0.8, [0, 0.35, 0], '#dfe9ee'), box(1.54, 0.14, 0.84, [0, 0.74, 0], '#4f8fb0'), box(1.52, 0.1, 0.82, [0, 0.2, 0], '#4f8fb0'), box(0.3, 0.08, 0.06, [0, 0.62, 0.42], '#5a6066'), box(0.5, 0.12, 0.2, [-0.3, 0.86, 0.05], '#7f9fb4', [0, 0.4, 0])],
@@ -207,6 +209,7 @@ const OPEN_PARTS: Record<BoxType, () => Part[]> = {
   minecart: () => [...cartBase(), ...hollow(1.5, 0.6, 0.94, '#7a5a42').map((p) => ({ ...p, at: [p.at[0], p.at[1] + 0.34, p.at[2]] as V3 }))],
   giftbox: () => [...hollow(1, 0.8, 1, '#b3262a'), box(0.16, 0.7, 0.03, [0, 0.4, 0.51], '#ffd76a'), box(1.1, 0.12, 1.1, [0.2, 0.5, -0.75], '#c8383c', [-1.2, 0, 0])],
   prizebox: () => [...hollow(1.4, 0.6, 0.9, '#e8dcc4'), ...[-0.5, 0, 0.5].map((x) => box(0.24, 0.5, 0.03, [x, 0.3, 0.46], '#c8342c')), box(1.48, 0.12, 0.98, [0, 0.96, -0.56], '#e0a83a', [-1.75, 0, 0])],
+  fueldrum: () => [cyl(0.42, 0.42, 1.05, [0, 0.53, 0], '#b8402c', 14), ...[0.2, 0.53, 0.86].map((y) => cyl(0.45, 0.45, 0.06, [0, y, 0], '#8a2c1e', 14)), cyl(0.36, 0.36, 0.04, [0, 1.04, 0], '#1a1512', 14), cyl(0.4, 0.4, 0.05, [0.5, 0.06, 0.3], '#8a2c1e', 14), box(0.34, 0.3, 0.03, [0, 0.53, 0.44], '#ffd23e'), box(0.08, 0.18, 0.04, [0, 0.53, 0.45], '#3a2412')],
   specimen: () => [box(1.4, 1.5, 0.3, [0, 0.75, -0.2], '#dfe8ea'), box(1.24, 1.2, 0.04, [0, 0.84, -0.04], '#22363a'), box(0.06, 1.3, 0.7, [-0.7, 0.75, 0.2], '#dfe8ea', [0, -0.3, 0]), box(0.06, 1.3, 0.7, [0.7, 0.75, 0.2], '#dfe8ea', [0, 0.3, 0]), box(1.42, 0.08, 0.5, [0, 1.52, -0.1], '#3f8f96'), cyl(0.13, 0.13, 0.34, [-0.36, 0.5, 0.02], '#6a7a7c', 8)],
   labsafe: () => [...hollow(1, 1.1, 0.9, '#3f5a62'), box(0.06, 0.94, 0.86, [-0.6, 0.55, 0.62], '#5a7a84', [0, -0.5, 0])],
   icebox: () => [...hollow(1.5, 0.68, 0.8, '#dfe9ee'), box(1.54, 0.1, 0.84, [0, 0.95, -0.5], '#4f8fb0', [-1.75, 0, 0])],
@@ -270,6 +273,15 @@ function buildParts(t: BuildType, tier: number): Part[] {
       : [...[0, 1, 2, 3, 4].map((i) => cyl(0.18, 0.2, 1.7 + (i % 2) * 0.12, [0.2 + i * 0.4, 0.87, 0], i % 2 ? a : '#93693c', 6)), box(2, 0.12, 0.44, [1, 1.25, 0], b)];
     case 'door': return tier === 2 ? [box(1.8, 1.66, 0.16, [0.95, 0.85, 0], '#2e3d49'), ...[0.14, 0.86, 1.6].map((y) => box(1.84, 0.13, 0.24, [0.95, y, 0], '#50667a')), box(0.44, 0.17, 0.22, [1.36, 1.26, 0], '#17191b'), ico(0.09, [1.6, 0.6, 0.16], '#e0c060')]
       : [box(1.8, 1.6, 0.14, [0.95, 0.82, 0], tier ? '#8e8e8a' : '#b58a55'), box(1.8, 0.12, 0.2, [0.95, 0.4, 0], b), box(1.8, 0.12, 0.2, [0.95, 1.25, 0], b), ico(0.08, [1.62, 0.85, 0.14], '#e0c060')];
+    case 'bookcase': return [box(1.7, 1.8, 0.5, [0, 0.9, 0], '#7a5233')];
+    case 'desk': return [box(1.5, 0.1, 0.8, [0, 0.8, 0], '#a87b48'), box(1.3, 0.7, 0.6, [0, 0.4, 0], '#a87b48')];
+    case 'ward_bed': return [box(1, 0.5, 1.8, [0, 0.35, 0], '#7fa8b8')];
+    case 'medshelf': return [box(1.4, 1.7, 0.5, [0, 0.85, 0], '#dfe6e4')];
+    case 'weaponrack': return [box(1.7, 1.5, 0.4, [0, 0.75, 0], '#6d4b28')];
+    case 'sandbag': return [cyl(0.24, 0.24, 1, [0, 1.1, 0], '#8c3b32', 10)];
+    case 'winerack': return [box(1.6, 1.6, 0.5, [0, 0.8, 0], '#6a3f2a')];
+    case 'toolwall': return [box(1.8, 1.7, 0.2, [0, 0.85, 0], '#8a6a44')];
+    case 'garage': return [box(1.9, 0.08, 1.9, [0, 0.04, 0], '#4a4f55'), box(1.96, 0.1, 1.5, [0, 2, -0.2], '#7a3a2c')];
     case 'gun_bench': return [box(1.8, 0.8, 0.9, [0, 0.45, 0], '#5b4a3a'), box(1.8, 0.8, 0.08, [0, 1.4, -0.42], '#4a5058')];
     case 'gem_bench': return [box(1.6, 0.85, 0.9, [0, 0.45, 0], '#4a3f63')];
     case 'workbench': return [box(1.7, 0.14, 0.95, [0, 0.85, 0], '#a87b48'), ...([[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]] as [number, number][]).map(([x, z]) => box(0.12, 0.8, 0.12, [x, 0.4, z], '#6d4b28')), box(0.45, 0.1, 0.15, [-0.3, 0.97, 0.1], '#777', [0, 0.5, 0]), box(0.3, 0.2, 0.3, [0.5, 1, -0.15], '#5d6a70')];
@@ -533,6 +545,24 @@ export const digGeo = () => geo('dig', () => [cyl(0.7, 0.9, 0.16, [0, 0.08, 0], 
 /** 玩家在村莊的攤位：木檯、斜布棚與幾籃貨物 */
 export const boothGeo = () => geo('booth', () => [box(2.4, 0.72, 0.85, [0, 0.36, 0], '#8a6236'), box(2.5, 0.08, 0.98, [0, 0.76, 0], '#b98a52'), ...[-1.15, 1.15].flatMap((x) => [box(0.08, 2.2, 0.08, [x, 1.1, -0.42], '#6d4b28'), box(0.08, 1.9, 0.08, [x, 0.95, 0.48], '#6d4b28')]), ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((x, i) => box(0.41, 0.05, 1.25, [x, 2.12, 0.02], i % 2 ? '#f0e2c0' : '#c8643a', [0.26, 0, 0])), ...[-0.75, 0, 0.75].map((x) => cyl(0.27, 0.22, 0.2, [x, 0.9, 0.08], '#a9793f', 9)), ...[0, 1, 2, 3, 4].map((i) => cyl(0.075, 0.075, 0.11, [-0.75 + Math.sin(i * 1.3) * 0.12, 1.03, 0.08 + Math.cos(i * 1.3) * 0.12], i % 2 ? '#d2553a' : '#e0a83a', 7)), box(0.3, 0.16, 0.26, [0, 1.04, 0.08], '#cfd8dc', [0, 0.4, 0]), ...[0, 1, 2].map((i) => cyl(0.05, 0.06, 0.24, [0.66 + i * 0.09, 1.08, 0.06], ['#5f9ac8', '#7ac07a', '#c87a9a'][i], 7)), box(0.7, 0.32, 0.05, [0, 0.4, 0.45], '#f0e2c0'), box(0.5, 0.05, 0.06, [0, 0.45, 0.46], '#8a4a2a'), box(0.36, 0.04, 0.06, [0, 0.35, 0.46], '#8a4a2a')]);
 /** 公會披風：從肩膀垂到膝蓋，下緣鑲邊 */
+/** 傳承外觀：身上的零件 */
+const robeParts = (w: RealmId): Part[] => {
+  const pair = (f: (k: number) => Part[]) => [-1, 1].flatMap(f);
+  if (w === 'xian') return [box(0.44, 0.07, 0.3, [0, -0.16, 0], '#8fe0c8'), box(0.09, 0.34, 0.03, [0.06, -0.34, 0.16], '#dff6ee'), box(0.07, 0.62, 0.05, [0.02, 0.12, -0.235], '#2f4a48', [0, 0, 0.7]), box(0.08, 0.05, 0.08, [-0.2, 0.36, -0.235], '#e0b84a', [0, 0, 0.7]), box(0.045, 0.17, 0.045, [-0.27, 0.42, -0.235], '#e8f4f0', [0, 0, 0.7]),
+    ...pair((k) => [box(0.1, 0.05, 0.24, [k * 0.17, 0.29, -0.02], '#dff6ee', [0, 0, -k * 0.25]), ...[0, 1, 2, 3].map((i) => box(0.075 - i * 0.008, 0.24, 0.02, [k * (0.17 + i * 0.045), 0.14 - i * 0.2, -0.22 - i * 0.055], i % 2 ? '#dff6ee' : '#8fe0c8', [0.28, 0, k * 0.24]))])];
+  if (w === 'war') return [box(0.46, 0.1, 0.31, [0, -0.17, 0], '#7a2a22'), box(0.14, 0.12, 0.04, [0, -0.17, 0.165], '#e0b84a'), box(0.3, 0.2, 0.05, [0, 0.13, 0.165], '#a5382c'), box(0.2, 0.06, 0.03, [0, 0.16, 0.195], '#e0b84a'),
+    ...pair((k) => [box(0.22, 0.1, 0.3, [k * 0.29, 0.28, 0], '#a5382c', [0, 0, -k * 0.3]), box(0.2, 0.06, 0.32, [k * 0.33, 0.21, 0], '#e0b84a', [0, 0, -k * 0.35]), box(0.14, 0.24, 0.05, [k * 0.12, -0.32, 0.15], '#7a2a22'), cyl(0.014, 0.014, 0.9, [k * 0.17, 0.42, -0.22], '#5a4028', 6, [0, 0, -k * 0.12]), box(0.24, 0.36, 0.02, [k * 0.33, 0.64, -0.22], '#b8342a', [0, 0, -k * 0.12]), box(0.24, 0.05, 0.026, [k * 0.31, 0.45, -0.22], '#e0b84a', [0, 0, -k * 0.12]), cyl(0, 0.035, 0.11, [k * 0.225, 0.91, -0.22], '#e0b84a', 6)])];
+  if (w === 'dead') return [box(0.5, 0.1, 0.34, [0, 0.27, -0.01], '#2a2438'), box(0.12, 0.12, 0.05, [0, 0.2, 0.17], '#ece8dc'), box(0.03, 0.03, 0.02, [-0.03, 0.21, 0.2], '#9d8ce0'), box(0.03, 0.03, 0.02, [0.03, 0.21, 0.2], '#9d8ce0'),
+    ...[-2, -1, 0, 1, 2].flatMap((i) => [box(0.12, 0.62 + (i % 2 ? 0.12 : 0), 0.03, [i * 0.11, -0.06, -0.2], i % 2 ? '#352c4a' : '#2a2438', [0.1, 0, i * 0.05]), box(0.06, 0.12, 0.025, [i * 0.12, -0.42 - (i % 2 ? 0.08 : 0), -0.24], '#6f5cc0', [0.1, 0, 0.78])]), ...pair((k) => [box(0.17, 0.18, 0.32, [k * 0.28, 0.2, 0], '#352c4a', [0, 0, -k * 0.35]), box(0.16, 0.03, 0.33, [k * 0.31, 0.12, 0], '#6f5cc0', [0, 0, -k * 0.35])])];
+  return [box(0.46, 0.09, 0.31, [0, -0.17, 0], '#3a3440'), box(0.1, 0.1, 0.05, [0, -0.17, 0.16], '#ffd27a'), ...pair((k) => { const a = k < 0 ? '#e0582a' : '#4fa8dc', b = k < 0 ? '#ffb04a' : '#c8f0ff'; return [...[0, 1, 2].map((i) => box(0.2, 0.11, 0.035, [k * 0.095, 0.2 - i * 0.12, 0.155 + i * 0.004], i % 2 ? b : a, [0.18, 0, 0])), box(0.2, 0.09, 0.3, [k * 0.28, 0.28, 0], a, [0, 0, -k * 0.3]), ...[0, 1, 2].map((i) => cyl(0, 0.04, 0.17 - i * 0.02, [k * (0.24 + i * 0.07), 0.38 - i * 0.045, -0.02], b, 5, [0, 0, -k * (0.25 + i * 0.25)])), ...[0, 1, 2].map((i) => box(0.05, 0.4 - i * 0.05, 0.03, [k * (0.15 + i * 0.12), 0.18 - i * 0.05, -0.24], i % 2 ? b : a, [0.25, 0, -k * (0.35 + i * 0.35)]))]; })];
+};
+/** 傳承外觀：頭上的零件；戴著帽子時不顯示 */
+const robeHead = (w: RealmId): Part[] => {
+  if (w === 'xian') return [cyl(0.05, 0.065, 0.1, [0, 0.47, -0.04], '#1c1c22', 8), box(0.24, 0.025, 0.025, [0, 0.47, -0.04], '#e0b84a')];
+  if (w === 'war') return [box(0.36, 0.05, 0.36, [0, 0.33, 0], '#a5382c'), box(0.1, 0.1, 0.03, [0, 0.36, 0.185], '#e0b84a'), box(0.03, 0.2, 0.03, [-0.06, 0.46, 0.18], '#e0b84a', [0, 0, 0.35]), box(0.03, 0.2, 0.03, [0.06, 0.46, 0.18], '#e0b84a', [0, 0, -0.35])];
+  if (w === 'dead') return [box(0.4, 0.09, 0.4, [0, 0.4, -0.02], '#2a2438'), box(0.4, 0.4, 0.09, [0, 0.2, -0.19], '#2a2438'), ...[-1, 1].map((k) => box(0.07, 0.4, 0.34, [k * 0.19, 0.2, -0.03], '#352c4a')), box(0.42, 0.05, 0.05, [0, 0.41, 0.18], '#6f5cc0')];
+  return [-1, 1].flatMap((k) => { const c = k < 0 ? '#ff7a3a' : '#5ab8f0'; return [cyl(0.035, 0.055, 0.14, [k * 0.14, 0.4, 0], c, 6, [-0.4, 0, -k * 0.4]), cyl(0, 0.036, 0.2, [k * 0.19, 0.52, -0.08], c, 6, [-0.75, 0, -k * 0.2])]; });
+};
 const capeParts = ([, c, edge]: [string, string, string]): Part[] => { const d = new THREE.Color(c).multiplyScalar(0.8); const dark = `#${d.getHexString()}`; return [box(0.46, 0.09, 0.2, [0, 0.25, -0.06], c), ...[-2, -1, 0, 1, 2].map((i) => box(0.115, 0.82, 0.035, [i * 0.105, -0.15, -0.19 - Math.abs(i % 2) * 0.012], i % 2 ? dark : c, [0.12, 0, i * 0.045])), ...[-2, -1, 0, 1, 2].map((i) => box(0.12, 0.05, 0.042, [i * 0.122, -0.55, -0.24 - Math.abs(i % 2) * 0.012], edge, [0.12, 0, i * 0.045])), ...[-0.13, 0.13].map((x) => box(0.06, 0.06, 0.04, [x, 0.25, 0.1], edge))]; };
 /** 龍翼：骨架與翼膜 */
 const wingGeo = () => geo('drakewing', () => [-1, 1].flatMap((k) => [box(1.3, 0.09, 0.09, [k * 0.66, 0.42, -0.1], '#7a2418', [0, 0, k * 0.5]), box(1, 0.07, 0.07, [k * 1.55, 0.52, -0.16], '#7a2418', [0, 0, -k * 0.42]), ...[0, 1, 2, 3].map((i) => box(0.42, 0.95 - i * 0.16, 0.03, [k * (0.45 + i * 0.42), 0.12 + (i < 2 ? i * 0.16 : 0.2 - (i - 2) * 0.22), -0.13], i % 2 ? '#c84a22' : '#e0642a', [0, 0, k * (0.18 - i * 0.05)])), cyl(0, 0.06, 0.26, [k * 1.16, 0.86, -0.12], '#f0dcae', 5)]));
@@ -1148,10 +1178,10 @@ export class Actor {
     const put = (n: string, id: string, parts: () => Part[]) => { this.parts[n].geometry = shape ? geo(`w${shape}:${n}:${id}`, () => [{ g: reshape(merge(parts(), 'body'), build, n === 'torso' ? n : n.slice(0, -1) as 'arm'), at: [0, 0, 0], c: '', whole: true }], 'body') : geo(`w:${n}:${id}`, parts, 'body'); };
     detail(2);
     const bc = w.body ? tint('body') : '', limb: Limb = { skin: k.skin }, bare = !w.body || vest;
-    put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}:${o.cape ?? ''}`, () => [...(o.cape === undefined ? [] : capeParts(CAPES[o.cape])), ...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
+    put('torso', `${w.body}:${bc}:${shirt}:${pants}:${k.skin}:${w.bag}:${w.bag && tint('bag')}:${o.cape ?? ''}:${o.robe ?? ''}`, () => [...(o.robe ? robeParts(o.robe) : []), ...(o.cape === undefined ? [] : capeParts(CAPES[o.cape])), ...torsoParts(shirt, pants, k.skin, undefined, { plain: !!w.body }), ...(w.body ? coatParts(w.body, bc, !!w.bag) : []), ...(w.bag ? packParts(w.bag, tint('bag')) : [])]);
     // 捏臉的組合太多，不放進共用快取；換新的就釋放舊的
     this.ownHead?.dispose();
-    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head)), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
+    this.parts.head.geometry = this.ownHead = merge([...headParts(o.face, hair, !!w.head && w.head !== 'headlamp' && !['rabbit_ears', 'jade_crown', 'bone_crown', 'dragon_horns'].includes(w.head)), ...(o.robe && !w.head ? robeHead(o.robe) : []), ...(w.head ? hatParts(w.head, tint('head')) ?? headGear(w.head, tint('head')) : [])], 'body');
     const glove = w.hands ? { c: tint('hands'), m: PLATED.has(w.hands) ? METAL : w.hands === 'cloth_gloves' || w.hands === 'jade_wraps' || w.hands === 'medic_gloves' ? CLOTH : HIDE, long: w.hands !== 'cloth_gloves' && w.hands !== 'medic_gloves' } : null, claw = w.hands === 'bone_claws' ? '#ece8dc' : w.hands === 'dragon_claws' ? '#f0d8a0' : undefined;
     const low = w.feet === 'sandals' || w.feet === 'sneakers' || w.feet === 'medic_shoes', fc = w.feet ? tint('feet') : '#3a2c22', steel = !!w.feet && PLATED.has(w.feet);
     const boot = { c: fc, m: steel ? METAL : w.feet === 'sneakers' || w.feet === 'jade_boots' || w.feet === 'polar_boots' ? CLOTH : HIDE, high: !w.feet || low ? 0 : 0.27, sole: w.feet === 'sneakers' ? '#f2f2ee' : '#1d1814', toe: w.feet ? TOE[w.feet] : undefined, open: w.feet === 'sandals' };
@@ -1206,7 +1236,8 @@ export class Actor {
   }
   /** 斷臂或斷腿的外觀 */
   private limp = false;
-  maim(part: 'arm' | 'leg') {
+  maim(part: 'arm' | 'leg' | 'head') {
+    if (part === 'head') { const h = this.parts.head; if (h) { h.scale.set(0.92, 0.72, 0.92); const cut = mesh(geo('headcut', () => [box(0.3, 0.05, 0.05, [0.05, 0.3, 0.08], '#7a1c1c', [0.3, 0.4, 0.5]), box(0.24, 0.05, 0.05, [-0.06, 0.24, 0.12], '#c23a30', [0.2, -0.5, -0.4]), ico(0.09, [0.12, 0.34, 0], '#ece0c0')])); h.add(cut); } return; }
     if (part === 'arm') { if (this.parts.armL) this.parts.armL.scale.setScalar(0.45); } else { this.limp = true; if (this.parts.legL) this.parts.legL.scale.y = 0.72; }
   }
   /** 翻滾一圈；k 為 0 到 1，以身體中心為軸 */

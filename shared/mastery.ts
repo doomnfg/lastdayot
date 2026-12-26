@@ -4,7 +4,7 @@ import type { PowerId } from './job.ts';
 import type { SaveData } from './save.ts';
 
 /** 職業技能熟練度：愈用愈熟，每升一級得 1 點職業點數，在職業技能樹（jobtree.ts）自由分配。熟練度轉職後保留，分配會清空 */
-export interface Mastery { /** 累積熟練度 */ n: number; /** 選了幾次威力、幾次冷卻 */ p: number; c: number; /** 特化幾次 */ x?: number; /** 學會變招 */ f?: 1 }
+export interface Mastery { /** 累積熟練度 */ n: number; /** 選了幾次威力、幾次冷卻 */ p: number; c: number; /** 特化幾次 */ x?: number; /** 學會變招；2 為前輩教的第二種 */ f?: 1 | 2 }
 /** 升到第 1～5 級所需的累積熟練度 */
 export const STEPS = [5, 15, 35, 70, 120];
 export const POWER_UP = 0.1, COOL_UP = 0.06;
@@ -27,5 +27,5 @@ export function practice(s: SaveData, id: PowerId): number {
 export function validMastery(x: unknown): boolean {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return false;
   const int = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
-  return Object.entries(x).every(([id, m]) => Object.hasOwn(POWERS, id) && typeof m === 'object' && m !== null && int(m.n) && int(m.p) && int(m.c) && (m.x === undefined || (int(m.x) && m.x <= XTRA[id as PowerId].max)) && (m.f === undefined || m.f === 1) && m.p <= 5 && m.c <= 5 && m.n <= STEPS.at(-1)!);
+  return Object.entries(x).every(([id, m]) => Object.hasOwn(POWERS, id) && typeof m === 'object' && m !== null && int(m.n) && int(m.p) && int(m.c) && (m.x === undefined || (int(m.x) && m.x <= XTRA[id as PowerId].max)) && (m.f === undefined || m.f === 1 || m.f === 2) && m.p <= 5 && m.c <= 5 && m.n <= STEPS.at(-1)!);
 }

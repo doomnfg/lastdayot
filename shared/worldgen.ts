@@ -74,7 +74,7 @@ export function edgeOpen(walls: Rect[], half: number, x: number, z: number): boo
 /** 洞穴格子邊長；岩壁由整格方塊組成 */
 export const CAVE_CELL = 4;
 
-export const BOX_SIZE: Record<BoxType, [number, number]> = { cellar: [1.5, 1.2], hiderack: [1.8, 0.7], gunrack: [1.7, 0.6], modcase: [1.3, 0.8], vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
+export const BOX_SIZE: Record<BoxType, [number, number]> = { fueldrum: [0.9, 0.9], cellar: [1.5, 1.2], hiderack: [1.8, 0.7], gunrack: [1.7, 0.6], modcase: [1.3, 0.8], vault: [1.4, 0.9], minecart: [1.7, 1.1], giftbox: [1.1, 1.1], crate: [1.1, 0.9], cabinet: [1.1, 0.6], car: [2, 4], military: [1.4, 0.8], medcab: [1.1, 0.5], pharma: [1.3, 0.6], sickbed: [1.1, 2.1], skillchest: [1.3, 0.9], stash: [1.2, 0.8], armory: [1.6, 0.6], safe: [1, 0.9], vending: [1.1, 0.8], luggage: [1.1, 0.7], jewel: [1.6, 0.7], rack: [1.6, 0.6], evidence: [1.2, 0.7], airdrop: [1.5, 1.2], warchest: [1.4, 0.8], relicbox: [1.3, 0.8], icebox: [1.5, 0.8], seachest: [1.4, 0.9], wreckbox: [1.4, 0.9], prizebox: [1.4, 0.9], specimen: [1.4, 0.7], labsafe: [1, 0.9] };
 
 const quarter = Math.PI / 2;
 /** 村莊裡通往地下競技場的階梯 */

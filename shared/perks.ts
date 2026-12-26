@@ -6,8 +6,11 @@ import type { SaveData } from './save.ts';
 export type UltGroup = SkillDef['group'];
 export type Ults = Partial<Record<UltGroup, 0 | 1>>;
 export const ULT = { need: 12, cost: 3 };
+/** 第二組終極技能：後期再選一個 */
+export const ULT2 = { need: 25, cost: 4 };
 /** 終極技能的數值，說明與實際效果共用 */
-export const UV = { quake: 5, quakeDmg: 0.6, quakeR: 3.2, burst: 6, burstDmg: 0.6, burstR: 2.8, fell: 0.18, luck: 0.25, coin: 0.1, iron: 20, rest: 6, heal: 0.02, twin: 0.12, ration: 8, guard: 0.25 };
+export const UV = { quake: 5, quakeDmg: 0.6, quakeR: 3.2, burst: 6, burstDmg: 0.6, burstR: 2.8, fell: 0.18, luck: 0.25, coin: 0.1, iron: 20, rest: 6, heal: 0.02, twin: 0.12, ration: 8, guard: 0.25,
+  streak: 0.04, streakMax: 6, streakSec: 8, big: 0.12, limb: 2, gift: 0.08, full: 0.25, fullN: [2, 5], undying: 0.3, undyingCd: 240, light: 0.35, evade: 0.04, fine: 0.3, powder: 0.5 };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 export interface UltDef { name: string; icon: string; text: string }
 export const ULTS: Record<UltGroup, [UltDef, UltDef]> = {
@@ -16,31 +19,43 @@ export const ULTS: Record<UltGroup, [UltDef, UltDef]> = {
   生存: [{ name: '鐵骨', icon: '🛡️', text: `每 ${UV.iron} 秒完全擋下一次傷害` }, { name: '生生不息', icon: '🌱', text: `${UV.rest} 秒沒有受傷後，每秒恢復 ${pct(UV.heal)} 生命上限` }],
   製作: [{ name: '大師之手', icon: '✨', text: `手作與工作台製作時，${pct(UV.twin)} 機率多做出一份` }, { name: '戰地補給', icon: '🎒', text: `使用醫療品後 ${UV.ration} 秒內受到的傷害 −${pct(UV.guard)}` }],
 };
+export const ULTS2: Record<UltGroup, [UltDef, UltDef]> = {
+  戰鬥: [{ name: '斬將', icon: '🩸', text: `每擊倒一個敵人，${UV.streakSec} 秒內傷害 +${pct(UV.streak)}，最多疊 ${UV.streakMax} 層` }, { name: '破勢', icon: '🔨', text: `對大型敵人與首領傷害 +${pct(UV.big)}，累積的部位傷勢加倍，更快打壞角、翅膀與武器` }],
+  採集: [{ name: '大地饋贈', icon: '🌏', text: `採完一個資源點時，${pct(UV.gift)} 機率多得金屬錠或零件` }, { name: '滿載而歸', icon: '🧺', text: `開新箱子時 ${pct(UV.full)} 機率多得 ${UV.fullN[0]}–${UV.fullN[1]} 枚代幣` }],
+  生存: [{ name: '不死身', icon: '💫', text: `受到致命傷害時不會倒下，並恢復到 ${pct(UV.undying)} 生命，每 ${UV.undyingCd} 秒一次` }, { name: '疾風身法', icon: '🌪️', text: `翻滾消耗的體力 −${pct(UV.light)}，驚險閃避時恢復 ${pct(UV.evade)} 生命上限` }],
+  製作: [{ name: '精工', icon: '⚒️', text: `做出的武器與防具有 ${pct(UV.fine)} 機率自帶強化 +1` }, { name: '火藥行家', icon: '🧨', text: `製作子彈、箭矢與炸彈時，數量 +${pct(UV.powder)}` }],
+};
+/** 選項編號：0、1 為第一組，2、3 為第二組 */
+export type UltNo = 0 | 1 | 2 | 3;
+export const ultDef = (k: UltGroup, n: UltNo): UltDef => (n < 2 ? ULTS : ULTS2)[k][n % 2];
+export const ultRule = (n: UltNo) => (n < 2 ? ULT : ULT2);
+type UltSave = Pick<SaveData, 'ults' | 'ults2'>;
+/** 這一組目前選的編號 */
+export const ultNow = (s: UltSave, k: UltGroup, second = false): UltNo | undefined => { const i = (second ? s.ults2 : s.ults)?.[k]; return i === undefined ? undefined : (i + (second ? 2 : 0)) as UltNo; };
 export const GROUPS = Object.keys(ULTS) as UltGroup[];
 /** 某個分支已投入的點數 */
 export const spentIn = (s: SaveData, k: UltGroup) => SKILL_IDS.reduce((a, i) => a + (SKILLS[i].group === k ? rank(s, i) : 0), 0);
-export const ultOf = (s: SaveData, k: UltGroup): UltDef | undefined => { const i = s.ults?.[k]; return i === undefined ? undefined : ULTS[k][i]; };
-export const hasUlt = (s: SaveData, k: UltGroup, i: 0 | 1) => s.ults?.[k] === i;
+export const hasUlt = (s: UltSave, k: UltGroup, n: UltNo) => ultNow(s, k, n > 1) === n;
 /** 不能選的原因；已學過同分支的另一個時可以免費改選 */
-export function ultLock(s: SaveData, k: UltGroup, points: number): string | null {
-  if (s.ults?.[k] !== undefined) return null;
-  const n = spentIn(s, k);
-  if (n < ULT.need) return `${k}分支投入 ${ULT.need} 點開放（目前 ${n}）`;
-  return points < ULT.cost ? `需要 ${ULT.cost} 技能點` : null;
+export function ultLock(s: SaveData, k: UltGroup, points: number, no: UltNo = 0): string | null {
+  if (ultNow(s, k, no > 1) !== undefined) return null;
+  const n = spentIn(s, k), { need, cost } = ultRule(no);
+  if (n < need) return `${k}分支投入 ${need} 點開放（目前 ${n}）`;
+  return points < cost ? `需要 ${cost} 技能點` : null;
 }
-export function pickUlt(s: SaveData, k: UltGroup, i: 0 | 1, points: number): string | null {
-  if (s.ults?.[k] === i) return '已經選了這個終極技能';
-  const why = ultLock(s, k, points);
+export function pickUlt(s: SaveData, k: UltGroup, n: UltNo, points: number): string | null {
+  if (hasUlt(s, k, n)) return '已經選了這個終極技能';
+  const why = ultLock(s, k, points, n);
   if (why) return why;
-  (s.ults ??= {})[k] = i;
+  if (n < 2) (s.ults ??= {})[k] = n as 0 | 1; else (s.ults2 ??= {})[k] = (n - 2) as 0 | 1;
   return null;
 }
-export const ultCost = (u?: Ults) => ULT.cost * Object.keys(u ?? {}).length;
+export const ultCost = (u?: Ults, u2?: Ults) => ULT.cost * Object.keys(u ?? {}).length + ULT2.cost * Object.keys(u2 ?? {}).length;
 export const ultBonus = (s: SaveData, stat: string) => (stat === 'scavenge' && hasUlt(s, '採集', 1) ? UV.luck : stat === 'fortune' && hasUlt(s, '採集', 1) ? UV.coin : 0);
-export function validUlts(u: unknown, skills: Partial<Record<SkillId, number>>): boolean {
+export function validUlts(u: unknown, skills: Partial<Record<SkillId, number>>, need = ULT.need): boolean {
   if (u === undefined) return true;
   if (typeof u !== 'object' || u === null || Array.isArray(u)) return false;
-  return Object.entries(u).every(([k, i]) => Object.hasOwn(ULTS, k) && (i === 0 || i === 1) && SKILL_IDS.reduce((a, x) => a + (SKILLS[x].group === k ? skills[x] ?? 0 : 0), 0) >= ULT.need);
+  return Object.entries(u).every(([k, i]) => Object.hasOwn(ULTS, k) && (i === 0 || i === 1) && SKILL_IDS.reduce((a, x) => a + (SKILLS[x].group === k ? skills[x] ?? 0 : 0), 0) >= need);
 }
 
 /** 組合技：兩個分支的技能都到位就自動生效，不花點數 */

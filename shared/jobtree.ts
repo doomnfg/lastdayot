@@ -1,4 +1,5 @@
 import { BRANCHES } from './branch.ts';
+import { taught } from './elders.ts';
 import { count, removeItem } from './inventory.ts';
 import { JOBS4, POWERS, XTRA } from './job.ts';
 import type { JobId, PowerId } from './job.ts';
@@ -14,9 +15,9 @@ export const TREE = { cap: 5, twist: 3, root: 3, key: 8, cost: 20, branch: 0.25 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /** 變招：改變技能的打法 */
-export type TwistKind = 'quake' | 'fire' | 'heal' | 'shield' | 'haste' | 'stamina' | 'rush';
-export const TV = { quakeR: 3.6, quakeSec: 0.4, fireR: 3, fireSec: 4, fireTick: 0.5, heal: 0.08, shield: 0.25, shieldSec: 4, haste: 0.3, hasteSec: 5, stamina: 40, rush: 3 };
-export const twistDmg = { quake: (lv: number) => 30 + lv * 4, fire: (lv: number) => 6 + Math.round(lv * 1.2) };
+export type TwistKind = 'quake' | 'fire' | 'heal' | 'shield' | 'haste' | 'stamina' | 'rush' | 'pull' | 'thunder' | 'frost';
+export const TV = { quakeR: 3.6, quakeSec: 0.4, fireR: 3, fireSec: 4, fireTick: 0.5, heal: 0.08, shield: 0.25, shieldSec: 4, haste: 0.3, hasteSec: 5, stamina: 40, rush: 3, pullR: 7, pullSec: 0.45, bolts: 3, boltR: 9, boltHit: 1.8, boltGap: 0.35, frostR: 3.6, frostSec: 5, frostTick: 0.5, frostSlow: 2 };
+export const twistDmg = { quake: (lv: number) => 30 + lv * 4, fire: (lv: number) => 6 + Math.round(lv * 1.2), pull: (lv: number) => 18 + lv * 2, thunder: (lv: number) => 26 + lv * 3, frost: (lv: number) => 4 + Math.round(lv * 0.8) };
 const TEXT: Record<TwistKind, (lv: number) => string> = {
   quake: (lv) => `施放後震波擴散，對 ${TV.quakeR} 公尺內造成 ${twistDmg.quake(lv)} 傷害並擊退`,
   fire: (lv) => `目標處留下 ${TV.fireSec} 秒的火海，每 ${TV.fireTick} 秒 ${twistDmg.fire(lv)} 傷害`,
@@ -25,6 +26,9 @@ const TEXT: Record<TwistKind, (lv: number) => string> = {
   haste: () => `施放後 ${TV.hasteSec} 秒內移動速度 +${pct(TV.haste)}`,
   stamina: () => `施放時恢復 ${TV.stamina} 體力`,
   rush: () => `施放時其他職業技能的冷卻縮短 ${TV.rush} 秒`,
+  pull: (lv) => `把 ${TV.pullR} 公尺內的敵人拉到面前，造成 ${twistDmg.pull(lv)} 傷害；首領不會被拉動`,
+  thunder: (lv) => `降下 ${TV.bolts} 道落雷追擊附近的敵人，每道 ${twistDmg.thunder(lv)} 傷害並短暫麻痺`,
+  frost: (lv) => `目標處留下 ${TV.frostSec} 秒的寒霜圈，每 ${TV.frostTick} 秒 ${twistDmg.frost(lv)} 傷害並減速`,
 };
 export const TWISTS: Record<PowerId, [name: string, kind: TwistKind]> = {
   dash: ['衝擊餘波', 'quake'], roar: ['戰意沸騰', 'heal'], trap: ['連環布置', 'rush'], volley: ['火箭雨', 'fire'], aid: ['護身繃帶', 'shield'], field: ['輕裝上陣', 'haste'], turret: ['掩體陣地', 'shield'], pulse: ['超載充能', 'rush'],
@@ -32,7 +36,21 @@ export const TWISTS: Record<PowerId, [name: string, kind: TwistKind]> = {
   swords: ['劍氣外放', 'quake'], array: ['護體劍陣', 'shield'], crush: ['回馬橫掃', 'quake'], souls: ['軍魂護主', 'heal'], bones: ['鬼火燎原', 'fire'], siphon: ['血肉之甲', 'shield'], breath: ['餘燼不滅', 'fire'], freeze: ['碎冰爆裂', 'quake'],
   flurry: ['氣息綿長', 'stamina'], shadow: ['影遁', 'shield'], arise: ['君王疾行', 'haste'], myriad: ['萬劍護身', 'shield'], legion: ['鐵蹄震地', 'quake'], ascend: ['龍血復甦', 'heal'],
 };
-export const twistText = (id: PowerId, lv: number) => TEXT[TWISTS[id][1]](lv);
+/** 神秘職業前輩教的第二種變招 */
+export const TWISTS2: Partial<Record<PowerId, [name: string, kind: TwistKind]>> = {
+  swords: ['引劍聚敵', 'pull'], array: ['天雷劍陣', 'thunder'], myriad: ['寒霜劍雨', 'frost'], crush: ['戰吼牽引', 'pull'], souls: ['雷鼓助陣', 'thunder'], legion: ['鐵騎踏火', 'fire'],
+  bones: ['亡者之握', 'pull'], siphon: ['寒魂領域', 'frost'], arise: ['冥雷降臨', 'thunder'], breath: ['冰火交融', 'frost'], freeze: ['龍吟雷動', 'thunder'], ascend: ['龍捲吸引', 'pull'],
+};
+export const twistText = (id: PowerId, lv: number, second = false) => TEXT[(second && TWISTS2[id] || TWISTS[id])[1]](lv);
+/** 目前採用的變招 */
+export const twistOf = (s: Pick<SaveData, 'mastery'>, id: PowerId) => (s.mastery?.[id]?.f === 2 && TWISTS2[id]) || TWISTS[id];
+/** 在兩種變招之間切換，不花點數 */
+export function swapTwist(s: SaveData, id: PowerId, no: 1 | 2): string | null {
+  const m = s.mastery?.[id];
+  if (!m?.f) return '先投入 1 點學會變招';
+  if (no === 2 && !(TWISTS2[id] && taught(s, id))) return '還沒有向前輩學會';
+  m.f = no; return null;
+}
 
 /** 職業本領：每級的加成種類與數值 */
 export const ROOTS: Record<JobId, { name: string; stat: string; unit: number; text: string }> = {
@@ -53,9 +71,9 @@ export const KEYS: Record<JobId, { name: string; icon: string; text: string }> =
   necro: { name: '死亡盛宴', icon: '🍷', text: `每打倒一個敵人，恢復 ${pct(KV.reap)} 生命上限` },
   dragoon: { name: '龍血沸騰', icon: '🐲', text: `生命高於 ${pct(KV.bloodAt)} 時，職業技能傷害 +${pct(KV.blood)}` },
 };
-type Who = Pick<SaveData, 'job' | 'branch' | 'mastery' | 'jtree'>;
+type Who = Pick<SaveData, 'job' | 'branch' | 'mastery' | 'jtree' | 'elder'>;
 export const powersOf = (s: Pick<SaveData, 'job' | 'branch'>): PowerId[] => (s.job ? [...JOBS4[s.job].powers, ...(s.branch ? [BRANCHES[s.branch].power] : [])] : []);
-const usedOf = (m?: Mastery) => (m ? m.p + m.c + (m.x ?? 0) + (m.f ?? 0) : 0);
+const usedOf = (m?: Mastery) => (m ? m.p + m.c + (m.x ?? 0) + (m.f ? 1 : 0) : 0);
 /** 目前職業所有技能的熟練度等級加總，就是整棵樹可用的點數 */
 export const treePool = (s: Who) => powersOf(s).reduce((a, id) => a + (s.mastery?.[id] ? rankOf(s.mastery[id]!) : 0), 0);
 export const POOL_MAX = (s: Who) => powersOf(s).length * STEPS.length;
@@ -65,7 +83,7 @@ export const hasTwist = (s: SaveData, id: PowerId) => !!s.mastery?.[id]?.f && po
 export const hasKey = (s: SaveData, job: JobId) => s.job === job && !!s.jtree?.k;
 /** 職業本領的加成 */
 export const treeBonus = (s: SaveData, stat: string) => { const r = s.job && ROOTS[s.job]; return r && r.stat === stat ? r.unit * (s.jtree?.r ?? 0) : 0; };
-export const nodeRank = (s: SaveData, k: NodeKind, id?: PowerId) => (k === 'r' || k === 'b' || k === 'k' ? s.jtree?.[k] ?? 0 : s.mastery?.[id!]?.[k] ?? 0);
+export const nodeRank = (s: SaveData, k: NodeKind, id?: PowerId) => (k === 'f' ? (s.mastery?.[id!]?.f ? 1 : 0) : k === 'r' || k === 'b' || k === 'k' ? s.jtree?.[k] ?? 0 : s.mastery?.[id!]?.[k] ?? 0);
 export const nodeMax = (k: NodeKind, id?: PowerId) => (k === 'x' ? XTRA[id!].max : k === 'f' || k === 'k' ? 1 : k === 'r' || k === 'b' ? TREE.root : TREE.cap);
 /** 還不能點的原因（不含點數不足） */
 export function nodeLock(s: SaveData, k: NodeKind, id?: PowerId): string | null {
@@ -75,7 +93,7 @@ export function nodeLock(s: SaveData, k: NodeKind, id?: PowerId): string | null 
   if (k === 'r') return null;
   if (!id || !powersOf(s).includes(id)) return '不是目前職業的技能';
   if (k !== 'f') return null;
-  const m = s.mastery?.[id], n = m ? usedOf(m) - (m.f ?? 0) : 0;
+  const m = s.mastery?.[id], n = m ? usedOf(m) - (m.f ? 1 : 0) : 0;
   return n < TREE.twist ? `${POWERS[id].name}投入 ${TREE.twist} 點開放（目前 ${n}）` : null;
 }
 export function growNode(s: SaveData, k: NodeKind, id?: PowerId): string | null {
@@ -109,5 +127,6 @@ export function validTree(s: Who): boolean {
   if (t !== undefined && (typeof t !== 'object' || t === null || !s.job || !int(t.r, TREE.root) || !int(t.b, TREE.root) || !int(t.k, 1) || (!!t.b && !s.branch))) return false;
   const mine = powersOf(s);
   for (const [id, m] of Object.entries(s.mastery ?? {})) if (!mine.includes(id as PowerId) && usedOf(m) > rankOf(m!)) return false;
+  if (Object.entries(s.mastery ?? {}).some(([id, m]) => m?.f === 2 && !(TWISTS2[id as PowerId] && taught(s, id as PowerId)))) return false;
   return treeUsed(s) <= treePool(s) && (!t?.k || treeUsed(s) - 1 >= TREE.key) && mine.every((id) => !s.mastery?.[id]?.f || usedOf(s.mastery[id]) - 1 >= TREE.twist);
 }

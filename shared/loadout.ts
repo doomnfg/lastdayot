@@ -13,9 +13,11 @@ const BAG = EQUIP_ORDER.indexOf('bag');
 export interface Want { id: string; u?: number; a?: string[]; e?: string }
 export type Loadout = (Want | null)[];
 const note = (s: Slot, i: number): Want | null => (!s || i === BAG ? null : { id: s.id, ...(s.u ? { u: s.u } : {}), ...(s.a?.length ? { a: [...s.a] } : {}), ...(s.e ? { e: s.e } : {}) });
+/** 目前身上裝備的清單 */
+export const wornNow = (s: SaveData): Loadout => s.equip.map(note);
 export function saveSet(s: SaveData, i: number) {
   const list = Array.from({ length: SETS }, (_, k) => s.sets?.[k] ?? null);
-  list[i] = s.equip.map(note);
+  list[i] = wornNow(s);
   s.sets = list;
 }
 /** 相符程度：同名必要，強化與詞綴愈接近愈優先，再來是剩餘耐久 */
@@ -23,9 +25,8 @@ const match = (w: Want, s: Stack) => (s.id !== w.id ? -1 : ((s.u ?? 0) === (w.u 
 const exact = (w: Want, s: Stack) => match(w, s) >= 8e6;
 export interface Worn { /** 換上或卸下的件數 */ n: number; /** 找不到的裝備 */ lack: string[]; /** 背包滿了，沒能卸下 */ full: boolean }
 /** 換上預設組；從背包拿，在避難所（或已租倉庫的村莊）也會從箱櫃拿。換下的裝備放回原來的那一格 */
-export function wearSet(s: SaveData, i: number): Worn | null {
-  const set = s.sets?.[i];
-  if (!set) return null;
+export const wearSet = (s: SaveData, i: number): Worn | null => (s.sets?.[i] ? wearList(s, s.sets[i]!) : null);
+export function wearList(s: SaveData, set: Loadout): Worn {
   const out: Worn = { n: 0, lack: [], full: false };
   const free = (): number => s.inv.indexOf(null);
   set.forEach((w, k) => {
@@ -57,6 +58,7 @@ export function wearSet(s: SaveData, i: number): Worn | null {
 }
 export function validSets(x: unknown): boolean {
   if (!Array.isArray(x) || x.length > SETS) return false;
-  return x.every((set) => set === null || (Array.isArray(set) && set.length === EQUIP_ORDER.length && set.every((w, i) => w === null || (typeof w === 'object' && isItem(w.id) && slotOf(w.id) === EQUIP_ORDER[i]
-    && (w.u === undefined || (Number.isInteger(w.u) && w.u >= 0 && w.u <= FORGE_MAX)) && validEnchant(w.id, w.e) && (w.a === undefined || (Array.isArray(w.a) && w.a.length <= 6 && w.a.every((a: unknown) => typeof a === 'string' && a.length < 24)))))));
+  return x.every((set) => set === null || validLoadout(set));
 }
+export const validLoadout = (set: unknown): boolean => (Array.isArray(set) && set.length === EQUIP_ORDER.length && set.every((w, i) => w === null || (typeof w === 'object' && isItem(w.id) && slotOf(w.id) === EQUIP_ORDER[i]
+    && (w.u === undefined || (Number.isInteger(w.u) && w.u >= 0 && w.u <= FORGE_MAX)) && validEnchant(w.id, w.e) && (w.a === undefined || (Array.isArray(w.a) && w.a.length <= 6 && w.a.every((a: unknown) => typeof a === 'string' && a.length < 24))))));

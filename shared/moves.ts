@@ -105,9 +105,11 @@ export const MOVES: Partial<Record<EnemyType, Move[]>> = {
     { k: 'blink', name: '煙幕', max: 14, wind: 0.75, cd: 7, dmg: 1.3, r: 3, rage: true },
   ],
 };
+/** 頭部被打壞後不能再用的特色招式；招式太少的首領沒有 */
+export const signature = (t: EnemyType) => { const all = MOVES[t] ?? []; return all.length < 3 ? undefined : all.find((m) => !m.lose && m.mask === undefined); };
 /** 目前能用的招式 */
-export const usable = (t: EnemyType, dist: number, hp: number, noArm: boolean, noLeg: boolean, mask = -1, more: Move[] = []) =>
-  [...(MOVES[t] ?? []), ...more].filter((m) => dist >= (m.min ?? 0) && dist <= m.max && (!m.rage || hp <= 0.5) && (m.mask === undefined || m.mask === mask) && !(m.lose === 'arm' && noArm) && !(m.lose === 'leg' && noLeg));
+export const usable = (t: EnemyType, dist: number, hp: number, noArm: boolean, noLeg: boolean, mask = -1, more: Move[] = [], noHead = false) =>
+  [...(MOVES[t] ?? []), ...more].filter((m) => !(noHead && m === signature(t)) && dist >= (m.min ?? 0) && dist <= m.max && (!m.rage || hp <= 0.5) && (m.mask === undefined || m.mask === mask) && !(m.lose === 'arm' && noArm) && !(m.lose === 'leg' && noLeg));
 
 export interface Area { k: 'circle' | 'cone' | 'line'; x: number; z: number; a: number; r: number }
 /** 扇形半角與直線半寬 */

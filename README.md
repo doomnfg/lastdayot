@@ -79,7 +79,7 @@ npm run typecheck
 - **職業**：職業、技能數值與轉職規則在 `shared/job.ts`，施放與場上效果在 `client/src/powers.ts`；冷卻不寫入存檔。
 - **技能熟練度**：升級門檻與每次強化的幅度在 `shared/mastery.ts`。
 - **職業技能樹**：節點、變招、本領、奧義與重置費用在 `shared/jobtree.ts`；威力、冷卻、特化記在 `mastery` 的 `p`、`c`、`x`，變招為 `f`，其他在 `jtree`。轉職與改選進階呼叫 `clearTree`。
-- **終極技能、組合技與滿級效果**：表格在 `shared/perks.ts`，實際觸發在 `client/src/perks.ts`；選擇記在 `ults`。
+- **終極技能、組合技與滿級效果**：表格在 `shared/perks.ts`，實際觸發在 `client/src/perks.ts`；選擇記在 `ults`，第二組在 `ults2`。
 - **配點存檔**：`shared/preset.ts`，三個欄位，存在 `presets`，輪迴後保留。
 - **傳承場景**：`client/src/heir.ts`，獨立的 3D 舞台，四個異世界的對白在 `TALES`、佈景在 `SETS`。首領倒下後才找齊遺物由 `lateSecret` 補發。
 - **世界觀**：主線決定身處末日、科技或魔法世界（`PLOT_WORLD`）；規則、敵人名稱與掉落在 `shared/world.ts`，色調與光點在 `client/src/view.ts` 的 `TONES`，樹木、地標與敵人外觀在 `client/src/models.ts` 的 `WORLD_NODES`、`landmarkGeo`、`WARP_*`。
@@ -116,6 +116,10 @@ npm run typecheck
 - **節慶活動**：聖誕節、新年、農曆新年、端午、中秋、萬聖節，依現實的台灣日期開始與結束（以玩家電腦的時鐘判斷）。內容、獎品與日期在 `shared/festival.ts`，介面與煙火在 `client/src/festival.ts`。農曆節日的國曆日期（`LUNAR`）目前填到 2035 年，之後的年份要補上，否則三個農曆活動不會出現。
 - **套裝與詞綴**：套裝在 `shared/sets.ts`，武器詞綴在 `shared/affix.ts`（存在物品的 `a` 欄位）。
 - **設計紀錄**：開發過程、決定與完整數值表見 `docs/LDID設計紀錄.md`。
+- **神秘職業前輩與傳承試煉**：規則在 `shared/elders.ts`，現場在 `client/src/elders.ts`；進度存在 `elder`，進行中的試煉存在 `proof`（離開時還原位置與狀態）。試煉的敵人 id 以 `heir` 開頭，不給掉落。第二種變招為 `TWISTS2`，記在 `mastery` 的 `f: 2`。外觀為 `look.robe`。
+- **載具**：`shared/garage.ts` 與 `client/src/cars.ts`；和坐騎共用 `stable`，車輛在 `stable.cars`，駕駛與撞擊在 `client/src/mount.ts`。
+- **家具套組**：`shared/rooms.ts`，由牆與門圍出的區域判斷，成立的套組記在 `rooms`。
+- **部位破壞與寶箱品質**：部位名稱與素材在 `shared/spoils.ts`，評分在 `shared/bosschest.ts` 的 `gradeOf`。
 - **首領強度分析**：規則在 `shared/bosslog.ts`，記錄在 `client/src/bosslog.ts`，管理者從存檔頁的「首領分析」查看。
 - **成就與圖鑑**：規則在 `shared/codex.ts`，介面在 `client/src/codex.ts`。
 - **寵物**：松樹林水塘邊有流浪狗，餵 3 次肉或罐頭即可馴服。牠會協助戰鬥並有 6 格馱袋，重傷時回家休養，不會死亡。

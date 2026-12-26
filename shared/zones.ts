@@ -18,7 +18,7 @@ export const isMeek = (t: EnemyType) => isTimid(t) || t === 'boar';
 export const isAnimal = (t: EnemyType) => isMeek(t) || isBeast(t);
 export type FruitTree = 'apple_tree' | 'orange_tree' | 'peach_tree' | 'pear_tree' | 'cherry_tree' | 'mango_tree' | 'banana_tree' | 'coconut_tree';
 export type NodeType = FruitTree | /** 摘完果子的果樹 */ 'bare' | 'rubble' | 'tree' | 'rock' | 'iron' | 'copper' | 'silver' | 'titan' | 'meteor' | 'bush' | 'grass' | 'branch' | 'pebble' | 'mushroom';
-export type BoxType = 'cellar' | 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase' | 'hiderack';
+export type BoxType = 'fueldrum' | 'cellar' | 'vault' | 'minecart' | 'crate' | 'cabinet' | 'car' | 'military' | 'medcab' | 'pharma' | 'sickbed' | 'skillchest' | 'stash' | 'armory' | 'safe' | 'vending' | 'luggage' | 'jewel' | 'rack' | 'evidence' | 'airdrop' | 'warchest' | 'relicbox' | 'icebox' | 'seachest' | 'wreckbox' | 'prizebox' | 'giftbox' | 'specimen' | 'labsafe' | 'gunrack' | 'modcase' | 'hiderack';
 
 export interface ZoneDef {
   name: string; danger: number; desc: string; half: number;
@@ -62,7 +62,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   gas: {
     name: '廢棄加油站', danger: 4, desc: '武器、零件與物資。巨屍守在這裡，請做好準備。', half: 38, map: [87, 72],
     travel: { minutes: 90, food: 7, water: 9 }, ground: ['#625f58', '#6e6a62'],
-    nodes: { tree: 12, grass: 10, pebble: 8, bush: 3 }, boxes: { crate: 4, cabinet: 6, car: 7, military: 2 },
+    nodes: { tree: 12, grass: 10, pebble: 8, bush: 3 }, boxes: { crate: 4, cabinet: 6, car: 7, military: 2, fueldrum: 4 },
     enemies: { walker: 10, runner: 6, bloater: 4, brute: 1, breaker: 1, screamer: 1 }, layout: 'station',
   },
   hospital: {
@@ -336,7 +336,8 @@ export const LOOT: Record<BoxType, LootTable> = {
   minecart: { name: '礦車', rolls: [3, 4], table: [['iron_ore', 9, 3, 7], ['copper_ore', 10, 3, 7], ['silver_ore', 5, 1, 3], ['charcoal', 7, 2, 5], ['gunpowder', 6, 2, 4], ['token', 6, 3, 8], ['parts', 5, 1, 3], ['grenade', 3, 1, 2], ['iron_bar', 4, 1, 3], ['topaz1', 1, 1, 1], ['ruby1', 1, 1, 1]] },
   crate: { name: '木箱', rolls: [2, 4], table: [['molotov', 2, 1, 1], ['token', 6, 1, 4], ['cloth', 10, 1, 3], ['rope', 8, 1, 3], ['canned', 8, 1, 2], ['water', 8, 1, 2], ['scrap', 9, 1, 3], ['tape', 5, 1, 2], ['bandage', 6, 1, 2], ['seeds', 5, 1, 2], ['empty_bottle', 5, 1, 2], ['nails', 5, 3, 8]] },
   cabinet: { name: '置物櫃', rolls: [2, 4], table: [['token', 6, 2, 5], ['canned', 9, 1, 2], ['soda', 9, 1, 2], ['cloth', 7, 2, 4], ['tape', 7, 1, 2], ['scrap', 8, 2, 4], ['bandage', 7, 1, 2], ['parts', 4, 1, 2], ['gunpowder', 4, 1, 3], ['medkit', 2, 1, 1]] },
-  car: { name: '廢棄車輛', rolls: [2, 3], table: [['token', 4, 1, 4], ['scrap', 14, 2, 5], ['parts', 6, 1, 2], ['tape', 7, 1, 2], ['soda', 6, 1, 2], ['cloth', 5, 1, 3], ['nails', 5, 4, 10]] },
+  fueldrum: { name: '油桶', rolls: [1, 1], always: 'gasoline', table: [['gasoline', 10, 1, 3], ['scrap', 5, 1, 3], ['cloth', 3, 1, 2]] },
+  car: { name: '廢棄車輛', rolls: [2, 3], table: [['gasoline', 5, 1, 1], ['token', 4, 1, 4], ['scrap', 14, 2, 5], ['parts', 6, 1, 2], ['tape', 7, 1, 2], ['soda', 6, 1, 2], ['cloth', 5, 1, 3], ['nails', 5, 4, 10]] },
   medcab: { name: '藥櫃', rolls: [2, 3], table: [['splint', 7, 1, 2], ['antidote', 6, 1, 2], ['token', 3, 1, 3], ['bandage', 12, 1, 3], ['alcohol', 10, 1, 2], ['painkiller', 9, 1, 2], ['medkit', 5, 1, 1], ['adrenaline', 2, 1, 1], ['medic_cap', 1, 1, 1], ['medic_coat', 1, 1, 1], ['medic_gloves', 1, 1, 1], ['medic_shoes', 1, 1, 1]] },
   pharma: { name: '管制藥櫃', rolls: [3, 4], table: [['antidote', 6, 1, 3], ['splint', 5, 1, 3], ['token', 5, 3, 7], ['medkit', 10, 1, 2], ['adrenaline', 6, 1, 2], ['painkiller', 8, 1, 3], ['alcohol', 6, 2, 3], ['bandage', 5, 2, 4], ['medic_cap', 2, 1, 1], ['medic_coat', 2, 1, 1], ['medic_gloves', 2, 1, 1], ['medic_shoes', 2, 1, 1], ['gene1', 1, 1, 1]] },
   sickbed: { name: '病床', rolls: [1, 2], table: [['splint', 4, 1, 1], ['cloth', 11, 2, 4], ['bandage', 9, 1, 2], ['painkiller', 5, 1, 1], ['water', 5, 1, 1], ['alcohol', 3, 1, 1]] },
@@ -372,6 +373,7 @@ export const SALVAGE: Record<BoxType, [ItemId, number, number][]> = {
   minecart: [['scrap', 4, 7], ['iron_bar', 1, 2]],
   crate: [['wood', 2, 4], ['nails', 2, 5]],
   cabinet: [['scrap', 2, 4], ['nails', 2, 4]],
+  fueldrum: [['scrap', 4, 7]],
   car: [['scrap', 5, 9], ['parts', 1, 2]],
   military: [['scrap', 3, 5], ['iron_bar', 1, 2]],
   stash: [['plank', 2, 4], ['nails', 4, 8]],

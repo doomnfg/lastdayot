@@ -1,5 +1,6 @@
 import { inert } from '../../shared/dummy.ts';
 import * as THREE from 'three';
+import { elderCast } from '../../shared/elders.ts';
 import { count1 } from '../../shared/codex.ts';
 import { ARISE, ARRAY, ASCEND, LEGION, MYRIAD, BARRAGE, BASTION, BONES, BREATH, CRUSH, DASH, DMG, DRONE, FIELD, firstAid, FLURRY, FREEZE, GAS, JOBS4, MEND, POWERS, PULSE, RESCUE, ROAR, SHADOW, SIPHON, SNIPE, SOULS, SWORDS, TRAP, TURRET, VANISH, VOLLEY, WHIRL } from '../../shared/job.ts';
 import type { PowerId } from '../../shared/job.ts';
@@ -256,6 +257,7 @@ export class Powers {
     }
   }
   private train(id: PowerId) {
+    this.g.elder.note(elderCast(this.g.s));
     const up = practice(this.g.s, id);
     if (up) { sfx.level(); this.g.ui.toast(`${POWERS[id].name}熟練度升到 ${up} 級！職業點數 +1，按 K 到職業樹分配`, 'good'); this.g.ui.save(); }
   }

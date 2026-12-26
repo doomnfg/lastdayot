@@ -111,8 +111,10 @@ import type { BranchId } from './branch.ts';
 import { validMastery } from './mastery.ts';
 import { tidyTree, validTree } from './jobtree.ts';
 import type { JobTree } from './jobtree.ts';
-import { ultCost, validUlts } from './perks.ts';
+import { ULT2, ultCost, validUlts } from './perks.ts';
 import type { Ults } from './perks.ts';
+import { type ElderLog, type Proof, validElder } from './elders.ts';
+import { type RoomId, validRooms } from './rooms.ts';
 import { validPresets } from './preset.ts';
 import type { Preset } from './preset.ts';
 import { validShades, validSquad } from './shadow.ts';
@@ -126,7 +128,7 @@ import { validRun } from './boon.ts';
 import { validRealm } from './realmmap.ts';
 import { isMystery } from './job.ts';
 import { REALMS } from './realm.ts';
-import type { RealmLog } from './realm.ts';
+import type { RealmId, RealmLog } from './realm.ts';
 import { INVEST, isShop, newVillage, STORY } from './village.ts';
 import type { Village } from './village.ts';
 import { validDream } from './dream.ts';
@@ -191,7 +193,7 @@ export interface Building {
   egg?: Hatch;
 }
 export interface ZoneState { seed: number; resetAt: number; gone: string[]; killed: string[]; loot: Record<string, Slot[]>; /** 關卡難易度 */ tier?: number; /** 野外營火，見 shared/camp.ts */ camp?: Building }
-export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 獎勵寶箱：1 還沒打開，2 已打開 */ prize?: 1 | 2; /** 首領寶箱：由哪隻首領掉落 */ from?: EnemyType; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
+export interface Bag { id: number; zone: ZoneId; x: number; z: number; items: Slot[]; corpse: boolean; /** 獎勵寶箱：1 還沒打開，2 已打開 */ prize?: 1 | 2; /** 首領寶箱：由哪隻首領掉落 */ from?: EnemyType; /** 寶箱品質：銅、銀、金、彩 */ q?: 0 | 1 | 2 | 3; /** 在迷宮時的樓層，或異世界的房間 */ d?: number }
 export interface SaveData {
   /** 賞金獵人名單 */ bounty?: Bounties;
   /** 萬界交易的今日紀錄 */ cross?: CrossLog;
@@ -330,11 +332,17 @@ export interface SaveData {
   /** 出戰的影子將軍（首領）；沒挑選過時省略 */
   squad?: EnemyType[];
   /** 各職業技能的熟練度 */
+  /** 神秘職業前輩交代的事與試煉 */
+  elder?: Partial<Record<RealmId, ElderLog>>;
+  /** 正在進行的傳承試煉 */
+  proof?: Proof;
   mastery?: Partial<Record<PowerId, Mastery>>;
   /** 職業技能樹的本領與奧義，見 jobtree.ts */
   jtree?: JobTree;
   /** 四個分支的終極技能，見 perks.ts */
   ults?: Ults;
+  /** 避難所已達成的家具套組 */ rooms?: RoomId[];
+  /** 第二組終極技能 */ ults2?: Ults;
   /** 配點存檔 */
   presets?: (Preset | null)[];
   /** 各類武器的命中次數，見 armsman.ts */
@@ -472,7 +480,7 @@ export function validateSave(d: unknown): string | null {
     }
   }
   if (!Array.isArray(d.bags) || d.bags.length > 500) return 'bags 錯誤';
-  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)) || (b.prize !== undefined && b.prize !== 1 && b.prize !== 2) || (b.from !== undefined && !Object.hasOwn(ENEMIES, b.from as string)));
+  const okBag = (b: unknown) => !(!obj(b) || !num(b.id) || !zone(b.zone) || !num(b.x) || !num(b.z) || !slots(b.items, 200, Infinity) || (b.d !== undefined && !num(b.d, 1, 9999)) || (b.prize !== undefined && b.prize !== 1 && b.prize !== 2) || (b.q !== undefined && !(Number.isInteger(b.q) && num(b.q, 0, 3))) || (b.from !== undefined && !Object.hasOwn(ENEMIES, b.from as string)));
   if (!d.bags.every(okBag)) return 'bags 內容錯誤';
   if (!obj(d.zones)) return 'zones 錯誤';
   const area = (z: unknown) => obj(z) && num(z.seed) && num(z.resetAt) && strings(z.gone) && strings(z.killed) && obj(z.loot) && Object.values(z.loot).every((s) => slots(s, 40)) && validTier(z.tier);
@@ -481,8 +489,8 @@ export function validateSave(d: unknown): string | null {
   if (d.books !== undefined && !(Number.isInteger(d.books) && num(d.books, 0, 9999))) return 'books 錯誤';
   if (d.skills !== undefined) {
     if (!obj(d.skills)) return 'skills 錯誤';
-    if (!validUlts(d.ults, d.skills)) return '終極技能錯誤';
-    let used = ultCost(d.ults as Ults | undefined);
+    if (!validUlts(d.ults, d.skills) || !validUlts(d.ults2, d.skills, ULT2.need)) return '終極技能錯誤';
+    let used = ultCost(d.ults as Ults | undefined, d.ults2 as Ults | undefined);
     for (const [k, n] of Object.entries(d.skills)) {
       if (!isSkill(k) || !Number.isInteger(n) || !num(n, 0, SKILLS[k].max)) return '技能等級錯誤';
       used += n as number;
@@ -551,7 +559,7 @@ export function validateSave(d: unknown): string | null {
   if (d.plans !== undefined && !validPlans(d.plans)) return '藍圖錯誤';
   if (d.posts !== undefined && !validPosts(d.posts)) return '禮物紀錄錯誤';
   if (d.hide !== undefined && d.hide !== true) return '參觀設定錯誤';
-  if (p.zone === 'abyss' && (d.summon as SummonLog | undefined)?.now === undefined) return '祭場錯誤';
+  if (p.zone === 'abyss' && (d.summon as SummonLog | undefined)?.now === undefined && !d.proof) return '祭場錯誤';
   if (d.modes !== undefined && !validModes(d.modes)) return '模式紀錄錯誤';
   if (d.guild !== undefined && !validGuild(d.guild)) return '公會資料錯誤';
   if (d.gops !== undefined && !validGops(d.gops)) return '公會操作錯誤';
@@ -578,6 +586,7 @@ export function validateSave(d: unknown): string | null {
   if (d.realm !== undefined && !validRealm(d.realm, (z) => area(z) && validCamp('realm', (z as { camp?: unknown }).camp), (l) => Array.isArray(l) && l.length <= 500 && l.every(okBag))) return '異世界錯誤';
   if (p.zone === 'realm' && !(d.realm as RealmLog | undefined)?.now) return '異世界錯誤';
   if (isMystery(d.job) && !(d.realm as RealmLog | undefined)?.jobs.includes(d.job)) return 'job 錯誤';
+  if (!validElder(d as unknown as SaveData)) return '傳承紀錄錯誤';
   if (d.mastery !== undefined && !validMastery(d.mastery)) return '熟練度錯誤';
   if (!validShades(d.shades) || !validSquad(d.squad)) return '影子軍團錯誤';
   if (!validArms(d.arms) || !validAlts(d.alts)) return '武器熟練度錯誤';
@@ -589,7 +598,8 @@ export function validateSave(d: unknown): string | null {
   if (!validPresets(d.presets)) return '配點存檔錯誤';
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';
-  if (d.stable !== undefined && !validStable(d.stable)) return '坐騎錯誤';
+  if (!validRooms(d.rooms)) return '家具套組錯誤';
+  if (d.stable !== undefined && !validStable(d.stable, (x, n) => slots(x, n))) return '坐騎錯誤';
   if (d.bounty !== undefined && !validBounty(d.bounty)) return '賞金錯誤';
   if (d.cross !== undefined && !validCross(d.cross)) return '萬界交易錯誤';
   if (d.secrets !== undefined && !validSecrets(d.secrets)) return '隱藏地點錯誤';

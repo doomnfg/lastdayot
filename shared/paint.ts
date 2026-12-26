@@ -28,6 +28,14 @@ export const PAINT: Partial<Record<BuildType, Record<string, number>>> = {
   stand: { '#7d5a33': 0.7, '#a87b48': 1, '#8c3b32': 0.8 },
   trophy: { '#7d5a33': 0.7, '#a87b48': 1 },
   boss_shelf: { '#5b2430': 1, '#6d675e': 0.8 },
+  bookcase: { '#7a5233': 1 },
+  desk: { '#a87b48': 1 },
+  ward_bed: { '#7fa8b8': 1 },
+  medshelf: { '#dfe6e4': 1 },
+  weaponrack: { '#6d4b28': 1 },
+  sandbag: { '#8c3b32': 1 },
+  winerack: { '#6a3f2a': 1 },
+  toolwall: { '#8a6a44': 1 },
   rug: { '#8c3b32': 0.85, '#9c463a': 1 },
 };
 export const canPaint = (t: BuildType) => !!PAINT[t];

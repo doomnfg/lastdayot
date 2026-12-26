@@ -16,7 +16,7 @@ import { EQUIP_ORDER, HANDS, item, LEFT } from './items.ts';
 import { BUILDS, recipeById } from './recipes.ts';
 import type { BuildType, Recipe } from './recipes.ts';
 import type { Building, SaveData } from './save.ts';
-import { armorVal, blockVal } from './forge.ts';
+import { armorVal, blockVal, canUpgrade } from './forge.ts';
 import { setBonus } from './sets.ts';
 import { enchantSum, gemSum } from './gem.ts';
 import { hasUlt, UV } from './perks.ts';
@@ -29,7 +29,7 @@ import { reap, RICH, WET } from './farm.ts';
 import { bonus, extra } from './skills.ts';
 import { benches, canPay, isNook, pay, putStores, snapshot, sources, stock } from './stock.ts';
 import { carryBag, wornBag } from './bagup.ts';
-import { MODS } from './mods.ts';
+import { modRival, MODS } from './mods.ts';
 import { STAMINA } from './fight.ts';
 import type { ModId } from './mods.ts';
 import type { Pace } from './weather.ts';
@@ -143,8 +143,10 @@ export function repair(s: SaveData, arr: Slot[], i: number): string | null {
 export function installMod(s: SaveData, st: Slot | undefined, mod: ModId): string | null {
   if (!st || !MODS[mod].fits(st.id)) return '這件武器不能加裝';
   if (st.m?.includes(mod)) return '已經加裝了';
+  const old = modRival(st, mod), undo = snapshot(s), was = st.m;
   if (!pay(s, { [mod]: 1 })) return `沒有${MODS[mod].short}`;
-  st.m = [...(st.m ?? []), mod];
+  if (old && giveItem(s, old, 1)) { undo(); st.m = was; return '背包已滿，拆下的配件放不下'; }
+  st.m = [...(st.m ?? []).filter((x) => x !== old), mod];
   return null;
 }
 export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string | null {
@@ -157,7 +159,9 @@ export function removeMod(s: SaveData, st: Slot | undefined, mod: ModId): string
 
 /** 完成手作／工作台製作；在避難所時，背包放不下的成品放進工作台 */
 /** twin：大師之手多做一份的擲骰 */
-export function craft(s: SaveData, r: Recipe, roll = Math.random(), twin = Math.random()): string | null {
+/** 「火藥行家」會多做的東西 */
+export const POWDER: readonly string[] = ['arrow', 'ammo_9mm', 'ammo_rifle', 'shell', 'energy_cell', 'grenade', 'molotov', 'dynamite'];
+export function craft(s: SaveData, r: Recipe, roll = Math.random(), twin = Math.random(), fine = Math.random()): string | null {
   if (s.player.level < r.lv) return `需要等級 ${r.lv}`;
   if (!planKnown(s, r.out)) return `需要設計圖（${planHint(r.out)}掉落）`;
   // 沒有多的背包時，直接拿身上穿的來改，做好後換上新背包
@@ -173,11 +177,13 @@ export function craft(s: SaveData, r: Recipe, roll = Math.random(), twin = Math.
   if (!canPay(s, r.cost)) return '材料不足';
   const undo = snapshot(s), carry = carryBag(s, r.cost);
   if (roll >= bonus(s, 'thrift')) pay(s, r.cost);
-  const u = carry();
+  const u = carry(), had = new Set(sources(s).flat());
   let left = giveItem(s, r.out, r.n);
   if (left && s.player.zone === 'home') for (const box of benches(s)) left = left && addItem(box, r.out, left);
   if (left) { undo(); return '背包已滿'; }
   let made = r.n;
+  if (hasUlt(s, '製作', 2) && fine < UV.fine && canUpgrade(r.out)) { const st = sources(s).flat().find((x) => x?.id === r.out && !had.has(x) && !x.u); if (st) st.u = 1; }
+  if (hasUlt(s, '製作', 3) && POWDER.includes(r.out)) { const more = Math.ceil(r.n * UV.powder); made += more - giveItem(s, r.out, more); }
   if (hasUlt(s, '製作', 0) && twin < UV.twin) { let more = giveItem(s, r.out, r.n); if (more && s.player.zone === 'home') for (const box of benches(s)) more = more && addItem(box, r.out, more); made += r.n - more; }
   if (u) { const st = sources(s).flat().find((x) => x?.id === r.out && !x.u); if (st) st.u = u; } // 舊背包的強化等級帶到新背包
   s.stats.crafted[r.out] = (s.stats.crafted[r.out] ?? 0) + made;

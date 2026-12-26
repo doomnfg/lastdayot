@@ -192,6 +192,9 @@ const raw = {
   // ---- 怪物屋、坐騎、進化 ----
   denshut: () => { duck(1.6); noise(0.3, 0.45, 600, 0, 140); tone('sine', 110, 36, 0.4, 0.45); tune('p12', [6, 5, 6, 5], 0.12, 0.06, 0.13, 0.35); },
   denopen: () => { noise(0.5, 0.2, 200, 0, 900, 'bandpass', { a: 0.1 }); tune('triangle', [2, 7, 11, 14, 19], 0.08, 0.1, 0.24, 0.25, { wet: 0.5 }); },
+  /** 引擎：f 為轉速對應的音高 */
+  engine: (f = 60) => { tone('sawtooth', f * (0.97 + Math.random() * 0.06), f * 0.86, 0.16, 0.045); noise(0.1, 0.045, f * 5); },
+  ignite: () => { [0, 0.16, 0.32].forEach((t) => noise(0.1, 0.12, 500, t)); tone('sawtooth', 40, 110, 0.6, 0.09, 0.45); noise(0.5, 0.16, 420, 0.45); },
   dismount: () => { noise(0.08, 0.2, 700); tone('triangle', 260, 150, 0.09, 0.14); },
   evolve: () => { duck(2.4); tune('p25', [0, 2, 0, 4, 2, 6, 4, 8, 6, 10, 8, 12], 0.075, 0.05, 0.09); tone('sine', 200, 1600, 0.9, 0.06, 0, { a: 0.3 }); chord('p25', [4, 9, 16, 21], 1, 0.045, 0.95, { hold: 0.4, wet: 0.6, vib: [6, 8] }); },
   dash: () => { noise(0.22, 0.25, 600, 0, 4500, 'bandpass', { a: 0.03 }); tone('p25', 300, 950, 0.14, 0.05); },
@@ -200,7 +203,7 @@ const raw = {
 };
 export type SoundId = keyof typeof raw;
 /** 每次播放音高略有不同的聲音，連續聽也不單調；旋律類不變調 */
-const LOOSE = new Set<SoundId>(['step', 'stepstone', 'stepwood', 'stepsnow', 'swing', 'slash', 'heft', 'poke', 'chop', 'mine', 'hit', 'thud', 'crit', 'hurt', 'down', 'shot', 'smg', 'rifle', 'shotgun', 'turret', 'bow', 'groan', 'snort', 'bark', 'roar', 'break', 'crack', 'boom', 'card', 'loot', 'gallop', 'roll', 'splash', 'howl']);
+const LOOSE = new Set<SoundId>(['step', 'stepstone', 'stepwood', 'stepsnow', 'swing', 'slash', 'heft', 'poke', 'chop', 'mine', 'hit', 'thud', 'crit', 'hurt', 'down', 'shot', 'smg', 'rifle', 'shotgun', 'turret', 'bow', 'groan', 'snort', 'bark', 'roar', 'engine', 'break', 'crack', 'boom', 'card', 'loot', 'gallop', 'roll', 'splash', 'howl']);
 /** 同一種聲音最短的間隔（秒）；沒列的為 0.03 */
 const GAP: Partial<Record<SoundId, number>> = { error: 0.12, groan: 0.25, roar: 0.4, howl: 0.5, scream: 0.4, level: 0.4, fanfare: 0.6, victory: 1, quest: 0.4, coin: 0.06, tick: 0.05, hit: 0.045, turret: 0.05, boom: 0.09, thunder: 0.3, horn: 0.8, boss: 2, goal: 0.4, magic: 0.25 };
 const last = new Map<SoundId, number>();
@@ -234,7 +237,7 @@ export const SOUNDS: [string, [SoundId, string][]][] = [
   ['收穫', [['coin', '代幣'], ['loot', '撿起物品'], ['chest', '打開寶箱'], ['rare', '稀有物品'], ['fanfare', '大獎'], ['secret', '發現密室'], ['level', '升級'], ['quest', '任務完成'], ['goal', '目標達成']]],
   ['戰鬥', [['slash', '刀劍'], ['heft', '重武器'], ['poke', '長矛'], ['heavy', '蓄力重擊'], ['hit', '命中'], ['crit', '致命一擊'], ['down', '擊倒'], ['hurt', '受傷'], ['block', '格擋'], ['dodge', '驚險閃避'], ['beep', '生命偏低']]],
   ['射擊與爆炸', [['shot', '手槍'], ['shotgun', '霰彈槍'], ['smg', '衝鋒槍'], ['rifle', '步槍'], ['zap', '能量槍'], ['bow', '弓'], ['turret', '砲塔'], ['boom', '爆炸']]],
-  ['腳步與坐騎', [['step', '草地'], ['stepstone', '石地'], ['stepwood', '木地板'], ['stepsnow', '雪地'], ['gallop', '奔馳'], ['neigh', '馬鳴'], ['roll', '翻滾']]],
+  ['腳步與坐騎', [['step', '草地'], ['stepstone', '石地'], ['stepwood', '木地板'], ['stepsnow', '雪地'], ['gallop', '奔馳'], ['neigh', '馬鳴'], ['ignite', '發動引擎'], ['engine', '引擎'], ['roll', '翻滾']]],
   ['場面', [['boss', '首領登場'], ['victory', '擊敗首領'], ['death', '倒下'], ['revive', '復活'], ['portal', '傳送門'], ['denshut', '怪物屋上鎖'], ['denopen', '怪物屋開門'], ['evolve', '寵物進化'], ['horn', '號角'], ['ghost', '幽靈']]],
   ['生活', [['chop', '砍樹'], ['mine', '採礦'], ['craft', '製作'], ['build', '建造'], ['door', '門'], ['unlock', '開鎖'], ['forge', '強化'], ['magic', '附魔'], ['buy', '交易'], ['eat', '吃喝'], ['heal', '治療'], ['splash', '水花'], ['bite', '魚上鉤']]],
   ['賭場與介面', [['reel', '轉輪'], ['stop', '轉輪停下'], ['card', '發牌'], ['chip', '籌碼'], ['jackpot', '中大獎'], ['tick', '按鈕'], ['open', '開啟視窗'], ['close', '關閉視窗'], ['error', '不能這樣做']]],
