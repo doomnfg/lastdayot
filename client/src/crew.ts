@@ -11,7 +11,7 @@ import type { Building } from '../../shared/save.ts';
 import { ENEMIES, isMeek } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Enemy, Game } from './game.ts';
-import { damaged, maxHp } from '../../shared/rules.ts';
+import { damaged, isNight, maxHp } from '../../shared/rules.ts';
 import { LIGHT } from '../../shared/power.ts';
 import { below } from '../../shared/cellar.ts';
 import { crewMul, hasPerk } from '../../shared/crewlv.ts';
@@ -23,6 +23,7 @@ import { stores } from '../../shared/stock.ts';
 import type { Actor } from './models.ts';
 import { crewActor, crewOutfit, mesh, turretGeo } from './models.ts';
 import { passable, Walker } from './path.ts';
+import { bedAt, bedSide, shareBeds } from './beds.ts';
 import { blocked, resolve } from './physics.ts';
 
 const TURRET_RANGE = 11, TURRET_DMG = 17, TURRET_CD = 0.45;
@@ -86,6 +87,11 @@ export class CrewUnit {
   /** 血量只在現場計算；倒下時 rest 為還要多久站起來 */
   hp: number; rest = 0; hop = 0;
   readonly fly = false;
+  /** 今晚睡的床；lie 為已經躺下，stuck 為走不到床邊的秒數 */
+  bed: Building | null = null; lie = false; private stuck = 0; private side: { x: number; z: number } | null = null; private sideOf: Building | null = null; private zz = 0;
+  /** 夜裡可以去睡：不是站崗的守衛，也沒有倒下 */
+  wake() { this.bed = null; this.stuck = 0; }
+  get sleepy() { return this.rest <= 0 && this.stuck < 20 && (this.w.job !== 'guard' || injured(this.g.s, this.w)); }
   private calm = 0;
   private dry = false; private dryT = 0; private told = false;
   private bar: THREE.Group;
@@ -155,6 +161,20 @@ export class CrewUnit {
     if (mendWorst(g.s, b)) { sfx.build(); g.drawBuild(b); g.ui.dirty(); this.fixT = 0; } else { if (!g.fixTold) { g.fixTold = true; g.ui.toast('修繕的倖存者找不到材料：箱子裡要有原木、石塊或鐵錠', 'bad'); } this.fixT = 20; }
     this.fix = null; return false;
   }
+  /** 走到床邊躺下；走不到時照平常走動 */
+  private turnIn(g: Game, dt: number): boolean {
+    const b = this.bed!, r = this.actor.root; if (this.sideOf !== b || !this.side) { this.sideOf = b; this.side = bedSide(g, b); this.lie = false; }
+    if (!this.side) { this.stuck = 99; return false; }
+    const { x, z } = this.side, d = Math.hypot(x - this.x, z - this.z);
+    if (this.lie || d < 0.7) {
+      const at = bedAt(b); this.lie = true; this.x = x; this.z = z; this.actor.hold('');
+      r.rotation.order = 'YXZ'; r.rotation.set(-Math.PI / 2, at.a, 0); r.position.set(at.x + Math.sin(at.a) * 0.88, 0.68, at.z + Math.cos(at.a) * 0.88);
+      if ((this.zz -= dt) <= 0) { this.zz = 5 + Math.random() * 3; if (Math.hypot(at.x - g.p.x, at.z - g.p.z) < 12) g.ui.float('💤', at.x, at.z, 'gain'); }
+      this.actor.update(dt, 0); return true;
+    }
+    const a = this.walk.step(g, this, x, z, 1.8, dt); if (a === null) { this.stuck += dt * 4; return false; }
+    this.stuck += dt / 3; const v = a - r.rotation.y; r.rotation.y += Math.atan2(Math.sin(v), Math.cos(v)) * Math.min(1, dt * 9); r.position.set(this.x, 0, this.z); this.actor.update(dt, 1.8); return true;
+  }
   update(g: Game, dt: number) {
     const w = this.w, r = this.actor.root, idle = injured(g.s, w);
     this.cd -= dt; this.aim -= dt; this.wait -= dt;
@@ -163,7 +183,8 @@ export class CrewUnit {
       if ((this.rest -= dt) <= 0) { this.hp = max; this.calm = 0; g.ui.toast(`${crewName(w.who)}重新站起來了`, 'good'); }
       r.rotation.x = -1.2; r.position.set(this.x, 0.15, this.z); this.actor.update(dt, 0); return;
     }
-    r.rotation.x = 0;
+    r.rotation.x = 0; r.rotation.order = 'XYZ'; if (!this.bed) { this.lie = false; }
+    if (this.bed && this.turnIn(g, dt)) return;
     if ((this.calm -= dt) <= 0 && this.hp < max) this.hp = Math.min(max, this.hp + TOUGH.regen * dt);
     const arm = w.job === 'guard' ? this.arm(g, dt) : null, reach = arm ? arm.range + (arm.ammo ? 0 : 0.5) : ownBow(w).range;
     if (!idle && w.job === 'guard') { this.care = medicTick(g, w, this, this.care - dt); if (w.food > 0) this.art = g.kin.tick(w, this, this.art - dt, ownBow(w).dmg); }
@@ -208,7 +229,7 @@ export class CrewUnit {
 export class Defense {
   units: CrewUnit[] = [];
   private guns = new Map<number, { o: THREE.Mesh; cd: number; warn: boolean }>();
-  private tick = 0;
+  private tick = 0; private night = 0;
   /** 敵人看得到、也比較近的守衛；敵人會改打他 */
   tank(g: Game, x: number, z: number): CrewUnit | null {
     let best: CrewUnit | null = null, bd = 9;
@@ -226,6 +247,7 @@ export class Defense {
       this.units = this.units.filter((u) => here(u.w));
       for (const w of g.s.crew) if (!away(w) && !this.units.some((u) => u.w === w)) this.units.push(new CrewUnit(g, w));
     }
+    if ((this.night -= dt) <= 0) { this.night = 0.5; shareBeds(g, this.units, isNight(g.s.time) && !g.s.horde.wave); }
     for (const u of this.units) u.update(g, dt);
     const turrets = g.s.builds.filter((b) => b.t === 'turret');
     for (const [id, t] of this.guns) if (!turrets.some((b) => b.id === id)) { t.o.removeFromParent(); this.guns.delete(id); }

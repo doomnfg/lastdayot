@@ -66,6 +66,7 @@ npm run typecheck
 - **河谷城的拍賣會與居民**：拍賣規則 `shared/auction.ts`、畫面 `client/src/auction.ts`；街上的居民 `client/src/folk.ts`；世界地圖的任務地點 `shared/errands.ts`。
 - **異界強化卷軸與異界獸人（拍賣會限定）**：卷軸規則 `shared/ascend.ts`、畫面 `client/src/ascend.ts`；獸人規則 `shared/beast.ts`、契約場景與展示模型 `client/src/pact.ts`、專屬技能、全隊效果與追蹤彈 `client/src/kin.ts`。
 - **同行夥伴**：最多 2 位，規則是 `shared/crew.ts` 的 `toggleOut`，現場由 `client/src/buddy.ts` 的 `Mates` 管理；雇來的冒險者（`Merc`）另計。
+- **床位**：規則在 `shared/beds.ts`，專屬主人記在床的 `by`（0 為玩家、其他為同伴 id），沒有就是公用床；指定畫面、名牌與夜裡分床在 `client/src/beds.ts`。
 - **魔法術士**：只有魔法世界主線能選（`shared/job.ts` 的 `jobLock`）；元素輪替與過載狀態在 `client/src/powers.ts`，不寫入存檔。
 - **自動採集**：按 Q 切換，邏輯在 `client/src/auto.ts`；有敵人靠近時先反擊，手動操作、背包滿、缺工具時停止。生命低於 50% 會自動使用補血物品（`healSlot`），用完且低於 30% 時停止。
 - **防衛戰（特殊地圖）**：塔防玩法，從世界地圖出發，三種難度，評分 S 到 C 對應不同獎勵，每種難度每天可領一次。規則、數值與獎勵在 `shared/td.ts`。中途重新整理頁面，該場不計分。

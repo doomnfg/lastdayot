@@ -185,6 +185,8 @@ import { LORDS, lordsOf, pickLord, ranked, SHADE, SHADE_RANK, shadeRank, shadesO
 import { trackFold, trackHtml, trackPick } from './tracker.ts';
 import { outfitPanel } from './outfit.ts';
 import { bondAct, bondPanel, hearts } from './bond.ts';
+import { bedOf, bedOwner, bedText, leaveBed } from '../../shared/beds.ts';
+import { bedNear } from './beds.ts';
 import { ELEM } from './powers.ts';
 import { sfx } from './audio.ts';
 import { NPC_TAG } from './game.ts';
@@ -677,7 +679,9 @@ export class UI implements Hooks {
         : `<div class="lack"><b>${FACE[t]}</b><strong>${foeName(t)}</strong><small>${where(t)}</small></div>`; }).join('')}</div>
       <h3 class="brhead">影子兵 ${army.length}/${SHADE.max}<small>由最強的先出戰，補滿將軍以外的名額；滿員後遇到更強的敵人會自動替換</small></h3><div class="shades">${army.map((t) => `<span class="sr${shadeRank(t)}"><b>${foeName(t)}</b><small>${SHADE_RANK[shadeRank(t)]}</small></span>`).join('') || '<small>還沒有影子兵</small>'}</div>`;
   }
-  closeJob() { this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
+  /** 關閉視窗時要收拾的東西 */
+  shut: (() => void) | null = null;
+  closeJob() { this.shut?.(); this.shut = null; this.jobOpen = false; closeModal(); this.g.paused = false; this.stale = true; }
   openRune() { openRune(this); }
   /** 基因優化液：選一項能力永久提升；結果先存檔再顯示 */
   openGene(t: GeneTier) {
@@ -1117,7 +1121,7 @@ export class UI implements Hooks {
       const id = Number(v), w = g.s.crew.find((x) => x.id === id);
       if (this.ask !== id) this.ask = id;
       else if (w && stripGear(g.s, w)) { this.ask = 0; sfx.error(); this.toast('背包與儲物箱都滿了，無法收回他的裝備', 'bad'); }
-      else if (w) { this.ask = 0; g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${crewName(w.who)}${isBeast(w) ? '穿過裂縫，回到自己的世界了' : '離開了避難所'}`); this.save(); }
+      else if (w) { this.ask = 0; leaveBed(g.s, w.id); g.s.crew.splice(g.s.crew.indexOf(w), 1); this.toast(`${crewName(w.who)}${isBeast(w) ? '穿過裂縫，回到自己的世界了' : '離開了避難所'}`); this.save(); }
     } else if (act === 'recycle') {
       const box = g.panel?.slots;
       if (!box) return;
@@ -1504,7 +1508,7 @@ export class UI implements Hooks {
       const strip = many ? `<div class="crewtabs">${g.s.crew.map(tag).join('')}</div>` : '';
       const rows = (many ? [cur] : g.s.crew).map((w) => `<div class="crew ${away(w) ? 'away' : ''}"><div class="row"><b>${isBeast(w) ? `${KIN[kinOf(w)!].icon} ` : ''}${crewName(w.who)}${w.sp ? `<small class="sp">專長 ${JOBS[w.sp].icon}</small>` : ''}</b><span class="${w.food <= 0 || injured(g.s, w) ? 'no' : ''}">${tripState(g.s, w) ?? (w.food <= 0 ? '太餓，停止工作' : JOBS[w.job].desc)}</span></div>
         <div class="bar" style="--c:#b57f35"><i style="width:${w.food}%"></i><span>飽足 ${Math.ceil(w.food)}</span></div>
-        ${tripRow(g.s, w, this.tripFor === w.id)}${this.kinRow(w)}${this.moodRow(w)}${this.growRow(w)}${this.gearRow(w)}
+        <small class="bedline ${bedOf(g.s, w) ? '' : 'no'}">🛏️ ${bedText(g.s, w)}</small>${tripRow(g.s, w, this.tripFor === w.id)}${this.kinRow(w)}${this.moodRow(w)}${this.growRow(w)}${this.gearRow(w)}
         <div class="row" ${away(w) ? 'hidden' : ''}>${(Object.keys(JOBS) as Job[]).map((j) => `<button data-act="crewjob" data-v="${w.id}:${j}" class="${w.job === j ? 'on' : ''}">${JOBS[j].icon} ${JOBS[j].name}</button>`).join('')}<button data-act="crewout" data-v="${w.id}">${isBeast(w) ? this.ask === w.id ? '確定送對方回去？' : '送回異世界' : this.ask === w.id ? '確定請離？' : '請離'}</button></div></div>`).join('');
       return `<h2>${p.title} ${humans(g.s)}/${CREW_MAX}${beastsIn(g.s).length ? `<small>・獸人夥伴 ${beastsIn(g.s).length}/${BEAST_MAX}</small>` : ''}</h2><p class="note">成果與食物都使用避難所的儲物箱，每人一天約吃掉 48 點飽足。</p>${warn.map((x) => `<p class="note bad">⚠ ${x}</p>`).join('')}${strip}<div class="scroll">${rows || '<p>目前沒有倖存者。</p>'}</div>`;
     }
@@ -1682,6 +1686,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     $('codexbtn').hidden = this.open || !!g.buildTool || busy;
     $('codexbtn').textContent = prize ? `🏆 成就（J）：${prize} 個可領獎` : '🏆 成就與圖鑑（J）';
     $('codexbtn').classList.toggle('main', prize > 0);
+    const bed = this.open || g.buildTool || this.jobOpen ? null : bedNear(g), bt0 = bed ? `🛏️ 指定床位（${bedOwner(g.s, bed) ?? '公用床'}）` : ''; $('bedbtn').hidden = !bed; if ($('bedbtn').textContent !== bt0) $('bedbtn').textContent = bt0;
     $('autobtn').hidden = this.open || !!g.buildTool;
     const at = g.auto.on ? '⛏️ 自動採集中…（Q 停止）' : `⛏️ 自動採集（Q）${g.s.gather ? `：${g.s.gather.map((k) => GATHER[k].icon).join('')}` : ''}`;
     if ($('autobtn').dataset.t !== at) { $('autobtn').dataset.t = at; $('autobtn').innerHTML = `${at}<i data-set title="指定要採的素材（Y）">⚙️</i>`; }
@@ -1776,6 +1781,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     for (const n of g.world.nodes) if (VEIN[n.t]) dot(n.x, n.z, 1.6, VEIN[n.t]![0]);
     for (const b of g.s.builds) if (BUILDS[b.t].kind !== 'edge') { c.fillStyle = b.t === 'floor' ? '#8a6842' : '#4a3420'; c.fillRect(75 + b.x * 2 * k, 75 + b.z * 2 * k, 2 * k, 2 * k); }
     c.fillStyle = '#3a2818'; for (const b of g.s.builds) if (BUILDS[b.t].kind === 'edge') c.fillRect(75 + b.x * 2 * k - 0.6, 75 + b.z * 2 * k - 0.6, b.dir ? 1.4 : 2 * k, b.dir ? 2 * k : 1.4);
+    for (const b of g.s.builds) if (b.t === 'bed') { const x = b.x * 2 + 1, z = b.z * 2 + 1; if (g.bedMark === b) { dot(x, z, 6, '#fff'); dot(x, z, 4.6, '#e0402c'); } else if (b.by !== undefined) dot(x, z, 1.9, '#e0709c'); }
     for (const b of g.world.boxes) dot(b.x, b.z, 2.2, '#d8782c');
     for (const b of g.s.bags) if (bagHere(g.s, b)) { if (b.prize === 1) prizeDot(c, 75 + b.x * k, 75 + b.z * k); else dot(b.x, b.z, 3, '#a03a5a'); }
     for (const e of g.enemies) if (!isDummy(e.id) && e.seen >= 0.3 && Math.hypot(e.x - g.p.x, e.z - g.p.z) < (isAnimal(e.t) ? 18 : ENEMIES[e.t].sight * 1.6)) dot(e.x, e.z, 2.8, isMeek(e.t) ? '#7a4a22' : '#c01f1a');
@@ -1846,6 +1852,7 @@ const groups = (['結構', '設施', '家具'] as const).map((k) => `<div class=
     if (cl) { const left = cl.x > 0, x = 75 + cl.x * k + (left ? -6 : 6), y = 75 + cl.z * k; dot(cl.x, cl.z, 4, '#ffd23a'); c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b'; c.textAlign = left ? 'right' : 'left'; c.strokeText('線索', x, y); c.fillText('線索', x, y); }
     for (const b of g.s.bags) if (bagHere(g.s, b)) { if (b.prize === 1) prizeDot(c, 75 + b.x * k, 75 + b.z * k); else dot(b.x, b.z, 3, b.corpse ? '#ff9ad0' : '#d8b878'); }
     for (const u of g.defense.units) dot(u.x, u.z, 2.4, '#7cc8ff');
+    if (g.p.zone === 'home') for (const b of g.s.builds) if (b.t === 'bed') { if (g.bedMark === b) label(b.x * 2 + 1, b.z * 2 + 1, '這張床', '#ffd23a'); else if (b.by !== undefined) dot(b.x * 2 + 1, b.z * 2 + 1, 1.8, '#ff9ac4'); }
     if (g.visitor) dot(g.visitor.x, g.visitor.z, 3.4, g.visitor.k !== 'stray' ? '#6fe08a' : '#ffc27a');
     if (g.pet) dot(g.pet.x, g.pet.z, 2.4, '#ffc27a');
     c.font = '700 11px "Microsoft JhengHei", system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#000b';

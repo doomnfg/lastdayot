@@ -1,3 +1,4 @@
+import { validBeds } from './beds.ts';
 import type { ItemId } from './items.ts';
 import { validLearned } from './learn.ts';
 import { validGops, validGuild } from './guild.ts';
@@ -169,6 +170,8 @@ export interface Building {
   rot?: number;
   /** 配色，COLORS 的索引；沒有就是原色 */
   c?: number;
+  /** 床的專屬主人：0 為玩家，其他為同伴的 id；沒有就是公用床，見 beds.ts */
+  by?: number;
   box?: Slot[];
   /** 儲物箱的名稱與要收的種類 */
   tag?: BoxTag;
@@ -602,6 +605,7 @@ export function validateSave(d: unknown): string | null {
   if (d.talent !== undefined && !validTalent(d.talent)) return 'talent 錯誤';
   if (d.lineAt !== undefined && !num(d.lineAt, 0)) return '生產線時間錯誤';
   if (!validRooms(d.rooms)) return '家具套組錯誤';
+  if (!validBeds(d as unknown as SaveData)) return '床位錯誤';
   if (d.stable !== undefined && !validStable(d.stable, (x, n) => slots(x, n))) return '坐騎錯誤';
   if (d.bounty !== undefined && !validBounty(d.bounty)) return '賞金錯誤';
   if (d.cross !== undefined && !validCross(d.cross)) return '萬界交易錯誤';

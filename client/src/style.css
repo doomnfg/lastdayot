@@ -937,3 +937,9 @@ body:not(.touch):has(#fight) #toasts { padding-right: 300px; }
 .crewtabs button small { display: block; opacity: .85; font-size: 11px; }
 @media (max-width: 600px), (max-height: 480px) { .crewtabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .crewtabs button { flex: 0 0 auto; min-height: 44px; } }
 #powers button.surge { box-shadow: 0 0 0 2px #fff8, 0 0 14px 3px #c89aff; }
+#bedbtn { position: absolute; left: 50%; bottom: 172px; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; min-height: 38px; background: #4a2f45f2; border-color: #ff9ac4; } #bedbtn[hidden] { display: none; }
+.touch #bedbtn { bottom: calc(var(--b) + 112px); min-height: 44px; }
+@media (max-width: 860px) { #bedbtn { bottom: 248px; } }
+@media (orientation: portrait) { .touch #bedbtn { bottom: calc(var(--b) + 346px); } }
+.bedcard { max-width: 520px; } .bedlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 10px 0; } .bedrow { display: flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; } .bedrow b { font-size: 22px; } .bedrow small { display: block; opacity: 0.75; } .bedrow.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bedline { display: block; margin: 4px 0; } .bedline.no { opacity: 0.75; }

@@ -1,4 +1,5 @@
 import { BEAST_TALES, beastOf, PACT } from './beast.ts';
+import { bedOf } from './beds.ts';
 import { killsOf } from './codex.ts';
 import type { Worker } from './crew.ts';
 import { giveItem } from './inventory.ts';
@@ -14,7 +15,7 @@ import { foeName } from './world.ts';
 import type { EnemyType } from './zones.ts';
 
 /** 倖存者的心情：吃得好、住得好就高，影響工作與戰鬥 */
-export const MOOD = { start: 55, step: 2, good: 70, low: 30, work: 0.25, fight: 0.1, treat: 20, friend: 60, varied: 4 };
+export const MOOD = { start: 55, step: 2, good: 70, low: 30, work: 0.25, fight: 0.1, treat: 20, bed: 10, friend: 60, varied: 4 };
 /** 個人故事：住滿幾小時、心情多高才會說出口 */
 export const TALE = [{ hours: 48, mood: 45 }, { hours: 144, mood: 60 }];
 export const moodOf = (w: Pick<Worker, 'mood'>) => w.mood ?? MOOD.start;
@@ -36,6 +37,7 @@ export function moodWhy(s: SaveData, w: Worker, foods: readonly string[]): [stri
   const kinds = foods.filter((id) => stores(s).some((x) => count(x.slots, id))).length, home = comfort(s), out: [string, number][] = [];
   if (w.food <= 0) out.push(['餓著肚子', -40]); else out.push(kinds >= MOOD.varied ? [`箱子裡有 ${kinds} 種食物可以選`, 25] : kinds ? [`只有 ${kinds} 種食物，湊滿 ${MOOD.varied} 種更好`, 10] : ['箱子裡沒有食物', -10]);
   out.push([home >= 20 ? '家裡很舒適' : '床與擺設再多一些會更舒適', home]);
+  const bed = beastOf(w.who) && bedOf(s, w); if (bed) out.push([bed === 'own' ? '有自己的床' : '有公用床可以睡', MOOD.bed]);
   if ((w.hurt ?? 0) > s.time) out.push(['受傷休養中', -15]);
   if (w.tale) out.push(['和你談過心事', w.tale * 8]);
   return out;

@@ -160,6 +160,8 @@ import { EliteRun } from './elite.ts';
 import { CLEAVE, CRUSH_STUN, HEAVY, LUNGE, lined, lungeAim, stanceOf, THRUST } from '../../shared/stance.ts';
 import type { Stance } from '../../shared/stance.ts';
 import { Powers } from './powers.ts';
+import { bedsIn, makeRoom } from '../../shared/beds.ts';
+import { bedTag } from './beds.ts';
 import { BASTION, MAGE, ROAR } from '../../shared/job.ts';
 import { treeBonus } from '../../shared/jobtree.ts';
 import { gunZone, rareArms } from '../../shared/guns.ts';
@@ -318,6 +320,8 @@ export class Game {
   buildColor: number | null = null;
   /** 移動工具已拿起、等著選新位置的建築 */
   moving: Building | null = null;
+  /** 正在指定主人的床；小地圖會標出來 */
+  bedMark: Building | null = null;
   /** 製作排程，第一筆正在製作；t 為目前這份剩餘秒數 */
   orders: R.CraftOrder[] = [];
   craftT = 0;
@@ -887,7 +891,7 @@ export class Game {
     const { items, joined } = rescueReward(this.s, n.who, eventNow(this.s)!.hp);
     for (const [id, k] of items) this.give(id, k, n.x, n.z);
     n.actor.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); this.target = null;
-    this.finishEvent(joined ? `${crewName(n.who)}得救了，決定加入你的避難所` : `${crewName(n.who)}得救了，留下謝禮後離開`);
+    this.finishEvent(joined ? `${crewName(n.who)}得救了，決定加入你的避難所` : `${crewName(n.who)}得救了，留下謝禮後離開`); if (joined) this.roomed();
   }
   /** 偷了東西：店主翻臉，變成很強的敵人 */
   rob(left: { id: string; n: number }[]) {
@@ -1026,11 +1030,13 @@ export class Game {
       this.ui.toast(`${d.bossName}在這附近出沒，小地圖上標出了位置`, 'bad');
     }
   }
+  /** 新的倖存者沒有床時，獸人讓出專屬床 */
+  roomed() { const text = makeRoom(this.s); if (!text) return; if (this.p.zone === 'home') for (const b of bedsIn(this.s)) this.drawBuild(b); this.ui.toast(text); this.ui.save(); }
   private rescue(n: Npc) {
     const err = recruit(this.s, n.who, this.zone);
     if (err) { sfx.error(); this.ui.toast(err, 'bad'); return; }
     n.actor.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); this.target = null;
-    sfx.goal(); this.ui.toast(`${crewName(n.who)}先回避難所了，回去後可以安排工作`, 'good');
+    sfx.goal(); this.ui.toast(`${crewName(n.who)}先回避難所了，回去後可以安排工作`, 'good'); this.roomed();
     this.xp(40); this.goals(); this.ui.save();
   }
   /** 拋竿；咬鉤時再按一次收竿 */
@@ -1220,6 +1226,7 @@ export class Game {
     const o = mesh(buildGeo(b.t, b.tier, b.lv, b.c), CRAFT), kind = BUILDS[b.t].kind;
     if (b.t === 'beacon') o.add(beamOf(b.lv ?? 0));
     const label = b.tag && tagTitle(b);
+    const mine = b.t === 'bed' && bedTag(this, b); if (mine) o.add(mine);
     const makes = makeTitle(b);
     if (makes) { const t = nameTag(makes, '#8fe6ff'); t.scale.set(2.5, 0.625, 1); t.position.y = b.t === 'furnace' ? 2.45 : 1.85; o.add(t); }
     if (label) { const t = nameTag(label, '#ffe2a8'); t.scale.set(2.3, 0.575, 1); t.position.y = b.t === 'chest' ? 1.35 : 2.15; o.add(t); }

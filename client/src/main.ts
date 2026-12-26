@@ -1,3 +1,4 @@
+import { bedNear, openBed } from './beds.ts';
 import { cardPage } from './adventure.ts';
 import { guildModal, syncGuild } from './guild.ts';
 import { cartLock, claimMode, EXPRESS, modeBest, MODES, modeSave } from '../../shared/modes.ts';
@@ -354,6 +355,7 @@ async function start(player: number, slot: number, fresh: boolean, diff?: Diffic
   $('hud').hidden = false;
   greet(game!.s, Date.now());
   if (!fresh && (game!.s.sign!.away || canSign(game!.s, Date.now()))) { game!.paused = true; menuOpen = true; signPage(game!, () => ui.save(), closeMenu); }
+  $('bedbtn').onclick = () => { const b = bedNear(game!); if (b && !game!.paused) openBed(ui, b); };
   $('buildbtn').onclick = () => { if (!game!.paused) ui.toggleBuild(); };
   $('autobtn').onclick = (e) => { if (game!.paused) return; if ((e.target as HTMLElement).closest('[data-set]')) command('KeyY'); else game!.auto.toggle(); };
   $('track').onclick = (e) => { const act = (e.target as HTMLElement).closest<HTMLElement>('[data-trk]')?.dataset.trk; if (act && !game!.paused) ui.openTrack(act); };

@@ -1,3 +1,4 @@
+import { makeRoom } from '../../shared/beds.ts';
 import { sellDrink } from '../../shared/yard.ts';
 import { barRows } from './yard.ts';
 import { escortRows } from './escort.ts';
@@ -117,7 +118,7 @@ export function villageAct(s: SaveData, act: string, v: string): { err?: string;
   if (act === 'vrecast') { const st = gearAt(s, v), err = V.recast(s, st); return err ? { err, msgs: [] } : { msgs: [`重鑄完成：${gearName(st!)}`], big: true }; }
   if (act === 'vtip') return done(V.buyTip(s), `藏匿箱在${ZONES[s.village.tip?.z ?? 'forest'].name}，到了會標在小地圖上`);
   if (act === 'vintel') return done(V.buyIntel(s), '打聽到屍潮的動向了');
-  if (act === 'vhire') { const h = V.hireling(s), err = V.hire(s); return err ? { err, msgs: [] } : { msgs: [`${crewName(h!.who)}先出發去避難所了`], big: true }; }
+  if (act === 'vhire') { const h = V.hireling(s), err = V.hire(s); if (err) return { err, msgs: [] }; const room = makeRoom(s); return { msgs: [`${crewName(h!.who)}先出發去避難所了`, ...(room ? [room] : [])], big: true }; }
   const rep = (n: number, up?: string) => [`聲望 +${n}`, ...(up ? [`村民把你當成「${up}」了！`] : [])];
   if (act === 'vgive') { const r = V.donate(s, Number(v)); return r.err ? { err: r.err, msgs: [] } : { msgs: rep(r.rep!, r.up), big: !!r.up }; }
   if (act === 'vprep') return done(prepare(s, v as 'gate' | 'bow'), v === 'gate' ? '大門加固好了' : '多了一名弓手駐守');
