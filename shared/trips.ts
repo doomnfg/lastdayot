@@ -4,6 +4,7 @@ import type { Slot, Stack } from './inventory.ts';
 import type { ItemId } from './items.ts';
 import type { SaveData } from './save.ts';
 import { pay, stores } from './stock.ts';
+import { gunZone } from './guns.ts';
 import { rollLoot, rng } from './worldgen.ts';
 import { ZONES } from './zones.ts';
 import type { BoxType, ZoneId } from './zones.ts';
@@ -57,7 +58,7 @@ export function finishTrip(s: SaveData, w: Worker) {
   const more = w.sp === 'gather' ? 1.5 : 1;
   for (const [id, lo, hi] of t.sure) addStack(out, newStack(id, Math.round((lo + Math.floor(R() * (hi - lo + 1))) * more)));
   addStack(out, newStack('token', 2 + Math.floor(R() * t.hours)));
-  for (const b of w.sp === 'gather' && t.boxes.length ? [...t.boxes, t.boxes[0]] : t.boxes) for (const st of rollLoot(b, Math.floor(R() * 2 ** 31))) if (st) addStack(out, st);
+  for (const b of w.sp === 'gather' && t.boxes.length ? [...t.boxes, t.boxes[0]] : t.boxes) for (const st of rollLoot(b, Math.floor(R() * 2 ** 31), true, undefined, gunZone(t.z))) if (st) addStack(out, st);
   let got = out.filter((x): x is Stack => !!x);
   // 受傷時只來得及帶回一半
   if (hurt) { got = got.filter((_, k) => k % 2 === 0); w.hurt = to + REST_MIN; }

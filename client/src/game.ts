@@ -150,6 +150,7 @@ import { CLEAVE, CRUSH_STUN, HEAVY, LUNGE, lined, lungeAim, stanceOf, THRUST } f
 import type { Stance } from '../../shared/stance.ts';
 import { Powers } from './powers.ts';
 import { BASTION, ROAR } from '../../shared/job.ts';
+import { gunZone, rareArms } from '../../shared/guns.ts';
 import { extraOf, powerMul } from '../../shared/mastery.ts';
 import { boon, endRun, reachGate, startRun, useRevive } from '../../shared/boon.ts';
 import * as INN from '../../shared/inn.ts';
@@ -1308,7 +1309,7 @@ export class Game {
     this.ui.dirty();
   }
   /** 獲得一把有詞綴的武器 */
-  giveRare(n?: number, id = ['machete', 'bow', 'pistol', 'shotgun', 'smg', 'rifle'][irand(Math.random, 0, 5)]) {
+  giveRare(n?: number, id: string = rareArms()[irand(Math.random, 0, 5)]) {
     const st = { ...newStack(id), a: rollAffix(id, Math.random, n) };
     sfx.rare(); this.ui.toast(`獲得稀有武器：${gearName(st)}`, 'good');
     if (addStack(this.s.inv, st, bagMul(this.s))) { this.dropItem(st); this.ui.toast('背包已滿，物品掉在地上', 'bad'); }
@@ -2210,7 +2211,7 @@ export class Game {
     if (isBoss(e.t)) { sfx.victory(); this.ui.toast(`${foeName(e.t)}倒下了！`, 'good'); }
     if (isBoss(e.t)) this.powers.claim(e);
     if (codexKill(this.s, e.t)) { sfx.level(); this.ui.toast(`完成${foeName(e.t)}的研究：你對牠的傷害 +${STUDY_BONUS * 100}%`, 'good'); }
-    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined);
+    if (def.rare && Math.random() < def.rare * difficultyOf(this.s).rare * T.rare) this.giveRare(isBoss(e.t) ? 2 : undefined, rareArms(e.t)[irand(Math.random, 0, 5)]);
     if (!byPet && !isAnimal(e.t)) {
       if (me) this.powers.prowl();
       if (e.id !== 'mercy') this.powers.reap(e);
@@ -2771,9 +2772,9 @@ export class Game {
     if (t.k === 'wild') return this.ranch.feed(t.o);
     if (t.k === 'box' && denBox(t.o.id) && !this.den.cleared) { sfx.error(); this.ui.toast('寶箱被鎖鏈纏住，要先清光怪物屋的怪物', 'bad'); return; }
     if (t.k === 'box') {
-      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o, inRealm(this.s) ? REALM_GRADES[this.s.realm!.now!.g].tier : tierOf(this.s, this.p.zone), this.p.zone === 'maze');
+      const fresh = this.boxState(t.o) === 'closed', slots = openBox(this.zone, t.o, inRealm(this.s) ? REALM_GRADES[this.s.realm!.now!.g].tier : tierOf(this.s, this.p.zone), this.p.zone === 'maze', gunZone(this.p.zone));
       if (fresh && Math.random() < bonus(this.s, 'scavenge')) {
-        const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false, tierOf(this.s, this.p.zone)).find(Boolean);
+        const extra = rollLoot(t.o.t, Math.floor(Math.random() * 2 ** 31), false, tierOf(this.s, this.p.zone), gunZone(this.p.zone)).find(Boolean);
         if (extra) addStack(slots, extra);
       }
       if (fresh && knows(this.s, 'greedeye') && Math.random() < U.eye) this.give('token', U.eyeN);

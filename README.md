@@ -88,6 +88,7 @@ npm run typecheck
 - **神秘職業**：劍仙、武神、死靈法師、龍騎士（`MYSTERY_IDS`，在 `shared/job.ts`），只能在 B 級以上的異世界達成隱藏任務解鎖。
 - **傳說武器**：效果數值在 `shared/legend.ts`，武器本體在 `shared/items.ts`。
 - **職業進階**：分支、被動與費用在 `shared/branch.ts`，技能數值在 `shared/job.ts`；各技能的特化項目是 `XTRA`。
+- **槍械掉落**：哪些地圖的箱子有槍、占比與替代的冷兵器在 `shared/guns.ts`。
 - **影子軍團**：影子兵的抽取機率、將軍的星級門檻、傷害與出戰人數在 `shared/shadow.ts`。
 - **難度**：倍率與等級成長在 `shared/difficulty.ts`，存在 `diff` 欄位。
 - **迷宮祝福**：種類與數值在 `shared/boon.ts`，存在 `maze.run`，離開迷宮時清除。

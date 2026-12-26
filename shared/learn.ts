@@ -12,14 +12,15 @@ export const BOSS_PLANS: Partial<Record<EnemyType, ItemId[]>> = {
   boss: ['quake_hammer'],
   butcher: ['blood_blade'],
   ringmaster: ['storm_bow'],
-  conductor: ['dragon_shotgun'],
-  kraken: ['frost_smg'],
-  titan: ['judge_rifle'],
+  conductor: ['titan_shield'],
+  kraken: ['meteor_bow'],
+  titan: ['titan_sword'],
   snowbeast: ['polar_hood', 'polar_coat', 'polar_gloves', 'polar_boots'],
   foreman: ['titan_helmet', 'titan_vest', 'titan_gloves', 'titan_boots'],
-  warden: ['titan_sword', 'titan_shield'],
+  // 槍械的設計圖只放在監獄，其他首領給近戰、弓與防具
+  warden: ['dragon_shotgun', 'frost_smg', 'judge_rifle'],
   chimera: ['meteor_helmet', 'meteor_vest', 'meteor_gloves', 'meteor_boots'],
-  captain: ['meteor_sword', 'meteor_bow'],
+  captain: ['meteor_sword'],
   bloodlord: ['crimson_blade', 'crimson_shield'],
 };
 export const PLAN_BOSSES = Object.keys(BOSS_PLANS) as EnemyType[];

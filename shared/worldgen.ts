@@ -4,6 +4,7 @@ import type { Den } from './den.ts';
 import { inCamp } from './snow.ts';
 import type { ItemId } from './items.ts';
 import { NORMAL, PRIZES, TIERS } from './tier.ts';
+import { armTable } from './guns.ts';
 import { canAffix, rollAffix } from './affix.ts';
 import { addStack, count, newStack, removeItem } from './inventory.ts';
 import type { Slot } from './inventory.ts';
@@ -418,14 +419,14 @@ export function rollPrize(R: () => number): [ItemId, number] {
   const [id, , lo, hi] = PRIZES.find((x) => (k -= x[1]) < 0) ?? PRIZES[0];
   return [id, irand(R, lo, hi)];
 }
-/** tier 為關卡難易度；普通時結果與過去相同 */
-export function rollLoot(t: BoxType, seed: number, always = true, tier = NORMAL): Slot[] {
-  const R = rng(seed), def = LOOT[t], T = TIERS[tier], out: Slot[] = Array(tier > NORMAL ? 15 : 10).fill(null), wt = (w: number) => w ** T.flat;
+/** tier 為關卡難易度；guns 為這個地點的箱子會不會有槍械 */
+export function rollLoot(t: BoxType, seed: number, always = true, tier = NORMAL, guns = false): Slot[] {
+  const R = rng(seed), def = LOOT[t], T = TIERS[tier], out: Slot[] = Array(tier > NORMAL ? 15 : 10).fill(null), table = armTable(t, def.table, T.flat, guns);
   if (always && def.always) addStack(out, newStack(def.always, def.sure ?? 1));
-  const total = def.table.reduce((a, x) => a + wt(x[1]), 0);
+  const total = table.reduce((a, x) => a + x[1], 0);
   for (let i = Math.max(1, irand(R, ...def.rolls) + T.rolls); i > 0; i--) {
     let k = R() * total;
-    const row = def.table.find((x) => (k -= wt(x[1])) < 0) ?? def.table[0];
+    const row = table.find((x) => (k -= x[1]) < 0) ?? table[0];
     const st = newStack(row[0], irand(R, row[2], row[3]));
     if (canAffix(st.id) && R() < T.affix) st.a = rollAffix(st.id, R);
     addStack(out, st);
@@ -488,9 +489,9 @@ export function salvage(st: ZoneState, b: GBox, r: () => number = Math.random): 
 }
 /** 迷宮寶箱開出回家捲軸的機率 */
 export const SCROLL_ODDS = 0.12;
-export function openBox(st: ZoneState, b: GBox, tier = NORMAL, maze = false): Slot[] {
+export function openBox(st: ZoneState, b: GBox, tier = NORMAL, maze = false, guns = false): Slot[] {
   if (!st.loot[b.id]) {
-    const out = st.loot[b.id] = rollLoot(b.t, (st.seed ^ hash(b.id)) >>> 0, true, tier);
+    const out = st.loot[b.id] = rollLoot(b.t, (st.seed ^ hash(b.id)) >>> 0, true, tier, guns);
     if (maze && rng((st.seed ^ hash(`scroll:${b.id}`)) >>> 0)() < SCROLL_ODDS) addStack(out, newStack('home_scroll'));
   }
   return st.loot[b.id];

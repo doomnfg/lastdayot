@@ -8,6 +8,7 @@ import { maxHp } from '../../shared/rules.ts';
 import { ENEMIES, isAnimal, isBig, isBoss, isMeek } from '../../shared/zones.ts';
 import { sfx } from './audio.ts';
 import type { Extra, Mark } from './extra.ts';
+import { rareArms } from '../../shared/guns.ts';
 import type { Enemy, Game } from './game.ts';
 import { mercyRing, nameTag } from './models.ts';
 import { blocked, resolve } from './physics.ts';
@@ -82,7 +83,7 @@ export class EliteRun implements Extra {
     if (hit(ELITE_LOOT.gem)) g.give(rollGem(6 + g.p.level / 3), 1, e.x, e.z);
     if (hit(ELITE_LOOT.blueprint)) g.give('blueprint', 1, e.x, e.z);
     if (hit(ELITE_LOOT.curio)) g.give('curio', 1, e.x, e.z);
-    if (hit(ELITE_LOOT.rare)) g.giveRare();
+    if (hit(ELITE_LOOT.rare)) g.giveRare(undefined, rareArms(e.t)[Math.floor(Math.random() * 6)]);
     g.ui.toast(`打倒${e.title}！`, 'good');
   }
   get marks(): Mark[] { const p = this.g.p; return this.units.filter((u) => u.told && Math.hypot(u.e.x - p.x, u.e.z - p.z) < 26).map((u) => ({ x: u.e.x, z: u.e.z, name: '菁英', color: ELITES[u.el[0]].color })); }
